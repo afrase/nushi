@@ -33736,23 +33736,29 @@ type Connection struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Letters, digits, dots, dashes and underscores. It can't change.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// The API it speaks: "messages" (Anthropic's), the only one so far.
+	// The API that the user chose for all its models: "responses" (OpenAI's
+	// Responses), "messages" (Anthropic's Messages) or "chat" (OpenAI's Chat
+	// Completions). Empty is automatic: for each model the one that works is
+	// found. Before API 190 it was always "messages", which nobody chose.
 	Api string `protobuf:"bytes,2,opt,name=api,proto3" json:"api,omitempty"`
-	// Where the API's paths begin; empty for the vendor's own. A /v1 at its
-	// end is taken off as it is saved.
+	// Where the APIs' paths begin. A /v1 at its end is taken off as it is
+	// saved. Before API 190 empty meant Anthropic's own.
 	BaseUrl string `protobuf:"bytes,3,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
 	// The environment variable that has the key, in place of the key store.
 	KeyEnv string `protobuf:"bytes,4,opt,name=key_env,json=keyEnv,proto3" json:"key_env,omitempty"`
-	// Models the user typed, for a server that doesn't list them.
+	// What the user says of single models, those among them that the server
+	// doesn't list. One that says nothing of a listed model isn't kept.
 	Typed []*TypedModel `protobuf:"bytes,5,rep,name=typed,proto3" json:"typed,omitempty"`
 	// The rest is only read. The key store has a key for its address.
 	HasKey bool `protobuf:"varint,6,opt,name=has_key,json=hasKey,proto3" json:"has_key,omitempty"`
 	// It sends headers of its own, which only its file has.
 	Headers bool `protobuf:"varint,7,opt,name=headers,proto3" json:"headers,omitempty"`
-	// Where TestConnection asks.
+	// Where TestConnection asks first.
 	ModelsUrl string `protobuf:"bytes,8,opt,name=models_url,json=modelsUrl,proto3" json:"models_url,omitempty"`
 	// How many models a chat can pick from, the typed ones too.
-	Models        int32 `protobuf:"varint,9,opt,name=models,proto3" json:"models,omitempty"`
+	Models int32 `protobuf:"varint,9,opt,name=models,proto3" json:"models,omitempty"`
+	// The models that its server listed when it was last asked. API 190.
+	Listed        []*ListedModel `protobuf:"bytes,10,rep,name=listed,proto3" json:"listed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -33850,19 +33856,82 @@ func (x *Connection) GetModels() int32 {
 	return 0
 }
 
+func (x *Connection) GetListed() []*ListedModel {
+	if x != nil {
+		return x.Listed
+	}
+	return nil
+}
+
+type ListedModel struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The server's name for it, the id if it gave none.
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListedModel) Reset() {
+	*x = ListedModel{}
+	mi := &file_nushi_v1_nushi_proto_msgTypes[514]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListedModel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListedModel) ProtoMessage() {}
+
+func (x *ListedModel) ProtoReflect() protoreflect.Message {
+	mi := &file_nushi_v1_nushi_proto_msgTypes[514]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListedModel.ProtoReflect.Descriptor instead.
+func (*ListedModel) Descriptor() ([]byte, []int) {
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{514}
+}
+
+func (x *ListedModel) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ListedModel) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 type TypedModel struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Its window and its longest reply, in tokens; 0 when not known.
-	Window        int64 `protobuf:"varint,2,opt,name=window,proto3" json:"window,omitempty"`
-	Output        int64 `protobuf:"varint,3,opt,name=output,proto3" json:"output,omitempty"`
+	Window int64 `protobuf:"varint,2,opt,name=window,proto3" json:"window,omitempty"`
+	Output int64 `protobuf:"varint,3,opt,name=output,proto3" json:"output,omitempty"`
+	// The API that the user chose for it, as Connection.api; empty is the
+	// connection's. API 190.
+	Api           string `protobuf:"bytes,4,opt,name=api,proto3" json:"api,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TypedModel) Reset() {
 	*x = TypedModel{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[514]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[515]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33874,7 +33943,7 @@ func (x *TypedModel) String() string {
 func (*TypedModel) ProtoMessage() {}
 
 func (x *TypedModel) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[514]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[515]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33887,7 +33956,7 @@ func (x *TypedModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypedModel.ProtoReflect.Descriptor instead.
 func (*TypedModel) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{514}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{515}
 }
 
 func (x *TypedModel) GetId() string {
@@ -33911,6 +33980,13 @@ func (x *TypedModel) GetOutput() int64 {
 	return 0
 }
 
+func (x *TypedModel) GetApi() string {
+	if x != nil {
+		return x.Api
+	}
+	return ""
+}
+
 type ListConnectionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Reads the login shell again first when its last reading is older than a
@@ -33922,7 +33998,7 @@ type ListConnectionsRequest struct {
 
 func (x *ListConnectionsRequest) Reset() {
 	*x = ListConnectionsRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[515]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[516]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33934,7 +34010,7 @@ func (x *ListConnectionsRequest) String() string {
 func (*ListConnectionsRequest) ProtoMessage() {}
 
 func (x *ListConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[515]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[516]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33947,7 +34023,7 @@ func (x *ListConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*ListConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{515}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{516}
 }
 
 func (x *ListConnectionsRequest) GetRefreshEnvironment() bool {
@@ -33971,7 +34047,7 @@ type ListConnectionsResponse struct {
 
 func (x *ListConnectionsResponse) Reset() {
 	*x = ListConnectionsResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[516]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[517]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33983,7 +34059,7 @@ func (x *ListConnectionsResponse) String() string {
 func (*ListConnectionsResponse) ProtoMessage() {}
 
 func (x *ListConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[516]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[517]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33996,7 +34072,7 @@ func (x *ListConnectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionsResponse.ProtoReflect.Descriptor instead.
 func (*ListConnectionsResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{516}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{517}
 }
 
 func (x *ListConnectionsResponse) GetConnections() []*Connection {
@@ -34026,14 +34102,18 @@ type SaveConnectionRequest struct {
 	// Kept in the system's key store; empty leaves the stored one.
 	Key []byte `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
 	// It is a new one: refused when there is one of its name.
-	Add           bool `protobuf:"varint,3,opt,name=add,proto3" json:"add,omitempty"`
+	Add bool `protobuf:"varint,3,opt,name=add,proto3" json:"add,omitempty"`
+	// The app lets the user choose APIs. Without it (an app before API 190,
+	// which always sends "messages") those of the connection and its models
+	// stay as they are, and an empty address is Anthropic's. API 190.
+	ChoosesApis   bool `protobuf:"varint,4,opt,name=chooses_apis,json=choosesApis,proto3" json:"chooses_apis,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SaveConnectionRequest) Reset() {
 	*x = SaveConnectionRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[517]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[518]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34045,7 +34125,7 @@ func (x *SaveConnectionRequest) String() string {
 func (*SaveConnectionRequest) ProtoMessage() {}
 
 func (x *SaveConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[517]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[518]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34058,7 +34138,7 @@ func (x *SaveConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveConnectionRequest.ProtoReflect.Descriptor instead.
 func (*SaveConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{517}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{518}
 }
 
 func (x *SaveConnectionRequest) GetConnection() *Connection {
@@ -34082,6 +34162,13 @@ func (x *SaveConnectionRequest) GetAdd() bool {
 	return false
 }
 
+func (x *SaveConnectionRequest) GetChoosesApis() bool {
+	if x != nil {
+		return x.ChoosesApis
+	}
+	return false
+}
+
 type SaveConnectionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Connection    *Connection            `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
@@ -34091,7 +34178,7 @@ type SaveConnectionResponse struct {
 
 func (x *SaveConnectionResponse) Reset() {
 	*x = SaveConnectionResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[518]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[519]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34103,7 +34190,7 @@ func (x *SaveConnectionResponse) String() string {
 func (*SaveConnectionResponse) ProtoMessage() {}
 
 func (x *SaveConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[518]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[519]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34116,7 +34203,7 @@ func (x *SaveConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveConnectionResponse.ProtoReflect.Descriptor instead.
 func (*SaveConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{518}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{519}
 }
 
 func (x *SaveConnectionResponse) GetConnection() *Connection {
@@ -34135,7 +34222,7 @@ type DeleteConnectionRequest struct {
 
 func (x *DeleteConnectionRequest) Reset() {
 	*x = DeleteConnectionRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[519]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[520]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34147,7 +34234,7 @@ func (x *DeleteConnectionRequest) String() string {
 func (*DeleteConnectionRequest) ProtoMessage() {}
 
 func (x *DeleteConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[519]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[520]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34160,7 +34247,7 @@ func (x *DeleteConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteConnectionRequest.ProtoReflect.Descriptor instead.
 func (*DeleteConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{519}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{520}
 }
 
 func (x *DeleteConnectionRequest) GetName() string {
@@ -34178,7 +34265,7 @@ type DeleteConnectionResponse struct {
 
 func (x *DeleteConnectionResponse) Reset() {
 	*x = DeleteConnectionResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[520]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[521]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34190,7 +34277,7 @@ func (x *DeleteConnectionResponse) String() string {
 func (*DeleteConnectionResponse) ProtoMessage() {}
 
 func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[520]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[521]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34203,7 +34290,7 @@ func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteConnectionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{520}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{521}
 }
 
 type TestConnectionRequest struct {
@@ -34220,7 +34307,7 @@ type TestConnectionRequest struct {
 
 func (x *TestConnectionRequest) Reset() {
 	*x = TestConnectionRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[521]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[522]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34232,7 +34319,7 @@ func (x *TestConnectionRequest) String() string {
 func (*TestConnectionRequest) ProtoMessage() {}
 
 func (x *TestConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[521]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[522]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34245,7 +34332,7 @@ func (x *TestConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestConnectionRequest.ProtoReflect.Descriptor instead.
 func (*TestConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{521}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{522}
 }
 
 func (x *TestConnectionRequest) GetName() string {
@@ -34283,7 +34370,7 @@ type TestConnectionResponse struct {
 
 func (x *TestConnectionResponse) Reset() {
 	*x = TestConnectionResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[522]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[523]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34295,7 +34382,7 @@ func (x *TestConnectionResponse) String() string {
 func (*TestConnectionResponse) ProtoMessage() {}
 
 func (x *TestConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[522]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[523]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34308,7 +34395,7 @@ func (x *TestConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestConnectionResponse.ProtoReflect.Descriptor instead.
 func (*TestConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{522}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{523}
 }
 
 func (x *TestConnectionResponse) GetModels() int32 {
@@ -34350,7 +34437,7 @@ type WriteChatFileResponse_Saved struct {
 
 func (x *WriteChatFileResponse_Saved) Reset() {
 	*x = WriteChatFileResponse_Saved{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[526]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[527]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34362,7 +34449,7 @@ func (x *WriteChatFileResponse_Saved) String() string {
 func (*WriteChatFileResponse_Saved) ProtoMessage() {}
 
 func (x *WriteChatFileResponse_Saved) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[526]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[527]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34398,7 +34485,7 @@ type WriteChatFileResponse_Stale struct {
 
 func (x *WriteChatFileResponse_Stale) Reset() {
 	*x = WriteChatFileResponse_Stale{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[527]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[528]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34410,7 +34497,7 @@ func (x *WriteChatFileResponse_Stale) String() string {
 func (*WriteChatFileResponse_Stale) ProtoMessage() {}
 
 func (x *WriteChatFileResponse_Stale) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[527]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[528]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -36802,7 +36889,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x16\n" +
 	"\x06picked\x18\x02 \x01(\bR\x06picked\x12\x18\n" +
 	"\achanged\x18\x03 \x01(\bR\achanged\x12.\n" +
-	"\x04list\x18\x04 \x01(\v2\x1a.nushi.v1.ListTodoResponseR\x04list\"\xfc\x01\n" +
+	"\x04list\x18\x04 \x01(\v2\x1a.nushi.v1.ListTodoResponseR\x04list\"\xab\x02\n" +
 	"\n" +
 	"Connection\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
@@ -36814,24 +36901,31 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\aheaders\x18\a \x01(\bR\aheaders\x12\x1d\n" +
 	"\n" +
 	"models_url\x18\b \x01(\tR\tmodelsUrl\x12\x16\n" +
-	"\x06models\x18\t \x01(\x05R\x06models\"L\n" +
+	"\x06models\x18\t \x01(\x05R\x06models\x12-\n" +
+	"\x06listed\x18\n" +
+	" \x03(\v2\x15.nushi.v1.ListedModelR\x06listed\"1\n" +
+	"\vListedModel\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"^\n" +
 	"\n" +
 	"TypedModel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06window\x18\x02 \x01(\x03R\x06window\x12\x16\n" +
-	"\x06output\x18\x03 \x01(\x03R\x06output\"I\n" +
+	"\x06output\x18\x03 \x01(\x03R\x06output\x12\x10\n" +
+	"\x03api\x18\x04 \x01(\tR\x03api\"I\n" +
 	"\x16ListConnectionsRequest\x12/\n" +
 	"\x13refresh_environment\x18\x01 \x01(\bR\x12refreshEnvironment\"\x83\x01\n" +
 	"\x17ListConnectionsResponse\x126\n" +
 	"\vconnections\x18\x01 \x03(\v2\x14.nushi.v1.ConnectionR\vconnections\x12\x18\n" +
 	"\aproblem\x18\x02 \x01(\tR\aproblem\x12\x16\n" +
-	"\x06prompt\x18\x03 \x01(\tR\x06prompt\"q\n" +
+	"\x06prompt\x18\x03 \x01(\tR\x06prompt\"\x94\x01\n" +
 	"\x15SaveConnectionRequest\x124\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x14.nushi.v1.ConnectionR\n" +
 	"connection\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\fR\x03key\x12\x10\n" +
-	"\x03add\x18\x03 \x01(\bR\x03add\"N\n" +
+	"\x03add\x18\x03 \x01(\bR\x03add\x12!\n" +
+	"\fchooses_apis\x18\x04 \x01(\bR\vchoosesApis\"N\n" +
 	"\x16SaveConnectionResponse\x124\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x14.nushi.v1.ConnectionR\n" +
@@ -37116,7 +37210,7 @@ func file_nushi_v1_nushi_proto_rawDescGZIP() []byte {
 }
 
 var file_nushi_v1_nushi_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_nushi_v1_nushi_proto_msgTypes = make([]protoimpl.MessageInfo, 531)
+var file_nushi_v1_nushi_proto_msgTypes = make([]protoimpl.MessageInfo, 532)
 var file_nushi_v1_nushi_proto_goTypes = []any{
 	(McpUserSwitch)(0),                      // 0: nushi.v1.McpUserSwitch
 	(ItemKind)(0),                           // 1: nushi.v1.ItemKind
@@ -37637,23 +37731,24 @@ var file_nushi_v1_nushi_proto_goTypes = []any{
 	(*OpenTodoFocusRequest)(nil),            // 516: nushi.v1.OpenTodoFocusRequest
 	(*OpenTodoFocusResponse)(nil),           // 517: nushi.v1.OpenTodoFocusResponse
 	(*Connection)(nil),                      // 518: nushi.v1.Connection
-	(*TypedModel)(nil),                      // 519: nushi.v1.TypedModel
-	(*ListConnectionsRequest)(nil),          // 520: nushi.v1.ListConnectionsRequest
-	(*ListConnectionsResponse)(nil),         // 521: nushi.v1.ListConnectionsResponse
-	(*SaveConnectionRequest)(nil),           // 522: nushi.v1.SaveConnectionRequest
-	(*SaveConnectionResponse)(nil),          // 523: nushi.v1.SaveConnectionResponse
-	(*DeleteConnectionRequest)(nil),         // 524: nushi.v1.DeleteConnectionRequest
-	(*DeleteConnectionResponse)(nil),        // 525: nushi.v1.DeleteConnectionResponse
-	(*TestConnectionRequest)(nil),           // 526: nushi.v1.TestConnectionRequest
-	(*TestConnectionResponse)(nil),          // 527: nushi.v1.TestConnectionResponse
-	nil,                                     // 528: nushi.v1.GetMemoryResponse.ChatsEntry
-	nil,                                     // 529: nushi.v1.SettingsFile.ValuesEntry
-	nil,                                     // 530: nushi.v1.ListSkillsResponse.AboutEntry
-	(*WriteChatFileResponse_Saved)(nil),     // 531: nushi.v1.WriteChatFileResponse.Saved
-	(*WriteChatFileResponse_Stale)(nil),     // 532: nushi.v1.WriteChatFileResponse.Stale
-	nil,                                     // 533: nushi.v1.DevServer.EnvEntry
-	nil,                                     // 534: nushi.v1.LogRequest.AttrsEntry
-	nil,                                     // 535: nushi.v1.TransitionJiraIssueRequest.ValuesEntry
+	(*ListedModel)(nil),                     // 519: nushi.v1.ListedModel
+	(*TypedModel)(nil),                      // 520: nushi.v1.TypedModel
+	(*ListConnectionsRequest)(nil),          // 521: nushi.v1.ListConnectionsRequest
+	(*ListConnectionsResponse)(nil),         // 522: nushi.v1.ListConnectionsResponse
+	(*SaveConnectionRequest)(nil),           // 523: nushi.v1.SaveConnectionRequest
+	(*SaveConnectionResponse)(nil),          // 524: nushi.v1.SaveConnectionResponse
+	(*DeleteConnectionRequest)(nil),         // 525: nushi.v1.DeleteConnectionRequest
+	(*DeleteConnectionResponse)(nil),        // 526: nushi.v1.DeleteConnectionResponse
+	(*TestConnectionRequest)(nil),           // 527: nushi.v1.TestConnectionRequest
+	(*TestConnectionResponse)(nil),          // 528: nushi.v1.TestConnectionResponse
+	nil,                                     // 529: nushi.v1.GetMemoryResponse.ChatsEntry
+	nil,                                     // 530: nushi.v1.SettingsFile.ValuesEntry
+	nil,                                     // 531: nushi.v1.ListSkillsResponse.AboutEntry
+	(*WriteChatFileResponse_Saved)(nil),     // 532: nushi.v1.WriteChatFileResponse.Saved
+	(*WriteChatFileResponse_Stale)(nil),     // 533: nushi.v1.WriteChatFileResponse.Stale
+	nil,                                     // 534: nushi.v1.DevServer.EnvEntry
+	nil,                                     // 535: nushi.v1.LogRequest.AttrsEntry
+	nil,                                     // 536: nushi.v1.TransitionJiraIssueRequest.ValuesEntry
 }
 var file_nushi_v1_nushi_proto_depIdxs = []int32{
 	7,   // 0: nushi.v1.PingResponse.update:type_name -> nushi.v1.UpdateCheck
@@ -37696,12 +37791,12 @@ var file_nushi_v1_nushi_proto_depIdxs = []int32{
 	58,  // 37: nushi.v1.RewindChatResponse.message:type_name -> nushi.v1.QueuedMessage
 	58,  // 38: nushi.v1.UnqueueResponse.message:type_name -> nushi.v1.QueuedMessage
 	58,  // 39: nushi.v1.CancelTurnResponse.message:type_name -> nushi.v1.QueuedMessage
-	528, // 40: nushi.v1.GetMemoryResponse.chats:type_name -> nushi.v1.GetMemoryResponse.ChatsEntry
+	529, // 40: nushi.v1.GetMemoryResponse.chats:type_name -> nushi.v1.GetMemoryResponse.ChatsEntry
 	114, // 41: nushi.v1.ListTranscriptsResponse.copies:type_name -> nushi.v1.TranscriptCopy
 	111, // 42: nushi.v1.GetSettingsResponse.settings:type_name -> nushi.v1.Settings
 	111, // 43: nushi.v1.SetSettingsRequest.settings:type_name -> nushi.v1.Settings
 	122, // 44: nushi.v1.WatchSettingsResponse.file:type_name -> nushi.v1.SettingsFile
-	529, // 45: nushi.v1.SettingsFile.values:type_name -> nushi.v1.SettingsFile.ValuesEntry
+	530, // 45: nushi.v1.SettingsFile.values:type_name -> nushi.v1.SettingsFile.ValuesEntry
 	123, // 46: nushi.v1.SettingsFile.problems:type_name -> nushi.v1.SettingsProblem
 	124, // 47: nushi.v1.EditSettingsRequest.edits:type_name -> nushi.v1.SettingsEdit
 	122, // 48: nushi.v1.EditSettingsResponse.file:type_name -> nushi.v1.SettingsFile
@@ -37721,7 +37816,7 @@ var file_nushi_v1_nushi_proto_depIdxs = []int32{
 	0,   // 62: nushi.v1.McpShape.user_switch:type_name -> nushi.v1.McpUserSwitch
 	169, // 63: nushi.v1.ListSkillsResponse.skills:type_name -> nushi.v1.Skill
 	171, // 64: nushi.v1.ListSkillsResponse.plugins:type_name -> nushi.v1.Plugin
-	530, // 65: nushi.v1.ListSkillsResponse.about:type_name -> nushi.v1.ListSkillsResponse.AboutEntry
+	531, // 65: nushi.v1.ListSkillsResponse.about:type_name -> nushi.v1.ListSkillsResponse.AboutEntry
 	170, // 66: nushi.v1.Skill.agents:type_name -> nushi.v1.SkillAgent
 	188, // 67: nushi.v1.GetRelatedWorktreesResponse.worktrees:type_name -> nushi.v1.RelatedWorktree
 	188, // 68: nushi.v1.ChatRelatedWorktrees.worktrees:type_name -> nushi.v1.RelatedWorktree
@@ -37733,8 +37828,8 @@ var file_nushi_v1_nushi_proto_depIdxs = []int32{
 	217, // 74: nushi.v1.GetBlameResponse.runs:type_name -> nushi.v1.BlameRun
 	223, // 75: nushi.v1.WatchChatFolderResponse.folders:type_name -> nushi.v1.FolderListing
 	224, // 76: nushi.v1.FolderListing.entries:type_name -> nushi.v1.FolderEntry
-	531, // 77: nushi.v1.WriteChatFileResponse.saved:type_name -> nushi.v1.WriteChatFileResponse.Saved
-	532, // 78: nushi.v1.WriteChatFileResponse.stale:type_name -> nushi.v1.WriteChatFileResponse.Stale
+	532, // 77: nushi.v1.WriteChatFileResponse.saved:type_name -> nushi.v1.WriteChatFileResponse.Saved
+	533, // 78: nushi.v1.WriteChatFileResponse.stale:type_name -> nushi.v1.WriteChatFileResponse.Stale
 	230, // 79: nushi.v1.GetFileResponse.file:type_name -> nushi.v1.FileChange
 	230, // 80: nushi.v1.GetDiffResponse.files:type_name -> nushi.v1.FileChange
 	233, // 81: nushi.v1.ListCommitsResponse.commits:type_name -> nushi.v1.Commit
@@ -37782,7 +37877,7 @@ var file_nushi_v1_nushi_proto_depIdxs = []int32{
 	259, // 123: nushi.v1.ListTerminalsResponse.terminals:type_name -> nushi.v1.Terminal
 	284, // 124: nushi.v1.ListServersResponse.servers:type_name -> nushi.v1.DevServer
 	283, // 125: nushi.v1.ListServersResponse.files:type_name -> nushi.v1.LaunchFile
-	533, // 126: nushi.v1.DevServer.env:type_name -> nushi.v1.DevServer.EnvEntry
+	534, // 126: nushi.v1.DevServer.env:type_name -> nushi.v1.DevServer.EnvEntry
 	4,   // 127: nushi.v1.DevServer.state:type_name -> nushi.v1.DevServerState
 	284, // 128: nushi.v1.StartServerResponse.server:type_name -> nushi.v1.DevServer
 	295, // 129: nushi.v1.CheckFolderResponse.runs:type_name -> nushi.v1.FolderRun
@@ -37790,7 +37885,7 @@ var file_nushi_v1_nushi_proto_depIdxs = []int32{
 	301, // 131: nushi.v1.Remote.pairing:type_name -> nushi.v1.Pairing
 	299, // 132: nushi.v1.Remote.was_reset:type_name -> nushi.v1.RemoteReset
 	298, // 133: nushi.v1.GetRemoteResponse.remote:type_name -> nushi.v1.Remote
-	534, // 134: nushi.v1.LogRequest.attrs:type_name -> nushi.v1.LogRequest.AttrsEntry
+	535, // 134: nushi.v1.LogRequest.attrs:type_name -> nushi.v1.LogRequest.AttrsEntry
 	329, // 135: nushi.v1.JiraSite.searches:type_name -> nushi.v1.JiraSearch
 	330, // 136: nushi.v1.JiraIssue.parent:type_name -> nushi.v1.JiraIssueRef
 	330, // 137: nushi.v1.JiraIssue.subtasks:type_name -> nushi.v1.JiraIssueRef
@@ -37812,7 +37907,7 @@ var file_nushi_v1_nushi_proto_depIdxs = []int32{
 	331, // 153: nushi.v1.GetJiraIssueResponse.issue:type_name -> nushi.v1.JiraIssue
 	365, // 154: nushi.v1.GetJiraIssueResponse.agent_writes:type_name -> nushi.v1.JiraWrite
 	336, // 155: nushi.v1.ListJiraTransitionsResponse.transitions:type_name -> nushi.v1.JiraTransition
-	535, // 156: nushi.v1.TransitionJiraIssueRequest.values:type_name -> nushi.v1.TransitionJiraIssueRequest.ValuesEntry
+	536, // 156: nushi.v1.TransitionJiraIssueRequest.values:type_name -> nushi.v1.TransitionJiraIssueRequest.ValuesEntry
 	376, // 157: nushi.v1.FindJiraIssuesResponse.issues:type_name -> nushi.v1.FoundJiraIssue
 	331, // 158: nushi.v1.FoundJiraIssue.issue:type_name -> nushi.v1.JiraIssue
 	377, // 159: nushi.v1.GitHubHost.budget:type_name -> nushi.v1.GitHubBucket
@@ -37900,409 +37995,410 @@ var file_nushi_v1_nushi_proto_depIdxs = []int32{
 	510, // 241: nushi.v1.AddTodoResponse.list:type_name -> nushi.v1.ListTodoResponse
 	510, // 242: nushi.v1.ChangeTodoResponse.list:type_name -> nushi.v1.ListTodoResponse
 	510, // 243: nushi.v1.OpenTodoFocusResponse.list:type_name -> nushi.v1.ListTodoResponse
-	519, // 244: nushi.v1.Connection.typed:type_name -> nushi.v1.TypedModel
-	518, // 245: nushi.v1.ListConnectionsResponse.connections:type_name -> nushi.v1.Connection
-	518, // 246: nushi.v1.SaveConnectionRequest.connection:type_name -> nushi.v1.Connection
-	518, // 247: nushi.v1.SaveConnectionResponse.connection:type_name -> nushi.v1.Connection
-	5,   // 248: nushi.v1.NushiService.Ping:input_type -> nushi.v1.PingRequest
-	12,  // 249: nushi.v1.NushiService.RestartWhenIdle:input_type -> nushi.v1.RestartWhenIdleRequest
-	8,   // 250: nushi.v1.NushiService.CheckForUpdates:input_type -> nushi.v1.CheckForUpdatesRequest
-	9,   // 251: nushi.v1.NushiService.InstallUpdate:input_type -> nushi.v1.InstallUpdateRequest
-	15,  // 252: nushi.v1.NushiService.ListChats:input_type -> nushi.v1.ListChatsRequest
-	24,  // 253: nushi.v1.NushiService.GetChat:input_type -> nushi.v1.GetChatRequest
-	26,  // 254: nushi.v1.NushiService.GetChatItems:input_type -> nushi.v1.GetChatItemsRequest
-	29,  // 255: nushi.v1.NushiService.FindInChat:input_type -> nushi.v1.FindInChatRequest
-	27,  // 256: nushi.v1.NushiService.GetChatImage:input_type -> nushi.v1.GetChatImageRequest
-	44,  // 257: nushi.v1.NushiService.StartChat:input_type -> nushi.v1.StartChatRequest
-	36,  // 258: nushi.v1.NushiService.ListAgents:input_type -> nushi.v1.ListAgentsRequest
-	40,  // 259: nushi.v1.NushiService.SignInAgent:input_type -> nushi.v1.SignInAgentRequest
-	45,  // 260: nushi.v1.NushiService.ListAgentSessions:input_type -> nushi.v1.ListAgentSessionsRequest
-	51,  // 261: nushi.v1.NushiService.OpenAgentSession:input_type -> nushi.v1.OpenAgentSessionRequest
-	48,  // 262: nushi.v1.NushiService.SearchAgentSessions:input_type -> nushi.v1.SearchAgentSessionsRequest
-	53,  // 263: nushi.v1.NushiService.MoveChat:input_type -> nushi.v1.MoveChatRequest
-	56,  // 264: nushi.v1.NushiService.SendPrompt:input_type -> nushi.v1.SendPromptRequest
-	60,  // 265: nushi.v1.NushiService.RewindChat:input_type -> nushi.v1.RewindChatRequest
-	62,  // 266: nushi.v1.NushiService.Unqueue:input_type -> nushi.v1.UnqueueRequest
-	68,  // 267: nushi.v1.NushiService.CancelTurn:input_type -> nushi.v1.CancelTurnRequest
-	69,  // 268: nushi.v1.NushiService.ContinueTurn:input_type -> nushi.v1.ContinueTurnRequest
-	71,  // 269: nushi.v1.NushiService.CompactWithoutModel:input_type -> nushi.v1.CompactWithoutModelRequest
-	73,  // 270: nushi.v1.NushiService.StopTask:input_type -> nushi.v1.StopTaskRequest
-	246, // 271: nushi.v1.NushiService.GetWorkflow:input_type -> nushi.v1.GetWorkflowRequest
-	248, // 272: nushi.v1.NushiService.GetWorkflowAgent:input_type -> nushi.v1.GetWorkflowAgentRequest
-	76,  // 273: nushi.v1.NushiService.ForkChat:input_type -> nushi.v1.ForkChatRequest
-	82,  // 274: nushi.v1.NushiService.CloseSideChat:input_type -> nushi.v1.CloseSideChatRequest
-	78,  // 275: nushi.v1.NushiService.ForkAsChat:input_type -> nushi.v1.ForkAsChatRequest
-	80,  // 276: nushi.v1.NushiService.KeepSideChat:input_type -> nushi.v1.KeepSideChatRequest
-	84,  // 277: nushi.v1.NushiService.ArchiveSideChat:input_type -> nushi.v1.ArchiveSideChatRequest
-	86,  // 278: nushi.v1.NushiService.RestoreSideChat:input_type -> nushi.v1.RestoreSideChatRequest
-	88,  // 279: nushi.v1.NushiService.RenameChat:input_type -> nushi.v1.RenameChatRequest
-	94,  // 280: nushi.v1.NushiService.PinChats:input_type -> nushi.v1.PinChatsRequest
-	96,  // 281: nushi.v1.NushiService.SetChatColor:input_type -> nushi.v1.SetChatColorRequest
-	98,  // 282: nushi.v1.NushiService.PinMessage:input_type -> nushi.v1.PinMessageRequest
-	90,  // 283: nushi.v1.NushiService.RenameBranch:input_type -> nushi.v1.RenameBranchRequest
-	92,  // 284: nushi.v1.NushiService.SwitchBranch:input_type -> nushi.v1.SwitchBranchRequest
-	100, // 285: nushi.v1.NushiService.ArchiveChat:input_type -> nushi.v1.ArchiveChatRequest
-	102, // 286: nushi.v1.NushiService.SleepChat:input_type -> nushi.v1.SleepChatRequest
-	104, // 287: nushi.v1.NushiService.ReopenChat:input_type -> nushi.v1.ReopenChatRequest
-	106, // 288: nushi.v1.NushiService.WakeChat:input_type -> nushi.v1.WakeChatRequest
-	108, // 289: nushi.v1.NushiService.GetMemory:input_type -> nushi.v1.GetMemoryRequest
-	110, // 290: nushi.v1.NushiService.GetSettings:input_type -> nushi.v1.GetSettingsRequest
-	118, // 291: nushi.v1.NushiService.SetSettings:input_type -> nushi.v1.SetSettingsRequest
-	120, // 292: nushi.v1.NushiService.WatchSettings:input_type -> nushi.v1.WatchSettingsRequest
-	125, // 293: nushi.v1.NushiService.EditSettings:input_type -> nushi.v1.EditSettingsRequest
-	127, // 294: nushi.v1.NushiService.ReadSettingsText:input_type -> nushi.v1.ReadSettingsTextRequest
-	129, // 295: nushi.v1.NushiService.SaveSettingsText:input_type -> nushi.v1.SaveSettingsTextRequest
-	112, // 296: nushi.v1.NushiService.ListTranscripts:input_type -> nushi.v1.ListTranscriptsRequest
-	115, // 297: nushi.v1.NushiService.ClearTranscripts:input_type -> nushi.v1.ClearTranscriptsRequest
-	131, // 298: nushi.v1.NushiService.PlanDeleteChat:input_type -> nushi.v1.PlanDeleteChatRequest
-	136, // 299: nushi.v1.NushiService.DeleteChat:input_type -> nushi.v1.DeleteChatRequest
-	19,  // 300: nushi.v1.NushiService.DismissRemovedChats:input_type -> nushi.v1.DismissRemovedChatsRequest
-	139, // 301: nushi.v1.NushiService.AnswerPermission:input_type -> nushi.v1.AnswerPermissionRequest
-	141, // 302: nushi.v1.NushiService.AnswerQuestion:input_type -> nushi.v1.AnswerQuestionRequest
-	144, // 303: nushi.v1.NushiService.SetConfigOption:input_type -> nushi.v1.SetConfigOptionRequest
-	200, // 304: nushi.v1.NushiService.GetDiff:input_type -> nushi.v1.GetDiffRequest
-	201, // 305: nushi.v1.NushiService.StageFiles:input_type -> nushi.v1.StageFilesRequest
-	203, // 306: nushi.v1.NushiService.WriteCommitMessage:input_type -> nushi.v1.WriteCommitMessageRequest
-	205, // 307: nushi.v1.NushiService.CommitStaged:input_type -> nushi.v1.CommitStagedRequest
-	208, // 308: nushi.v1.NushiService.GetHunks:input_type -> nushi.v1.GetHunksRequest
-	210, // 309: nushi.v1.NushiService.StageHunks:input_type -> nushi.v1.StageHunksRequest
-	212, // 310: nushi.v1.NushiService.PushBranch:input_type -> nushi.v1.PushBranchRequest
-	214, // 311: nushi.v1.NushiService.GetFile:input_type -> nushi.v1.GetFileRequest
-	215, // 312: nushi.v1.NushiService.GetBlame:input_type -> nushi.v1.GetBlameRequest
-	218, // 313: nushi.v1.NushiService.WatchChatFile:input_type -> nushi.v1.WatchChatFileRequest
-	219, // 314: nushi.v1.NushiService.FindChatFiles:input_type -> nushi.v1.FindChatFilesRequest
-	226, // 315: nushi.v1.NushiService.WriteChatFile:input_type -> nushi.v1.WriteChatFileRequest
-	221, // 316: nushi.v1.NushiService.WatchChatFolder:input_type -> nushi.v1.WatchChatFolderRequest
-	231, // 317: nushi.v1.NushiService.ListCommits:input_type -> nushi.v1.ListCommitsRequest
-	194, // 318: nushi.v1.NushiService.GetFolderStatus:input_type -> nushi.v1.GetFolderStatusRequest
-	192, // 319: nushi.v1.NushiService.GetProjectIcon:input_type -> nushi.v1.GetProjectIconRequest
-	185, // 320: nushi.v1.NushiService.GetRelatedWorktrees:input_type -> nushi.v1.GetRelatedWorktreesRequest
-	189, // 321: nushi.v1.NushiService.GetRelatedWorktreeStats:input_type -> nushi.v1.GetRelatedWorktreeStatsRequest
-	196, // 322: nushi.v1.NushiService.ListBranches:input_type -> nushi.v1.ListBranchesRequest
-	65,  // 323: nushi.v1.NushiService.ListFiles:input_type -> nushi.v1.ListFilesRequest
-	146, // 324: nushi.v1.NushiService.GetContextUsage:input_type -> nushi.v1.GetContextUsageRequest
-	151, // 325: nushi.v1.NushiService.ListMcpServers:input_type -> nushi.v1.ListMcpServersRequest
-	155, // 326: nushi.v1.NushiService.AddMcpServer:input_type -> nushi.v1.AddMcpServerRequest
-	157, // 327: nushi.v1.NushiService.EditMcpServer:input_type -> nushi.v1.EditMcpServerRequest
-	159, // 328: nushi.v1.NushiService.RemoveMcpServer:input_type -> nushi.v1.RemoveMcpServerRequest
-	161, // 329: nushi.v1.NushiService.SetMcpServerOn:input_type -> nushi.v1.SetMcpServerOnRequest
-	163, // 330: nushi.v1.NushiService.LoginMcpServer:input_type -> nushi.v1.LoginMcpServerRequest
-	165, // 331: nushi.v1.NushiService.LogoutMcpServer:input_type -> nushi.v1.LogoutMcpServerRequest
-	167, // 332: nushi.v1.NushiService.ListSkills:input_type -> nushi.v1.ListSkillsRequest
-	172, // 333: nushi.v1.NushiService.SetSkillOn:input_type -> nushi.v1.SetSkillOnRequest
-	174, // 334: nushi.v1.NushiService.SetPluginOn:input_type -> nushi.v1.SetPluginOnRequest
-	176, // 335: nushi.v1.NushiService.UninstallPlugin:input_type -> nushi.v1.UninstallPluginRequest
-	178, // 336: nushi.v1.NushiService.TrashSkill:input_type -> nushi.v1.TrashSkillRequest
-	180, // 337: nushi.v1.NushiService.LinkSkill:input_type -> nushi.v1.LinkSkillRequest
-	182, // 338: nushi.v1.NushiService.ReloadChat:input_type -> nushi.v1.ReloadChatRequest
-	261, // 339: nushi.v1.NushiService.OpenTerminal:input_type -> nushi.v1.OpenTerminalRequest
-	263, // 340: nushi.v1.NushiService.ListTerminals:input_type -> nushi.v1.ListTerminalsRequest
-	265, // 341: nushi.v1.NushiService.AttachTerminal:input_type -> nushi.v1.AttachTerminalRequest
-	267, // 342: nushi.v1.NushiService.WriteTerminal:input_type -> nushi.v1.WriteTerminalRequest
-	269, // 343: nushi.v1.NushiService.ClearTerminal:input_type -> nushi.v1.ClearTerminalRequest
-	271, // 344: nushi.v1.NushiService.ResizeTerminal:input_type -> nushi.v1.ResizeTerminalRequest
-	273, // 345: nushi.v1.NushiService.RenameTerminal:input_type -> nushi.v1.RenameTerminalRequest
-	275, // 346: nushi.v1.NushiService.ArrangeTerminals:input_type -> nushi.v1.ArrangeTerminalsRequest
-	277, // 347: nushi.v1.NushiService.RestartTerminal:input_type -> nushi.v1.RestartTerminalRequest
-	279, // 348: nushi.v1.NushiService.CloseTerminal:input_type -> nushi.v1.CloseTerminalRequest
-	281, // 349: nushi.v1.NushiService.ListServers:input_type -> nushi.v1.ListServersRequest
-	285, // 350: nushi.v1.NushiService.StartServer:input_type -> nushi.v1.StartServerRequest
-	287, // 351: nushi.v1.NushiService.StopServer:input_type -> nushi.v1.StopServerRequest
-	289, // 352: nushi.v1.NushiService.StopAllServers:input_type -> nushi.v1.StopAllServersRequest
-	291, // 353: nushi.v1.NushiService.WatchServerLog:input_type -> nushi.v1.WatchServerLogRequest
-	293, // 354: nushi.v1.NushiService.CheckFolder:input_type -> nushi.v1.CheckFolderRequest
-	296, // 355: nushi.v1.NushiService.TrustFolder:input_type -> nushi.v1.TrustFolderRequest
-	302, // 356: nushi.v1.NushiService.GetRemote:input_type -> nushi.v1.GetRemoteRequest
-	304, // 357: nushi.v1.NushiService.SetRemote:input_type -> nushi.v1.SetRemoteRequest
-	306, // 358: nushi.v1.NushiService.StartPairing:input_type -> nushi.v1.StartPairingRequest
-	308, // 359: nushi.v1.NushiService.ConfirmPairing:input_type -> nushi.v1.ConfirmPairingRequest
-	310, // 360: nushi.v1.NushiService.RevokeDevice:input_type -> nushi.v1.RevokeDeviceRequest
-	314, // 361: nushi.v1.NushiService.ResetRemote:input_type -> nushi.v1.ResetRemoteRequest
-	312, // 362: nushi.v1.NushiService.MarkDeviceKnown:input_type -> nushi.v1.MarkDeviceKnownRequest
-	316, // 363: nushi.v1.NushiService.GetPushKey:input_type -> nushi.v1.GetPushKeyRequest
-	318, // 364: nushi.v1.NushiService.SetPushSubscription:input_type -> nushi.v1.SetPushSubscriptionRequest
-	320, // 365: nushi.v1.NushiService.SetDeviceView:input_type -> nushi.v1.SetDeviceViewRequest
-	322, // 366: nushi.v1.NushiService.SendTestPush:input_type -> nushi.v1.SendTestPushRequest
-	324, // 367: nushi.v1.NushiService.UnpairThisDevice:input_type -> nushi.v1.UnpairThisDeviceRequest
-	326, // 368: nushi.v1.NushiService.Log:input_type -> nushi.v1.LogRequest
-	340, // 369: nushi.v1.NushiService.ListJiraSites:input_type -> nushi.v1.ListJiraSitesRequest
-	342, // 370: nushi.v1.NushiService.AddJiraSite:input_type -> nushi.v1.AddJiraSiteRequest
-	344, // 371: nushi.v1.NushiService.RemoveJiraSite:input_type -> nushi.v1.RemoveJiraSiteRequest
-	346, // 372: nushi.v1.NushiService.CheckJiraSite:input_type -> nushi.v1.CheckJiraSiteRequest
-	348, // 373: nushi.v1.NushiService.AllowJiraToken:input_type -> nushi.v1.AllowJiraTokenRequest
-	350, // 374: nushi.v1.NushiService.ListJiraBoards:input_type -> nushi.v1.ListJiraBoardsRequest
-	352, // 375: nushi.v1.NushiService.SetJiraBoard:input_type -> nushi.v1.SetJiraBoardRequest
-	354, // 376: nushi.v1.NushiService.SetJiraSearches:input_type -> nushi.v1.SetJiraSearchesRequest
-	356, // 377: nushi.v1.NushiService.ListJiraIssues:input_type -> nushi.v1.ListJiraIssuesRequest
-	358, // 378: nushi.v1.NushiService.GetJiraJql:input_type -> nushi.v1.GetJiraJqlRequest
-	361, // 379: nushi.v1.NushiService.SuggestJiraJql:input_type -> nushi.v1.SuggestJiraJqlRequest
-	363, // 380: nushi.v1.NushiService.GetJiraIssue:input_type -> nushi.v1.GetJiraIssueRequest
-	366, // 381: nushi.v1.NushiService.ListJiraTransitions:input_type -> nushi.v1.ListJiraTransitionsRequest
-	368, // 382: nushi.v1.NushiService.TransitionJiraIssue:input_type -> nushi.v1.TransitionJiraIssueRequest
-	370, // 383: nushi.v1.NushiService.AddJiraComment:input_type -> nushi.v1.AddJiraCommentRequest
-	374, // 384: nushi.v1.NushiService.FindJiraIssues:input_type -> nushi.v1.FindJiraIssuesRequest
-	372, // 385: nushi.v1.NushiService.GetJiraAttachment:input_type -> nushi.v1.GetJiraAttachmentRequest
-	379, // 386: nushi.v1.NushiService.ListGitHubHosts:input_type -> nushi.v1.ListGitHubHostsRequest
-	381, // 387: nushi.v1.NushiService.AddGitHubToken:input_type -> nushi.v1.AddGitHubTokenRequest
-	383, // 388: nushi.v1.NushiService.RemoveGitHubToken:input_type -> nushi.v1.RemoveGitHubTokenRequest
-	385, // 389: nushi.v1.NushiService.AllowGitHubToken:input_type -> nushi.v1.AllowGitHubTokenRequest
-	388, // 390: nushi.v1.NushiService.ListGitHubRepos:input_type -> nushi.v1.ListGitHubReposRequest
-	393, // 391: nushi.v1.NushiService.ListGitHubInbox:input_type -> nushi.v1.ListGitHubInboxRequest
-	402, // 392: nushi.v1.NushiService.GetGitHubStates:input_type -> nushi.v1.GetGitHubStatesRequest
-	400, // 393: nushi.v1.NushiService.GetGitHubItems:input_type -> nushi.v1.GetGitHubItemsRequest
-	420, // 394: nushi.v1.NushiService.GetGitHubPull:input_type -> nushi.v1.GetGitHubPullRequest
-	423, // 395: nushi.v1.NushiService.GetGitHubIssue:input_type -> nushi.v1.GetGitHubIssueRequest
-	415, // 396: nushi.v1.NushiService.GetGitHubCommits:input_type -> nushi.v1.GetGitHubCommitsRequest
-	425, // 397: nushi.v1.NushiService.GetGitHubFiles:input_type -> nushi.v1.GetGitHubFilesRequest
-	427, // 398: nushi.v1.NushiService.GetGitHubViewed:input_type -> nushi.v1.GetGitHubViewedRequest
-	429, // 399: nushi.v1.NushiService.SetGitHubViewed:input_type -> nushi.v1.SetGitHubViewedRequest
-	406, // 400: nushi.v1.NushiService.ReactGitHub:input_type -> nushi.v1.ReactGitHubRequest
-	431, // 401: nushi.v1.NushiService.GetGitHubJobLog:input_type -> nushi.v1.GetGitHubJobLogRequest
-	433, // 402: nushi.v1.NushiService.ReplyGitHubThread:input_type -> nushi.v1.ReplyGitHubThreadRequest
-	435, // 403: nushi.v1.NushiService.ResolveGitHubThread:input_type -> nushi.v1.ResolveGitHubThreadRequest
-	461, // 404: nushi.v1.NushiService.AddGitHubComment:input_type -> nushi.v1.AddGitHubCommentRequest
-	466, // 405: nushi.v1.NushiService.SubmitGitHubReview:input_type -> nushi.v1.SubmitGitHubReviewRequest
-	462, // 406: nushi.v1.NushiService.EditGitHubPull:input_type -> nushi.v1.EditGitHubPullRequest
-	437, // 407: nushi.v1.NushiService.RerunGitHubChecks:input_type -> nushi.v1.RerunGitHubChecksRequest
-	438, // 408: nushi.v1.NushiService.GetGitHubMergeText:input_type -> nushi.v1.GetGitHubMergeTextRequest
-	440, // 409: nushi.v1.NushiService.MergeGitHubPull:input_type -> nushi.v1.MergeGitHubPullRequest
-	442, // 410: nushi.v1.NushiService.EnableGitHubAutoMerge:input_type -> nushi.v1.EnableGitHubAutoMergeRequest
-	444, // 411: nushi.v1.NushiService.DisableGitHubAutoMerge:input_type -> nushi.v1.DisableGitHubAutoMergeRequest
-	446, // 412: nushi.v1.NushiService.EnqueueGitHubPull:input_type -> nushi.v1.EnqueueGitHubPullRequest
-	448, // 413: nushi.v1.NushiService.DequeueGitHubPull:input_type -> nushi.v1.DequeueGitHubPullRequest
-	450, // 414: nushi.v1.NushiService.GetCleanUp:input_type -> nushi.v1.GetCleanUpRequest
-	452, // 415: nushi.v1.NushiService.RemoveChatWorktree:input_type -> nushi.v1.RemoveChatWorktreeRequest
-	454, // 416: nushi.v1.NushiService.DeleteChatBranch:input_type -> nushi.v1.DeleteChatBranchRequest
-	456, // 417: nushi.v1.NushiService.DeleteGitHubBranch:input_type -> nushi.v1.DeleteGitHubBranchRequest
-	458, // 418: nushi.v1.NushiService.RestoreGitHubBranch:input_type -> nushi.v1.RestoreGitHubBranchRequest
-	396, // 419: nushi.v1.NushiService.FindChatPull:input_type -> nushi.v1.FindChatPullRequest
-	398, // 420: nushi.v1.NushiService.LinkChatPull:input_type -> nushi.v1.LinkChatPullRequest
-	468, // 421: nushi.v1.NushiService.GetUsage:input_type -> nushi.v1.GetUsageRequest
-	475, // 422: nushi.v1.NushiService.GetAssistant:input_type -> nushi.v1.GetAssistantRequest
-	478, // 423: nushi.v1.NushiService.SetAssistant:input_type -> nushi.v1.SetAssistantRequest
-	480, // 424: nushi.v1.NushiService.ListSchedules:input_type -> nushi.v1.ListSchedulesRequest
-	484, // 425: nushi.v1.NushiService.SetScheduleOn:input_type -> nushi.v1.SetScheduleOnRequest
-	486, // 426: nushi.v1.NushiService.RunScheduleNow:input_type -> nushi.v1.RunScheduleNowRequest
-	488, // 427: nushi.v1.NushiService.SetAssistantAgent:input_type -> nushi.v1.SetAssistantAgentRequest
-	490, // 428: nushi.v1.NushiService.SetAssistantOffers:input_type -> nushi.v1.SetAssistantOffersRequest
-	492, // 429: nushi.v1.NushiService.ListDreams:input_type -> nushi.v1.ListDreamsRequest
-	496, // 430: nushi.v1.NushiService.UndoDream:input_type -> nushi.v1.UndoDreamRequest
-	498, // 431: nushi.v1.NushiService.RestoreAssistantFile:input_type -> nushi.v1.RestoreAssistantFileRequest
-	500, // 432: nushi.v1.NushiService.SaveSchedule:input_type -> nushi.v1.SaveScheduleRequest
-	502, // 433: nushi.v1.NushiService.DeleteSchedule:input_type -> nushi.v1.DeleteScheduleRequest
-	504, // 434: nushi.v1.NushiService.StopScheduleRun:input_type -> nushi.v1.StopScheduleRunRequest
-	506, // 435: nushi.v1.NushiService.ListAssistantNotes:input_type -> nushi.v1.ListAssistantNotesRequest
-	509, // 436: nushi.v1.NushiService.ListTodo:input_type -> nushi.v1.ListTodoRequest
-	512, // 437: nushi.v1.NushiService.AddTodo:input_type -> nushi.v1.AddTodoRequest
-	514, // 438: nushi.v1.NushiService.ChangeTodo:input_type -> nushi.v1.ChangeTodoRequest
-	516, // 439: nushi.v1.NushiService.OpenTodoFocus:input_type -> nushi.v1.OpenTodoFocusRequest
-	520, // 440: nushi.v1.NushiService.ListConnections:input_type -> nushi.v1.ListConnectionsRequest
-	522, // 441: nushi.v1.NushiService.SaveConnection:input_type -> nushi.v1.SaveConnectionRequest
-	524, // 442: nushi.v1.NushiService.DeleteConnection:input_type -> nushi.v1.DeleteConnectionRequest
-	526, // 443: nushi.v1.NushiService.TestConnection:input_type -> nushi.v1.TestConnectionRequest
-	234, // 444: nushi.v1.NushiService.Events:input_type -> nushi.v1.EventsRequest
-	6,   // 445: nushi.v1.NushiService.Ping:output_type -> nushi.v1.PingResponse
-	13,  // 446: nushi.v1.NushiService.RestartWhenIdle:output_type -> nushi.v1.RestartWhenIdleResponse
-	11,  // 447: nushi.v1.NushiService.CheckForUpdates:output_type -> nushi.v1.CheckForUpdatesResponse
-	10,  // 448: nushi.v1.NushiService.InstallUpdate:output_type -> nushi.v1.InstallUpdateResponse
-	16,  // 449: nushi.v1.NushiService.ListChats:output_type -> nushi.v1.ListChatsResponse
-	25,  // 450: nushi.v1.NushiService.GetChat:output_type -> nushi.v1.GetChatResponse
-	32,  // 451: nushi.v1.NushiService.GetChatItems:output_type -> nushi.v1.GetChatItemsResponse
-	30,  // 452: nushi.v1.NushiService.FindInChat:output_type -> nushi.v1.FindInChatResponse
-	28,  // 453: nushi.v1.NushiService.GetChatImage:output_type -> nushi.v1.GetChatImageResponse
-	55,  // 454: nushi.v1.NushiService.StartChat:output_type -> nushi.v1.StartChatResponse
-	37,  // 455: nushi.v1.NushiService.ListAgents:output_type -> nushi.v1.ListAgentsResponse
-	41,  // 456: nushi.v1.NushiService.SignInAgent:output_type -> nushi.v1.SignInAgentResponse
-	46,  // 457: nushi.v1.NushiService.ListAgentSessions:output_type -> nushi.v1.ListAgentSessionsResponse
-	52,  // 458: nushi.v1.NushiService.OpenAgentSession:output_type -> nushi.v1.OpenAgentSessionResponse
-	49,  // 459: nushi.v1.NushiService.SearchAgentSessions:output_type -> nushi.v1.SearchAgentSessionsResponse
-	54,  // 460: nushi.v1.NushiService.MoveChat:output_type -> nushi.v1.MoveChatResponse
-	67,  // 461: nushi.v1.NushiService.SendPrompt:output_type -> nushi.v1.SendPromptResponse
-	61,  // 462: nushi.v1.NushiService.RewindChat:output_type -> nushi.v1.RewindChatResponse
-	63,  // 463: nushi.v1.NushiService.Unqueue:output_type -> nushi.v1.UnqueueResponse
-	75,  // 464: nushi.v1.NushiService.CancelTurn:output_type -> nushi.v1.CancelTurnResponse
-	70,  // 465: nushi.v1.NushiService.ContinueTurn:output_type -> nushi.v1.ContinueTurnResponse
-	72,  // 466: nushi.v1.NushiService.CompactWithoutModel:output_type -> nushi.v1.CompactWithoutModelResponse
-	74,  // 467: nushi.v1.NushiService.StopTask:output_type -> nushi.v1.StopTaskResponse
-	247, // 468: nushi.v1.NushiService.GetWorkflow:output_type -> nushi.v1.GetWorkflowResponse
-	249, // 469: nushi.v1.NushiService.GetWorkflowAgent:output_type -> nushi.v1.GetWorkflowAgentResponse
-	77,  // 470: nushi.v1.NushiService.ForkChat:output_type -> nushi.v1.ForkChatResponse
-	83,  // 471: nushi.v1.NushiService.CloseSideChat:output_type -> nushi.v1.CloseSideChatResponse
-	79,  // 472: nushi.v1.NushiService.ForkAsChat:output_type -> nushi.v1.ForkAsChatResponse
-	81,  // 473: nushi.v1.NushiService.KeepSideChat:output_type -> nushi.v1.KeepSideChatResponse
-	85,  // 474: nushi.v1.NushiService.ArchiveSideChat:output_type -> nushi.v1.ArchiveSideChatResponse
-	87,  // 475: nushi.v1.NushiService.RestoreSideChat:output_type -> nushi.v1.RestoreSideChatResponse
-	89,  // 476: nushi.v1.NushiService.RenameChat:output_type -> nushi.v1.RenameChatResponse
-	95,  // 477: nushi.v1.NushiService.PinChats:output_type -> nushi.v1.PinChatsResponse
-	97,  // 478: nushi.v1.NushiService.SetChatColor:output_type -> nushi.v1.SetChatColorResponse
-	99,  // 479: nushi.v1.NushiService.PinMessage:output_type -> nushi.v1.PinMessageResponse
-	91,  // 480: nushi.v1.NushiService.RenameBranch:output_type -> nushi.v1.RenameBranchResponse
-	93,  // 481: nushi.v1.NushiService.SwitchBranch:output_type -> nushi.v1.SwitchBranchResponse
-	101, // 482: nushi.v1.NushiService.ArchiveChat:output_type -> nushi.v1.ArchiveChatResponse
-	103, // 483: nushi.v1.NushiService.SleepChat:output_type -> nushi.v1.SleepChatResponse
-	105, // 484: nushi.v1.NushiService.ReopenChat:output_type -> nushi.v1.ReopenChatResponse
-	107, // 485: nushi.v1.NushiService.WakeChat:output_type -> nushi.v1.WakeChatResponse
-	109, // 486: nushi.v1.NushiService.GetMemory:output_type -> nushi.v1.GetMemoryResponse
-	117, // 487: nushi.v1.NushiService.GetSettings:output_type -> nushi.v1.GetSettingsResponse
-	119, // 488: nushi.v1.NushiService.SetSettings:output_type -> nushi.v1.SetSettingsResponse
-	121, // 489: nushi.v1.NushiService.WatchSettings:output_type -> nushi.v1.WatchSettingsResponse
-	126, // 490: nushi.v1.NushiService.EditSettings:output_type -> nushi.v1.EditSettingsResponse
-	128, // 491: nushi.v1.NushiService.ReadSettingsText:output_type -> nushi.v1.ReadSettingsTextResponse
-	130, // 492: nushi.v1.NushiService.SaveSettingsText:output_type -> nushi.v1.SaveSettingsTextResponse
-	113, // 493: nushi.v1.NushiService.ListTranscripts:output_type -> nushi.v1.ListTranscriptsResponse
-	116, // 494: nushi.v1.NushiService.ClearTranscripts:output_type -> nushi.v1.ClearTranscriptsResponse
-	132, // 495: nushi.v1.NushiService.PlanDeleteChat:output_type -> nushi.v1.PlanDeleteChatResponse
-	138, // 496: nushi.v1.NushiService.DeleteChat:output_type -> nushi.v1.DeleteChatResponse
-	20,  // 497: nushi.v1.NushiService.DismissRemovedChats:output_type -> nushi.v1.DismissRemovedChatsResponse
-	140, // 498: nushi.v1.NushiService.AnswerPermission:output_type -> nushi.v1.AnswerPermissionResponse
-	143, // 499: nushi.v1.NushiService.AnswerQuestion:output_type -> nushi.v1.AnswerQuestionResponse
-	145, // 500: nushi.v1.NushiService.SetConfigOption:output_type -> nushi.v1.SetConfigOptionResponse
-	229, // 501: nushi.v1.NushiService.GetDiff:output_type -> nushi.v1.GetDiffResponse
-	202, // 502: nushi.v1.NushiService.StageFiles:output_type -> nushi.v1.StageFilesResponse
-	204, // 503: nushi.v1.NushiService.WriteCommitMessage:output_type -> nushi.v1.WriteCommitMessageResponse
-	206, // 504: nushi.v1.NushiService.CommitStaged:output_type -> nushi.v1.CommitStagedResponse
-	209, // 505: nushi.v1.NushiService.GetHunks:output_type -> nushi.v1.GetHunksResponse
-	211, // 506: nushi.v1.NushiService.StageHunks:output_type -> nushi.v1.StageHunksResponse
-	213, // 507: nushi.v1.NushiService.PushBranch:output_type -> nushi.v1.PushBranchResponse
-	228, // 508: nushi.v1.NushiService.GetFile:output_type -> nushi.v1.GetFileResponse
-	216, // 509: nushi.v1.NushiService.GetBlame:output_type -> nushi.v1.GetBlameResponse
-	225, // 510: nushi.v1.NushiService.WatchChatFile:output_type -> nushi.v1.WatchChatFileResponse
-	220, // 511: nushi.v1.NushiService.FindChatFiles:output_type -> nushi.v1.FindChatFilesResponse
-	227, // 512: nushi.v1.NushiService.WriteChatFile:output_type -> nushi.v1.WriteChatFileResponse
-	222, // 513: nushi.v1.NushiService.WatchChatFolder:output_type -> nushi.v1.WatchChatFolderResponse
-	232, // 514: nushi.v1.NushiService.ListCommits:output_type -> nushi.v1.ListCommitsResponse
-	195, // 515: nushi.v1.NushiService.GetFolderStatus:output_type -> nushi.v1.GetFolderStatusResponse
-	193, // 516: nushi.v1.NushiService.GetProjectIcon:output_type -> nushi.v1.GetProjectIconResponse
-	186, // 517: nushi.v1.NushiService.GetRelatedWorktrees:output_type -> nushi.v1.GetRelatedWorktreesResponse
-	190, // 518: nushi.v1.NushiService.GetRelatedWorktreeStats:output_type -> nushi.v1.GetRelatedWorktreeStatsResponse
-	197, // 519: nushi.v1.NushiService.ListBranches:output_type -> nushi.v1.ListBranchesResponse
-	66,  // 520: nushi.v1.NushiService.ListFiles:output_type -> nushi.v1.ListFilesResponse
-	147, // 521: nushi.v1.NushiService.GetContextUsage:output_type -> nushi.v1.GetContextUsageResponse
-	152, // 522: nushi.v1.NushiService.ListMcpServers:output_type -> nushi.v1.ListMcpServersResponse
-	156, // 523: nushi.v1.NushiService.AddMcpServer:output_type -> nushi.v1.AddMcpServerResponse
-	158, // 524: nushi.v1.NushiService.EditMcpServer:output_type -> nushi.v1.EditMcpServerResponse
-	160, // 525: nushi.v1.NushiService.RemoveMcpServer:output_type -> nushi.v1.RemoveMcpServerResponse
-	162, // 526: nushi.v1.NushiService.SetMcpServerOn:output_type -> nushi.v1.SetMcpServerOnResponse
-	164, // 527: nushi.v1.NushiService.LoginMcpServer:output_type -> nushi.v1.LoginMcpServerResponse
-	166, // 528: nushi.v1.NushiService.LogoutMcpServer:output_type -> nushi.v1.LogoutMcpServerResponse
-	168, // 529: nushi.v1.NushiService.ListSkills:output_type -> nushi.v1.ListSkillsResponse
-	173, // 530: nushi.v1.NushiService.SetSkillOn:output_type -> nushi.v1.SetSkillOnResponse
-	175, // 531: nushi.v1.NushiService.SetPluginOn:output_type -> nushi.v1.SetPluginOnResponse
-	177, // 532: nushi.v1.NushiService.UninstallPlugin:output_type -> nushi.v1.UninstallPluginResponse
-	179, // 533: nushi.v1.NushiService.TrashSkill:output_type -> nushi.v1.TrashSkillResponse
-	181, // 534: nushi.v1.NushiService.LinkSkill:output_type -> nushi.v1.LinkSkillResponse
-	183, // 535: nushi.v1.NushiService.ReloadChat:output_type -> nushi.v1.ReloadChatResponse
-	262, // 536: nushi.v1.NushiService.OpenTerminal:output_type -> nushi.v1.OpenTerminalResponse
-	264, // 537: nushi.v1.NushiService.ListTerminals:output_type -> nushi.v1.ListTerminalsResponse
-	266, // 538: nushi.v1.NushiService.AttachTerminal:output_type -> nushi.v1.AttachTerminalResponse
-	268, // 539: nushi.v1.NushiService.WriteTerminal:output_type -> nushi.v1.WriteTerminalResponse
-	270, // 540: nushi.v1.NushiService.ClearTerminal:output_type -> nushi.v1.ClearTerminalResponse
-	272, // 541: nushi.v1.NushiService.ResizeTerminal:output_type -> nushi.v1.ResizeTerminalResponse
-	274, // 542: nushi.v1.NushiService.RenameTerminal:output_type -> nushi.v1.RenameTerminalResponse
-	276, // 543: nushi.v1.NushiService.ArrangeTerminals:output_type -> nushi.v1.ArrangeTerminalsResponse
-	278, // 544: nushi.v1.NushiService.RestartTerminal:output_type -> nushi.v1.RestartTerminalResponse
-	280, // 545: nushi.v1.NushiService.CloseTerminal:output_type -> nushi.v1.CloseTerminalResponse
-	282, // 546: nushi.v1.NushiService.ListServers:output_type -> nushi.v1.ListServersResponse
-	286, // 547: nushi.v1.NushiService.StartServer:output_type -> nushi.v1.StartServerResponse
-	288, // 548: nushi.v1.NushiService.StopServer:output_type -> nushi.v1.StopServerResponse
-	290, // 549: nushi.v1.NushiService.StopAllServers:output_type -> nushi.v1.StopAllServersResponse
-	292, // 550: nushi.v1.NushiService.WatchServerLog:output_type -> nushi.v1.WatchServerLogResponse
-	294, // 551: nushi.v1.NushiService.CheckFolder:output_type -> nushi.v1.CheckFolderResponse
-	297, // 552: nushi.v1.NushiService.TrustFolder:output_type -> nushi.v1.TrustFolderResponse
-	303, // 553: nushi.v1.NushiService.GetRemote:output_type -> nushi.v1.GetRemoteResponse
-	305, // 554: nushi.v1.NushiService.SetRemote:output_type -> nushi.v1.SetRemoteResponse
-	307, // 555: nushi.v1.NushiService.StartPairing:output_type -> nushi.v1.StartPairingResponse
-	309, // 556: nushi.v1.NushiService.ConfirmPairing:output_type -> nushi.v1.ConfirmPairingResponse
-	311, // 557: nushi.v1.NushiService.RevokeDevice:output_type -> nushi.v1.RevokeDeviceResponse
-	315, // 558: nushi.v1.NushiService.ResetRemote:output_type -> nushi.v1.ResetRemoteResponse
-	313, // 559: nushi.v1.NushiService.MarkDeviceKnown:output_type -> nushi.v1.MarkDeviceKnownResponse
-	317, // 560: nushi.v1.NushiService.GetPushKey:output_type -> nushi.v1.GetPushKeyResponse
-	319, // 561: nushi.v1.NushiService.SetPushSubscription:output_type -> nushi.v1.SetPushSubscriptionResponse
-	321, // 562: nushi.v1.NushiService.SetDeviceView:output_type -> nushi.v1.SetDeviceViewResponse
-	323, // 563: nushi.v1.NushiService.SendTestPush:output_type -> nushi.v1.SendTestPushResponse
-	325, // 564: nushi.v1.NushiService.UnpairThisDevice:output_type -> nushi.v1.UnpairThisDeviceResponse
-	327, // 565: nushi.v1.NushiService.Log:output_type -> nushi.v1.LogResponse
-	341, // 566: nushi.v1.NushiService.ListJiraSites:output_type -> nushi.v1.ListJiraSitesResponse
-	343, // 567: nushi.v1.NushiService.AddJiraSite:output_type -> nushi.v1.AddJiraSiteResponse
-	345, // 568: nushi.v1.NushiService.RemoveJiraSite:output_type -> nushi.v1.RemoveJiraSiteResponse
-	347, // 569: nushi.v1.NushiService.CheckJiraSite:output_type -> nushi.v1.CheckJiraSiteResponse
-	349, // 570: nushi.v1.NushiService.AllowJiraToken:output_type -> nushi.v1.AllowJiraTokenResponse
-	351, // 571: nushi.v1.NushiService.ListJiraBoards:output_type -> nushi.v1.ListJiraBoardsResponse
-	353, // 572: nushi.v1.NushiService.SetJiraBoard:output_type -> nushi.v1.SetJiraBoardResponse
-	355, // 573: nushi.v1.NushiService.SetJiraSearches:output_type -> nushi.v1.SetJiraSearchesResponse
-	357, // 574: nushi.v1.NushiService.ListJiraIssues:output_type -> nushi.v1.ListJiraIssuesResponse
-	359, // 575: nushi.v1.NushiService.GetJiraJql:output_type -> nushi.v1.GetJiraJqlResponse
-	362, // 576: nushi.v1.NushiService.SuggestJiraJql:output_type -> nushi.v1.SuggestJiraJqlResponse
-	364, // 577: nushi.v1.NushiService.GetJiraIssue:output_type -> nushi.v1.GetJiraIssueResponse
-	367, // 578: nushi.v1.NushiService.ListJiraTransitions:output_type -> nushi.v1.ListJiraTransitionsResponse
-	369, // 579: nushi.v1.NushiService.TransitionJiraIssue:output_type -> nushi.v1.TransitionJiraIssueResponse
-	371, // 580: nushi.v1.NushiService.AddJiraComment:output_type -> nushi.v1.AddJiraCommentResponse
-	375, // 581: nushi.v1.NushiService.FindJiraIssues:output_type -> nushi.v1.FindJiraIssuesResponse
-	373, // 582: nushi.v1.NushiService.GetJiraAttachment:output_type -> nushi.v1.GetJiraAttachmentResponse
-	380, // 583: nushi.v1.NushiService.ListGitHubHosts:output_type -> nushi.v1.ListGitHubHostsResponse
-	382, // 584: nushi.v1.NushiService.AddGitHubToken:output_type -> nushi.v1.AddGitHubTokenResponse
-	384, // 585: nushi.v1.NushiService.RemoveGitHubToken:output_type -> nushi.v1.RemoveGitHubTokenResponse
-	386, // 586: nushi.v1.NushiService.AllowGitHubToken:output_type -> nushi.v1.AllowGitHubTokenResponse
-	389, // 587: nushi.v1.NushiService.ListGitHubRepos:output_type -> nushi.v1.ListGitHubReposResponse
-	394, // 588: nushi.v1.NushiService.ListGitHubInbox:output_type -> nushi.v1.ListGitHubInboxResponse
-	403, // 589: nushi.v1.NushiService.GetGitHubStates:output_type -> nushi.v1.GetGitHubStatesResponse
-	401, // 590: nushi.v1.NushiService.GetGitHubItems:output_type -> nushi.v1.GetGitHubItemsResponse
-	421, // 591: nushi.v1.NushiService.GetGitHubPull:output_type -> nushi.v1.GetGitHubPullResponse
-	424, // 592: nushi.v1.NushiService.GetGitHubIssue:output_type -> nushi.v1.GetGitHubIssueResponse
-	416, // 593: nushi.v1.NushiService.GetGitHubCommits:output_type -> nushi.v1.GetGitHubCommitsResponse
-	426, // 594: nushi.v1.NushiService.GetGitHubFiles:output_type -> nushi.v1.GetGitHubFilesResponse
-	428, // 595: nushi.v1.NushiService.GetGitHubViewed:output_type -> nushi.v1.GetGitHubViewedResponse
-	430, // 596: nushi.v1.NushiService.SetGitHubViewed:output_type -> nushi.v1.SetGitHubViewedResponse
-	407, // 597: nushi.v1.NushiService.ReactGitHub:output_type -> nushi.v1.ReactGitHubResponse
-	432, // 598: nushi.v1.NushiService.GetGitHubJobLog:output_type -> nushi.v1.GetGitHubJobLogResponse
-	434, // 599: nushi.v1.NushiService.ReplyGitHubThread:output_type -> nushi.v1.ReplyGitHubThreadResponse
-	436, // 600: nushi.v1.NushiService.ResolveGitHubThread:output_type -> nushi.v1.ResolveGitHubThreadResponse
-	464, // 601: nushi.v1.NushiService.AddGitHubComment:output_type -> nushi.v1.AddGitHubCommentResponse
-	467, // 602: nushi.v1.NushiService.SubmitGitHubReview:output_type -> nushi.v1.SubmitGitHubReviewResponse
-	463, // 603: nushi.v1.NushiService.EditGitHubPull:output_type -> nushi.v1.EditGitHubPullResponse
-	460, // 604: nushi.v1.NushiService.RerunGitHubChecks:output_type -> nushi.v1.RerunGitHubChecksResponse
-	439, // 605: nushi.v1.NushiService.GetGitHubMergeText:output_type -> nushi.v1.GetGitHubMergeTextResponse
-	441, // 606: nushi.v1.NushiService.MergeGitHubPull:output_type -> nushi.v1.MergeGitHubPullResponse
-	443, // 607: nushi.v1.NushiService.EnableGitHubAutoMerge:output_type -> nushi.v1.EnableGitHubAutoMergeResponse
-	445, // 608: nushi.v1.NushiService.DisableGitHubAutoMerge:output_type -> nushi.v1.DisableGitHubAutoMergeResponse
-	447, // 609: nushi.v1.NushiService.EnqueueGitHubPull:output_type -> nushi.v1.EnqueueGitHubPullResponse
-	449, // 610: nushi.v1.NushiService.DequeueGitHubPull:output_type -> nushi.v1.DequeueGitHubPullResponse
-	451, // 611: nushi.v1.NushiService.GetCleanUp:output_type -> nushi.v1.GetCleanUpResponse
-	453, // 612: nushi.v1.NushiService.RemoveChatWorktree:output_type -> nushi.v1.RemoveChatWorktreeResponse
-	455, // 613: nushi.v1.NushiService.DeleteChatBranch:output_type -> nushi.v1.DeleteChatBranchResponse
-	457, // 614: nushi.v1.NushiService.DeleteGitHubBranch:output_type -> nushi.v1.DeleteGitHubBranchResponse
-	459, // 615: nushi.v1.NushiService.RestoreGitHubBranch:output_type -> nushi.v1.RestoreGitHubBranchResponse
-	397, // 616: nushi.v1.NushiService.FindChatPull:output_type -> nushi.v1.FindChatPullResponse
-	399, // 617: nushi.v1.NushiService.LinkChatPull:output_type -> nushi.v1.LinkChatPullResponse
-	469, // 618: nushi.v1.NushiService.GetUsage:output_type -> nushi.v1.GetUsageResponse
-	476, // 619: nushi.v1.NushiService.GetAssistant:output_type -> nushi.v1.GetAssistantResponse
-	479, // 620: nushi.v1.NushiService.SetAssistant:output_type -> nushi.v1.SetAssistantResponse
-	481, // 621: nushi.v1.NushiService.ListSchedules:output_type -> nushi.v1.ListSchedulesResponse
-	485, // 622: nushi.v1.NushiService.SetScheduleOn:output_type -> nushi.v1.SetScheduleOnResponse
-	487, // 623: nushi.v1.NushiService.RunScheduleNow:output_type -> nushi.v1.RunScheduleNowResponse
-	489, // 624: nushi.v1.NushiService.SetAssistantAgent:output_type -> nushi.v1.SetAssistantAgentResponse
-	491, // 625: nushi.v1.NushiService.SetAssistantOffers:output_type -> nushi.v1.SetAssistantOffersResponse
-	493, // 626: nushi.v1.NushiService.ListDreams:output_type -> nushi.v1.ListDreamsResponse
-	497, // 627: nushi.v1.NushiService.UndoDream:output_type -> nushi.v1.UndoDreamResponse
-	499, // 628: nushi.v1.NushiService.RestoreAssistantFile:output_type -> nushi.v1.RestoreAssistantFileResponse
-	501, // 629: nushi.v1.NushiService.SaveSchedule:output_type -> nushi.v1.SaveScheduleResponse
-	503, // 630: nushi.v1.NushiService.DeleteSchedule:output_type -> nushi.v1.DeleteScheduleResponse
-	505, // 631: nushi.v1.NushiService.StopScheduleRun:output_type -> nushi.v1.StopScheduleRunResponse
-	507, // 632: nushi.v1.NushiService.ListAssistantNotes:output_type -> nushi.v1.ListAssistantNotesResponse
-	510, // 633: nushi.v1.NushiService.ListTodo:output_type -> nushi.v1.ListTodoResponse
-	513, // 634: nushi.v1.NushiService.AddTodo:output_type -> nushi.v1.AddTodoResponse
-	515, // 635: nushi.v1.NushiService.ChangeTodo:output_type -> nushi.v1.ChangeTodoResponse
-	517, // 636: nushi.v1.NushiService.OpenTodoFocus:output_type -> nushi.v1.OpenTodoFocusResponse
-	521, // 637: nushi.v1.NushiService.ListConnections:output_type -> nushi.v1.ListConnectionsResponse
-	523, // 638: nushi.v1.NushiService.SaveConnection:output_type -> nushi.v1.SaveConnectionResponse
-	525, // 639: nushi.v1.NushiService.DeleteConnection:output_type -> nushi.v1.DeleteConnectionResponse
-	527, // 640: nushi.v1.NushiService.TestConnection:output_type -> nushi.v1.TestConnectionResponse
-	235, // 641: nushi.v1.NushiService.Events:output_type -> nushi.v1.EventsResponse
-	445, // [445:642] is the sub-list for method output_type
-	248, // [248:445] is the sub-list for method input_type
-	248, // [248:248] is the sub-list for extension type_name
-	248, // [248:248] is the sub-list for extension extendee
-	0,   // [0:248] is the sub-list for field type_name
+	520, // 244: nushi.v1.Connection.typed:type_name -> nushi.v1.TypedModel
+	519, // 245: nushi.v1.Connection.listed:type_name -> nushi.v1.ListedModel
+	518, // 246: nushi.v1.ListConnectionsResponse.connections:type_name -> nushi.v1.Connection
+	518, // 247: nushi.v1.SaveConnectionRequest.connection:type_name -> nushi.v1.Connection
+	518, // 248: nushi.v1.SaveConnectionResponse.connection:type_name -> nushi.v1.Connection
+	5,   // 249: nushi.v1.NushiService.Ping:input_type -> nushi.v1.PingRequest
+	12,  // 250: nushi.v1.NushiService.RestartWhenIdle:input_type -> nushi.v1.RestartWhenIdleRequest
+	8,   // 251: nushi.v1.NushiService.CheckForUpdates:input_type -> nushi.v1.CheckForUpdatesRequest
+	9,   // 252: nushi.v1.NushiService.InstallUpdate:input_type -> nushi.v1.InstallUpdateRequest
+	15,  // 253: nushi.v1.NushiService.ListChats:input_type -> nushi.v1.ListChatsRequest
+	24,  // 254: nushi.v1.NushiService.GetChat:input_type -> nushi.v1.GetChatRequest
+	26,  // 255: nushi.v1.NushiService.GetChatItems:input_type -> nushi.v1.GetChatItemsRequest
+	29,  // 256: nushi.v1.NushiService.FindInChat:input_type -> nushi.v1.FindInChatRequest
+	27,  // 257: nushi.v1.NushiService.GetChatImage:input_type -> nushi.v1.GetChatImageRequest
+	44,  // 258: nushi.v1.NushiService.StartChat:input_type -> nushi.v1.StartChatRequest
+	36,  // 259: nushi.v1.NushiService.ListAgents:input_type -> nushi.v1.ListAgentsRequest
+	40,  // 260: nushi.v1.NushiService.SignInAgent:input_type -> nushi.v1.SignInAgentRequest
+	45,  // 261: nushi.v1.NushiService.ListAgentSessions:input_type -> nushi.v1.ListAgentSessionsRequest
+	51,  // 262: nushi.v1.NushiService.OpenAgentSession:input_type -> nushi.v1.OpenAgentSessionRequest
+	48,  // 263: nushi.v1.NushiService.SearchAgentSessions:input_type -> nushi.v1.SearchAgentSessionsRequest
+	53,  // 264: nushi.v1.NushiService.MoveChat:input_type -> nushi.v1.MoveChatRequest
+	56,  // 265: nushi.v1.NushiService.SendPrompt:input_type -> nushi.v1.SendPromptRequest
+	60,  // 266: nushi.v1.NushiService.RewindChat:input_type -> nushi.v1.RewindChatRequest
+	62,  // 267: nushi.v1.NushiService.Unqueue:input_type -> nushi.v1.UnqueueRequest
+	68,  // 268: nushi.v1.NushiService.CancelTurn:input_type -> nushi.v1.CancelTurnRequest
+	69,  // 269: nushi.v1.NushiService.ContinueTurn:input_type -> nushi.v1.ContinueTurnRequest
+	71,  // 270: nushi.v1.NushiService.CompactWithoutModel:input_type -> nushi.v1.CompactWithoutModelRequest
+	73,  // 271: nushi.v1.NushiService.StopTask:input_type -> nushi.v1.StopTaskRequest
+	246, // 272: nushi.v1.NushiService.GetWorkflow:input_type -> nushi.v1.GetWorkflowRequest
+	248, // 273: nushi.v1.NushiService.GetWorkflowAgent:input_type -> nushi.v1.GetWorkflowAgentRequest
+	76,  // 274: nushi.v1.NushiService.ForkChat:input_type -> nushi.v1.ForkChatRequest
+	82,  // 275: nushi.v1.NushiService.CloseSideChat:input_type -> nushi.v1.CloseSideChatRequest
+	78,  // 276: nushi.v1.NushiService.ForkAsChat:input_type -> nushi.v1.ForkAsChatRequest
+	80,  // 277: nushi.v1.NushiService.KeepSideChat:input_type -> nushi.v1.KeepSideChatRequest
+	84,  // 278: nushi.v1.NushiService.ArchiveSideChat:input_type -> nushi.v1.ArchiveSideChatRequest
+	86,  // 279: nushi.v1.NushiService.RestoreSideChat:input_type -> nushi.v1.RestoreSideChatRequest
+	88,  // 280: nushi.v1.NushiService.RenameChat:input_type -> nushi.v1.RenameChatRequest
+	94,  // 281: nushi.v1.NushiService.PinChats:input_type -> nushi.v1.PinChatsRequest
+	96,  // 282: nushi.v1.NushiService.SetChatColor:input_type -> nushi.v1.SetChatColorRequest
+	98,  // 283: nushi.v1.NushiService.PinMessage:input_type -> nushi.v1.PinMessageRequest
+	90,  // 284: nushi.v1.NushiService.RenameBranch:input_type -> nushi.v1.RenameBranchRequest
+	92,  // 285: nushi.v1.NushiService.SwitchBranch:input_type -> nushi.v1.SwitchBranchRequest
+	100, // 286: nushi.v1.NushiService.ArchiveChat:input_type -> nushi.v1.ArchiveChatRequest
+	102, // 287: nushi.v1.NushiService.SleepChat:input_type -> nushi.v1.SleepChatRequest
+	104, // 288: nushi.v1.NushiService.ReopenChat:input_type -> nushi.v1.ReopenChatRequest
+	106, // 289: nushi.v1.NushiService.WakeChat:input_type -> nushi.v1.WakeChatRequest
+	108, // 290: nushi.v1.NushiService.GetMemory:input_type -> nushi.v1.GetMemoryRequest
+	110, // 291: nushi.v1.NushiService.GetSettings:input_type -> nushi.v1.GetSettingsRequest
+	118, // 292: nushi.v1.NushiService.SetSettings:input_type -> nushi.v1.SetSettingsRequest
+	120, // 293: nushi.v1.NushiService.WatchSettings:input_type -> nushi.v1.WatchSettingsRequest
+	125, // 294: nushi.v1.NushiService.EditSettings:input_type -> nushi.v1.EditSettingsRequest
+	127, // 295: nushi.v1.NushiService.ReadSettingsText:input_type -> nushi.v1.ReadSettingsTextRequest
+	129, // 296: nushi.v1.NushiService.SaveSettingsText:input_type -> nushi.v1.SaveSettingsTextRequest
+	112, // 297: nushi.v1.NushiService.ListTranscripts:input_type -> nushi.v1.ListTranscriptsRequest
+	115, // 298: nushi.v1.NushiService.ClearTranscripts:input_type -> nushi.v1.ClearTranscriptsRequest
+	131, // 299: nushi.v1.NushiService.PlanDeleteChat:input_type -> nushi.v1.PlanDeleteChatRequest
+	136, // 300: nushi.v1.NushiService.DeleteChat:input_type -> nushi.v1.DeleteChatRequest
+	19,  // 301: nushi.v1.NushiService.DismissRemovedChats:input_type -> nushi.v1.DismissRemovedChatsRequest
+	139, // 302: nushi.v1.NushiService.AnswerPermission:input_type -> nushi.v1.AnswerPermissionRequest
+	141, // 303: nushi.v1.NushiService.AnswerQuestion:input_type -> nushi.v1.AnswerQuestionRequest
+	144, // 304: nushi.v1.NushiService.SetConfigOption:input_type -> nushi.v1.SetConfigOptionRequest
+	200, // 305: nushi.v1.NushiService.GetDiff:input_type -> nushi.v1.GetDiffRequest
+	201, // 306: nushi.v1.NushiService.StageFiles:input_type -> nushi.v1.StageFilesRequest
+	203, // 307: nushi.v1.NushiService.WriteCommitMessage:input_type -> nushi.v1.WriteCommitMessageRequest
+	205, // 308: nushi.v1.NushiService.CommitStaged:input_type -> nushi.v1.CommitStagedRequest
+	208, // 309: nushi.v1.NushiService.GetHunks:input_type -> nushi.v1.GetHunksRequest
+	210, // 310: nushi.v1.NushiService.StageHunks:input_type -> nushi.v1.StageHunksRequest
+	212, // 311: nushi.v1.NushiService.PushBranch:input_type -> nushi.v1.PushBranchRequest
+	214, // 312: nushi.v1.NushiService.GetFile:input_type -> nushi.v1.GetFileRequest
+	215, // 313: nushi.v1.NushiService.GetBlame:input_type -> nushi.v1.GetBlameRequest
+	218, // 314: nushi.v1.NushiService.WatchChatFile:input_type -> nushi.v1.WatchChatFileRequest
+	219, // 315: nushi.v1.NushiService.FindChatFiles:input_type -> nushi.v1.FindChatFilesRequest
+	226, // 316: nushi.v1.NushiService.WriteChatFile:input_type -> nushi.v1.WriteChatFileRequest
+	221, // 317: nushi.v1.NushiService.WatchChatFolder:input_type -> nushi.v1.WatchChatFolderRequest
+	231, // 318: nushi.v1.NushiService.ListCommits:input_type -> nushi.v1.ListCommitsRequest
+	194, // 319: nushi.v1.NushiService.GetFolderStatus:input_type -> nushi.v1.GetFolderStatusRequest
+	192, // 320: nushi.v1.NushiService.GetProjectIcon:input_type -> nushi.v1.GetProjectIconRequest
+	185, // 321: nushi.v1.NushiService.GetRelatedWorktrees:input_type -> nushi.v1.GetRelatedWorktreesRequest
+	189, // 322: nushi.v1.NushiService.GetRelatedWorktreeStats:input_type -> nushi.v1.GetRelatedWorktreeStatsRequest
+	196, // 323: nushi.v1.NushiService.ListBranches:input_type -> nushi.v1.ListBranchesRequest
+	65,  // 324: nushi.v1.NushiService.ListFiles:input_type -> nushi.v1.ListFilesRequest
+	146, // 325: nushi.v1.NushiService.GetContextUsage:input_type -> nushi.v1.GetContextUsageRequest
+	151, // 326: nushi.v1.NushiService.ListMcpServers:input_type -> nushi.v1.ListMcpServersRequest
+	155, // 327: nushi.v1.NushiService.AddMcpServer:input_type -> nushi.v1.AddMcpServerRequest
+	157, // 328: nushi.v1.NushiService.EditMcpServer:input_type -> nushi.v1.EditMcpServerRequest
+	159, // 329: nushi.v1.NushiService.RemoveMcpServer:input_type -> nushi.v1.RemoveMcpServerRequest
+	161, // 330: nushi.v1.NushiService.SetMcpServerOn:input_type -> nushi.v1.SetMcpServerOnRequest
+	163, // 331: nushi.v1.NushiService.LoginMcpServer:input_type -> nushi.v1.LoginMcpServerRequest
+	165, // 332: nushi.v1.NushiService.LogoutMcpServer:input_type -> nushi.v1.LogoutMcpServerRequest
+	167, // 333: nushi.v1.NushiService.ListSkills:input_type -> nushi.v1.ListSkillsRequest
+	172, // 334: nushi.v1.NushiService.SetSkillOn:input_type -> nushi.v1.SetSkillOnRequest
+	174, // 335: nushi.v1.NushiService.SetPluginOn:input_type -> nushi.v1.SetPluginOnRequest
+	176, // 336: nushi.v1.NushiService.UninstallPlugin:input_type -> nushi.v1.UninstallPluginRequest
+	178, // 337: nushi.v1.NushiService.TrashSkill:input_type -> nushi.v1.TrashSkillRequest
+	180, // 338: nushi.v1.NushiService.LinkSkill:input_type -> nushi.v1.LinkSkillRequest
+	182, // 339: nushi.v1.NushiService.ReloadChat:input_type -> nushi.v1.ReloadChatRequest
+	261, // 340: nushi.v1.NushiService.OpenTerminal:input_type -> nushi.v1.OpenTerminalRequest
+	263, // 341: nushi.v1.NushiService.ListTerminals:input_type -> nushi.v1.ListTerminalsRequest
+	265, // 342: nushi.v1.NushiService.AttachTerminal:input_type -> nushi.v1.AttachTerminalRequest
+	267, // 343: nushi.v1.NushiService.WriteTerminal:input_type -> nushi.v1.WriteTerminalRequest
+	269, // 344: nushi.v1.NushiService.ClearTerminal:input_type -> nushi.v1.ClearTerminalRequest
+	271, // 345: nushi.v1.NushiService.ResizeTerminal:input_type -> nushi.v1.ResizeTerminalRequest
+	273, // 346: nushi.v1.NushiService.RenameTerminal:input_type -> nushi.v1.RenameTerminalRequest
+	275, // 347: nushi.v1.NushiService.ArrangeTerminals:input_type -> nushi.v1.ArrangeTerminalsRequest
+	277, // 348: nushi.v1.NushiService.RestartTerminal:input_type -> nushi.v1.RestartTerminalRequest
+	279, // 349: nushi.v1.NushiService.CloseTerminal:input_type -> nushi.v1.CloseTerminalRequest
+	281, // 350: nushi.v1.NushiService.ListServers:input_type -> nushi.v1.ListServersRequest
+	285, // 351: nushi.v1.NushiService.StartServer:input_type -> nushi.v1.StartServerRequest
+	287, // 352: nushi.v1.NushiService.StopServer:input_type -> nushi.v1.StopServerRequest
+	289, // 353: nushi.v1.NushiService.StopAllServers:input_type -> nushi.v1.StopAllServersRequest
+	291, // 354: nushi.v1.NushiService.WatchServerLog:input_type -> nushi.v1.WatchServerLogRequest
+	293, // 355: nushi.v1.NushiService.CheckFolder:input_type -> nushi.v1.CheckFolderRequest
+	296, // 356: nushi.v1.NushiService.TrustFolder:input_type -> nushi.v1.TrustFolderRequest
+	302, // 357: nushi.v1.NushiService.GetRemote:input_type -> nushi.v1.GetRemoteRequest
+	304, // 358: nushi.v1.NushiService.SetRemote:input_type -> nushi.v1.SetRemoteRequest
+	306, // 359: nushi.v1.NushiService.StartPairing:input_type -> nushi.v1.StartPairingRequest
+	308, // 360: nushi.v1.NushiService.ConfirmPairing:input_type -> nushi.v1.ConfirmPairingRequest
+	310, // 361: nushi.v1.NushiService.RevokeDevice:input_type -> nushi.v1.RevokeDeviceRequest
+	314, // 362: nushi.v1.NushiService.ResetRemote:input_type -> nushi.v1.ResetRemoteRequest
+	312, // 363: nushi.v1.NushiService.MarkDeviceKnown:input_type -> nushi.v1.MarkDeviceKnownRequest
+	316, // 364: nushi.v1.NushiService.GetPushKey:input_type -> nushi.v1.GetPushKeyRequest
+	318, // 365: nushi.v1.NushiService.SetPushSubscription:input_type -> nushi.v1.SetPushSubscriptionRequest
+	320, // 366: nushi.v1.NushiService.SetDeviceView:input_type -> nushi.v1.SetDeviceViewRequest
+	322, // 367: nushi.v1.NushiService.SendTestPush:input_type -> nushi.v1.SendTestPushRequest
+	324, // 368: nushi.v1.NushiService.UnpairThisDevice:input_type -> nushi.v1.UnpairThisDeviceRequest
+	326, // 369: nushi.v1.NushiService.Log:input_type -> nushi.v1.LogRequest
+	340, // 370: nushi.v1.NushiService.ListJiraSites:input_type -> nushi.v1.ListJiraSitesRequest
+	342, // 371: nushi.v1.NushiService.AddJiraSite:input_type -> nushi.v1.AddJiraSiteRequest
+	344, // 372: nushi.v1.NushiService.RemoveJiraSite:input_type -> nushi.v1.RemoveJiraSiteRequest
+	346, // 373: nushi.v1.NushiService.CheckJiraSite:input_type -> nushi.v1.CheckJiraSiteRequest
+	348, // 374: nushi.v1.NushiService.AllowJiraToken:input_type -> nushi.v1.AllowJiraTokenRequest
+	350, // 375: nushi.v1.NushiService.ListJiraBoards:input_type -> nushi.v1.ListJiraBoardsRequest
+	352, // 376: nushi.v1.NushiService.SetJiraBoard:input_type -> nushi.v1.SetJiraBoardRequest
+	354, // 377: nushi.v1.NushiService.SetJiraSearches:input_type -> nushi.v1.SetJiraSearchesRequest
+	356, // 378: nushi.v1.NushiService.ListJiraIssues:input_type -> nushi.v1.ListJiraIssuesRequest
+	358, // 379: nushi.v1.NushiService.GetJiraJql:input_type -> nushi.v1.GetJiraJqlRequest
+	361, // 380: nushi.v1.NushiService.SuggestJiraJql:input_type -> nushi.v1.SuggestJiraJqlRequest
+	363, // 381: nushi.v1.NushiService.GetJiraIssue:input_type -> nushi.v1.GetJiraIssueRequest
+	366, // 382: nushi.v1.NushiService.ListJiraTransitions:input_type -> nushi.v1.ListJiraTransitionsRequest
+	368, // 383: nushi.v1.NushiService.TransitionJiraIssue:input_type -> nushi.v1.TransitionJiraIssueRequest
+	370, // 384: nushi.v1.NushiService.AddJiraComment:input_type -> nushi.v1.AddJiraCommentRequest
+	374, // 385: nushi.v1.NushiService.FindJiraIssues:input_type -> nushi.v1.FindJiraIssuesRequest
+	372, // 386: nushi.v1.NushiService.GetJiraAttachment:input_type -> nushi.v1.GetJiraAttachmentRequest
+	379, // 387: nushi.v1.NushiService.ListGitHubHosts:input_type -> nushi.v1.ListGitHubHostsRequest
+	381, // 388: nushi.v1.NushiService.AddGitHubToken:input_type -> nushi.v1.AddGitHubTokenRequest
+	383, // 389: nushi.v1.NushiService.RemoveGitHubToken:input_type -> nushi.v1.RemoveGitHubTokenRequest
+	385, // 390: nushi.v1.NushiService.AllowGitHubToken:input_type -> nushi.v1.AllowGitHubTokenRequest
+	388, // 391: nushi.v1.NushiService.ListGitHubRepos:input_type -> nushi.v1.ListGitHubReposRequest
+	393, // 392: nushi.v1.NushiService.ListGitHubInbox:input_type -> nushi.v1.ListGitHubInboxRequest
+	402, // 393: nushi.v1.NushiService.GetGitHubStates:input_type -> nushi.v1.GetGitHubStatesRequest
+	400, // 394: nushi.v1.NushiService.GetGitHubItems:input_type -> nushi.v1.GetGitHubItemsRequest
+	420, // 395: nushi.v1.NushiService.GetGitHubPull:input_type -> nushi.v1.GetGitHubPullRequest
+	423, // 396: nushi.v1.NushiService.GetGitHubIssue:input_type -> nushi.v1.GetGitHubIssueRequest
+	415, // 397: nushi.v1.NushiService.GetGitHubCommits:input_type -> nushi.v1.GetGitHubCommitsRequest
+	425, // 398: nushi.v1.NushiService.GetGitHubFiles:input_type -> nushi.v1.GetGitHubFilesRequest
+	427, // 399: nushi.v1.NushiService.GetGitHubViewed:input_type -> nushi.v1.GetGitHubViewedRequest
+	429, // 400: nushi.v1.NushiService.SetGitHubViewed:input_type -> nushi.v1.SetGitHubViewedRequest
+	406, // 401: nushi.v1.NushiService.ReactGitHub:input_type -> nushi.v1.ReactGitHubRequest
+	431, // 402: nushi.v1.NushiService.GetGitHubJobLog:input_type -> nushi.v1.GetGitHubJobLogRequest
+	433, // 403: nushi.v1.NushiService.ReplyGitHubThread:input_type -> nushi.v1.ReplyGitHubThreadRequest
+	435, // 404: nushi.v1.NushiService.ResolveGitHubThread:input_type -> nushi.v1.ResolveGitHubThreadRequest
+	461, // 405: nushi.v1.NushiService.AddGitHubComment:input_type -> nushi.v1.AddGitHubCommentRequest
+	466, // 406: nushi.v1.NushiService.SubmitGitHubReview:input_type -> nushi.v1.SubmitGitHubReviewRequest
+	462, // 407: nushi.v1.NushiService.EditGitHubPull:input_type -> nushi.v1.EditGitHubPullRequest
+	437, // 408: nushi.v1.NushiService.RerunGitHubChecks:input_type -> nushi.v1.RerunGitHubChecksRequest
+	438, // 409: nushi.v1.NushiService.GetGitHubMergeText:input_type -> nushi.v1.GetGitHubMergeTextRequest
+	440, // 410: nushi.v1.NushiService.MergeGitHubPull:input_type -> nushi.v1.MergeGitHubPullRequest
+	442, // 411: nushi.v1.NushiService.EnableGitHubAutoMerge:input_type -> nushi.v1.EnableGitHubAutoMergeRequest
+	444, // 412: nushi.v1.NushiService.DisableGitHubAutoMerge:input_type -> nushi.v1.DisableGitHubAutoMergeRequest
+	446, // 413: nushi.v1.NushiService.EnqueueGitHubPull:input_type -> nushi.v1.EnqueueGitHubPullRequest
+	448, // 414: nushi.v1.NushiService.DequeueGitHubPull:input_type -> nushi.v1.DequeueGitHubPullRequest
+	450, // 415: nushi.v1.NushiService.GetCleanUp:input_type -> nushi.v1.GetCleanUpRequest
+	452, // 416: nushi.v1.NushiService.RemoveChatWorktree:input_type -> nushi.v1.RemoveChatWorktreeRequest
+	454, // 417: nushi.v1.NushiService.DeleteChatBranch:input_type -> nushi.v1.DeleteChatBranchRequest
+	456, // 418: nushi.v1.NushiService.DeleteGitHubBranch:input_type -> nushi.v1.DeleteGitHubBranchRequest
+	458, // 419: nushi.v1.NushiService.RestoreGitHubBranch:input_type -> nushi.v1.RestoreGitHubBranchRequest
+	396, // 420: nushi.v1.NushiService.FindChatPull:input_type -> nushi.v1.FindChatPullRequest
+	398, // 421: nushi.v1.NushiService.LinkChatPull:input_type -> nushi.v1.LinkChatPullRequest
+	468, // 422: nushi.v1.NushiService.GetUsage:input_type -> nushi.v1.GetUsageRequest
+	475, // 423: nushi.v1.NushiService.GetAssistant:input_type -> nushi.v1.GetAssistantRequest
+	478, // 424: nushi.v1.NushiService.SetAssistant:input_type -> nushi.v1.SetAssistantRequest
+	480, // 425: nushi.v1.NushiService.ListSchedules:input_type -> nushi.v1.ListSchedulesRequest
+	484, // 426: nushi.v1.NushiService.SetScheduleOn:input_type -> nushi.v1.SetScheduleOnRequest
+	486, // 427: nushi.v1.NushiService.RunScheduleNow:input_type -> nushi.v1.RunScheduleNowRequest
+	488, // 428: nushi.v1.NushiService.SetAssistantAgent:input_type -> nushi.v1.SetAssistantAgentRequest
+	490, // 429: nushi.v1.NushiService.SetAssistantOffers:input_type -> nushi.v1.SetAssistantOffersRequest
+	492, // 430: nushi.v1.NushiService.ListDreams:input_type -> nushi.v1.ListDreamsRequest
+	496, // 431: nushi.v1.NushiService.UndoDream:input_type -> nushi.v1.UndoDreamRequest
+	498, // 432: nushi.v1.NushiService.RestoreAssistantFile:input_type -> nushi.v1.RestoreAssistantFileRequest
+	500, // 433: nushi.v1.NushiService.SaveSchedule:input_type -> nushi.v1.SaveScheduleRequest
+	502, // 434: nushi.v1.NushiService.DeleteSchedule:input_type -> nushi.v1.DeleteScheduleRequest
+	504, // 435: nushi.v1.NushiService.StopScheduleRun:input_type -> nushi.v1.StopScheduleRunRequest
+	506, // 436: nushi.v1.NushiService.ListAssistantNotes:input_type -> nushi.v1.ListAssistantNotesRequest
+	509, // 437: nushi.v1.NushiService.ListTodo:input_type -> nushi.v1.ListTodoRequest
+	512, // 438: nushi.v1.NushiService.AddTodo:input_type -> nushi.v1.AddTodoRequest
+	514, // 439: nushi.v1.NushiService.ChangeTodo:input_type -> nushi.v1.ChangeTodoRequest
+	516, // 440: nushi.v1.NushiService.OpenTodoFocus:input_type -> nushi.v1.OpenTodoFocusRequest
+	521, // 441: nushi.v1.NushiService.ListConnections:input_type -> nushi.v1.ListConnectionsRequest
+	523, // 442: nushi.v1.NushiService.SaveConnection:input_type -> nushi.v1.SaveConnectionRequest
+	525, // 443: nushi.v1.NushiService.DeleteConnection:input_type -> nushi.v1.DeleteConnectionRequest
+	527, // 444: nushi.v1.NushiService.TestConnection:input_type -> nushi.v1.TestConnectionRequest
+	234, // 445: nushi.v1.NushiService.Events:input_type -> nushi.v1.EventsRequest
+	6,   // 446: nushi.v1.NushiService.Ping:output_type -> nushi.v1.PingResponse
+	13,  // 447: nushi.v1.NushiService.RestartWhenIdle:output_type -> nushi.v1.RestartWhenIdleResponse
+	11,  // 448: nushi.v1.NushiService.CheckForUpdates:output_type -> nushi.v1.CheckForUpdatesResponse
+	10,  // 449: nushi.v1.NushiService.InstallUpdate:output_type -> nushi.v1.InstallUpdateResponse
+	16,  // 450: nushi.v1.NushiService.ListChats:output_type -> nushi.v1.ListChatsResponse
+	25,  // 451: nushi.v1.NushiService.GetChat:output_type -> nushi.v1.GetChatResponse
+	32,  // 452: nushi.v1.NushiService.GetChatItems:output_type -> nushi.v1.GetChatItemsResponse
+	30,  // 453: nushi.v1.NushiService.FindInChat:output_type -> nushi.v1.FindInChatResponse
+	28,  // 454: nushi.v1.NushiService.GetChatImage:output_type -> nushi.v1.GetChatImageResponse
+	55,  // 455: nushi.v1.NushiService.StartChat:output_type -> nushi.v1.StartChatResponse
+	37,  // 456: nushi.v1.NushiService.ListAgents:output_type -> nushi.v1.ListAgentsResponse
+	41,  // 457: nushi.v1.NushiService.SignInAgent:output_type -> nushi.v1.SignInAgentResponse
+	46,  // 458: nushi.v1.NushiService.ListAgentSessions:output_type -> nushi.v1.ListAgentSessionsResponse
+	52,  // 459: nushi.v1.NushiService.OpenAgentSession:output_type -> nushi.v1.OpenAgentSessionResponse
+	49,  // 460: nushi.v1.NushiService.SearchAgentSessions:output_type -> nushi.v1.SearchAgentSessionsResponse
+	54,  // 461: nushi.v1.NushiService.MoveChat:output_type -> nushi.v1.MoveChatResponse
+	67,  // 462: nushi.v1.NushiService.SendPrompt:output_type -> nushi.v1.SendPromptResponse
+	61,  // 463: nushi.v1.NushiService.RewindChat:output_type -> nushi.v1.RewindChatResponse
+	63,  // 464: nushi.v1.NushiService.Unqueue:output_type -> nushi.v1.UnqueueResponse
+	75,  // 465: nushi.v1.NushiService.CancelTurn:output_type -> nushi.v1.CancelTurnResponse
+	70,  // 466: nushi.v1.NushiService.ContinueTurn:output_type -> nushi.v1.ContinueTurnResponse
+	72,  // 467: nushi.v1.NushiService.CompactWithoutModel:output_type -> nushi.v1.CompactWithoutModelResponse
+	74,  // 468: nushi.v1.NushiService.StopTask:output_type -> nushi.v1.StopTaskResponse
+	247, // 469: nushi.v1.NushiService.GetWorkflow:output_type -> nushi.v1.GetWorkflowResponse
+	249, // 470: nushi.v1.NushiService.GetWorkflowAgent:output_type -> nushi.v1.GetWorkflowAgentResponse
+	77,  // 471: nushi.v1.NushiService.ForkChat:output_type -> nushi.v1.ForkChatResponse
+	83,  // 472: nushi.v1.NushiService.CloseSideChat:output_type -> nushi.v1.CloseSideChatResponse
+	79,  // 473: nushi.v1.NushiService.ForkAsChat:output_type -> nushi.v1.ForkAsChatResponse
+	81,  // 474: nushi.v1.NushiService.KeepSideChat:output_type -> nushi.v1.KeepSideChatResponse
+	85,  // 475: nushi.v1.NushiService.ArchiveSideChat:output_type -> nushi.v1.ArchiveSideChatResponse
+	87,  // 476: nushi.v1.NushiService.RestoreSideChat:output_type -> nushi.v1.RestoreSideChatResponse
+	89,  // 477: nushi.v1.NushiService.RenameChat:output_type -> nushi.v1.RenameChatResponse
+	95,  // 478: nushi.v1.NushiService.PinChats:output_type -> nushi.v1.PinChatsResponse
+	97,  // 479: nushi.v1.NushiService.SetChatColor:output_type -> nushi.v1.SetChatColorResponse
+	99,  // 480: nushi.v1.NushiService.PinMessage:output_type -> nushi.v1.PinMessageResponse
+	91,  // 481: nushi.v1.NushiService.RenameBranch:output_type -> nushi.v1.RenameBranchResponse
+	93,  // 482: nushi.v1.NushiService.SwitchBranch:output_type -> nushi.v1.SwitchBranchResponse
+	101, // 483: nushi.v1.NushiService.ArchiveChat:output_type -> nushi.v1.ArchiveChatResponse
+	103, // 484: nushi.v1.NushiService.SleepChat:output_type -> nushi.v1.SleepChatResponse
+	105, // 485: nushi.v1.NushiService.ReopenChat:output_type -> nushi.v1.ReopenChatResponse
+	107, // 486: nushi.v1.NushiService.WakeChat:output_type -> nushi.v1.WakeChatResponse
+	109, // 487: nushi.v1.NushiService.GetMemory:output_type -> nushi.v1.GetMemoryResponse
+	117, // 488: nushi.v1.NushiService.GetSettings:output_type -> nushi.v1.GetSettingsResponse
+	119, // 489: nushi.v1.NushiService.SetSettings:output_type -> nushi.v1.SetSettingsResponse
+	121, // 490: nushi.v1.NushiService.WatchSettings:output_type -> nushi.v1.WatchSettingsResponse
+	126, // 491: nushi.v1.NushiService.EditSettings:output_type -> nushi.v1.EditSettingsResponse
+	128, // 492: nushi.v1.NushiService.ReadSettingsText:output_type -> nushi.v1.ReadSettingsTextResponse
+	130, // 493: nushi.v1.NushiService.SaveSettingsText:output_type -> nushi.v1.SaveSettingsTextResponse
+	113, // 494: nushi.v1.NushiService.ListTranscripts:output_type -> nushi.v1.ListTranscriptsResponse
+	116, // 495: nushi.v1.NushiService.ClearTranscripts:output_type -> nushi.v1.ClearTranscriptsResponse
+	132, // 496: nushi.v1.NushiService.PlanDeleteChat:output_type -> nushi.v1.PlanDeleteChatResponse
+	138, // 497: nushi.v1.NushiService.DeleteChat:output_type -> nushi.v1.DeleteChatResponse
+	20,  // 498: nushi.v1.NushiService.DismissRemovedChats:output_type -> nushi.v1.DismissRemovedChatsResponse
+	140, // 499: nushi.v1.NushiService.AnswerPermission:output_type -> nushi.v1.AnswerPermissionResponse
+	143, // 500: nushi.v1.NushiService.AnswerQuestion:output_type -> nushi.v1.AnswerQuestionResponse
+	145, // 501: nushi.v1.NushiService.SetConfigOption:output_type -> nushi.v1.SetConfigOptionResponse
+	229, // 502: nushi.v1.NushiService.GetDiff:output_type -> nushi.v1.GetDiffResponse
+	202, // 503: nushi.v1.NushiService.StageFiles:output_type -> nushi.v1.StageFilesResponse
+	204, // 504: nushi.v1.NushiService.WriteCommitMessage:output_type -> nushi.v1.WriteCommitMessageResponse
+	206, // 505: nushi.v1.NushiService.CommitStaged:output_type -> nushi.v1.CommitStagedResponse
+	209, // 506: nushi.v1.NushiService.GetHunks:output_type -> nushi.v1.GetHunksResponse
+	211, // 507: nushi.v1.NushiService.StageHunks:output_type -> nushi.v1.StageHunksResponse
+	213, // 508: nushi.v1.NushiService.PushBranch:output_type -> nushi.v1.PushBranchResponse
+	228, // 509: nushi.v1.NushiService.GetFile:output_type -> nushi.v1.GetFileResponse
+	216, // 510: nushi.v1.NushiService.GetBlame:output_type -> nushi.v1.GetBlameResponse
+	225, // 511: nushi.v1.NushiService.WatchChatFile:output_type -> nushi.v1.WatchChatFileResponse
+	220, // 512: nushi.v1.NushiService.FindChatFiles:output_type -> nushi.v1.FindChatFilesResponse
+	227, // 513: nushi.v1.NushiService.WriteChatFile:output_type -> nushi.v1.WriteChatFileResponse
+	222, // 514: nushi.v1.NushiService.WatchChatFolder:output_type -> nushi.v1.WatchChatFolderResponse
+	232, // 515: nushi.v1.NushiService.ListCommits:output_type -> nushi.v1.ListCommitsResponse
+	195, // 516: nushi.v1.NushiService.GetFolderStatus:output_type -> nushi.v1.GetFolderStatusResponse
+	193, // 517: nushi.v1.NushiService.GetProjectIcon:output_type -> nushi.v1.GetProjectIconResponse
+	186, // 518: nushi.v1.NushiService.GetRelatedWorktrees:output_type -> nushi.v1.GetRelatedWorktreesResponse
+	190, // 519: nushi.v1.NushiService.GetRelatedWorktreeStats:output_type -> nushi.v1.GetRelatedWorktreeStatsResponse
+	197, // 520: nushi.v1.NushiService.ListBranches:output_type -> nushi.v1.ListBranchesResponse
+	66,  // 521: nushi.v1.NushiService.ListFiles:output_type -> nushi.v1.ListFilesResponse
+	147, // 522: nushi.v1.NushiService.GetContextUsage:output_type -> nushi.v1.GetContextUsageResponse
+	152, // 523: nushi.v1.NushiService.ListMcpServers:output_type -> nushi.v1.ListMcpServersResponse
+	156, // 524: nushi.v1.NushiService.AddMcpServer:output_type -> nushi.v1.AddMcpServerResponse
+	158, // 525: nushi.v1.NushiService.EditMcpServer:output_type -> nushi.v1.EditMcpServerResponse
+	160, // 526: nushi.v1.NushiService.RemoveMcpServer:output_type -> nushi.v1.RemoveMcpServerResponse
+	162, // 527: nushi.v1.NushiService.SetMcpServerOn:output_type -> nushi.v1.SetMcpServerOnResponse
+	164, // 528: nushi.v1.NushiService.LoginMcpServer:output_type -> nushi.v1.LoginMcpServerResponse
+	166, // 529: nushi.v1.NushiService.LogoutMcpServer:output_type -> nushi.v1.LogoutMcpServerResponse
+	168, // 530: nushi.v1.NushiService.ListSkills:output_type -> nushi.v1.ListSkillsResponse
+	173, // 531: nushi.v1.NushiService.SetSkillOn:output_type -> nushi.v1.SetSkillOnResponse
+	175, // 532: nushi.v1.NushiService.SetPluginOn:output_type -> nushi.v1.SetPluginOnResponse
+	177, // 533: nushi.v1.NushiService.UninstallPlugin:output_type -> nushi.v1.UninstallPluginResponse
+	179, // 534: nushi.v1.NushiService.TrashSkill:output_type -> nushi.v1.TrashSkillResponse
+	181, // 535: nushi.v1.NushiService.LinkSkill:output_type -> nushi.v1.LinkSkillResponse
+	183, // 536: nushi.v1.NushiService.ReloadChat:output_type -> nushi.v1.ReloadChatResponse
+	262, // 537: nushi.v1.NushiService.OpenTerminal:output_type -> nushi.v1.OpenTerminalResponse
+	264, // 538: nushi.v1.NushiService.ListTerminals:output_type -> nushi.v1.ListTerminalsResponse
+	266, // 539: nushi.v1.NushiService.AttachTerminal:output_type -> nushi.v1.AttachTerminalResponse
+	268, // 540: nushi.v1.NushiService.WriteTerminal:output_type -> nushi.v1.WriteTerminalResponse
+	270, // 541: nushi.v1.NushiService.ClearTerminal:output_type -> nushi.v1.ClearTerminalResponse
+	272, // 542: nushi.v1.NushiService.ResizeTerminal:output_type -> nushi.v1.ResizeTerminalResponse
+	274, // 543: nushi.v1.NushiService.RenameTerminal:output_type -> nushi.v1.RenameTerminalResponse
+	276, // 544: nushi.v1.NushiService.ArrangeTerminals:output_type -> nushi.v1.ArrangeTerminalsResponse
+	278, // 545: nushi.v1.NushiService.RestartTerminal:output_type -> nushi.v1.RestartTerminalResponse
+	280, // 546: nushi.v1.NushiService.CloseTerminal:output_type -> nushi.v1.CloseTerminalResponse
+	282, // 547: nushi.v1.NushiService.ListServers:output_type -> nushi.v1.ListServersResponse
+	286, // 548: nushi.v1.NushiService.StartServer:output_type -> nushi.v1.StartServerResponse
+	288, // 549: nushi.v1.NushiService.StopServer:output_type -> nushi.v1.StopServerResponse
+	290, // 550: nushi.v1.NushiService.StopAllServers:output_type -> nushi.v1.StopAllServersResponse
+	292, // 551: nushi.v1.NushiService.WatchServerLog:output_type -> nushi.v1.WatchServerLogResponse
+	294, // 552: nushi.v1.NushiService.CheckFolder:output_type -> nushi.v1.CheckFolderResponse
+	297, // 553: nushi.v1.NushiService.TrustFolder:output_type -> nushi.v1.TrustFolderResponse
+	303, // 554: nushi.v1.NushiService.GetRemote:output_type -> nushi.v1.GetRemoteResponse
+	305, // 555: nushi.v1.NushiService.SetRemote:output_type -> nushi.v1.SetRemoteResponse
+	307, // 556: nushi.v1.NushiService.StartPairing:output_type -> nushi.v1.StartPairingResponse
+	309, // 557: nushi.v1.NushiService.ConfirmPairing:output_type -> nushi.v1.ConfirmPairingResponse
+	311, // 558: nushi.v1.NushiService.RevokeDevice:output_type -> nushi.v1.RevokeDeviceResponse
+	315, // 559: nushi.v1.NushiService.ResetRemote:output_type -> nushi.v1.ResetRemoteResponse
+	313, // 560: nushi.v1.NushiService.MarkDeviceKnown:output_type -> nushi.v1.MarkDeviceKnownResponse
+	317, // 561: nushi.v1.NushiService.GetPushKey:output_type -> nushi.v1.GetPushKeyResponse
+	319, // 562: nushi.v1.NushiService.SetPushSubscription:output_type -> nushi.v1.SetPushSubscriptionResponse
+	321, // 563: nushi.v1.NushiService.SetDeviceView:output_type -> nushi.v1.SetDeviceViewResponse
+	323, // 564: nushi.v1.NushiService.SendTestPush:output_type -> nushi.v1.SendTestPushResponse
+	325, // 565: nushi.v1.NushiService.UnpairThisDevice:output_type -> nushi.v1.UnpairThisDeviceResponse
+	327, // 566: nushi.v1.NushiService.Log:output_type -> nushi.v1.LogResponse
+	341, // 567: nushi.v1.NushiService.ListJiraSites:output_type -> nushi.v1.ListJiraSitesResponse
+	343, // 568: nushi.v1.NushiService.AddJiraSite:output_type -> nushi.v1.AddJiraSiteResponse
+	345, // 569: nushi.v1.NushiService.RemoveJiraSite:output_type -> nushi.v1.RemoveJiraSiteResponse
+	347, // 570: nushi.v1.NushiService.CheckJiraSite:output_type -> nushi.v1.CheckJiraSiteResponse
+	349, // 571: nushi.v1.NushiService.AllowJiraToken:output_type -> nushi.v1.AllowJiraTokenResponse
+	351, // 572: nushi.v1.NushiService.ListJiraBoards:output_type -> nushi.v1.ListJiraBoardsResponse
+	353, // 573: nushi.v1.NushiService.SetJiraBoard:output_type -> nushi.v1.SetJiraBoardResponse
+	355, // 574: nushi.v1.NushiService.SetJiraSearches:output_type -> nushi.v1.SetJiraSearchesResponse
+	357, // 575: nushi.v1.NushiService.ListJiraIssues:output_type -> nushi.v1.ListJiraIssuesResponse
+	359, // 576: nushi.v1.NushiService.GetJiraJql:output_type -> nushi.v1.GetJiraJqlResponse
+	362, // 577: nushi.v1.NushiService.SuggestJiraJql:output_type -> nushi.v1.SuggestJiraJqlResponse
+	364, // 578: nushi.v1.NushiService.GetJiraIssue:output_type -> nushi.v1.GetJiraIssueResponse
+	367, // 579: nushi.v1.NushiService.ListJiraTransitions:output_type -> nushi.v1.ListJiraTransitionsResponse
+	369, // 580: nushi.v1.NushiService.TransitionJiraIssue:output_type -> nushi.v1.TransitionJiraIssueResponse
+	371, // 581: nushi.v1.NushiService.AddJiraComment:output_type -> nushi.v1.AddJiraCommentResponse
+	375, // 582: nushi.v1.NushiService.FindJiraIssues:output_type -> nushi.v1.FindJiraIssuesResponse
+	373, // 583: nushi.v1.NushiService.GetJiraAttachment:output_type -> nushi.v1.GetJiraAttachmentResponse
+	380, // 584: nushi.v1.NushiService.ListGitHubHosts:output_type -> nushi.v1.ListGitHubHostsResponse
+	382, // 585: nushi.v1.NushiService.AddGitHubToken:output_type -> nushi.v1.AddGitHubTokenResponse
+	384, // 586: nushi.v1.NushiService.RemoveGitHubToken:output_type -> nushi.v1.RemoveGitHubTokenResponse
+	386, // 587: nushi.v1.NushiService.AllowGitHubToken:output_type -> nushi.v1.AllowGitHubTokenResponse
+	389, // 588: nushi.v1.NushiService.ListGitHubRepos:output_type -> nushi.v1.ListGitHubReposResponse
+	394, // 589: nushi.v1.NushiService.ListGitHubInbox:output_type -> nushi.v1.ListGitHubInboxResponse
+	403, // 590: nushi.v1.NushiService.GetGitHubStates:output_type -> nushi.v1.GetGitHubStatesResponse
+	401, // 591: nushi.v1.NushiService.GetGitHubItems:output_type -> nushi.v1.GetGitHubItemsResponse
+	421, // 592: nushi.v1.NushiService.GetGitHubPull:output_type -> nushi.v1.GetGitHubPullResponse
+	424, // 593: nushi.v1.NushiService.GetGitHubIssue:output_type -> nushi.v1.GetGitHubIssueResponse
+	416, // 594: nushi.v1.NushiService.GetGitHubCommits:output_type -> nushi.v1.GetGitHubCommitsResponse
+	426, // 595: nushi.v1.NushiService.GetGitHubFiles:output_type -> nushi.v1.GetGitHubFilesResponse
+	428, // 596: nushi.v1.NushiService.GetGitHubViewed:output_type -> nushi.v1.GetGitHubViewedResponse
+	430, // 597: nushi.v1.NushiService.SetGitHubViewed:output_type -> nushi.v1.SetGitHubViewedResponse
+	407, // 598: nushi.v1.NushiService.ReactGitHub:output_type -> nushi.v1.ReactGitHubResponse
+	432, // 599: nushi.v1.NushiService.GetGitHubJobLog:output_type -> nushi.v1.GetGitHubJobLogResponse
+	434, // 600: nushi.v1.NushiService.ReplyGitHubThread:output_type -> nushi.v1.ReplyGitHubThreadResponse
+	436, // 601: nushi.v1.NushiService.ResolveGitHubThread:output_type -> nushi.v1.ResolveGitHubThreadResponse
+	464, // 602: nushi.v1.NushiService.AddGitHubComment:output_type -> nushi.v1.AddGitHubCommentResponse
+	467, // 603: nushi.v1.NushiService.SubmitGitHubReview:output_type -> nushi.v1.SubmitGitHubReviewResponse
+	463, // 604: nushi.v1.NushiService.EditGitHubPull:output_type -> nushi.v1.EditGitHubPullResponse
+	460, // 605: nushi.v1.NushiService.RerunGitHubChecks:output_type -> nushi.v1.RerunGitHubChecksResponse
+	439, // 606: nushi.v1.NushiService.GetGitHubMergeText:output_type -> nushi.v1.GetGitHubMergeTextResponse
+	441, // 607: nushi.v1.NushiService.MergeGitHubPull:output_type -> nushi.v1.MergeGitHubPullResponse
+	443, // 608: nushi.v1.NushiService.EnableGitHubAutoMerge:output_type -> nushi.v1.EnableGitHubAutoMergeResponse
+	445, // 609: nushi.v1.NushiService.DisableGitHubAutoMerge:output_type -> nushi.v1.DisableGitHubAutoMergeResponse
+	447, // 610: nushi.v1.NushiService.EnqueueGitHubPull:output_type -> nushi.v1.EnqueueGitHubPullResponse
+	449, // 611: nushi.v1.NushiService.DequeueGitHubPull:output_type -> nushi.v1.DequeueGitHubPullResponse
+	451, // 612: nushi.v1.NushiService.GetCleanUp:output_type -> nushi.v1.GetCleanUpResponse
+	453, // 613: nushi.v1.NushiService.RemoveChatWorktree:output_type -> nushi.v1.RemoveChatWorktreeResponse
+	455, // 614: nushi.v1.NushiService.DeleteChatBranch:output_type -> nushi.v1.DeleteChatBranchResponse
+	457, // 615: nushi.v1.NushiService.DeleteGitHubBranch:output_type -> nushi.v1.DeleteGitHubBranchResponse
+	459, // 616: nushi.v1.NushiService.RestoreGitHubBranch:output_type -> nushi.v1.RestoreGitHubBranchResponse
+	397, // 617: nushi.v1.NushiService.FindChatPull:output_type -> nushi.v1.FindChatPullResponse
+	399, // 618: nushi.v1.NushiService.LinkChatPull:output_type -> nushi.v1.LinkChatPullResponse
+	469, // 619: nushi.v1.NushiService.GetUsage:output_type -> nushi.v1.GetUsageResponse
+	476, // 620: nushi.v1.NushiService.GetAssistant:output_type -> nushi.v1.GetAssistantResponse
+	479, // 621: nushi.v1.NushiService.SetAssistant:output_type -> nushi.v1.SetAssistantResponse
+	481, // 622: nushi.v1.NushiService.ListSchedules:output_type -> nushi.v1.ListSchedulesResponse
+	485, // 623: nushi.v1.NushiService.SetScheduleOn:output_type -> nushi.v1.SetScheduleOnResponse
+	487, // 624: nushi.v1.NushiService.RunScheduleNow:output_type -> nushi.v1.RunScheduleNowResponse
+	489, // 625: nushi.v1.NushiService.SetAssistantAgent:output_type -> nushi.v1.SetAssistantAgentResponse
+	491, // 626: nushi.v1.NushiService.SetAssistantOffers:output_type -> nushi.v1.SetAssistantOffersResponse
+	493, // 627: nushi.v1.NushiService.ListDreams:output_type -> nushi.v1.ListDreamsResponse
+	497, // 628: nushi.v1.NushiService.UndoDream:output_type -> nushi.v1.UndoDreamResponse
+	499, // 629: nushi.v1.NushiService.RestoreAssistantFile:output_type -> nushi.v1.RestoreAssistantFileResponse
+	501, // 630: nushi.v1.NushiService.SaveSchedule:output_type -> nushi.v1.SaveScheduleResponse
+	503, // 631: nushi.v1.NushiService.DeleteSchedule:output_type -> nushi.v1.DeleteScheduleResponse
+	505, // 632: nushi.v1.NushiService.StopScheduleRun:output_type -> nushi.v1.StopScheduleRunResponse
+	507, // 633: nushi.v1.NushiService.ListAssistantNotes:output_type -> nushi.v1.ListAssistantNotesResponse
+	510, // 634: nushi.v1.NushiService.ListTodo:output_type -> nushi.v1.ListTodoResponse
+	513, // 635: nushi.v1.NushiService.AddTodo:output_type -> nushi.v1.AddTodoResponse
+	515, // 636: nushi.v1.NushiService.ChangeTodo:output_type -> nushi.v1.ChangeTodoResponse
+	517, // 637: nushi.v1.NushiService.OpenTodoFocus:output_type -> nushi.v1.OpenTodoFocusResponse
+	522, // 638: nushi.v1.NushiService.ListConnections:output_type -> nushi.v1.ListConnectionsResponse
+	524, // 639: nushi.v1.NushiService.SaveConnection:output_type -> nushi.v1.SaveConnectionResponse
+	526, // 640: nushi.v1.NushiService.DeleteConnection:output_type -> nushi.v1.DeleteConnectionResponse
+	528, // 641: nushi.v1.NushiService.TestConnection:output_type -> nushi.v1.TestConnectionResponse
+	235, // 642: nushi.v1.NushiService.Events:output_type -> nushi.v1.EventsResponse
+	446, // [446:643] is the sub-list for method output_type
+	249, // [249:446] is the sub-list for method input_type
+	249, // [249:249] is the sub-list for extension type_name
+	249, // [249:249] is the sub-list for extension extendee
+	0,   // [0:249] is the sub-list for field type_name
 }
 
 func init() { file_nushi_v1_nushi_proto_init() }
@@ -38354,7 +38450,7 @@ func file_nushi_v1_nushi_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nushi_v1_nushi_proto_rawDesc), len(file_nushi_v1_nushi_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   531,
+			NumMessages:   532,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

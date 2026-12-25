@@ -43969,6 +43969,7 @@ class Connection extends $pb.GeneratedMessage {
     $core.bool? headers,
     $core.String? modelsUrl,
     $core.int? models,
+    $core.Iterable<ListedModel>? listed,
   }) {
     final result = Connection._();
     if (name != null) result.name = name;
@@ -43980,6 +43981,7 @@ class Connection extends $pb.GeneratedMessage {
     if (headers != null) result.headers = headers;
     if (modelsUrl != null) result.modelsUrl = modelsUrl;
     if (models != null) result.models = models;
+    if (listed != null) result.listed.addAll(listed);
     return result;
   }
 
@@ -44006,6 +44008,8 @@ class Connection extends $pb.GeneratedMessage {
     ..aOB(7, _omitFieldNames ? '' : 'headers')
     ..aOS(8, _omitFieldNames ? '' : 'modelsUrl')
     ..aI(9, _omitFieldNames ? '' : 'models')
+    ..pPM<ListedModel>(10, _omitFieldNames ? '' : 'listed',
+        subBuilder: ListedModel.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -44038,7 +44042,10 @@ class Connection extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearName() => $_clearField(1);
 
-  /// The API it speaks: "messages" (Anthropic's), the only one so far.
+  /// The API that the user chose for all its models: "responses" (OpenAI's
+  /// Responses), "messages" (Anthropic's Messages) or "chat" (OpenAI's Chat
+  /// Completions). Empty is automatic: for each model the one that works is
+  /// found. Before API 190 it was always "messages", which nobody chose.
   @$pb.TagNumber(2)
   $core.String get api => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -44048,8 +44055,8 @@ class Connection extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearApi() => $_clearField(2);
 
-  /// Where the API's paths begin; empty for the vendor's own. A /v1 at its
-  /// end is taken off as it is saved.
+  /// Where the APIs' paths begin. A /v1 at its end is taken off as it is
+  /// saved. Before API 190 empty meant Anthropic's own.
   @$pb.TagNumber(3)
   $core.String get baseUrl => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -44069,7 +44076,8 @@ class Connection extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearKeyEnv() => $_clearField(4);
 
-  /// Models the user typed, for a server that doesn't list them.
+  /// What the user says of single models, those among them that the server
+  /// doesn't list. One that says nothing of a listed model isn't kept.
   @$pb.TagNumber(5)
   $pb.PbList<TypedModel> get typed => $_getList(4);
 
@@ -44093,7 +44101,7 @@ class Connection extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   void clearHeaders() => $_clearField(7);
 
-  /// Where TestConnection asks.
+  /// Where TestConnection asks first.
   @$pb.TagNumber(8)
   $core.String get modelsUrl => $_getSZ(7);
   @$pb.TagNumber(8)
@@ -44112,6 +44120,80 @@ class Connection extends $pb.GeneratedMessage {
   $core.bool hasModels() => $_has(8);
   @$pb.TagNumber(9)
   void clearModels() => $_clearField(9);
+
+  /// The models that its server listed when it was last asked. API 190.
+  @$pb.TagNumber(10)
+  $pb.PbList<ListedModel> get listed => $_getList(9);
+}
+
+class ListedModel extends $pb.GeneratedMessage {
+  factory ListedModel({
+    $core.String? id,
+    $core.String? name,
+  }) {
+    final result = ListedModel._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  ListedModel._();
+
+  factory ListedModel.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListedModel()..mergeFromBuffer(data, registry);
+  factory ListedModel.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListedModel()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListedModel',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ListedModel.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListedModel clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListedModel copyWith(void Function(ListedModel) updates) =>
+      super.copyWith((message) => updates(message as ListedModel))
+          as ListedModel;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListedModel() / ListedModel.new instead')
+  static ListedModel create() => ListedModel._();
+  static $pb.GeneratedMessage $_createMessage() => ListedModel._();
+  @$core.override
+  ListedModel createEmptyInstance() => ListedModel._();
+  @$core.pragma('dart2js:noInline')
+  static ListedModel getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListedModel>(
+          ListedModel.$_createMessage);
+  static ListedModel? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  /// The server's name for it, the id if it gave none.
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
 }
 
 class TypedModel extends $pb.GeneratedMessage {
@@ -44119,11 +44201,13 @@ class TypedModel extends $pb.GeneratedMessage {
     $core.String? id,
     $fixnum.Int64? window,
     $fixnum.Int64? output,
+    $core.String? api,
   }) {
     final result = TypedModel._();
     if (id != null) result.id = id;
     if (window != null) result.window = window;
     if (output != null) result.output = output;
+    if (api != null) result.api = api;
     return result;
   }
 
@@ -44143,6 +44227,7 @@ class TypedModel extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'id')
     ..aInt64(2, _omitFieldNames ? '' : 'window')
     ..aInt64(3, _omitFieldNames ? '' : 'output')
+    ..aOS(4, _omitFieldNames ? '' : 'api')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -44192,6 +44277,17 @@ class TypedModel extends $pb.GeneratedMessage {
   $core.bool hasOutput() => $_has(2);
   @$pb.TagNumber(3)
   void clearOutput() => $_clearField(3);
+
+  /// The API that the user chose for it, as Connection.api; empty is the
+  /// connection's. API 190.
+  @$pb.TagNumber(4)
+  $core.String get api => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set api($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasApi() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearApi() => $_clearField(4);
 }
 
 class ListConnectionsRequest extends $pb.GeneratedMessage {
@@ -44342,11 +44438,13 @@ class SaveConnectionRequest extends $pb.GeneratedMessage {
     Connection? connection,
     $core.List<$core.int>? key,
     $core.bool? add,
+    $core.bool? choosesApis,
   }) {
     final result = SaveConnectionRequest._();
     if (connection != null) result.connection = connection;
     if (key != null) result.key = key;
     if (add != null) result.add = add;
+    if (choosesApis != null) result.choosesApis = choosesApis;
     return result;
   }
 
@@ -44368,6 +44466,7 @@ class SaveConnectionRequest extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'key', $pb.PbFieldType.OY)
     ..aOB(3, _omitFieldNames ? '' : 'add')
+    ..aOB(4, _omitFieldNames ? '' : 'choosesApis')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -44424,6 +44523,18 @@ class SaveConnectionRequest extends $pb.GeneratedMessage {
   $core.bool hasAdd() => $_has(2);
   @$pb.TagNumber(3)
   void clearAdd() => $_clearField(3);
+
+  /// The app lets the user choose APIs. Without it (an app before API 190,
+  /// which always sends "messages") those of the connection and its models
+  /// stay as they are, and an empty address is Anthropic's. API 190.
+  @$pb.TagNumber(4)
+  $core.bool get choosesApis => $_getBF(3);
+  @$pb.TagNumber(4)
+  set choosesApis($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasChoosesApis() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearChoosesApis() => $_clearField(4);
 }
 
 class SaveConnectionResponse extends $pb.GeneratedMessage {

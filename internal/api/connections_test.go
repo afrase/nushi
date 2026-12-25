@@ -94,6 +94,38 @@ func TestAConnectionsKeyIsNeverTold(t *testing.T) {
 	}
 }
 
+// An app before API 190 sends the one API that it knows and leaves Anthropic's
+// address out. That chooses nothing, and undoes no choice. A newer one's word counts.
+func TestAnOlderAppChoosesNoAPI(t *testing.T) {
+	f := &fakeConnections{}
+	c := client(t, New(Services{Connections: f}))
+	save := func(r *nushiv1.SaveConnectionRequest) model.Connection {
+		t.Helper()
+		_, err := c.SaveConnection(t.Context(), connect.NewRequest(r))
+		testcheck.NoErr(t, err)
+		return f.saved
+	}
+	older := func(rows ...*nushiv1.TypedModel) *nushiv1.SaveConnectionRequest {
+		return &nushiv1.SaveConnectionRequest{Connection: &nushiv1.Connection{Name: "greenhouse", Api: "messages", Typed: rows}}
+	}
+	if got := save(older(&nushiv1.TypedModel{Id: "moss-1"})); got.API != "" || got.BaseURL != "https://api.anthropic.com" || got.Typed[0].API != "" {
+		t.Errorf("a new one is %+v", got)
+	}
+	newer := older(&nushiv1.TypedModel{Id: "moss-1", Api: "chat"})
+	newer.ChoosesApis = true
+	if got := save(newer); got.API != "messages" || got.BaseURL != "" || got.Typed[0].API != "chat" {
+		t.Errorf("a newer app's is %+v", got)
+	}
+	if got := save(older(&nushiv1.TypedModel{Id: "fern-1"}, &nushiv1.TypedModel{Id: "moss-1", Window: 5})); got.API != "messages" || got.Typed[0].API != "" ||
+		got.Typed[1] != (model.TypedModel{ID: "moss-1", Window: 5, API: "chat"}) {
+		t.Errorf("then an older app's is %+v", got)
+	}
+	newer.Connection.Api = ""
+	if got := save(newer); got.API != "" {
+		t.Errorf("automatic again it is %+v", got)
+	}
+}
+
 // agesAsked is an environment that notes how old a reading each Refresh takes.
 type agesAsked struct {
 	agents.Env

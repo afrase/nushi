@@ -5828,23 +5828,35 @@ message OpenTodoFocusResponse {
 message Connection {
   // Letters, digits, dots, dashes and underscores. It can't change.
   string name = 1;
-  // The API it speaks: "messages" (Anthropic's), the only one so far.
+  // The API that the user chose for all its models: "responses" (OpenAI's
+  // Responses), "messages" (Anthropic's Messages) or "chat" (OpenAI's Chat
+  // Completions). Empty is automatic: for each model the one that works is
+  // found. Before API 190 it was always "messages", which nobody chose.
   string api = 2;
-  // Where the API's paths begin; empty for the vendor's own. A /v1 at its
-  // end is taken off as it is saved.
+  // Where the APIs' paths begin. A /v1 at its end is taken off as it is
+  // saved. Before API 190 empty meant Anthropic's own.
   string base_url = 3;
   // The environment variable that has the key, in place of the key store.
   string key_env = 4;
-  // Models the user typed, for a server that doesn't list them.
+  // What the user says of single models, those among them that the server
+  // doesn't list. One that says nothing of a listed model isn't kept.
   repeated TypedModel typed = 5;
   // The rest is only read. The key store has a key for its address.
   bool has_key = 6;
   // It sends headers of its own, which only its file has.
   bool headers = 7;
-  // Where TestConnection asks.
+  // Where TestConnection asks first.
   string models_url = 8;
   // How many models a chat can pick from, the typed ones too.
   int32 models = 9;
+  // The models that its server listed when it was last asked. API 190.
+  repeated ListedModel listed = 10;
+}
+
+message ListedModel {
+  string id = 1;
+  // The server's name for it, the id if it gave none.
+  string name = 2;
 }
 
 message TypedModel {
@@ -5852,6 +5864,9 @@ message TypedModel {
   // Its window and its longest reply, in tokens; 0 when not known.
   int64 window = 2;
   int64 output = 3;
+  // The API that the user chose for it, as Connection.api; empty is the
+  // connection's. API 190.
+  string api = 4;
 }
 
 message ListConnectionsRequest {
@@ -5875,6 +5890,10 @@ message SaveConnectionRequest {
   bytes key = 2;
   // It is a new one: refused when there is one of its name.
   bool add = 3;
+  // The app lets the user choose APIs. Without it (an app before API 190,
+  // which always sends "messages") those of the connection and its models
+  // stay as they are, and an empty address is Anthropic's. API 190.
+  bool chooses_apis = 4;
 }
 
 message SaveConnectionResponse {

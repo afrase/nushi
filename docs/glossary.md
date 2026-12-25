@@ -7,7 +7,8 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | Term | Meaning | Code | ADR |
 |---|---|---|---|
 | **Agent** | The program that runs a chat. Nushi includes Deshi (ADR 0173). Other agents use your CLI and its login, settings and history. | `features/agents`, proto `Agent` | 0037 |
-| **Model provider** | Deshi's server and key for the Anthropic Messages API. Other agents manage their own providers. | `connections/`, proto `Connection`, `deshi.Host` | 0173 |
+| **Model provider** | Deshi's model server and its key. Other agents manage their own providers. | `connections/`, proto `Connection`, `deshi.Host` | 0173 |
+| **API** (of a model) | How a model server is asked: **Responses**, **Messages** or **Chat Completions**. **Automatic** finds the one that works. In code they are `responses`, `messages`, `chat` and empty. | proto `Connection.api`, `TypedModel.api` | 0173 |
 | **Harness** | The program that controls permissions and keeps session history. The UI calls it an agent. | `chats.Harness`, `claude.Harness`… | 0007, 0008, 0077 |
 | **Adapter** | A retired npm implementation of ACP for Claude or Codex. | proto `Agent.adapter` (reserved) | 0037, 0066, 0142 |
 | **Bridge** | Nushi’s translator between ACP and an agent's own protocol. | `internal/ante`, `internal/pi` | 0030, 0039, 0078 |

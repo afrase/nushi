@@ -5,23 +5,30 @@ package model
 // the system's key store has a key for its address.
 type Connection struct {
 	Name    string // letters, digits, dots, dashes and underscores; it can't change
-	API     string // the API it speaks: "messages"
-	BaseURL string // "": the API's own vendor
+	API     string // that the user chose for all its models: "responses", "messages" or "chat"; "": the one that works is found for each
+	BaseURL string // where the APIs' paths begin
 	KeyEnv  string // the environment variable that has the key, in place of the key store
 	HasKey  bool   // read only
 	Headers bool   // it sends headers of its own, which only its file has; read only
 	Typed   []TypedModel
-	// ModelsURL is where a test asks for its models, and Models how many a
-	// chat can pick from, the typed ones too. Both are read only.
+	// ModelsURL is where a test asks for its models first, Models how many a
+	// chat can pick from, the typed ones too, and Listed those that the server
+	// gave. All are read only.
 	ModelsURL string
 	Models    int
+	Listed    []ListedModel
 }
 
-// TypedModel is a model whose id the user typed, for a server that doesn't
-// list it, with its window and its longest reply in tokens; 0: not known.
+// ListedModel is a model that a connection's server listed, by its name there.
+type ListedModel struct{ ID, Name string }
+
+// TypedModel is what the user says of one model, which the server may not
+// list: its window and its longest reply in tokens, 0 for not known, and the API
+// to ask it over, as Connection's, "" for the connection's.
 type TypedModel struct {
 	ID             string
 	Window, Output int64
+	API            string
 }
 
 // ConnectionTest is how asking a connection's server for its models went.
