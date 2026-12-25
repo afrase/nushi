@@ -280,99 +280,68 @@ Only `claudeacp` calls the `claudeagent` control protocol.
 
 ### opencode's process
 
-Nushi runs your `opencode acp`, 2.0.0 or newer, found and started as every agent is. While it runs it keeps a server child of its own on 127.0.0.1, with a random port and password.
-
-- **Runs:** stopping sends SIGTERM (`agentproc.StopBySignal`).
-  - It closes its input and kills its group only once it has exited, or after the grace.
-  - Its input closing alone makes it exit at once. That would leave every shell command it ran, background ones too, running with nothing over them.
-  - So stopping the agent ends its background commands, a chat going to sleep included.
-  - Nushi neither lists them nor stops one alone.
-- **Reads:** never opencode's store: `opencode.db` in its data folder, which holds every session and its sign-ins.
-  - Its sessions are listed, loaded, forked and deleted only by asking a running opencode, and moved only through its CLI (Moving an OpenCode chat, above).
-  - Delete deletes one for good.
-- **Writes:** the chat's tools key goes in the `session/new`, `session/load` or `session/resume` request over opencode's input.
-- **Limits:** the key ends only in the env of `nushid tools-mcp`, a child of `opencode serve`. No file of opencode's holds it (seen with 2.4.3).
-- **Sends:** Nushi's MCP server, so Nushi's tools, on every session it opens ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08).
-  - opencode calls them from a script in its `execute` tool, and asks nothing; where your rules ask, the ask is for the whole script, never naming the tool.
-  - So a page `show` opens runs unasked, `chat_read` sends another chat's text to opencode's model provider unasked, and `chat_send`, `chat_new` and `chat_rename` message, start and rename chats unasked.
-  - Each inner call shows only once the script ended.
-- **Limits:** of the commands it advertises, only `compact` is offered.
-  - The others answer at once over ACP, then run a turn Nushi doesn't see.
-  - That turn's permission requests never arrive.
-  - One typed by hand goes out as any prompt does.
+- **Runs:** Nushi finds and starts your `opencode acp` (2.0.0 or newer) like other CLIs. Its child server uses 127.0.0.1 with a random port and password.
+  - Stop sends SIGTERM (`agentproc.StopBySignal`). After exit or the grace period, Nushi closes input and kills the group. Closing input first would leave shell commands running unsupervised. Stopping or sleeping a chat also stops background commands. Nushi cannot list or stop them individually.
+- **Reads:** Only a running opencode lists, loads, forks or permanently removes sessions. Moves use its CLI as above. Nushi never reads `opencode.db`, which holds sessions and sign-ins.
+- **Writes:** The tools key travels over stdin in `session/new`, `session/load` or `session/resume`. In 2.4.3 only the environment of `nushid tools-mcp`, a child of `opencode serve`, held the key. No opencode file contained it.
+- **Sends:** Every session gets Nushi's MCP server ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md), 2026-12-08). Scripts in `execute` call tools without individual prompts. Rules may prompt for the whole script without naming the tool. Calls appear only after it finishes.
+  - `show` can open a page and `chat_read` can send another chat's text to the model provider. `chat_send`, `chat_new` and `chat_rename` can message, start or rename chats.
+- **Limits:** Nushi offers only `compact`. Other advertised commands answer ACP immediately and start an unseen turn whose permission requests never arrive. Manually typed commands go as ordinary prompts.
 - **See:** `internal/opencode`, [opencode facts](../facts/opencode.md).
 
 ### Freehand bridge
 
-Nushi runs your `freehand acp`, 0.1.6 or newer (an older one started its MCP worker with the chat's folder on Python's import path, so a project's `freehand/` folder or `json.py` ran in its place; the version is checked where agents are found, so new chats need it and a chat you already have still opens on an older one), through its thin ACP wrapper `nushid freehand-acp`, found and started as every agent is. Freehand 0.1.3 has no ACP config options, so the wrapper offers the model and reasoning-effort pickers itself.
+New chats require `freehand acp` 0.1.6 or newer. Discovery checks the version. Existing chats can still open on older versions whose MCP worker could import a project's `freehand/` or `json.py`. The `nushid freehand-acp` wrapper supplies model and effort choices because Freehand 0.1.3 lacked ACP config options.
 
-- **Runs:** `freehand acp --help` when Nushi finds the agents, bounded as `--version` is, to tell a Freehand with `freehand acp` from the PyPI release of 0.1.3, which has none; it prints its usage and writes nothing.
+- **Runs:** Discovery runs `freehand acp --help` with the `--version` time limit. It prints usage without writes and distinguishes ACP builds from PyPI 0.1.3, which lacks ACP.
+  - Each chat starts its own bridge. Startup and reopen run `freehand models`, at most once every 30 s per bridge. Output stops at 4 MiB. Nushi kills the group after 10 s.
+  - If `models.json` lacks a context window, `freehand --model=<model> … acp` checks Freehand's tables once per model per bridge within 10 s. An empty temporary folder serves as `FREEHAND_HOME` and session folder. The probe uses an unused loopback address, no personal data, login or prompt. Nushi removes the folder afterward.
+  - `/compact` runs `internal/freehand/compact.py` with the Python interpreter from the first lines of your `freehand`. Starting in `/` avoids project imports. Stop kills it with the bridge group. Freehand uses its normal model, sign-in and data access to summarize, replaces the transcript and keeps the old one in the session folder.
+  - On stop the bridge closes CLI input and waits 3 s (`agentproc.StopGrace`) before killing it, like Ante and Pi. The daemon kills the bridge group and children after 5 s. Before 2026-12-08 Freehand had all 5 s.
+- **Reads:** The bridge reads regular files up to 64 MiB each, including `$FREEHAND_HOME/config.json`, `$FREEHAND_HOME/models.json`, `sessions/<id>/config.json` and, on model changes, `transcript.json`. It never reads `auth.json`.
+  - Before prompts and after turns, tool calls, loads and model choices, it reads session `config.json` and `sessions/<id>/.state/meta.json`. It rejects links at the session, `.state` and file levels.
+- **Sends:** ACP `usage_update` carries model window, last-call and session input tokens, cost and whether Freehand knows the cost. Failed turns also report status and reason from `meta.json`. Nushi masks likely keys and limits reasons to 2,000 characters. Compaction returns the summary, token count or similarly filtered error.
+  - If `freehand acp` quits during load, the load error and bridge's last stderr line report the exit and relevant stderr line. The chat shows the masked, shortened `agentproc` notice.
+- **Writes:** Model and effort changes atomically replace only `$FREEHAND_HOME/sessions/<id>/config.json` with the same mode. Failed reloads, including CLI exit, restore the file before the bridge exits. Only [Freehand's MCP servers](mcp-and-skills.md#freehands-mcp-servers) settings write global `mcp_servers`.
+- **Limits:** The bridge checks IDs and uses one `os.Root` under `sessions/` for both files, writes and rollback without following links. A linked config means no session. A linked transcript counts as existing turns, blocking provider changes.
 
-- **Runs:** `freehand models`, 10 s at most, in a process group of its own that is killed whole at the time limit, its output capped at 4 MiB.
-- **Runs:** `freehand --model=<model> … acp`, 10 s at most, once a model in one bridge, to learn a model's context window from Freehand's own tables when `models.json` has none. It opens a session in an empty temp folder given as `FREEHAND_HOME` and as its folder, removed after, with a loopback address nothing listens on as its service: it reads and writes nothing of yours, uses no sign-in, and sends no prompt.
-- **Limits:** `freehand models` at most once every 30 s in one bridge. Each chat runs a bridge of its own, so every chat that starts or reopens runs `freehand models` once.
-- **Reads:** `$FREEHAND_HOME/config.json` and `$FREEHAND_HOME/models.json`, regular files only, 64 MiB at most.
-- **Reads:** never `auth.json`.
-- **Reads:** a session's `sessions/<id>/config.json`, and on a model pick its `transcript.json`, regular files only, 64 MiB at most.
-- **Reads:** to say how full a chat's context is and what it has cost, before a prompt and after a turn, a finished tool call, a load or a model pick, that `config.json` and `sessions/<id>/.state/meta.json`, for a few numbers (the model's window, the last call's input tokens, the session's input tokens and cost, and whether the cost is known), which go to Nushi as ACP's `usage_update`; after a failed turn, also that `meta.json`'s status and reason, what looks like a key masked and cut to 2,000 characters, as the turn's error; neither the session's folder nor its `.state` may be a link, and no file that is one is read.
-- **Runs:** on `/compact`, a script of Nushi's own (`internal/freehand/compact.py`) with the Python your `freehand` runs on, read from the first lines of that program. It has Freehand's own code summarize the chat with the chat's model and sign-in, and Freehand then replaces the session's transcript and keeps the old one in the session's folder. It starts in `/`, not the chat's folder, so a project's own Python files can't run in place of Freehand's; it stays in the bridge's process group and a Stop kills it. What Freehand reads for a model call, its sign-in included, the script's process reads as Freehand does; Nushi gets back the summary, a token count or why it failed, masked and cut as a failed turn's reason is.
-- **Writes:** on a model or effort pick, only `$FREEHAND_HOME/sessions/<id>/config.json`, written whole and atomically, keeping its mode.
-- **Limits:** the session id is checked first and the session's folder must not be a link; both files are opened, and the change and its rollback written, inside one `os.Root` of `sessions/`, and no link is followed: a `config.json` that is a link counts as no session, a `transcript.json` that is one as a session with turns (a provider switch is refused).
-- **Limits:** the old file is put back if reloading the session in `freehand acp` fails, also when Freehand quits during the reload, before the bridge ends.
-- **Reads:** on a fork (a chat moved, Fork chat, a side chat), the session's whole folder under `$FREEHAND_HOME/sessions/<id>/`, by an allow list: `config.json`, `session.json`, `prompt.md`, `messages.json`, `transcript.json`, `.state/meta.json`, `.state/transcript.last_good.json`, `log/journal.jsonl` and the plain files of `images/`, `image-blobs/` (Freehand 0.1.6's copy of each attached image as sent) and `log/outputs/`. Never its snapshots, locks, harness log or a file it doesn't know.
-- **Writes:** that fork's copy, a new session under a new id: made in a 0700 folder `$FREEHAND_HOME/.nushi-fork-<random>`, then renamed to `sessions/<new id>`, `session.json` written last. `config.json` keeps every key but `workdir` (the new folder's real path) and, in another folder, `project_instructions` (whether you trusted that folder in Freehand); the journal's command output paths name the copy's own files. The original isn't written.
-- **Limits:** the source is read inside an `os.Root` of `sessions/`, each folder on the way checked not to be a link, and no link is followed: a link where a copied file or folder should be fails the fork. The session id is checked first. A session in the middle of a turn isn't copied: one in this bridge, or in another Freehand process (a Fork chat's or a move's bridge runs its own `freehand acp`, and a terminal's may run one), whose lock on `.state/session.lock` is looked at, never taken, before the copy and again once it is loaded; a turn seen then removes the copy. On Windows Freehand takes no lock, so there only this bridge's turns are seen.
-- **Limits:** the copy is loaded in `freehand acp` before the fork answers, and its `config.json` and `session.json` must then name the new folder; else, or when the load fails or Freehand quits during it, the copy is removed (only that folder, never through a link) and the fork fails, saying why. Freehand quitting while it loads a side chat's copy, on the chat's own agent, also ends that agent's bridge, why as its last line, so the chat sees its agent quit. A failed copy removes its temp folder.
-- **Not covered:** Freehand can't delete sessions, so a forked chat deleted (Undo after Fork chat too) or a side chat closed keeps its copy in Freehand's sessions, listed by `freehand sessions list`, as oh-my-pi keeps its forks.
-- **Sends:** when `freehand acp` quits while loading a chat, how it ended and the line of its stderr that says why, masked and cut as an agent's quit notice is (`agentproc`), in the load's error and the bridge's last stderr line, which the chat shows.
-- **Writes:** never `$FREEHAND_HOME/config.json`. Only the MCP page writes its `mcp_servers` ([Freehand's MCP servers](mcp-and-skills.md#freehands-mcp-servers)).
-- **Writes:** the bridge keeps the chat's tools key in memory as long as it runs, to give it again on its reload.
-- **Writes:** `freehand acp` keeps the key in memory too, and passes it to a worker of its own on that worker's stdin.
-- **Limits:** the key ends only in `nushid tools-mcp`'s env, never on a command line.
-  - Freehand keeps only the server's name and its socket's path in the session's folder (`session.json`, `.state/acp-mcp.json`).
-  - Its socket is in a 0700 folder `/tmp/freehand-acp-<random>`, removed when the session closes.
-  - Anything running as you can call Nushi's tools through that socket while the chat is open, as through the key in `nushid tools-mcp`'s env.
-- **Sends:** Nushi's MCP server, so Nushi's tools, on `session/new` and `session/load` ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md)'s amendment of 2026-12-08).
-  - It sends them again on the bridge's own reload for a model or effort pick.
-  - Freehand calls them from its `bash` tool (`freehand mcp call`) and asks nothing, as for every command.
-  - So a page `show` opens runs unasked, `chat_read` sends another chat's text to Freehand's model provider unasked, and `chat_send`, `chat_new` and `chat_rename` message, start and rename chats unasked.
-  - Each call shows as the command it is, after it ran.
-- **Runs:** when the chat's agent stops, the bridge closes `freehand acp`'s input and kills it if it is still running 3 s later (`agentproc.StopGrace`), as the Ante and Pi bridges do their programs: inside the 5 s the daemon gives the bridge, whose process group it then kills, Freehand and what it started included. Before 2026-12-08 Freehand had 5 s, the daemon's whole wait.
-- **Not covered:** a server of your own named `nushi` in Freehand's config makes Freehand refuse the session, so its chats can't start in Nushi. The MCP page refuses to add one by that name; one added in a terminal still does it.
+**Moves, forks and side chats**
+
+- **Reads:** Under `$FREEHAND_HOME/sessions/<id>/` the bridge copies only `config.json`, `session.json`, `prompt.md`, `messages.json`, `transcript.json`, `.state/meta.json`, `.state/transcript.last_good.json` and `log/journal.jsonl`.
+  - It includes regular files in `images/`, `image-blobs/` (0.1.6 attachments as sent) and `log/outputs/`. It skips snapshots, locks, harness logs and unknown files. After ID checks, any link along a copy path under the sessions root fails the fork.
+- **Writes:** The bridge creates `$FREEHAND_HOME/.nushi-fork-<random>` (0700), writes `session.json` last and renames the folder to `sessions/<new id>`. It leaves the source alone. It updates `workdir` to the real path, recalculates `project_instructions` from Freehand trust for a different folder and redirects journal output paths to the copy.
+- **Limits:** The bridge refuses active turns. It checks its own turns and probes `.state/session.lock` without taking it before copying and after loading. This catches terminal and other bridge activity, including separate move and fork processes. Windows lacks Freehand locking, so only local bridge turns count.
+  - Before success, the CLI must load the copy and both config and session files must name the destination. Activity, failed checks or exit during load cause an error and cleanup of only the temporary or copied folder without following links. A side chat load shares the main bridge, so CLI exit there ends that bridge too.
+- **Not covered:** Like oh-my-pi, Freehand retains forks. It lacks session deletion. Delete, Undo after Fork chat and closing side chats leave copies in `freehand sessions list`.
+
+**Nushi tools**
+
+- **Sends:** `session/new`, `session/load` and reloads after model or effort changes supply the MCP server ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md), 2026-12-08). The bridge keeps the key in memory for reloads. Freehand keeps it in memory and passes it to a worker on stdin. Only `nushid tools-mcp` receives it in the environment. It stays off command lines.
+- **Writes:** `session.json` and `.state/acp-mcp.json` store only the server name and socket path. The socket lives in `/tmp/freehand-acp-<random>` (0700) until session close.
+- **Limits:** `bash` runs `freehand mcp call` without asking, like any command. Each command appears after execution. `show` opens pages, `chat_read` sends another chat's text to the provider and `chat_send`, `chat_new` and `chat_rename` message, start and rename chats.
+- **Not covered:** Any process running as you can use the open socket or the key in the tools environment. The MCP page blocks a personal `nushi` server. Adding one from a terminal still prevents Freehand sessions from starting in Nushi.
 - **See:** `internal/freehand` (`copy.go`, `fork.go` for the fork), [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 on Freehand, [Freehand facts](../facts/freehand.md#moving-a-session).
 
 ### Antigravity's process
 
-Nushi runs your `agy acp`, 1.5.25 or newer, found as every agent is or in `~/.local/bin`, where agy's installer puts it. Several agy processes on one home pick up each other's conversations (agy's issue 1872).
+Nushi finds `agy acp` 1.5.25 or newer through normal discovery or the installer's `~/.local/bin`. Processes sharing a home can pick up each other's conversations (agy issue 1872).
 
-- **Runs:** `agy --version`, in an environment of only your `PATH`, `HOME` and `AGY_CLI_DISABLE_AUTO_UPDATE=true`, so asking never starts its self-update.
-- **Runs:** `agy acp --disable-telemetry`, started as every agent is, with `AGY_CLI_DISABLE_AUTO_UPDATE=true` unless your environment sets that variable. Both are per process.
-- **Writes:** nothing of agy's (`~/.gemini`).
-- **Writes:** agy runs in an empty folder of Nushi's own, `antigravity` in the data folder, since agy records its process's folder as a second workspace of every session it opens.
-- **Limits:** agy loads that folder's hooks and MCP servers as a workspace's, and in Accept edits writes there without asking (seen on 1.5.25).
-  - So each start empties it, its folders made writable first, no link followed; the start fails if it can't.
-  - It is then left read-only (0500), so an unasked write there fails (seen).
-  - A command a chat allows can still write there; the next start removes it.
-  - On Windows a read-only folder mode does nothing, and only the emptying holds.
-- **Runs:** agy listens on two random ports on localhost while it runs.
-- **Writes:** agy writes a SQLite file per conversation and a `bin/agentapi` script in `~/.gemini/antigravity-cli`.
-- **Not covered:** a command agy starts as a daemon leads a process group of its own and outlives the agent, a chat going to sleep included. Nushi doesn't record or stop it.
-- **Runs:** a new `agy acp`, once signed in, picks up every conversation of its home it takes as unfinished and calls the model for it with no client watching: another process's running turn, and one whose process ended mid-turn or right after the turn's answer.
-  - A pickup also runs that conversation's folder's hooks in the new process, where they then run in its own chat's turns too, with no trust card for that folder.
-  - Seen on the API-key route (1.5.25 and 1.5.26); with agy's browser login on 1.5.26 it wasn't seen in four tries, nor in Nushi's own run.
-- **Limits:** every agy the daemon starts, for a chat, a reopen, the Sessions list or a sign-in, waits at one gate ([ADR 0164](../adr/0164-antigravity-chats-wait-before-agy-signs-in.md), `antigravity.Gate`):
-  - its first session request or `authenticate`, which signs it in, waits until no other agy of the daemon has a turn running or one that ended less than 10 s ago; after 2 minutes the start fails, saying so;
-  - another agy's prompt waits while a sign-in is under way and 2 s after it;
-  - a chat's agy stopped gently has its turns cancelled and waits until 10 s after the last ended (at most 20 s) before its input closes.
-  - Seen through a dev daemon on 1.5.26, signed in: a second chat's start waited while the first ran a command, went 12 s after the first was stopped, and each folder's hooks ran in its own chat's agy alone.
-- **Limits:** a turn whose agy died or was killed under it refuses every other sign-in, naming the session, until that chat or a fork of it reopens: its new agy then resumes it, a side chat's turn included, in the chat's folder.
-- **Not covered:** deleting that chat forgets its unfinished turn, as a daemon restart does; the next agy to sign in may resume it with that folder's hooks.
-- **Not covered:** an agy the daemon didn't start (a terminal's, another daemon's) picks up a Nushi chat's running turn, and a Nushi chat signing in picks up one it left unfinished.
-- **Not covered:** a daemon that dies or quits mid-turn leaves the turn for the next agy; the gate keeps nothing on disk.
-- **Limits:** Nushi doesn't run several chats in one agy: agy runs every folder's hooks in every session of a process (seen on 1.5.26), so one folder's hooks would run in other folders' chats.
-- **Limits:** the Sessions list asks a running Antigravity chat's agy when one is up (`model.HarnessInfo.ListsFromAny`), and starts its own only when none is.
-- **Runs:** sign-in offers only agy's own browser logins: agy opens the browser and waits. Its Gemini API key and Agent Platform methods are not offered, and Nushi never handles a key.
-- **Reads:** with `GEMINI_API_KEY` in your login shell's environment and `"modelProvider": "gemini"` in agy's settings, agy signs itself in from the variable, which reaches it as every variable of that environment does.
+- **Runs:** `agy --version` gets only `PATH`, `HOME` and `AGY_CLI_DISABLE_AUTO_UPDATE=true` to prevent updates. `agy acp --disable-telemetry` uses normal startup with the same process-local update setting unless your environment specifies it. It listens on two random localhost ports.
+- **Writes:** Nushi leaves `~/.gemini` alone. agy writes one SQLite file per conversation and a `bin/agentapi` script in `~/.gemini/antigravity-cli`.
+  - agy adds its working folder as a second workspace for every session. In 1.5.25 it loaded hooks and MCP servers there and wrote without asking in Accept edits.
+  - Nushi starts it in `antigravity` under the data folder. Each start makes subfolders writable, empties the folder without following links and fails if cleanup fails. Mode 0500 blocked unprompted writes in testing. An allowed command can still write there until the next cleanup. Windows supports only cleanup.
+- **Reads:** With `"modelProvider": "gemini"`, agy can sign itself in using `GEMINI_API_KEY` from your login shell. Nushi offers only agy's own browser logins. agy opens the browser and waits. Nushi omits Gemini API key and Agent Platform methods and handles no key itself.
+
+**Concurrent sessions**
+
+- **Runs:** After sign-in a fresh process can resume apparently unfinished conversations without a watching client and call the model. This includes active turns elsewhere and processes that ended mid-turn or just after an answer. Their folder hooks then run in the new process's own turns without a trust card.
+  - Tests saw this with API keys on 1.5.25 and 1.5.26. Four browser-login attempts on 1.5.26 and Nushi's own run did not reproduce it.
+- **Limits:** All daemon starts, reopens, session listings and sign-ins share `antigravity.Gate` ([ADR 0164](../adr/0164-antigravity-chats-wait-before-agy-signs-in.md)). The first session request or `authenticate` waits until other turns ended at least 10 s ago. After 2 minutes startup reports failure.
+  - Other prompts wait through sign-in and 2 s beyond it. Graceful shutdown cancels turns and delays input closure until 10 s after the last turn, waiting at most 20 s.
+  - In a signed-in 1.5.26 dev test, the second start waited through the first command and proceeded 12 s after Stop. Each chat ran only its own hooks.
+  - A process death during a turn blocks other sign-ins and names the session until that chat or a fork reopens. The new process resumes it in the chat folder, including side chat turns.
+  - Each chat gets a separate process because 1.5.26 shared every folder's hooks across all sessions in one process. Sessions queries an existing chat process (`model.HarnessInfo.ListsFromAny`) and starts one only if necessary.
+- **Not covered:** The gate keeps no disk state. Chat deletion or daemon exit forgets unfinished turns. The next sign-in can resume them with their hooks. Terminal and other daemon processes can pick up Nushi turns and vice versa. Commands agy starts as daemons lead independent process groups and survive agent shutdown or sleep. Nushi neither records nor stops them.
 - **See:** [ADR 0145](../adr/0145-agents-sign-in-through-their-own-login.md), `internal/antigravity`, [Antigravity facts](../facts/antigravity.md).
 
 ### Deshi in the daemon
