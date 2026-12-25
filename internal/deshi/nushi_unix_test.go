@@ -6,8 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -53,7 +58,7 @@ func rake(arguments string) fake.Reply {
 func tooled(t *testing.T, script ...fake.Step) (*garden, acp.SessionID) {
 	t.Helper()
 	g := newGarden(t, script...)
-	g.host.UseNushi(shed{}, nil)
+	g.host.UseNushi(shed{}, Wishes{})
 	s, err := g.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: g.folder, MCPServers: entry("own")})
 	testcheck.NoErr(t, err)
 	g.pick(s.SessionID, modelOption, "shed/rose-1")
@@ -247,7 +252,8 @@ func TestAWrongQuestion(t *testing.T) {
 func TestTheSystemPrompt(t *testing.T) {
 	g := newGarden(t, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")})
 	own := " Water at dusk.\nNever at noon.\n"
-	g.host.UseNushi(shed{}, func() string { return own })
+	_, nushis := g.host.Prompts()
+	g.host.UseNushi(shed{}, Wishes{Instructions: func() string { return own }})
 	system := func(sid acp.SessionID, id string) string {
 		t.Helper()
 		_, err := g.ask(sid, id, "Ready?")
@@ -257,15 +263,121 @@ func TestTheSystemPrompt(t *testing.T) {
 		return sent.System
 	}
 	first := g.chat()
-	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n\n"+g.host.Prompt()+"\n\nFrom the user, for every chat:\nWater at dusk.\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
+	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n\n"+nushis+"\n\nFrom the user, for every chat:\nWater at dusk.\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
 		t.Errorf("the system prompt is %q", got)
 	}
 	own = " \n"
 	if got := system(first, "m-2"); !strings.HasSuffix(got, "Never at noon.") {
 		t.Errorf("the chat's changed to %q", got)
 	}
-	if got := system(g.chat(), "m-3"); !strings.HasSuffix(got, "\n\n"+g.host.Prompt()) {
+	if got := system(g.chat(), "m-3"); !strings.HasSuffix(got, "\n\n"+nushis) {
 		t.Errorf("without instructions it is %q", got)
+	}
+}
+
+// A text in place of Deshi's own is a new chat's from then on, its places filled in.
+// The folder's AGENTS.md, Nushi's part, the user's instructions and Nushi's tools
+// stay as they are. A blank one is Deshi's own again, and no chat's changes.
+func TestAReplacedPrompt(t *testing.T) {
+	yes := fake.Reply{fake.Text("Yes.")}
+	g, first := tooled(t, yes, rake(`{}`), yes, yes, yes)
+	testcheck.Write(t, filepath.Join(g.folder, "AGENTS.md"), "Never step on the moss.")
+	own := "\nYou garden in {folder}. {Mulch} stays.\n"
+	g.host.UseNushi(shed{}, Wishes{Prompt: func() string { return own }, Instructions: func() string { return "Water at dusk." }})
+	system := func(sid acp.SessionID, id string) string {
+		t.Helper()
+		_, err := g.ask(sid, id, "Ready?")
+		testcheck.NoErr(t, err)
+		var sent struct{ System string }
+		testcheck.NoErr(t, json.Unmarshal([]byte(g.sent()), &sent))
+		return sent.System
+	}
+	if got := system(first, "m-1"); !strings.HasPrefix(got, "You are a coding agent") {
+		t.Errorf("the chat from before has %q", got)
+	}
+	s, err := g.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: g.folder, MCPServers: entry("own")})
+	testcheck.NoErr(t, err)
+	g.pick(s.SessionID, modelOption, "shed/rose-1")
+	g.follow(s.SessionID)
+	_, nushis := g.host.Prompts()
+	want := "You garden in " + g.folder + ". {Mulch} stays.\n\n" + nushis + "\n\nFrom the user, for every chat:\nWater at dusk."
+	if got := system(s.SessionID, "m-2"); got != want {
+		t.Errorf("the system prompt is %q, not %q", got, want)
+	}
+	if sent := g.sent(); !strings.Contains(sent, "Never step on the moss.") || !strings.Contains(sent, "- rake(") {
+		t.Errorf("AGENTS.md or the tools are missing in %s", sent)
+	}
+	if row := g.items()[0]; row.Status != "completed" || row.MCPTool != "rake" {
+		t.Errorf("the tool's row is %+v", row)
+	}
+	own = " \n"
+	if got := system(s.SessionID, "m-3"); got != want {
+		t.Errorf("the chat's changed to %q", got)
+	}
+	if got := system(g.chat(), "m-4"); !strings.HasPrefix(got, "You are a coding agent working with a user in "+g.folder) {
+		t.Errorf("without one it is %q", got)
+	}
+}
+
+// A provider that was there before gets the efforts of the public list as a chat
+// opens, and loses them as the setting is turned off.
+func TestAPublicList(t *testing.T) {
+	g := newGarden(t)
+	var asked atomic.Int32
+	list := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		_, _ = io.WriteString(w, `{
+			"mill": {"models": {"ivy-1": {"reasoning": true, "reasoning_options": [{"type": "effort", "values": ["low", "max"]}]}}},
+			"meadow": {"models": {"mill/ivy-1": {"canonical_model_id": "mill/ivy-1"}}}
+		}`)
+	}))
+	t.Cleanup(list.Close)
+	g.server.SetModels(fake.Model{ID: "rose-1"}, fake.Model{ID: "ivy-1", Silent: true}, fake.Model{ID: "oak-1", Silent: true})
+	_, err := g.lib.Refresh(t.Context(), "shed")
+	testcheck.NoErr(t, err)
+	var off atomic.Bool
+	g.host.UseNushi(nil, Wishes{ModelsDev: func() bool { return !off.Load() }, Catalog: list.URL})
+	g.open()
+	sid := g.chat()
+	g.follow(sid)
+	g.pick(sid, modelOption, "shed/ivy-1")
+	says := func(want string, note bool) {
+		t.Helper()
+		g.until(want, func(e model.AgentEvent) bool {
+			o, ok := e.(model.OptionsListed)
+			if !ok || efforts(asACP(o.Options)) != want {
+				return false
+			}
+			i := slices.IndexFunc(o.Options, func(o model.ConfigOption) bool { return o.ID == effortOption })
+			return i < 0 && !note || i >= 0 && note == (o.Options[i].Note.Text != "")
+		})
+	}
+	g.host.LookUp()
+	says("default: Server’s default Low Max", false)
+	g.pick(sid, modelOption, "shed/oak-1")
+	g.host.LookUp()
+	says("default: Server’s default Low Max", true)
+	off.Store(true)
+	g.host.LookUp()
+	says("", false)
+	if n := asked.Load(); n != 1 {
+		t.Errorf("the list was fetched %d times", n)
+	}
+}
+
+// Whether models.dev is asked is the setting's word each time.
+func TestModelsDev(t *testing.T) {
+	var h Host
+	if h.modelsDev() {
+		t.Error("it is asked with nobody's word")
+	}
+	on := true
+	h.UseNushi(nil, Wishes{ModelsDev: func() bool { return on }})
+	if !h.modelsDev() {
+		t.Error("it isn't asked")
+	}
+	if on = false; h.modelsDev() {
+		t.Error("it is asked with the setting off")
 	}
 }
 

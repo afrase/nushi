@@ -120,7 +120,7 @@ func (b *bakery) connect(address string) {
 // to doing without the model, also after a restart and an undone rewind.
 func TestDeshiCompactsWithARefusedKey(t *testing.T) {
 	refusal := fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key"}}`}
-	b := newBakery(t, fake.Reply{fake.Text("Kneaded.")}, refusal, refusal) // twice: the key goes as a bearer token too
+	b := newBakery(t, fake.Reply{fake.Text("Kneaded.")}, refusal, refusal) // twice: the key goes in the other header too
 	b.say(b.id, "Knead it")
 	b.compact("/compact", 3)
 	leads := func() {

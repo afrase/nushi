@@ -1,0 +1,285 @@
+import 'package:nushi/controls/skeleton.dart';
+import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/settings/setting_info.dart';
+import 'package:nushi/settings/settings_file.dart';
+import 'package:nushi/spelling/spell_check.dart';
+import 'package:nushi/spelling/spell_field.dart';
+import 'package:nushi/theme/theme.dart';
+
+/// What was typed and not saved, by daemon and setting: there again with the
+/// page.
+final _typed = Expando<Map<String, String>>('texts for Deshi');
+
+/// A long text of the settings file in a box, with Cancel and Save under it
+/// while it is [editing]. It is saved by a press and not as it is typed: a chat
+/// keeps for good what it began with, half a sentence too. With nothing in the
+/// file it has the [standard] text, and saving that or none takes the setting
+/// out of the file.
+class PromptBox extends StatefulWidget {
+  const new(
+    this.daemon,
+    this.setting, {
+    required this.lines,
+    super.key,
+    this.standard = '',
+    this.hint,
+    this.advice = '',
+    this.code = false,
+    this.editing = true,
+    this.onDone,
+  });
+
+  final Daemon daemon;
+
+  /// The id of the setting that keeps it.
+  final String setting;
+
+  /// How many lines it shows at least, and at most before it scrolls.
+  final (int, int) lines;
+  final String standard;
+  final String? hint;
+
+  /// What to mind while editing, beside the buttons.
+  final String advice;
+
+  /// In the code font.
+  final bool code;
+
+  /// Whether it can be typed in; else it is to read, at the same place and
+  /// size.
+  final bool editing;
+
+  /// After Save or Cancel, for one that isn't always [editing].
+  final VoidCallback? onDone;
+
+  /// Whether something typed for [setting] waits to be saved.
+  static bool unsaved(Daemon daemon, String setting) =>
+      _typed[daemon]?.containsKey(setting) ?? false;
+
+  /// Gives up what was typed for [setting].
+  static void forget(Daemon daemon, String setting) =>
+      _typed[daemon]?.remove(setting);
+
+  @override
+  State<PromptBox> createState() => _PromptBoxState();
+}
+
+class _PromptBoxState extends State<PromptBox> {
+  late final int _most = settingInfo(widget.setting)!.maxLength!;
+  late final SettingsFileLink _file = widget.daemon.settingsFile;
+  late final Map<String, String> _drafts = _typed[widget.daemon] ??= {};
+  late String _kept = _inFile;
+  late final _text = ComposerText()..text = _drafts[widget.setting] ?? _kept;
+  final _focus = FocusNode();
+
+  /// Whether the text was saved here, and not changed since.
+  bool _saved = false;
+
+  /// The text as the settings file has it.
+  String get _inFile =>
+      switch (jsonOrNull(_file.value?.values[widget.setting] ?? 'null')) {
+        final String s when s.trim().isNotEmpty => s,
+        _ => widget.standard,
+      };
+
+  // Blanks around it don't count: the daemon leaves them out.
+  bool get _changed => _text.text.trim() != _kept.trim();
+
+  @override
+  void initState() {
+    super.initState();
+    _file.addListener(_read);
+    _text.addListener(_edited);
+    if (widget.onDone != null && widget.editing && !_changed) _begin();
+  }
+
+  @override
+  void didUpdateWidget(PromptBox old) {
+    super.didUpdateWidget(old);
+    if (old.standard != widget.standard) _follow();
+    if (old.editing == widget.editing) return;
+    if (widget.editing) {
+      _begin();
+    } else {
+      _text.text = _kept; // what wasn't saved is given up
+    }
+  }
+
+  @override
+  void dispose() {
+    _file.removeListener(_read);
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// Puts the caret at the text's start, which is in sight. What was saved
+  /// before is no news any more.
+  void _begin() {
+    _saved = false;
+    _text.selection = const TextSelection.collapsed(offset: 0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  /// The box follows the file, unless there is something typed in it.
+  void _follow() {
+    final follow = !_changed;
+    _kept = _inFile;
+    if (follow && _changed) _text.text = _kept;
+  }
+
+  /// The file was read again.
+  void _read() {
+    _follow();
+    _edited();
+  }
+
+  void _edited() {
+    if (_changed) {
+      _drafts[widget.setting] = _text.text;
+    } else {
+      _drafts.remove(widget.setting);
+    }
+    setState(() => _saved = _saved && !_changed);
+  }
+
+  Future<void> _save() => tryOrShow(context, () async {
+    final text = _text.text;
+    final none = text.trim().isEmpty || text.trim() == widget.standard.trim();
+    try {
+      if (none) {
+        await _file.reset(widget.setting);
+      } else {
+        await _file.edit({widget.setting: text});
+      }
+    } on SettingsRefused {
+      return; // said in a toast
+    }
+    if (!mounted) return;
+    if (none) _text.text = _kept;
+    setState(() => _saved = !_changed);
+    if (_saved) widget.onDone?.call();
+  });
+
+  void _cancel() {
+    _text.text = _kept;
+    widget.onDone?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        if (_file.value == null)
+          const Shimmer(
+            child: Skeleton.block(
+              width: double.infinity,
+              height: 96,
+              radius: NushiTheme.control,
+            ),
+          )
+        else if (widget.editing)
+          SpellField(
+            _text,
+            focus: _focus,
+            builder: (context, focus, menu) =>
+                _box(focus: focus, onTap: menu.tapped, toolbar: menu.toolbar),
+          )
+        else
+          _box(),
+        if (widget.editing) _foot(context),
+      ],
+    ),
+  );
+
+  Widget _box({
+    FocusNode? focus,
+    VoidCallback? onTap,
+    EditableTextContextMenuBuilder? toolbar,
+  }) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final (least, most) = widget.lines;
+    return TextField(
+      key: ValueKey('box ${widget.setting}'),
+      controller: _text,
+      focusNode: focus,
+      readOnly: !widget.editing,
+      minLines: least,
+      maxLines: most,
+      style: widget.code ? theme.code(t.text, size: 12) : theme.ui(t.text),
+      onTap: onTap,
+      contextMenuBuilder:
+          toolbar ??
+          (_, state) => AdaptiveTextSelectionToolbar.editableText(
+            editableTextState: state,
+          ),
+      decoration: widget.editing
+          ? InputDecoration(hintText: widget.hint)
+          : readOnlyBox(t),
+    );
+  }
+
+  Widget _foot(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final long = _text.text.runes.length;
+    final tooLong = long > _most;
+    final why = switch (_changed) {
+      false => 'Nothing changed yet.',
+      _ when tooLong => 'The text is too long.',
+      _ => null,
+    };
+    return Row(
+      spacing: 6,
+      children: [
+        Expanded(
+          child: switch (_saved) {
+            _ when tooLong => Text(
+              'Too long: $long of $_most characters.',
+              style: theme.ui(t.crashed, size: 12),
+            ),
+            true => Row(
+              spacing: 4,
+              children: [
+                Icon(Icons.check, size: 14, color: t.textMuted),
+                Text('Saved', style: theme.ui(t.textMuted, size: 12)),
+              ],
+            ),
+            false => Text(
+              widget.advice,
+              style: theme.ui(t.textMuted, size: 12),
+            ),
+          },
+        ),
+        if (_changed || widget.onDone != null)
+          Button(label: 'Cancel', kind: ButtonKind.quiet, onPressed: _cancel),
+        Button(
+          label: 'Save',
+          runningLabel: 'Save',
+          kind: ButtonKind.primary,
+          tooltip: why ?? '',
+          onPressed: why == null ? _save : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// A text box to read from: a fill and no edge.
+InputDecoration readOnlyBox(Tokens t) => InputDecoration(
+  filled: true,
+  fillColor: t.codeBlock,
+  hoverColor: Colors.transparent,
+  border: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(NushiTheme.control),
+    borderSide: BorderSide.none,
+  ),
+);

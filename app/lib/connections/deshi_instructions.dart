@@ -1,251 +1,245 @@
-import 'package:nushi/controls/skeleton.dart';
+import 'package:nushi/connections/prompt_box.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show SettingsFile;
 import 'package:nushi/motion/disclosure.dart';
-import 'package:nushi/settings/setting_info.dart';
+import 'package:nushi/settings/setting_mark.dart';
 import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/settings/settings_rows.dart';
-import 'package:nushi/spelling/spell_check.dart';
-import 'package:nushi/spelling/spell_field.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// The setting that keeps the user's text.
-const _setting = 'deshi.instructions';
+/// The settings that keep the user's text in place of Deshi's own, and the
+/// one that comes last.
+const _prompt = 'deshi.prompt';
+const _own = 'deshi.instructions';
 
-/// What was typed and not saved, by daemon: there again with the page.
-final _typed = Expando<String>('instructions for Deshi');
-
-/// Settings › Model providers › Instructions: what Nushi adds to the system
-/// prompt of every new Deshi chat, folded and read only, and the user's own
-/// text after it, to edit here. It is saved by a press and not as it is
-/// typed: a chat keeps for good what it began with, half a sentence too.
-class DeshiInstructions extends StatefulWidget {
-  const new(this.daemon, {required this.prompt, super.key});
+/// Settings › Model providers › Instructions: all that a new Deshi chat's
+/// system prompt says, in its order. Deshi's own text, which the user can
+/// replace, and what Nushi adds are folded; the user's own text is to edit
+/// here.
+class DeshiInstructions extends StatelessWidget {
+  const new(
+    this.daemon, {
+    required this.deshis,
+    required this.nushis,
+    super.key,
+  });
 
   final Daemon daemon;
 
-  /// Nushi's part, as the daemon last said it; empty before.
-  final String prompt;
+  /// Deshi's text and Nushi's part, as the daemon last said them; empty
+  /// before. [deshis] is null with a daemon that can't replace it.
+  final String? deshis;
+  final String nushis;
 
   @override
-  State<DeshiInstructions> createState() => _DeshiInstructionsState();
+  Widget build(BuildContext context) => SettingsGroup(
+    title: 'Instructions',
+    about:
+        'New Deshi chats read all of this, in this order. A chat keeps what it '
+        'began with.',
+    children: [
+      if (deshis case final deshis?) _SystemPrompt(daemon, deshis),
+      _Nushis(nushis),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SettingsRow(
+            'Your instructions',
+            description: "Read after Nushi's, in every project.",
+            setting: _own,
+          ),
+          PromptBox(
+            daemon,
+            _own,
+            lines: const (4, 14),
+            hint: 'For example: Answer in British English.',
+          ),
+        ],
+      ),
+    ],
+  );
 }
 
-class _DeshiInstructionsState extends State<DeshiInstructions> {
+/// Show or Hide, for what a row folds; off, and saying why, until it is here.
+class _Fold extends StatelessWidget {
+  const new({
+    required this.open,
+    required this.known,
+    required this.onPressed,
+    super.key,
+  });
+
+  final bool open;
+  final bool known;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Button(
+    label: open ? 'Hide' : 'Show',
+    roomFor: const ['Show', 'Hide'],
+    tooltip: known ? '' : _notHere,
+    onPressed: known ? onPressed : null,
+  );
+}
+
+const _notHere = "Nushi's daemon hasn't sent it yet.";
+
+/// Deshi's own text, [deshis], or the user's in its place: Show unfolds it,
+/// Edit makes it editable where it is, and Reset brings Deshi's back.
+class _SystemPrompt extends StatefulWidget {
+  const new(this.daemon, this.deshis);
+
+  final Daemon daemon;
+  final String deshis;
+
+  @override
+  State<_SystemPrompt> createState() => _SystemPromptState();
+}
+
+class _SystemPromptState extends State<_SystemPrompt> {
+  late bool _editing = PromptBox.unsaved(widget.daemon, _prompt);
+  late bool _open = _editing;
+
+  Future<void> _reset() async {
+    if (!await confirm(
+          context,
+          "Go back to Deshi's own prompt?",
+          'Your text is deleted. Chats that began with it keep it.',
+          'Reset',
+          destructive: true,
+        ) ||
+        !mounted) {
+      return;
+    }
+    try {
+      await widget.daemon.settingsFile.reset(_prompt);
+    } on SettingsRefused {
+      return; // said in a toast
+    }
+    PromptBox.forget(widget.daemon, _prompt);
+    if (mounted) setState(() => _editing = false);
+  }
+
+  /// Its row. Reset comes and goes at the buttons' free end, so the others
+  /// stay where they are.
+  Widget _head({required bool known, required bool own, required bool narrow}) {
+    final editing = _editing && _open;
+    final reset = own
+        ? Button(label: 'Reset', kind: ButtonKind.quiet, onPressed: _reset)
+        : null;
+    return SettingsRow(
+      'System prompt',
+      description:
+          '${own ? "Yours, in place of Deshi's own." : "Deshi's own."} '
+          '{folder}, {system} and {date} are filled in.',
+      setting: _prompt,
+      stackBelow: narrow ? double.infinity : null,
+      control: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          if (!narrow) ?reset,
+          Button(
+            label: 'Edit',
+            tooltip: !known
+                ? _notHere
+                : editing
+                ? 'You are editing it below.'
+                : '',
+            onPressed: known && !editing
+                ? () => setState(() => _open = _editing = true)
+                : null,
+          ),
+          _Fold(
+            key: const ValueKey('deshi-prompt-fold'),
+            open: _open,
+            known: known,
+            onPressed: () => setState(() => _open = !_open),
+          ),
+          if (narrow) ?reset,
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<SettingsFile?>(
+    valueListenable: widget.daemon.settingsFile,
+    builder: (context, file, _) {
+      final known = widget.deshis.isNotEmpty;
+      final own = settingChanged(file, _prompt);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, room) =>
+                _head(known: known, own: own, narrow: room.maxWidth < 480),
+          ),
+          Disclosure(
+            open: _open && known,
+            child: PromptBox(
+              widget.daemon,
+              _prompt,
+              lines: const (8, 32),
+              standard: widget.deshis,
+              code: true,
+              editing: _editing,
+              advice:
+                  'Keep the line about <note> tags. Deshi writes its notes to '
+                  'the model in them.',
+              onDone: () => setState(() => _editing = false),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// What Nushi adds, to read.
+class _Nushis extends StatefulWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  State<_Nushis> createState() => _NushisState();
+}
+
+class _NushisState extends State<_Nushis> {
   bool _open = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    return SettingsGroup(
-      title: 'Instructions',
-      about:
-          'Added to the system prompt of new Deshi chats. A chat keeps what '
-          'it began with.',
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SettingsRow(
-              "Nushi's instructions",
-              description: 'Read only. Nushi updates them with the app.',
-              control: Button(
-                key: const ValueKey('deshi-instructions-fold'),
-                label: _open ? 'Hide' : 'Show',
-                roomFor: const ['Show', 'Hide'],
-                tooltip: widget.prompt.isEmpty
-                    ? "Nushi's daemon hasn't sent them yet."
-                    : '',
-                onPressed: widget.prompt.isEmpty
-                    ? null
-                    : () => setState(() => _open = !_open),
-              ),
-            ),
-            Disclosure(
-              open: _open,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                child: Container(
-                  key: const ValueKey('deshi-instructions-text'),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: t.codeBlock,
-                    borderRadius: BorderRadius.circular(NushiTheme.control),
-                  ),
-                  child: SelectableText(
-                    widget.prompt,
-                    style: theme.code(t.text, size: 12),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        _Own(widget.daemon),
-      ],
-    );
-  }
-}
-
-/// The user's own text, in a box with Cancel and Save.
-class _Own extends StatefulWidget {
-  const new(this.daemon);
-
-  final Daemon daemon;
-
-  @override
-  State<_Own> createState() => _OwnState();
-}
-
-class _OwnState extends State<_Own> {
-  static final int _most = settingInfo(_setting)!.maxLength!;
-
-  late final SettingsFileLink _file = widget.daemon.settingsFile;
-  late String _kept = _inFile;
-  late final _text = ComposerText()..text = _typed[widget.daemon] ?? _kept;
-
-  /// Whether the text was saved here, and not changed since.
-  bool _saved = false;
-
-  /// The text as the settings file has it.
-  String get _inFile =>
-      switch (jsonOrNull(_file.value?.values[_setting] ?? 'null')) {
-        final String s => s,
-        _ => '',
-      };
-
-  // Blanks around it don't count: the daemon leaves them out.
-  bool get _changed => _text.text.trim() != _kept.trim();
-
-  @override
-  void initState() {
-    super.initState();
-    _file.addListener(_read);
-    _text.addListener(_edited);
-  }
-
-  @override
-  void dispose() {
-    _file.removeListener(_read);
-    _text.dispose();
-    super.dispose();
-  }
-
-  /// The file was read again: the box follows it, unless there is something
-  /// typed in it.
-  void _read() {
-    final follow = !_changed;
-    _kept = _inFile;
-    if (follow && _changed) _text.text = _kept;
-    _edited();
-  }
-
-  void _edited() {
-    _typed[widget.daemon] = _changed ? _text.text : null;
-    setState(() => _saved = _saved && !_changed);
-  }
-
-  Future<void> _save() => tryOrShow(context, () async {
-    final text = _text.text;
-    try {
-      if (text.trim().isEmpty) {
-        await _file.reset(_setting);
-      } else {
-        await _file.edit({_setting: text});
-      }
-    } on SettingsRefused {
-      return; // said in a toast
-    }
-    if (mounted) setState(() => _saved = !_changed);
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    final long = _text.text.runes.length;
-    final why = switch (_changed) {
-      false => 'Nothing changed yet.',
-      _ when long > _most => 'The text is too long.',
-      _ => null,
-    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SettingsRow(
-          'Your instructions',
-          description: "Read after Nushi's, in every project.",
-          setting: _setting,
+        SettingsRow(
+          "Nushi's instructions",
+          description: 'Read only. Nushi updates them with the app.',
+          control: _Fold(
+            key: const ValueKey('deshi-instructions-fold'),
+            open: _open,
+            known: widget.text.isNotEmpty,
+            onPressed: () => setState(() => _open = !_open),
+          ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
-            children: [
-              if (_file.value == null)
-                const Shimmer(
-                  child: Skeleton.block(
-                    width: double.infinity,
-                    height: 96,
-                    radius: NushiTheme.control,
-                  ),
-                )
-              else
-                SpellField(
-                  _text,
-                  builder: (context, focus, menu) => TextField(
-                    key: const ValueKey('deshi-instructions-own'),
-                    controller: _text,
-                    focusNode: focus,
-                    minLines: 4,
-                    maxLines: 14,
-                    style: theme.ui(t.text),
-                    onTap: menu.tapped,
-                    contextMenuBuilder: menu.toolbar,
-                    decoration: const InputDecoration(
-                      hintText: 'For example: Answer in British English.',
-                    ),
-                  ),
-                ),
-              Row(
-                spacing: 6,
-                children: [
-                  Expanded(
-                    child: switch (_saved) {
-                      _ when long > _most => Text(
-                        'Too long: $long of $_most characters.',
-                        style: theme.ui(t.crashed, size: 12),
-                      ),
-                      true => Row(
-                        spacing: 4,
-                        children: [
-                          Icon(Icons.check, size: 14, color: t.textMuted),
-                          Text('Saved', style: theme.ui(t.textMuted, size: 12)),
-                        ],
-                      ),
-                      false => const SizedBox.shrink(),
-                    },
-                  ),
-                  if (_changed)
-                    Button(
-                      label: 'Cancel',
-                      kind: ButtonKind.quiet,
-                      onPressed: () => _text.text = _kept,
-                    ),
-                  Button(
-                    key: const ValueKey('deshi-instructions-save'),
-                    label: 'Save',
-                    runningLabel: 'Save',
-                    kind: ButtonKind.primary,
-                    tooltip: why ?? '',
-                    onPressed: why == null ? _save : null,
-                  ),
-                ],
-              ),
-            ],
+        Disclosure(
+          open: _open,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: TextFormField(
+              key: ValueKey(widget.text),
+              initialValue: widget.text,
+              readOnly: true,
+              maxLines: null,
+              style: theme.code(t.text, size: 12),
+              decoration: readOnlyBox(t),
+            ),
           ),
         ),
       ],

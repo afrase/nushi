@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/connections/deshi_instructions.dart';
+import 'package:nushi/connections/prompt_box.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -21,8 +22,11 @@ import 'harness.dart';
 import 'settings_harness.dart';
 
 const _id = 'deshi.instructions';
-const ValueKey<String> _own = ValueKey('deshi-instructions-own');
+const _promptId = 'deshi.prompt';
+const ValueKey<String> _own = ValueKey('box deshi.instructions');
 const ValueKey<String> _fold = ValueKey('deshi-instructions-fold');
+const ValueKey<String> _prompt = ValueKey('box deshi.prompt');
+const ValueKey<String> _promptFold = ValueKey('deshi-prompt-fold');
 const ValueKey<String> _changed = ValueKey(
   'setting-changed deshi.instructions',
 );
@@ -50,6 +54,12 @@ Future<void> _show(WidgetTester tester, Daemon d) => pumpSettings(
 String _text(WidgetTester tester) =>
     tester.widget<TextField>(find.byKey(_own)).controller!.text;
 
+/// The button under the system prompt's box.
+Finder _inPrompt(String label) => find.descendant(
+  of: find.ancestor(of: find.byKey(_prompt), matching: find.byType(PromptBox)),
+  matching: buttonLabeled(label),
+);
+
 bool _canSave(WidgetTester tester) =>
     tester.widget<Button>(buttonLabeled('Save')).onPressed != null;
 
@@ -60,14 +70,16 @@ void main() {
     final (_, d) = await _page(tester);
     bool open() => tester
         .widget<Disclosure>(
-          find.descendant(
-            of: find.byType(DeshiInstructions),
-            matching: find.byType(Disclosure),
-          ),
+          find
+              .descendant(
+                of: find.byType(DeshiInstructions),
+                matching: find.byType(Disclosure),
+              )
+              .last,
         )
         .open;
     expect(open(), isFalse);
-    expect(find.textContaining('new Deshi chats'), findsOne);
+    expect(find.textContaining('New Deshi chats'), findsOne);
     final button = find.byKey(_fold);
     final at = tester.getRect(button);
     await tester.tap(button);
@@ -75,6 +87,123 @@ void main() {
     expect(open(), isTrue);
     expect(find.textContaining('This chat runs in Nushi'), findsOne);
     expect(tester.getRect(button), at);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("Deshi's own text is there to read, and Edit makes it editable "
+      'where it is', (tester) async {
+    final (_, d) = await _page(tester);
+    expect(find.byKey(_prompt), findsNothing);
+    await tester.tap(find.byKey(_promptFold));
+    await tester.pumpAndSettle();
+    TextField box() => tester.widget<TextField>(find.byKey(_prompt));
+    expect(box().readOnly, isTrue);
+    expect(box().controller!.text, contains('You are a coding agent'));
+    Rect words() => tester.getRect(
+      find.descendant(
+        of: find.byKey(_prompt),
+        matching: find.byType(EditableText),
+      ),
+    );
+    final (at, edit) = (words(), tester.getRect(buttonLabeled('Edit')));
+    await tester.tap(buttonLabeled('Edit'));
+    await tester.pumpAndSettle();
+    expect(box().readOnly, isFalse);
+    expect(words(), at);
+    expect(tester.getRect(buttonLabeled('Edit')), edit);
+    expect(find.textContaining('Keep the line about <note>'), findsOne);
+    // The caret is at its start.
+    expect(box().focusNode!.hasFocus, isTrue);
+    expect(box().controller!.selection.baseOffset, 0);
+    // Cancel gives up what was typed.
+    await tester.enterText(find.byKey(_prompt), 'You bake.');
+    await tester.pump();
+    await tester.tap(_inPrompt('Cancel'));
+    await tester.pumpAndSettle();
+    expect(box().readOnly, isTrue);
+    expect(box().controller!.text, contains('You are a coding agent'));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a text in its place is marked, survives another prompt of '
+      "Deshi's, and Reset asks and takes it away", (tester) async {
+    final (fake, d) = await _page(tester);
+    await tester.tap(buttonLabeled('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_prompt), 'You bake in {folder}.');
+    await tester.pump();
+    await tester.tap(_inPrompt('Save'));
+    await tester.pumpAndSettle();
+    expect(fake.settingsValues[_promptId], '"You bake in {folder}."');
+    expect(tester.widget<TextField>(find.byKey(_prompt)).readOnly, isTrue);
+    const mark = ValueKey('setting-changed $_promptId');
+    expect(find.byKey(mark), findsOne);
+    // Edited again, the advice is there and nothing is said to be saved.
+    await tester.tap(buttonLabeled('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsNothing);
+    expect(find.textContaining('Keep the line about <note>'), findsOne);
+    await tester.tap(_inPrompt('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("in place of Deshi's own"), findsOne);
+
+    await tester.tap(buttonLabeled('Reset'));
+    await tester.pumpAndSettle();
+    expect(find.text("Go back to Deshi's own prompt?"), findsOne);
+    await tester.tap(buttonLabeled('Reset').last);
+    await tester.pumpAndSettle();
+    expect(fake.settingsValues, isNot(contains(_promptId)));
+    expect(find.byKey(mark), findsNothing);
+    expect(buttonLabeled('Reset'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byKey(_prompt)).controller!.text,
+      contains('You are a coding agent'),
+    );
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("an empty text, or Deshi's own again, is a reset", (
+    tester,
+  ) async {
+    final (fake, d) = await _page(tester);
+    final own = FakeConnections().deshisPrompt;
+    for (final text in ['  ', '$own\n']) {
+      fake.settingsValues[_promptId] = '"You bake."';
+      fake.settingsChanged();
+      await tester.pumpAndSettle();
+      await tester.tap(buttonLabeled('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(_prompt), text);
+      await tester.pump();
+      await tester.tap(_inPrompt('Save'));
+      await tester.pumpAndSettle();
+      expect(fake.settingsValues, isNot(contains(_promptId)));
+      expect(
+        tester.widget<TextField>(find.byKey(_prompt)).controller!.text.trim(),
+        own,
+      );
+    }
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('what was typed is there again after Hide, and after the page '
+      'was left', (tester) async {
+    final (_, d) = await _page(tester);
+    await tester.tap(buttonLabeled('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_prompt), 'You bake');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_promptFold));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_prompt), findsNothing);
+    await tester.tap(buttonLabeled('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('You bake'), findsOne);
+    await pumpSettings(tester, d, SettingsSection.logs);
+    await _show(tester, d);
+    expect(find.text('You bake'), findsOne);
+    await tester.tap(_inPrompt('Cancel'));
+    await tester.pumpAndSettle();
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -228,6 +357,26 @@ void main() {
         await tester.enterText(find.byKey(_own), 'Weigh it. ' * 801);
         await tester.pumpAndSettle();
         await look('long');
+        await tester.enterText(find.byKey(_own), 'Answer in British English.');
+        await tapInSight(tester, buttonLabeled('Save'));
+        await tapInSight(tester, find.byKey(_fold));
+        await tapInSight(tester, find.byKey(_promptFold));
+        await look('prompt_shown');
+        await tapInSight(tester, buttonLabeled('Edit'));
+        await look('prompt_edited');
+        await tester.enterText(
+          find.byKey(_prompt),
+          'You keep the books of a bakery in {folder}. Today is {date}.\n\n'
+          'Text in <note> tags was added by the program that runs you.',
+        );
+        await tester.pumpAndSettle();
+        await tapInSight(tester, _inPrompt('Save'));
+        await look('prompt_changed');
+        await tapInSight(tester, buttonLabeled('Edit'));
+        await look('prompt_edited_again');
+        await tapInSight(tester, _inPrompt('Cancel'));
+        await tapInSight(tester, find.byKey(_promptFold));
+        await look('prompt_changed_folded');
         await closeView(tester, d);
       }, variant: onMac);
 
@@ -261,6 +410,12 @@ void main() {
           tester,
           find.byType(NushiApp),
           'instructions_older_${sizeName}_${b.name}',
+        );
+        await tapInSight(tester, buttonLabeled('Add'));
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'instructions_older_choice_${sizeName}_${b.name}',
         );
         await closeView(tester, d);
       }, variant: onMac);

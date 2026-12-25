@@ -11,7 +11,8 @@ import (
 // may put any key in it, and objects in it decode as this same type. A
 // key is written and read through one typed pair of functions: Nushi's
 // own keys here (ListedMeta and MessageCount, SentAtMeta and SentAt, MessageIDMeta and MessageID,
-// ForkAfterMeta, ForkNextMeta and NextOfFork), a harness's own key through Keyed and ReadKeyed, an
+// ForkAfterMeta, ForkNextMeta and NextOfFork, OptionNoteMeta and
+// NoteOfOption), a harness's own key through Keyed and ReadKeyed, an
 // agent's keys through its harness's readers (claude's readClaudeCode,
 // codex's readTerminal), two joined by Merged, never by indexing at the
 // call site (tools/go-rules holds it). An alias, so
@@ -176,6 +177,21 @@ func PreviewMeta(markdown string) Meta { return Keyed(previewKey, optionPreview{
 
 // OptionPreview is the preview an option's _meta has; "" for none.
 func OptionPreview(m Meta) string { return ReadKeyed[optionPreview](m, previewKey).Preview }
+
+// optionNoteKey is the _meta key of a session's config option that holds an
+// OptionNote, from an agent of Nushi's own (OptionNoteMeta, NoteOfOption).
+const optionNoteKey = "nushi.note"
+
+// OptionNoteMeta is that _meta; none for an empty note.
+func OptionNoteMeta(n OptionNote) Meta {
+	if n == (OptionNote{}) {
+		return nil
+	}
+	return Keyed(optionNoteKey, n)
+}
+
+// NoteOfOption is the note that a config option's _meta holds, or an empty one.
+func NoteOfOption(m Meta) OptionNote { return ReadKeyed[OptionNote](m, optionNoteKey) }
 
 // Decoded is v as a _meta of nested maps, as JSON decodes it: what an
 // agent across the pipe reads, so a reader in the same process (a test's

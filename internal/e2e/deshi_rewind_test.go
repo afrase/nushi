@@ -102,7 +102,7 @@ func TestDeshiRewindsBeforeACommandThatRunsOn(t *testing.T) {
 	b := newBakery(t,
 		fake.Reply{fake.Text("I knead."), fake.Command{Command: "echo dough"}},
 		fake.Reply{fake.Command{Command: "sleep 50", Wait: 1}},
-		refusal, refusal) // twice: the key goes as a bearer token too
+		refusal, refusal) // twice: the key goes in the other header too
 	b.say(b.id, "Knead it")
 	b.sees("The turn failed")
 	b.rewind("dough")

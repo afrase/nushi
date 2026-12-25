@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/connections/provider_kind.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -69,10 +70,10 @@ class Found {
     .busy => 'Wait a little, then choose Check again.',
     // Used-up credit, or a request the server doesn't take: its words say.
     .notWorking =>
-      c.baseUrl.isEmpty
+      ProviderKind.of(c) != .gateway
           ? 'Fix that, then choose Check again.'
           : 'Fix that, or its address if it is wrong, then choose Check again.',
-    .cantConnect when c.baseUrl.isEmpty =>
+    .cantConnect when ProviderKind.of(c) != .gateway =>
       'Check your network, then choose Check again.',
     .cantConnect =>
       'Check that the server runs and that its address is right, then '
@@ -113,13 +114,23 @@ class ProviderChecks extends ChangeNotifier {
   /// since.
   List<Connection>? listed;
 
-  /// What Nushi adds to the system prompt of new Deshi chats, as it came
-  /// with them; empty before.
+  /// The API of the daemon that [listed] them; 0 when it wasn't known.
+  int listedApi = 0;
+
+  /// What Nushi adds to the system prompt of new Deshi chats, and Deshi's own
+  /// text before it, as they came with them; empty before.
   String prompt = '';
+  String deshisPrompt = '';
 
   /// What was last found of [c], if it was asked where it is now.
   Found? found(Connection c) =>
       _found[c.name]?.asked == c.modelsUrl ? _found[c.name] : null;
+
+  /// Whether no answer of [c]'s server says which models it has.
+  bool unlisted(Connection c) => switch (found(c)?.stateOf(c)) {
+    .connected || .noModels => false,
+    _ => true,
+  };
 
   /// Whether [c] is being asked.
   bool checking(Connection c) => _asking[c.name]?.address == c.modelsUrl;

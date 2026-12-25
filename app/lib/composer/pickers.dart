@@ -26,7 +26,9 @@ import 'package:nushi/theme/theme.dart';
 /// With no model picked yet the model's pill says so in the accent's ink
 /// ([pickAModel]); [modelMenu] opens its menu from elsewhere. An agent whose
 /// models come from connections has the way there while it has none
-/// ([onConnections]).
+/// ([onConnections]). A model of the same name as another provider's has its
+/// provider after it. What an option's menu has to say of its values
+/// ([ConfigOption.note]) is at its foot.
 class Pickers extends StatelessWidget {
   const new({
     required this.options,
@@ -69,20 +71,29 @@ class Pickers extends StatelessWidget {
     ];
 
     /// [values] of [o] (all of them by default) under their groups' names,
-    /// each description on its row, or with [tips] as its tooltip.
+    /// each description on its row, or with [tips] as its tooltip. A list with
+    /// a filter has no headings, so each row says its group.
     List<MenuEntry> rows(
       ConfigOption o, {
       List<ConfigValue>? values,
       bool tips = false,
     }) {
       String? group;
+      final all = values ?? o.shownValues;
+      final bare =
+          all.length > menuFilterPast &&
+          o.shownValues.any((v) => v.group != all.first.group);
       return [
-        for (final v in values ?? o.shownValues) ...[
+        for (final v in all) ...[
           if (v.group.isNotEmpty && v.group != group)
             MenuEntry.heading(group = v.group),
           MenuEntry(
             v.name,
-            detail: tips ? '' : v.description,
+            detail: bare
+                ? v.group
+                : tips
+                ? ''
+                : v.description,
             tooltip: v.value == o.pending
                 ? waitWords(o)
                 : tips
@@ -104,6 +115,7 @@ class Pickers extends StatelessWidget {
             running: '',
           ),
         ],
+        if (o.note.isNotEmpty) MenuEntry.note(o.note, detail: o.noteMore),
       ];
     }
 
@@ -196,6 +208,11 @@ class Pickers extends StatelessWidget {
                         style: model.waits || model.unpicked
                             ? theme.ui(t.accentInk, size: 13)
                             : null,
+                      ),
+                    if (model != null && model.shownGroup.isNotEmpty)
+                      TextSpan(
+                        text: ', ${model.shownGroup}',
+                        style: theme.ui(t.textMuted, size: 13),
                       ),
                     if (effort != null)
                       TextSpan(
@@ -330,6 +347,17 @@ extension ConfigNames on ConfigOption {
 
   /// The name its pill shows: the waiting value's, else the current's.
   String get shownName => nameOf(waits ? pending : current);
+
+  /// The group of the value its pill shows, a model's provider, when another
+  /// group has one of the same name; else empty.
+  String get shownGroup {
+    final value = waits ? pending : current;
+    final v = values.where((v) => v.value == value).firstOrNull;
+    return v != null &&
+            values.any((o) => o.name == v.name && o.group != v.group)
+        ? v.group
+        : '';
+  }
 }
 
 extension on String {

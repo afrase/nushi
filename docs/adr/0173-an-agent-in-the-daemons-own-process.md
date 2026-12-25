@@ -1,6 +1,6 @@
 # 0173. An agent runs in the daemon's own process
 
-Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt).
+Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs).
 
 ## Context
 Every agent so far is a program of its own that speaks the Agent Client Protocol to the daemon, some through a bridge. deshi (`github.com/afrase/deshi`) is a Go library: one shell tool, a chat that is one file which only grows, and an API of numbered events. A bridge for it would be a second process that turns those events into ACP updates, which the daemon then turns back, and on the way loses what the library knows and ACP has no words for: that a turn is its own, how it ended, that a try of a request is void and when the next one starts, the end of a command in the background.
@@ -45,3 +45,16 @@ Deshi's chats had none of Nushi's tools and no way to ask the user. The library 
 - **A new chat's system prompt has three parts**: the library's, Nushi's (what Nushi is, how to show an image, what a message from another chat is), and the user's own, the setting `deshi.instructions`. Settings › Model providers › Instructions shows both, Nushi's read only. A chat keeps what it began with. Nushi's part names no tool that a setting can take away.
 
 Turned down: the tools as real tools of the model, since a list that changes in mid-chat makes the server read the whole chat anew; `nushid tools-mcp` as for the other agents, a process and a socket to reach the same process.
+
+## Amended 2026-12-25: three APIs and a prompt to replace (API 190)
+The library now speaks Responses and Chat Completions beside Messages, and finds out by itself which one a server takes a model over.
+
+- **A provider's API is automatic unless the user chose one**, for all its models or for one. The first message goes out over the likeliest, and over the next when that is refused. Nothing is sent just to find out.
+- **An app from before API 190 chooses nothing.** It sends `messages` with every save, so a save says whether its app lets the user choose (`chooses_apis`). Without that, what was chosen stays.
+- **A provider is changed, never rewritten.** Nushi reads the library's connection, changes what its page shows, and saves the whole. Headers and other fields that the user wrote into the file stay.
+- **A move is told**, in a line below the reply that names both APIs. The server's words are left out: the chat went on, and there is nothing to do.
+- **When no API is left, the failed turn says which were tried** and leads to Model providers. The library has that only as a sentence at the end of its error, which Nushi reads and replaces. A test fails if the sentence changes.
+- **Efforts are only offered when somebody named them.** An option can carry a note (`ConfigOption.note`), for names that nobody has confirmed for this model. It isn't Deshi's own: any agent in the daemon can send one.
+- **The user can replace the first part of the system prompt**, Deshi's own text (the setting `deshi.prompt`). Nushi's part and the user's instructions follow it all the same. `ListConnections` tells Deshi's text and Nushi's, so the whole prompt can be shown.
+
+Turned down: asking each API once when a provider is added. That costs a request to a model for something the first message finds out anyway.

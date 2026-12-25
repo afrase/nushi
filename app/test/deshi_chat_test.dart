@@ -11,9 +11,11 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/settings/settings.dart' show recentModels;
 import 'package:nushi/window/place.dart';
 
+import 'connections_fixture.dart' show fieldHinted;
 import 'fake_daemon.dart';
 import 'harness.dart';
 
@@ -35,11 +37,50 @@ ConfigOption _model(String current, {bool none = false}) => ConfigOption(
   ],
 );
 
+/// Efforts that nobody confirmed for the picked model.
+ConfigOption _effort() => ConfigOption(
+  id: 'effort',
+  category: 'thought_level',
+  name: 'Effort',
+  current: 'high',
+  note: 'Not confirmed for this model.',
+  noteMore: 'If the server refuses one, the chat goes on without it.',
+  values: [
+    for (final (v, n) in [
+      ('default', 'Server’s default'),
+      ('low', 'Low'),
+      ('medium', 'Medium'),
+      ('high', 'High'),
+    ])
+      ConfigValue(value: v, name: n),
+  ],
+);
+
+/// [_model] with a Rye Large of the garden's too.
+ConfigOption _twice(String current) => _model(current)
+  ..values.add(
+    ConfigValue(value: 'garden/rye', name: 'Rye Large', group: 'garden'),
+  );
+
+/// The pill of the model and the effort, as it reads.
+String _pill(WidgetTester tester) => tester
+    .widget<Text>(
+      find
+          .descendant(of: find.byType(MenuField), matching: find.byType(Text))
+          .first,
+    )
+    .textSpan!
+    .toPlainText();
+
 final Chat _chat = chat('c', 'deshi', 'Loaf timers');
 
 /// A daemon with Deshi's chat 'c', its [model] and [items]; a pick of a
 /// model holds, as in the daemon.
-FakeDaemon _fake(ConfigOption model, {List<Item> items = const []}) {
+FakeDaemon _fake(
+  ConfigOption model, {
+  List<Item> items = const [],
+  ConfigOption? effort,
+}) {
   final fake = FakeDaemon([_chat]);
   var seq = 0;
   fake.answer = (input) {
@@ -49,12 +90,16 @@ FakeDaemon _fake(ConfigOption model, {List<Item> items = const []}) {
         EventsResponse(
           chatId: 'c',
           seq: Int64(++seq),
-          config: ChatConfig(options: [model.deepCopy()]),
+          config: ChatConfig(options: [model.deepCopy(), ?effort]),
         ),
       );
     }
     return input is GetChatRequest
-        ? GetChatResponse(chat: _chat, items: items, config: [model.deepCopy()])
+        ? GetChatResponse(
+            chat: _chat,
+            items: items,
+            config: [model.deepCopy(), ?effort],
+          )
         : null;
   };
   return fake;
@@ -76,6 +121,31 @@ final List<Item> _refused = [
     kind: ItemKind.ITEM_KIND_NOTICE,
     status: 'turn_failed',
     text: 'The turn failed: bakery refused the key: no such key',
+    options: [Option(id: 'connections', name: 'Model providers')],
+  ),
+];
+
+/// A model that moved to another API, and one that no API is left for.
+final List<Item> _overOtherApis = [
+  userSays('u', 'Wrap the events'),
+  agentSays('a', 'Wrapped.'),
+  Item(
+    id: 'm',
+    kind: ItemKind.ITEM_KIND_NOTICE,
+    status: 'agent_notice',
+    text:
+        "The server doesn't take rye-large over Responses. The model is asked "
+        'over Chat Completions from now on.',
+  ),
+  userSays('u2', 'Now the timers'),
+  Item(
+    id: 'n',
+    kind: ItemKind.ITEM_KIND_NOTICE,
+    status: 'turn_failed',
+    text:
+        'The turn failed: the server has no such model or address: no route. '
+        'Tried Responses, Messages and Chat Completions. If you know which API '
+        'the server has for this model, choose it under Model providers.',
     options: [Option(id: 'connections', name: 'Model providers')],
   ),
 ];
@@ -138,6 +208,64 @@ void main() {
     ].map(y).toList();
     expect(rows, [...rows]..sort());
     expect(find.textContaining('provider'), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("a model has its provider's name only while another provider has "
+      'one of the same name', (tester) async {
+    final fake = _fake(_twice('bakery/rye-large'), effort: _effort());
+    final d = await openApp(tester, fake);
+    expect(_pill(tester), 'Rye Large, bakery  High');
+    await tester.tap(find.byType(MenuField).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('tomato-large'));
+    await tester.pumpAndSettle();
+    expect(_pill(tester), 'tomato-large  High');
+    await tester.pump(const Duration(seconds: 1)); // the pick's pill
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('in a list long enough for a filter each model says its '
+      'provider, which the filter finds', (tester) async {
+    final many = _model('bakery/rye-large')
+      ..values.addAll([
+        for (var i = 0; i < 12; i++)
+          ConfigValue(value: 'mill/$i', name: 'Oat $i', group: 'mill'),
+      ]);
+    final d = await openApp(tester, _fake(many));
+    await tester.tap(find.byType(MenuField).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More models'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oat 11   mill'), findsOne);
+    await tester.enterText(fieldHinted('Filter'), 'mill');
+    await tester.pumpAndSettle();
+    expect(find.text('Oat 11   mill'), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('efforts that nobody confirmed say so under them, and take no '
+      'press', (tester) async {
+    final d = await openApp(
+      tester,
+      _fake(_model('bakery/rye-large'), effort: _effort()),
+    );
+    await tester.tap(find.byType(MenuField).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Not confirmed for this model.'), findsNothing);
+    await tester.tap(find.text('Effort'));
+    await tester.pumpAndSettle();
+    final note = find.text('Not confirmed for this model.');
+    final last = find.widgetWithText(MenuItemButton, 'High');
+    expect(
+      tester.getTopLeft(note).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(last).dy),
+    );
+    expect(find.textContaining('goes on without it'), findsOne);
+    expect(
+      find.ancestor(of: note, matching: find.byType(MenuItemButton)),
+      findsNothing,
+    );
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -251,6 +379,28 @@ void main() {
   }, variant: onMac);
 
   // To look at (make renders).
+  for (final b in Brightness.values) {
+    renderTest('looks, the effort menu on the phone, ${b.name}', (
+      tester,
+    ) async {
+      final fake = _fake(
+        _twice('bakery/rye-large'),
+        items: [userSays('u', 'Wrap the events'), agentSays('a', 'Wrapped.')],
+        effort: _effort(),
+      );
+      final phone = await startPhone(tester, fake, still: true, brightness: b);
+      await tester.tap(find.text('Loaf timers'));
+      await tester.pumpAndSettle();
+      await render(tester, find.byType(PhoneApp), 'model_phone_${b.name}');
+      await tester.tap(find.byType(MenuField).first);
+      await frames(tester, 12);
+      await tester.tap(find.text('Effort'));
+      await frames(tester, 12);
+      expectTextInside(tester, 390);
+      await render(tester, find.byType(PhoneApp), 'effort_phone_${b.name}');
+      await endPhone(tester, phone);
+    });
+  }
   for (final (sizeName, size) in const [
     ('wide', Size(1700, 900)),
     ('narrow', Size(720, 900)),
@@ -267,6 +417,46 @@ void main() {
           tester,
           find.byType(NushiApp),
           'deshi_chat_${sizeName}_${b.name}',
+        );
+        await closeView(tester, d);
+      }, variant: onMac);
+      renderTest('looks, the model and its efforts, $sizeName, ${b.name}', (
+        tester,
+      ) async {
+        for (final (name, model) in [
+          ('named_once', _model('bakery/rye-large')),
+          ('named_twice', _twice('bakery/rye-large')),
+        ]) {
+          final fake = _fake(model, effort: _effort());
+          final d = await openApp(tester, fake, size: size, brightness: b);
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'model_${name}_${sizeName}_${b.name}',
+          );
+          await tester.tap(find.byType(MenuField).first);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Effort'));
+          await tester.pumpAndSettle();
+          expectTextInside(tester, size.width);
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'effort_${name}_${sizeName}_${b.name}',
+          );
+          await closeView(tester, d);
+        }
+      }, variant: onMac);
+      renderTest('looks, over other APIs, $sizeName, ${b.name}', (
+        tester,
+      ) async {
+        final fake = _fake(_model('bakery/rye-large'), items: _overOtherApis);
+        final d = await openApp(tester, fake, size: size, brightness: b);
+        expectTextInside(tester, size.width);
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'deshi_apis_${sizeName}_${b.name}',
         );
         await closeView(tester, d);
       }, variant: onMac);

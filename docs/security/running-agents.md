@@ -557,10 +557,10 @@ Deshi is a Go library that runs in the daemon's own process, on macOS and Linux 
 - **Writes:** the same folder (0700, files 0600). A chat's log holds all that was said and printed, secrets included.
 - **Sends:** the chat to the server of the connection you picked: your messages, attached images, the commands and their output, the repository's `AGENTS.md`. Attached files go as their paths.
 - **Sends:** to the address a connection names, plain `http` too, for a server on your own machine or network. The key and the chat then go unencrypted.
-- **Sends:** what Nushi's tools give: another chat's transcript when the model reads one, a dev server's output, an issue's text. The list of these tools and the text of `deshi.instructions` go with every chat.
+- **Sends:** what Nushi's tools give: another chat's transcript when the model reads one, a dev server's output, an issue's text. The list of these tools and the text of `deshi.prompt` and `deshi.instructions` go with every chat.
 - **Sends:** a compaction and a drafted commit message send the whole chat there once more, the second with the diff that Draft with the agent shows it.
 - **Limits:**
-  - The library reads the key for a request itself. Nushi's own code meets it only in that request's headers, on the way out, and it is in no log, event, error or file of Nushi's: the library takes it out of a server's words, which Nushi then cleans of hidden characters and cuts to 500 bytes.
+  - The library reads the key for a request itself. Nushi's own code never gets it, and it is in no log, event, error or file of Nushi's: the library takes it out of a server's words, which Nushi then cleans of hidden characters and cuts to 500 bytes.
   - A session that nobody sees has a key without `chat_send`, `chat_new` and `chat_rename`, and no `ask`. A question reaches only a chat or side chat that is open in Nushi.
   - Text in a question, its previews too, is the model's. The answer goes only to that chat.
   - A tool's picture is decoded and made small as an attached one is, or left out.
@@ -580,12 +580,14 @@ Deshi is a Go library that runs in the daemon's own process, on macOS and Linux 
 Settings › Model providers sets up the model servers Deshi works with: an address and a key each. A wrong address would send the key and the chats to somebody else. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` are macOnly.
 
 - **Reads:** `connections.json` and `models.json` in Deshi's folder, through the library. The login shell's environment again, when the page opens and its last reading is older than a minute, and at each check of a provider that names a variable or has headers (the page's own checks take a reading less than a minute old).
-- **Writes:** the same two files. The pasted key to the login keychain on the Mac, the Secret Service on Linux, under `deshi`, never to a file.
+- **Writes:** the same two files, and `catalog-<hash>.json`, the copy of the public list. The pasted key to the login keychain on the Mac, the Secret Service on Linux, under `deshi`, never to a file.
 - **Runs:** `/usr/bin/security` on the Mac, to keep and to delete a key.
-- **Sends:** opening the page asks every provider's `<address>/v1/models` once, with its key and its headers, and each Add, Save and Check again asks that one's. The key goes only where the chats on that provider go. Nothing asks while the page is closed, but for a check already on its way.
-- **Sends:** the key as `X-Api-Key`. A server that answers that with 401 or 403 gets the same request once more with the key as `Authorization: Bearer` too: some gateways take only that. It is the same scheme, host and port. Never to the vendor's own address, or over an `Authorization` header the connection has.
-- **Sends:** each chat's id as `X-Session-Id` with its requests, by which a gateway can group what it records, and the key once more to `/v1/model/info` and `/model_group/info` of a server whose list leaves out a window. The same scheme, host and port, and neither to the vendor's own address.
+- **Sends:** opening the page asks every provider's list of models once (`<address>/v1/models`, or `<address>/models`), with its key and its headers, and each Add, Save and Check again asks that one's. The key goes only where the chats on that provider go. Nothing asks while the page is closed, but for a check already on its way.
+- **Sends:** the key as `Authorization: Bearer` or as `X-Api-Key`. A server that refuses it gets the same request once more with the key in the other header. It is the same scheme, host and port. A header of the connection's own goes in place of one of that name.
+- **Sends:** each chat's id as `X-Session-Id` with its requests, by which a gateway can group what it records, and the key once more to `/v1/model/info` and `/model_group/info` of a server whose list leaves out a window or the efforts. The same scheme, host and port.
+- **Sends:** a request to `https://models.dev/api.json` for the public list of models, unless `deshi.modelsDev` is off. At most once a day, as a Deshi chat opens, a provider is checked or the setting is turned on. It says `deshi` as its User-Agent and the etag of the copy, with no key, cookie, provider, model or name. models.dev sees the computer's address.
 - **Limits:**
+  - The public list only fills in effort levels, sizes and which API to try first. It never names an address or a key's place. It is https with its redirects, 32 MiB and 50,000 models at most, and an effort is a short plain word. A wrong entry costs a refused request.
   - No answer has a key. The page only learns that one is stored.
   - A stored key belongs to its scheme, host and port. With another one the library deletes it, and Nushi removes the connection's headers, which may hold a secret too.
   - What is refused is refused without its words, as a key may be pasted into any field. The library takes the key out of a server's words.
@@ -595,7 +597,7 @@ Settings › Model providers sets up the model servers Deshi works with: an addr
   - Plain `http` sends the key unencrypted. The page says so.
   - Any program that runs as you can change `connections.json`, and read a stored key ([Deshi in the daemon](#deshi-in-the-daemon)). The page says that of the key.
   - Deleting a connection doesn't revoke its key at the vendor.
-- **See:** `internal/api/connections.go`, `internal/deshi/connections_unix.go`, `internal/deshi/bearer_unix.go`, `app/lib/connections/`.
+- **See:** `internal/api/connections.go`, `internal/deshi/connections_unix.go`, `app/lib/connections/`.
 
 ## Sign-in and stopping
 

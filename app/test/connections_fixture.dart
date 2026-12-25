@@ -28,6 +28,20 @@ class FakeConnections {
       'your tool calls.\n'
       "To show an image in a reply, write it as Markdown with the file's "
       'path: ![the new login page](shots/login.png)';
+
+  /// Deshi's own, with its places to fill in.
+  String deshisPrompt =
+      'You are a coding agent working with a user in {folder}, on {system}. '
+      'This chat began on {date}.\n\n'
+      '# While you work\n'
+      'The user is watching. Before your first tool call, say in one sentence '
+      'what you are about to do.\n\n'
+      '# When you finish\n'
+      'Go on until the work is done. Before you say that a change works, run '
+      "something that shows it. If you couldn't, say so.\n\n"
+      '# Notes\n'
+      'Text in <note> tags was added by the program that runs you, not typed '
+      'by the user.';
   final asked = <Object>[];
 
   /// What a test of each connection finds; 12 models if it isn't here.
@@ -61,6 +75,7 @@ class FakeConnections {
         connections: [for (final c in all) c.deepCopy()],
         problem: problem,
         prompt: prompt,
+        deshisPrompt: deshisPrompt,
       ),
       final SaveConnectionRequest r => SaveConnectionResponse(
         connection: _save(r),
@@ -92,9 +107,9 @@ class FakeConnections {
     final base = r.connection.baseUrl;
     final c = r.connection.deepCopy()
       ..hasKey = r.key.isNotEmpty || (had?.hasKey ?? false)
-      ..modelsUrl =
-          '${base.isEmpty ? 'https://api.anthropic.com' : base}/v1/models'
-      ..models = r.connection.typed.length;
+      ..modelsUrl = '$base/v1/models'
+      ..models = r.connection.typed.length
+      ..listed.addAll(had?.listed ?? const []);
     all = [
       for (final o in all)
         if (o.name == c.name) c else o,
@@ -116,20 +131,26 @@ class FakeConnections {
   }
 }
 
+/// What the bakery's gateway lists: two with a name, one without.
+List<ListedModel> bakeryModels() => [
+  ListedModel(id: 'rye-large-2', name: 'Rye Large'),
+  ListedModel(id: 'rye-small-2', name: 'Rye Small'),
+  ListedModel(id: 'spelt', name: 'spelt'),
+];
+
 /// A bakery's gateway with a stored key, and a garden's plain one whose key
 /// is in the environment.
 List<Connection> bakeryAndGarden() => [
   Connection(
     name: 'bakery',
-    api: 'messages',
     baseUrl: 'https://models.bakery.example',
     modelsUrl: 'https://models.bakery.example/v1/models',
     hasKey: true,
     models: 12,
+    listed: bakeryModels(),
   ),
   Connection(
     name: 'garden',
-    api: 'messages',
     baseUrl: 'http://10.0.0.4:4000',
     modelsUrl: 'http://10.0.0.4:4000/v1/models',
     keyEnv: 'GARDEN_KEY',
@@ -144,7 +165,6 @@ FakeConnections everyState() {
   Connection at(String name, {bool hasKey = true, String env = ''}) =>
       Connection(
         name: name,
-        api: 'messages',
         baseUrl: 'https://$name.example',
         modelsUrl: 'https://$name.example/v1/models',
         hasKey: hasKey,
@@ -154,7 +174,6 @@ FakeConnections everyState() {
   return FakeConnections([
       Connection(
         name: 'anthropic',
-        api: 'messages',
         modelsUrl: 'https://api.anthropic.com/v1/models',
         hasKey: true,
         models: 9,
@@ -219,6 +238,7 @@ Finder inForm(Finder f) =>
 /// Taps [f], scrolled into sight, and settles.
 Future<void> tapInSight(WidgetTester tester, Finder f) async {
   await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
   await tester.tap(f);
   await tester.pumpAndSettle();
 }

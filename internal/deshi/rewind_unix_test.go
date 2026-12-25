@@ -154,7 +154,7 @@ func TestCompact(t *testing.T) {
 	refusal := fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key"}}`}
 	g := newGarden(t,
 		fake.Reply{fake.Text("Roses.")},
-		refusal, refusal, // the key goes as a bearer token too (bearer)
+		refusal, refusal, // the key goes in the other header too
 		fake.Reply{fake.Text("The user grows roses.")})
 	sid := g.chat()
 	if _, err := g.Compact(t.Context(), sid, "", false); err == nil || !strings.Contains(err.Error(), "nothing has been said") {

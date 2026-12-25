@@ -47,7 +47,7 @@ func TestListEntriesAreWhole(t *testing.T) {
 			t.Errorf("%s: only the daemon's services keep a file of their own", s.ID)
 		}
 		if old := s.Program + " " + s.OldFile + " " + s.Old; s.Old == "" {
-			if s.ID != DeshisInstructions { // newer than the old files
+			if !strings.HasPrefix(s.ID, "deshi.") { // newer than the old files
 				t.Errorf("%s: its key in the old file", s.ID)
 			}
 		} else if olds[old] {
@@ -90,6 +90,9 @@ func TestCheck(t *testing.T) {
 		{"remote.relay", `""`, "remote.relay is one line of text, without blanks around it"},
 		{"deshi.instructions", `"Bake at noon.\nNever before."`, ""},
 		{"deshi.instructions", `"` + strings.Repeat("ü", 8001) + `"`, "deshi.instructions is at most 8000 characters"},
+		{"deshi.prompt", `null`, ""},
+		{"deshi.prompt", `"You bake in {folder}.\n"`, ""},
+		{"deshi.prompt", `"` + strings.Repeat("ü", 32001) + `"`, "deshi.prompt is at most 32000 characters"},
 		{"files.tabSize", `8`, ""},
 		{"files.tabSize", `8.0`, ""},
 		{"files.tabSize", `3`, "files.tabSize is one of 2, 4 or 8"},

@@ -8,14 +8,18 @@ import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/connections/api_field.dart';
 import 'package:nushi/connections/connection_form.dart';
 import 'package:nushi/connections/connections_page.dart';
 import 'package:nushi/connections/provider_choices.dart';
+import 'package:nushi/connections/provider_kind.dart';
 import 'package:nushi/controls/skeleton.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/settings/settings_file.dart' show deshiApisApi;
 
 import 'connections_fixture.dart';
 import 'fake_daemon.dart';
@@ -35,7 +39,7 @@ void main() {
     final c = FakeConnections();
     final (fake, d) = await providersPage(tester, c);
     // Nothing to press first, and nothing to cancel.
-    expect(find.byType(ProviderChoice), findsNWidgets(2));
+    expect(find.byType(ProviderChoice), findsNWidgets(3));
     expect(buttonLabeled('Add'), findsNothing);
     expect(find.text('Cancel'), findsNothing);
     await tapInSight(tester, find.text('Anthropic'));
@@ -50,8 +54,14 @@ void main() {
     expect(utf8.decode(saved.key), _key);
     expect(
       saved.connection,
-      Connection(name: 'anthropic', api: 'messages', baseUrl: '', keyEnv: ''),
+      Connection(
+        name: 'anthropic',
+        api: '',
+        baseUrl: 'https://api.anthropic.com',
+        keyEnv: '',
+      ),
     );
+    expect(saved.choosesApis, isTrue);
     expect(c.tested, ['anthropic']);
     expect(saying('anthropic', .connected), findsOne);
     expect(find.text('Anthropic'), findsOne);
@@ -98,12 +108,12 @@ void main() {
     final title = tester.getTopLeft(find.text('Provider and gateway'));
     await tapInSight(tester, buttonLabeled('Add'));
     expect(tester.getRect(buttonLabeled('Cancel')).topRight, add.topRight);
-    expect(find.byType(ProviderChoice), findsNWidgets(2));
+    expect(find.byType(ProviderChoice), findsNWidgets(3));
     expect(find.text('bakery'), findsOne); // they stay in sight
     await tapInSight(tester, find.text('Gateway or other server'));
     expect(find.byType(ProviderChoice), findsNothing);
     await tapInSight(tester, buttonLabeled('Back'));
-    expect(find.byType(ProviderChoice), findsNWidgets(2));
+    expect(find.byType(ProviderChoice), findsNWidgets(3));
     await tapInSight(tester, buttonLabeled('Cancel'));
     expect(find.byType(ProviderChoice), findsNothing);
     expect(tester.getRect(buttonLabeled('Add')), add);
@@ -135,7 +145,10 @@ void main() {
     tester.testTextInput.enterText(_key);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(saying('anthropic', .connected), findsOne);
+    expect(saying('openai', .connected), findsOne);
+    // By its address, it is OpenAI's still.
+    expect(c.all.single.baseUrl, 'https://api.openai.com');
+    expect(find.text('OpenAI'), findsOne);
     d.dispose();
   });
 
@@ -174,7 +187,12 @@ void main() {
     expect(saved.key, isEmpty);
     expect(saved.connection.keyEnv, 'BAKERY_KEY');
     expect(saved.connection.typed, [
-      TypedModel(id: 'rye-large', window: Int64(200000), output: Int64.ZERO),
+      TypedModel(
+        id: 'rye-large',
+        api: '',
+        window: Int64(200000),
+        output: Int64.ZERO,
+      ),
     ]);
     expect(saying('anthropic', .noModels), findsOne);
     expect(find.text('You can still pick the models you added.'), findsOne);
@@ -268,7 +286,7 @@ void main() {
     final c = FakeConnections(bakeryAndGarden());
     final (_, d) = await providersPage(tester, c);
     await pickMore(tester, 'bakery', 'Change…');
-    expect(fieldHinted('ANTHROPIC_API_KEY'), findsNothing);
+    expect(fieldHinted('GATEWAY_API_KEY'), findsNothing);
     await pickMore(tester, 'garden', 'Change…');
     expect(find.text('Change garden'), findsOne);
     expect(find.text('GARDEN_KEY'), findsOne);
@@ -277,7 +295,7 @@ void main() {
     // The name can't change.
     expect(find.text('Name'), findsNothing);
     // Without the variable a key can be pasted.
-    await tester.enterText(fieldHinted('ANTHROPIC_API_KEY'), '');
+    await tester.enterText(fieldHinted('GATEWAY_API_KEY'), '');
     await tester.pump();
     await tester.enterText(
       fieldHinted('Paste your key, if it needs one'),
@@ -314,7 +332,9 @@ void main() {
         input is ListConnectionsRequest ? held.future : c.answer(input);
     final d = await fake.connect(tester);
     d.openSettings(section: SettingsSection.connections);
-    await tester.pumpWidget(themed(ConnectionsPage(d)));
+    await tester.pumpWidget(
+      themed(SingleChildScrollView(child: ConnectionsPage(d))),
+    );
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(Skeleton), findsWidgets);
     held.completeError(ConnectException(Code.internal, 'no disk'));
@@ -347,9 +367,131 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('a daemon from before the APIs keeps its provider, says what '
+      'waits for a restart, and is sent what it knows', (tester) async {
+    final c = FakeConnections([
+      bakeryAndGarden().first
+        ..api = 'messages'
+        ..listed.clear(),
+    ]);
+    final fake = FakeDaemon([])
+      ..answer = c.answer
+      ..api = deshiApisApi - 1;
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    expect(find.textContaining("use OpenAI's APIs"), findsOne);
+    expect(find.textContaining('models.dev'), findsNothing);
+    expect(find.text('System prompt'), findsNothing);
+    await tapInSight(tester, buttonLabeled('Add'));
+    expect(find.byType(ProviderChoice), findsNWidgets(2));
+    expect(find.textContaining('OpenAI’s'), findsNothing);
+    await tapInSight(tester, find.text('Gateway or other server'));
+    expect(find.textContaining('OpenAI’s'), findsNothing);
+    await pickMore(tester, 'bakery', 'Change…');
+    // Nobody chose it, so nothing of it is shown.
+    expect(find.byType(ApiField), findsNothing);
+    await tapInSight(tester, inForm(buttonLabeled('Save')));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect(saved.connection.api, 'messages');
+    expect(saved.choosesApis, isFalse);
+    d.dispose();
+  });
+
+  testWidgets('a daemon restarted into a newer one is asked anew, and what it '
+      'says of a provider reaches the form that is open', (tester) async {
+    final bakery = bakeryAndGarden().first;
+    final c = FakeConnections([
+      bakery.deepCopy()
+        ..api = 'messages'
+        ..listed.clear(),
+    ])..deshisPrompt = '';
+    final fake = FakeDaemon([])
+      ..answer = c.answer
+      ..api = deshiApisApi - 1;
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    await pickMore(tester, 'bakery', 'Change…');
+    await tapInSight(tester, find.text('More options'));
+    await tester.enterText(
+      fieldHinted('Stored, paste another to replace it'),
+      _key,
+    );
+    // The new one has no list yet, as it waits for the login shell.
+    final list = Completer<Object?>();
+    fake
+      ..api = deshiApisApi
+      ..answer = (input) =>
+          input is ListConnectionsRequest ? list.future : c.answer(input);
+    c
+      ..deshisPrompt = 'You are a coding agent.'
+      ..all = [
+        bakery
+          ..api = 'chat'
+          ..typed.add(TypedModel(id: 'spelt', api: 'responses')),
+      ];
+    await d.ping();
+    await tester.pumpAndSettle();
+    expect(find.byType(ApiField), findsNothing); // the old one's are nobody's
+    list.complete(c.answer(ListConnectionsRequest()));
+    await tester.pumpAndSettle();
+    expect(find.byType(ApiField), findsNWidgets(2));
+    expect(tester.widget<Button>(buttonLabeled('Edit')).onPressed, isNotNull);
+    await tapInSight(tester, inForm(buttonLabeled('Save')));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect(saved.choosesApis, isTrue);
+    expect(utf8.decode(saved.key), _key);
+    expect(saved.connection.api, 'chat');
+    expect(saved.connection.typed.single.api, 'responses');
+    d.dispose();
+  });
+
+  testWidgets('the page opened again while a newer daemon has no list yet '
+      'takes no API from the older one’s', (tester) async {
+    final bakery = bakeryAndGarden().first;
+    final c = FakeConnections([bakery.deepCopy()..api = 'messages']);
+    final fake = FakeDaemon([])
+      ..answer = c.answer
+      ..api = deshiApisApi - 1;
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    await tester.pumpWidget(const SizedBox());
+    final list = Completer<Object?>();
+    fake
+      ..api = deshiApisApi
+      ..answer = (input) =>
+          input is ListConnectionsRequest ? list.future : c.answer(input);
+    await d.ping();
+    c.all = [bakery];
+    await tester.pumpWidget(
+      themed(SingleChildScrollView(child: ConnectionsPage(d))),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await pickMore(tester, 'bakery', 'Change…');
+    await tapInSight(tester, find.text('More options'));
+    expect(find.byType(ApiField), findsNothing);
+    list.complete(c.answer(ListConnectionsRequest()));
+    await tester.pumpAndSettle();
+    await tapInSight(tester, inForm(buttonLabeled('Save')));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect((saved.choosesApis, saved.connection.api), (true, ''));
+    d.dispose();
+  });
+
+  test('what a provider is goes by its address', () {
+    ProviderKind of(String address) =>
+        ProviderKind.of(Connection(baseUrl: address));
+    expect(of(''), ProviderKind.anthropic);
+    expect(of('https://api.anthropic.com'), ProviderKind.anthropic);
+    expect(of('https://api.openai.com/v1/'), ProviderKind.openai);
+    expect(of('https://api.openai.com/other'), ProviderKind.gateway);
+    expect(of('http://api.openai.com'), ProviderKind.gateway);
+    expect(of('https://models.bakery.example'), ProviderKind.gateway);
+  });
+
   test('a name nothing else has', () {
-    expect(nameFor('', {}), 'anthropic');
-    expect(nameFor(' ', {'anthropic'}), 'anthropic-2');
+    expect(nameFor('https://api.anthropic.com', {}), 'anthropic');
+    expect(nameFor('https://api.openai.com/v1/', {'openai'}), 'openai-2');
+    expect(nameFor(' ', {}), 'server');
     expect(nameFor('https://ovens.example/v1', {}), 'ovens.example');
     expect(nameFor('http://[::1]:80', {}), '1');
     expect(nameFor('not an address', {}), 'server');

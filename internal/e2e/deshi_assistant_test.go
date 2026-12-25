@@ -22,7 +22,7 @@ import (
 // it, with all that was said, and the message isn't sent again by itself.
 func TestTheAssistantKeepsDeshisSessionWithARefusedKey(t *testing.T) {
 	refusal := fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key"}}`}
-	b := newBakery(t, fake.Reply{fake.Text("Kneaded.")}, refusal, refusal, // twice: the key goes as a bearer token too
+	b := newBakery(t, fake.Reply{fake.Text("Kneaded.")}, refusal, refusal, // twice: the key goes in the other header too
 		fake.Reply{fake.Text("Baked.")})
 	as := turnOnIn(t, b.d, "deshi")
 	as.a.say(as.chat, "Knead it")

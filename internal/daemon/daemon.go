@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/afrase/nushi/internal/api"
+	"github.com/afrase/nushi/internal/deshi"
 	"github.com/afrase/nushi/internal/events"
 	"github.com/afrase/nushi/internal/features/agents"
 	"github.com/afrase/nushi/internal/features/assistant"
@@ -69,6 +70,8 @@ type Leaves interface { //nolint:interfacebloat // every part that reaches outsi
 	Debug(on bool)
 	// Updates checks for a newer release of Nushi, while prefs say so.
 	Updates(prefs updates.Prefs, publish func(model.Event), environ func() []string) *updates.Service
+	// ModelsDev is the address of the public list of models for Deshi; "" for none.
+	ModelsDev() string
 	// GitHub is GitHub, through gh's login or tokens in the keychain.
 	GitHub(st *store.Store) *github.Service
 	// Push is the transport Web Push goes through.
@@ -189,7 +192,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		owned = append(owned, ownedAssistant(set, asst.svc)...)
 		owned = append(owned, ownedOffers(follow, set, asst.svc))
 	}
-	set.OnChange(settingsChanged(l.Debug, updateSvc, chatSvc.DropChatMessages, owned))
+	set.OnChange(settingsChanged(l.Debug, updateSvc, chatSvc.DropChatMessages, lookUp(known), owned)) //nolint:contextcheck // what a change starts outlives it
 	takeOwned(set, owned)
 	go set.Run(follow)
 	runners := restart.Together{termSvc, srvSvc, updateSvc}
@@ -203,7 +206,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	for _, a := range known {
 		if a.Connections != nil {
 			sv.Connections = a.Connections
-			a.Connections.UseNushi(toolSvc, set.DeshiInstructions)
+			a.Connections.UseNushi(toolSvc, deshi.Wishes{Prompt: set.DeshiPrompt, Instructions: set.DeshiInstructions, ModelsDev: set.DeshiModelsDev, Catalog: l.ModelsDev()})
 		}
 	}
 	toolDeps := otherchats.Deps{Untrusted: untrusted(trustSvc), MessageChats: set.AgentsMessageChats}

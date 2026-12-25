@@ -171,8 +171,10 @@ func (v *view) tooLong() bool {
 		return false
 	}
 	switch v.why.Kind {
-	case harness.KindTooBig, harness.KindRefused:
+	case harness.KindTooBig:
 		return true
+	case harness.KindRefused:
+		return !refusedAPI(v.why)
 	case harness.KindNotWritten: // nor would a shorter one be
 		return false
 	default:

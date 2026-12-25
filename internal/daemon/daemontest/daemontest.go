@@ -128,6 +128,9 @@ func (l *Leaves) Updates(prefs updates.Prefs, publish func(model.Event), _ func(
 	return updates.New(func(context.Context) (string, error) { return "", errOffline }, prefs, "", "", publish)
 }
 
+// ModelsDev is none.
+func (l *Leaves) ModelsDev() string { return "" }
+
 // GitHub has no gh login and no tokens, and reaches no host.
 func (l *Leaves) GitHub(st *store.Store) *github.Service {
 	return github.New(github.Deps{

@@ -205,7 +205,7 @@ func (s *session) took(e harness.Event) {
 		s.show.Unlock()
 		s.endTurn(b, long)
 	case harness.OptionsChanged:
-		if b.Refused != "" { // no chat is offered it now
+		if b.Refused != "" || b.Moved != "" { // which counts for the other chats too
 			s.host.relist()
 			return
 		}

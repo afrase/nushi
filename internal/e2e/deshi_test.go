@@ -45,6 +45,18 @@ func deshiHome(t *testing.T, script ...fake.Step) *fake.Server {
 	return server
 }
 
+// saysOfOven changes deshiHome's connection in the library's own file, as the user
+// may.
+func saysOfOven(t *testing.T, change func(*deshi.Connection)) {
+	t.Helper()
+	lib, err := deshi.New(deshi.Config{Home: os.Getenv("DESHI_HOME"), Program: "tests"})
+	testcheck.NoErr(t, err)
+	all, err := lib.Connections()
+	testcheck.NoErr(t, err)
+	change(&all[0])
+	testcheck.NoErr(t, lib.SaveConnection(all[0]))
+}
+
 // modelRequests is what the model was sent so far, without the requests for
 // the list of models, of which deshiHome makes one.
 func modelRequests(s *fake.Server) []fake.Request {
@@ -216,7 +228,7 @@ func TestDeshiStopsBeforeItHasTheMessage(t *testing.T) {
 // refused. No answer, event or file of Nushi's has the key.
 func TestDeshiIsSetUpInTheApp(t *testing.T) {
 	refusal := fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`}
-	server := fake.New(fake.Reply{fake.Text("Two loaves.")}, refusal, refusal) // twice: the key goes as a bearer token too
+	server := fake.New(fake.Reply{fake.Text("Two loaves.")}, refusal, refusal) // twice: the key goes in the other header too
 	server.SetModels(fake.Model{ID: "rye-1", Name: "Rye", Window: 200_000, Output: 8000})
 	web := httptest.NewServer(server)
 	t.Cleanup(web.Close)

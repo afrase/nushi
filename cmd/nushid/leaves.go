@@ -9,6 +9,7 @@ import (
 
 	"github.com/afrase/nushi/internal/api"
 	"github.com/afrase/nushi/internal/daemon"
+	"github.com/afrase/nushi/internal/deshi"
 	"github.com/afrase/nushi/internal/features/agents"
 	"github.com/afrase/nushi/internal/features/chats"
 	"github.com/afrase/nushi/internal/features/github"
@@ -87,6 +88,8 @@ func (l *leaves) Debug(on bool) { logs.SetDebug(on) }
 func (l *leaves) Updates(prefs updates.Prefs, publish func(model.Event), environ func() []string) *updates.Service {
 	return startUpdates(prefs, publish, environ, l.home)
 }
+
+func (l *leaves) ModelsDev() string { return deshi.ModelsDev }
 
 func (l *leaves) GitHub(st *store.Store) *github.Service { return newGitHub(st, l.dev, l.shellEnv) }
 

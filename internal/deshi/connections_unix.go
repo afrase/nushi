@@ -42,12 +42,78 @@ func (h *Host) Connections() ([]model.Connection, error) {
 func shown(lib *harness.Harness, c harness.Connection) model.Connection {
 	models, _ := lib.Models(c.Name) // a list that can't be read is none, until the next test
 	out := model.Connection{Name: c.Name, API: string(c.API), BaseURL: c.BaseURL, KeyEnv: c.KeyEnv, HasKey: c.HasKey,
-		Headers: len(c.Headers) > 0, Models: len(models), ModelsURL: c.Address() + "/v1/models"}
-	for _, id := range slices.Sorted(maps.Keys(c.Limits)) {
-		out.Typed = append(out.Typed, model.TypedModel{ID: id, Window: c.Limits[id].Window, Output: c.Limits[id].Output})
+		Headers: len(c.Headers) > 0, Models: len(models), ModelsURL: modelsURL(c.Address()), Listed: listed(c, models)}
+	out.Typed = typed(c, out.Listed)
+	return out
+}
+
+// listed are those of a connection's models that its server gave. The library
+// adds the ones that only the user named, which have no name.
+func listed(c harness.Connection, models []harness.Model) []model.ListedModel {
+	var out []model.ListedModel
+	for _, m := range models {
+		_, sized := c.Limits[m.ID]
+		_, said := c.Models[m.ID]
+		if m.Name != "" || !sized && !said {
+			out = append(out, model.ListedModel{ID: m.ID, Name: cmp.Or(m.Name, m.ID)})
+		}
 	}
 	return out
 }
+
+func isListed(all []model.ListedModel, id string) bool {
+	return slices.ContainsFunc(all, func(m model.ListedModel) bool { return m.ID == id })
+}
+
+// typed is what the user says of single models as Nushi shows it. A listed one of
+// which the file only says what Nushi doesn't show, as its efforts, is left out.
+func typed(c harness.Connection, listed []model.ListedModel) []model.TypedModel {
+	ids := map[string]bool{}
+	for id := range c.Limits {
+		ids[id] = true
+	}
+	for id, said := range c.Models {
+		if said.API != "" || !isListed(listed, id) {
+			ids[id] = true
+		}
+	}
+	var out []model.TypedModel
+	for _, id := range slices.Sorted(maps.Keys(ids)) {
+		out = append(out, model.TypedModel{ID: id, Window: c.Limits[id].Window, Output: c.Limits[id].Output, API: string(c.Models[id].API)})
+	}
+	return out
+}
+
+// setTyped puts rows in the place of what typed shows of c. What else the file
+// says of a model stays, unless its row is gone and the server doesn't list it: then
+// so is the model. A row that says nothing of a listed model isn't kept.
+func setTyped(c *harness.Connection, rows []model.TypedModel, listed []model.ListedModel) {
+	limits, models := map[string]harness.Limits{}, map[string]harness.Said{}
+	maps.Copy(models, c.Models)
+	for _, was := range typed(*c, listed) {
+		said := models[was.ID]
+		if said.API = ""; isListed(listed, was.ID) && saysMore(said) {
+			models[was.ID] = said
+		} else {
+			delete(models, was.ID)
+		}
+	}
+	for _, m := range rows {
+		id := strings.TrimSpace(m.ID)
+		said := c.Models[id]
+		said.API = harness.API(m.API)
+		if m.API != "" || saysMore(said) {
+			models[id] = said
+		}
+		if _, there := models[id]; m.Window > 0 || m.Output > 0 || !there && !isListed(listed, id) {
+			limits[id] = harness.Limits{Window: m.Window, Output: m.Output}
+		}
+	}
+	c.Limits, c.Models = limits, models
+}
+
+// saysMore is whether the file says something of a model that Nushi doesn't show.
+func saysMore(s harness.Said) bool { return len(s.Efforts) > 0 || s.NoEffort }
 
 // SaveConnection adds a connection (add), or changes the one of its name,
 // and keeps key for it unless that is blank. What the file has beyond a
@@ -65,7 +131,7 @@ func (h *Host) SaveConnection(c model.Connection, key []byte, add bool) (model.C
 	end := h.change(c.Name)
 	defer end()
 	all, listErr := lib.Connections()
-	to := harness.Connection{Name: c.Name, API: harness.API(c.API)}
+	to := harness.Connection{Name: c.Name}
 	i := slices.IndexFunc(all, func(o harness.Connection) bool { return o.Name == c.Name })
 	switch {
 	case add && i >= 0:
@@ -76,21 +142,13 @@ func (h *Host) SaveConnection(c model.Connection, key []byte, add bool) (model.C
 		to = all[i]
 	}
 	before := server(to)
-	if c.BaseURL != (harness.Connection{API: to.API}).Address() { // the vendor's own is told apart: it wants a key
-		to.BaseURL = c.BaseURL
-	} else {
-		to.BaseURL = ""
-	}
+	to.BaseURL = c.BaseURL
 	if server(to) != before {
 		to.Headers = nil
 	}
-	to.KeyEnv, to.Limits = c.KeyEnv, nil
-	for _, m := range c.Typed {
-		if to.Limits == nil {
-			to.Limits = map[string]harness.Limits{}
-		}
-		to.Limits[strings.TrimSpace(m.ID)] = harness.Limits{Window: m.Window, Output: m.Output}
-	}
+	to.API, to.KeyEnv = harness.API(c.API), c.KeyEnv
+	models, _ := lib.Models(c.Name) // none for a new one
+	setTyped(&to, c.Typed, listed(to, models))
 	if err := lib.SaveConnection(to); err != nil {
 		return model.Connection{}, err
 	}
@@ -198,6 +256,7 @@ func (h *Host) TestConnection(ctx context.Context, name string) (model.Connectio
 	within, over := h.begin(ctx, name)
 	defer over()
 	models, err := lib.Refresh(within, name)
+	h.LookUp() //nolint:contextcheck // it may still be on its way, and is for every provider
 	if err == nil {
 		h.relist()
 		return model.ConnectionTest{Models: len(models)}, nil
@@ -266,8 +325,10 @@ func usable(c model.Connection, key []byte) error {
 	switch {
 	case !nameForm.MatchString(c.Name):
 		return errors.New("A name has up to 64 letters, digits, dots, dashes and underscores, and begins with a letter or a digit")
-	case c.API != "messages":
-		return errors.New("This version of Nushi can't speak that API")
+	case c.BaseURL == "":
+		return errors.New("It needs the address of a server")
+	case !knownAPI(c.API), slices.ContainsFunc(c.Typed, func(m model.TypedModel) bool { return !knownAPI(m.API) }):
+		return errors.New("This version of Nushi doesn't know that API")
 	case len(c.BaseURL) > maxAddress, len(c.KeyEnv) > maxAddress:
 		return errors.New("The address or the variable is too long")
 	case len(key) > maxKey:
@@ -290,17 +351,32 @@ func usable(c model.Connection, key []byte) error {
 	return nil
 }
 
-// base is an address as the library wants it, where the API's paths begin.
-// People paste what a server's page shows, which often has /v1, or a path
-// after it, at its end.
+// knownAPI says that an API can be chosen; "" leaves it open.
+func knownAPI(name string) bool {
+	return slices.Contains([]harness.API{"", harness.APIResponses, harness.APIMessages, harness.APIChat}, harness.API(name))
+}
+
+// The ends of an address that are left out as it is kept: the version that the
+// library looks for by itself, and the path of an API, behind any version. Without
+// one only that of Chat Completions can't be anything else.
+var (
+	pathEnd    = regexp.MustCompile(`(/v\d+[a-z0-9]*)/(responses|messages|models)$|/chat/completions$`)
+	versionEnd = regexp.MustCompile(`/v\d+[a-z0-9]*$`)
+)
+
+// base is an address as it is kept, where the APIs' paths begin. People paste
+// what a server's page shows, which often has /v1, or a path after it, at its end.
 func base(address string) string {
-	address = strings.TrimRight(strings.TrimSpace(address), "/")
-	for _, end := range []string{"/v1/messages", "/v1/models", "/v1"} {
-		if cut, ok := strings.CutSuffix(address, end); ok {
-			return strings.TrimRight(cut, "/")
-		}
+	address = pathEnd.ReplaceAllString(strings.TrimRight(strings.TrimSpace(address), "/"), "$1")
+	return strings.TrimRight(strings.TrimSuffix(address, "/v1"), "/")
+}
+
+// modelsURL is where a server at that address is asked for its models first.
+func modelsURL(address string) string {
+	if versionEnd.MatchString(address) {
+		return address + "/models"
 	}
-	return address
+	return address + "/v1/models"
 }
 
 // blank says that key is none.

@@ -239,7 +239,7 @@ A distinct `runningLabel` such as "Saving…" appears immediately after a small 
 | `PhasePill`, `NeedsYou`, `StatePill`/`ItemStatePill` | Chat state, pending answer and pull request state respectively | Keep colour on the pill. |
 | `NotePill` | Short state text. `NoteTone` supports quiet, accent, done, needs, crashed and `githubGood`. Use `solid` with `onAccent` for **From** on message bubbles (ADR [0170](adr/0170-agents-start-chats-and-message-other-chats.md)). `body` sets height 24. | `onTap` adds a button action. Use `trailing` for a destination and `icon` for a leading mark. |
 | `ColorChip`, `GitHubLinkChip`, `JumpChip`, `FileChip`, `SideChip` | Chat colour, GitHub link, transcript navigation, file and side chat respectively | Centre Jump over the visible transcript (`ClearOfPanes`). Place it at bottom right on the phone. |
-| `Menu`, `MenuEntry` (`menu.dart`) | Choices from a control or right-click. Use `detail`, `shortcut`, `checked`, `danger` or `submenu`. A `heading` separates groups. A `note` explains rows. | Add a filter above ten choices. Accept digits even in numbered menus. |
+| `Menu`, `MenuEntry` (`menu.dart`) | Choices from a control or right-click. Use `detail`, `shortcut`, `checked`, `danger` or `submenu`. A `heading` separates groups. A `note` explains rows. Its `detail` wraps under it. | Add a filter above ten choices. Accept digits even in numbered menus. |
 | `tooltip()`, `withKey()` | Set `tooltip:` on `Pressable`, `Tap` or `IconTap`. Otherwise use `tooltip(context, words, child)`. Add keys with `withKey('Forward', '⌘]')`. | Avoid raw `Tooltip(` and "(⌘K)". |
 | `showToast`, `showFailure` (`toast.dart`) | Temporary messages. `showError`, `tryOrShow`, `runAndSay` and `Runner` in `widgets.dart` use these helpers. | Avoid `SnackBar(` or `SnackBarAction(`. |
 | `Skeleton`, `Shimmer` (`skeleton.dart`) | Placeholders for content. Use `Skeleton.line` for text and `Skeleton.block` for other shapes. Set `on:` to the underlying surface (default `raised`). | Use a spinner for a control’s own work. |
@@ -321,7 +321,9 @@ Use `AccountRow` (`account_rows.dart`) for GitHub and Jira. Show the icon, accou
 
 Use `ProviderRow` for model providers. Show the mark, name, address and model count. Pair status words with a dot (`done` with `textSecondary`, `needs` or `crashed`). Use a ring while status is unknown. Keep the previous label and height during automatic checks. Below 460, place status under the name. Include the server error and recovery action.
 
-Start Add with `ProviderChoice` rows under the group title. Replace Add with Cancel. Ask only for required fields. Expand More options when an optional field has a value.
+Start Add with `ProviderChoice` rows under the group title. Replace Add with Cancel. Ask only for required fields. Expand More options when an optional field has a value. Under Models, let the user pick a listed model and type only the id of an unlisted one. `ModelRow` (`model_settings.dart`) goes from one line to two and three as the room shrinks.
+
+Use `PromptBox` (`prompt_box.dart`) for text that agents read. Keep the box in place between Show and Edit so that the text doesn't move.
 
 #### Keyboard shortcuts
 

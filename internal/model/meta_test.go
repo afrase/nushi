@@ -54,6 +54,15 @@ func TestMetaKeys(t *testing.T) {
 		t.Error("another key's _meta names a message")
 	}
 
+	note := OptionNote{Text: "Not proved.", More: "It may not rise."}
+	b, wire = overWire(t, OptionNoteMeta(note))
+	if b != `{"nushi.note":{"text":"Not proved.","more":"It may not rise."}}` || NoteOfOption(wire) != note || NoteOfOption(OptionNoteMeta(note)) != note {
+		t.Errorf("an option's note: %s", b)
+	}
+	if OptionNoteMeta(OptionNote{}) != nil || NoteOfOption(nil) != (OptionNote{}) {
+		t.Error("an option without a note has one")
+	}
+
 	b, wire = overWire(t, PreviewMeta("a loaf"))
 	if b != `{"_claude/askUserQuestionOption":{"preview":"a loaf"}}` || OptionPreview(wire) != "a loaf" || OptionPreview(PreviewMeta("a loaf")) != "a loaf" || OptionPreview(nil) != "" {
 		t.Errorf("a preview: %s", b)

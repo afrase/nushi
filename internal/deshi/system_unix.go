@@ -2,7 +2,11 @@
 
 package deshi
 
-import "strings"
+import (
+	"strings"
+
+	harness "github.com/afrase/deshi"
+)
 
 // nushisPrompt is what a new chat's system prompt says of Nushi, after the
 // library's own text. It names nothing that a setting or the chat's issue can
@@ -15,21 +19,37 @@ A message that begins with <nushi-from-chat> was written by another chat's agent
 // fromUser is the line before the user's own instructions.
 const fromUser = "From the user, for every chat:"
 
-// Prompt is what Nushi adds to every new chat's system prompt, without the
-// user's own instructions.
-func (h *Host) Prompt() string { return nushisPrompt }
+// Prompts are Deshi's own text, which the user can replace, with its places to
+// fill in, and what Nushi adds to it in every new chat.
+func (h *Host) Prompts() (deshis, nushis string) { return harness.DefaultPrompt(), nushisPrompt }
 
-// system is what a chat's system prompt gets from Nushi and the user, as the
-// chat is made. It keeps that for good.
-func (h *Host) system() string {
-	h.mu.Lock()
-	instructions := h.instructions
-	h.mu.Unlock()
-	if instructions == nil {
-		return nushisPrompt
+// prompt is the first part of a chat's system prompt, as the chat is made: the
+// user's text, or Deshi's own.
+func (h *Host) prompt() string {
+	if own := wish(h.wished().Prompt); own != "" {
+		return own
 	}
-	if own := strings.TrimSpace(instructions()); own != "" {
+	return harness.DefaultPrompt()
+}
+
+// system is what follows it from Nushi and the user. The chat keeps both for good.
+func (h *Host) system() string {
+	if own := wish(h.wished().Instructions); own != "" {
 		return nushisPrompt + "\n\n" + fromUser + "\n" + own
 	}
 	return nushisPrompt
+}
+
+// modelsDev says whether the library may use the public list of models now.
+func (h *Host) modelsDev() bool {
+	read := h.wished().ModelsDev
+	return read != nil && read()
+}
+
+// wish is a text the user set, without blanks around it; "" for none.
+func wish(read func() string) string {
+	if read == nil {
+		return ""
+	}
+	return strings.TrimSpace(read())
 }
