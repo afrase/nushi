@@ -97,7 +97,7 @@ func (v *view) compacted(n int64, b harness.Compacted) {
 	}
 	title += fmt.Sprintf(", %s to %s tokens", grouped(b.Before), grouped(b.After))
 	v.notice(v.id("k", n), model.NoticeSummary, title, summary(b.Text))
-	v.madeSmaller()
+	v.tellLines()
 	v.count(b.Usage)
 	v.meter(b.After)
 }
