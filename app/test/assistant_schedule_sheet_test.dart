@@ -1024,9 +1024,10 @@ void main() {
       );
       await tester.tap(_inSheet(find.text('Show built-in steps')));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(ScheduleSheet),
-        matchesGoldenFile('goldens/schedule_sheet_dream_${b.name}.png'),
+        'schedule_sheet_dream_${b.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);
@@ -1039,9 +1040,10 @@ void main() {
         brightness: b,
         open: 'Rain check',
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(ScheduleSheet),
-        matchesGoldenFile('goldens/schedule_sheet_${b.name}.png'),
+        'schedule_sheet_${b.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);

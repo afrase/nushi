@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:connectrpc/connect.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -14,6 +11,7 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 import 'pull_fixture.dart';
 import 'pull_overview_fixture.dart';
+import 'render_fonts.dart';
 
 GitHubReaction _r(String kind, int n, {bool mine = false}) =>
     GitHubReaction(content: kind, count: n, mine: mine);
@@ -85,10 +83,6 @@ Finder get _mira =>
     find.byWidgetPredicate((w) => w is Reactions && w.subject == 'IC_mira');
 
 Finder _inMira(Finder f) => find.descendant(of: _mira, matching: f);
-
-/// The Mac's emoji font, for a picture to look at; the tests' fonts have
-/// none.
-const _emojiFont = '/System/Library/Fonts/Apple Color Emoji.ttc';
 
 void main() {
   setUpAll(loadFonts);
@@ -167,40 +161,30 @@ void main() {
   for (final dark in [true, if (rendering) false]) {
     final name = dark ? 'dark' : 'light';
     for (final width in [1700.0, 720.0]) {
-      testWidgets(
-        'renders ${width.toInt()}, $name, the picker open',
-        (tester) async {
-          final font = FontLoader('Apple Color Emoji')
-            ..addFont(
-              Future.value(
-                ByteData.sublistView(File(_emojiFont).readAsBytesSync()),
-              ),
-            );
-          await tester.runAsync(font.load);
-          // Opened wide, then narrowed: the chat's header folds its tabs
-          // at 720.
-          final (d, _) = await _open(
-            tester,
-            brightness: dark ? Brightness.dark : Brightness.light,
-          );
-          viewport(tester, Size(width, 1000));
-          await tester.pumpAndSettle();
-          await Scrollable.ensureVisible(tester.element(_mira), alignment: 0.5);
-          await tester.pumpAndSettle();
-          expectTextInside(tester, width);
-          await tester.tap(_inMira(find.byTooltip('Add reaction')));
-          await tester.pumpAndSettle();
-          await render(
-            tester,
-            find.byType(NushiApp),
-            'reactions_after_${width.toInt()}_$name',
-          );
-          d.dispose();
-        },
-        variant: onMac,
-        // The Mac's emoji font, read where it is: not on Linux.
-        skip: !File(_emojiFont).existsSync(),
-      );
+      testWidgets('renders ${width.toInt()}, $name, the picker open', (
+        tester,
+      ) async {
+        if (rendering) await renderFonts(tester);
+        // Opened wide, then narrowed: the chat's header folds its tabs
+        // at 720.
+        final (d, _) = await _open(
+          tester,
+          brightness: dark ? Brightness.dark : Brightness.light,
+        );
+        viewport(tester, Size(width, 1000));
+        await tester.pumpAndSettle();
+        await Scrollable.ensureVisible(tester.element(_mira), alignment: 0.5);
+        await tester.pumpAndSettle();
+        expectTextInside(tester, width);
+        await tester.tap(_inMira(find.byTooltip('Add reaction')));
+        await tester.pumpAndSettle();
+        await render(
+          tester,
+          find.byType(NushiApp),
+          'reactions_after_${width.toInt()}_$name',
+        );
+        d.dispose();
+      }, variant: onMac);
     }
   }
 }

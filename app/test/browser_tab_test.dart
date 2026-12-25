@@ -498,9 +498,10 @@ void main() {
         final c = await pane(tester, const Size(560, 300));
         c.openBrowserTab();
         await tester.pumpAndSettle();
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const ValueKey('pane')),
-          matchesGoldenFile('goldens/browser_new_tab_$name.png'),
+          'browser_new_tab_$name',
         );
       }, variant: onMac);
 
@@ -514,9 +515,10 @@ void main() {
         // A second page, so Back is on.
         await fakes.hosts.last.open(Uri.parse('http://localhost:3000/menu'));
         await tester.pumpAndSettle();
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const ValueKey('pane')),
-          matchesGoldenFile('goldens/browser_tabs_$name.png'),
+          'browser_tabs_$name',
         );
       }, variant: onMac);
 
@@ -557,9 +559,10 @@ void main() {
             ),
           ),
         );
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const ValueKey('icons')),
-          matchesGoldenFile('goldens/browser_icons_$name.png'),
+          'browser_icons_$name',
         );
       }, variant: onMac);
 

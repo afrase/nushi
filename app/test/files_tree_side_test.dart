@@ -308,10 +308,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(FilesPane),
-        matchesGoldenFile('goldens/files_tree_left_$name.png'),
-      );
+      await checkView(tester, find.byType(FilesPane), 'files_tree_left_$name');
       await closeView(tester, d);
     }, variant: onMac);
   }

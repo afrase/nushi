@@ -1,4 +1,4 @@
-// How Settings' JSON view and the rows' marks look (ADR 0166): goldens
+// How Settings' JSON view and the rows' marks look (ADR 0166): renders
 // of the new parts in both themes, and renders of every state at 1700
 // and 720 wide (`make renders TEST=test/settings_json_looks_test.dart`).
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
@@ -103,7 +103,7 @@ void main() {
   setUpAll(loadFonts);
 
   for (final b in Brightness.values) {
-    testWidgets('golden: the JSON view, unsaved, changed on disk, its '
+    testWidgets('the JSON view, unsaved, changed on disk, its '
         'problems listed, ${b.name}', (tester) async {
       settingsMoved.value = true;
       final fake = _fake(size: 40);
@@ -121,14 +121,15 @@ void main() {
         ..settingsChanged();
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('settings-json-changed')), findsOne);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(MaterialApp),
-        matchesGoldenFile('goldens/settings_json_${b.name}.png'),
+        'settings_json_${b.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);
 
-    testWidgets('golden: a changed row with its ⋯, a page of a broken file, '
+    testWidgets('a changed row with its ⋯, a page of a broken file, '
         '${b.name}', (tester) async {
       settingsMoved.value = true;
       final fake = _fake(comma: false);
@@ -144,9 +145,10 @@ void main() {
         tester.getCenter(find.text('Enter starts a new line')),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(MaterialApp),
-        matchesGoldenFile('goldens/settings_json_rows_${b.name}.png'),
+        'settings_json_rows_${b.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);

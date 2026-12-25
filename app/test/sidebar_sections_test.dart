@@ -329,7 +329,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: grouped by status, a section, arranged ($name)', (
+    testWidgets('grouped by status, a section, arranged ($name)', (
       tester,
     ) async {
       sidebarSections.value = const [
@@ -343,16 +343,15 @@ void main() {
         tokens: tokens,
         size: const Size(560, 620),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/sidebar_arranged_$name.png'),
+        'sidebar_arranged_$name',
       );
       d.dispose();
     });
 
-    testWidgets('golden: the Arrange menu, its Sort by open ($name)', (
-      tester,
-    ) async {
+    testWidgets('the Arrange menu, its Sort by open ($name)', (tester) async {
       sidebarGroupBy.value = GroupBy.date;
       sidebarSort.value = SortBy.updated;
       final (d, _) = await arrangedSidebar(
@@ -362,9 +361,10 @@ void main() {
       );
       await _tap(tester, find.byTooltip(RegExp('^Arrange the sidebar')));
       await _tap(tester, menuRow('Sort by').last);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(MaterialApp),
-        matchesGoldenFile('goldens/sidebar_arrange_menu_$name.png'),
+        'sidebar_arrange_menu_$name',
       );
       d.dispose();
     }, variant: onMac);

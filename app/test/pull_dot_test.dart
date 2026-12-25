@@ -199,9 +199,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, the running ring on its dot, 2×, $name', (
-      tester,
-    ) async {
+    testWidgets('the running ring on its dot, 2×, $name', (tester) async {
       Shine.stopAt = 0.35;
       addTearDown(() => Shine.stopAt = 0);
       final d = await FakeDaemon([chat('c', 'claude', 'CI')..pull = _link])
@@ -233,10 +231,7 @@ void main() {
           tokens: tokens,
         ),
       );
-      await expectLater(
-        find.byType(FittedBox),
-        matchesGoldenFile('goldens/pull_dot_ring_$name.png'),
-      );
+      await checkView(tester, find.byType(FittedBox), 'pull_dot_ring_$name');
       await closeView(tester, d);
     });
   }

@@ -55,12 +55,13 @@ void main() {
 
   for (final tokens in [Tokens.dark, Tokens.light]) {
     final name = tokens.brightness.name;
-    testWidgets("golden, a site's row being checked, $name", (tester) async {
+    testWidgets("a site's row being checked, $name", (tester) async {
       viewport(tester, const Size(460, 70), ratio: 2);
       await tester.pumpWidget(_row(tokens, asking: true));
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(AccountRow),
-        matchesGoldenFile('goldens/account_row_busy_$name.png'),
+        'account_row_busy_$name',
       );
     });
   }

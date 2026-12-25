@@ -361,9 +361,10 @@ void main() {
         '($name)', (tester) async {
       await _pump(tester, workflowCall('running'), tokens: tokens, width: 392);
       expect(find.text('Map 2/2, Review 4/7'), findsNothing);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(WorkflowCard),
-        matchesGoldenFile('goldens/workflow_card_narrow_$name.png'),
+        'workflow_card_narrow_$name',
       );
     });
     for (final state in ['running', 'done']) {
@@ -371,9 +372,10 @@ void main() {
         final call = workflowCall(state);
         Collapsible.opened.add(call.id);
         await _pump(tester, call, tokens: tokens, height: 200);
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(WorkflowCard),
-          matchesGoldenFile('goldens/workflow_card_open_${state}_$name.png'),
+          'workflow_card_open_${state}_$name',
         );
       });
     }
@@ -392,9 +394,10 @@ void main() {
           workflowCall(state, stalled: stalled),
           tokens: tokens,
         );
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(WorkflowCard),
-          matchesGoldenFile('goldens/workflow_card_${label}_$name.png'),
+          'workflow_card_${label}_$name',
         );
       });
     }

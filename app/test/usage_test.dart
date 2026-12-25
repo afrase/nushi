@@ -21,7 +21,7 @@ void main() {
     expect(share(input: 100, written: 50), '0%');
   });
 
-  // The made-up weeks the goldens and renders show add up, as the
+  // The made-up weeks the renders show add up, as the
   // daemon's would: each breakdown and the days sum to the totals (turns
   // by agent and by day; models and projects carry none).
   for (final (name, usage) in [

@@ -1,6 +1,6 @@
 // The plan pinned over the composer (ADR 0135): which plan, until when,
 // what the transcript shows meanwhile, collapsing it, and its place at the
-// chat's foot; with goldens of its card collapsed and open.
+// chat's foot, with its card collapsed and open.
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -363,10 +363,7 @@ void main() {
           ),
         );
         await tester.pump();
-        await expectLater(
-          find.byKey(shot),
-          matchesGoldenFile('goldens/pinned_plan_${look}_$name.png'),
-        );
+        await checkView(tester, find.byKey(shot), 'pinned_plan_${look}_$name');
       });
     }
   }

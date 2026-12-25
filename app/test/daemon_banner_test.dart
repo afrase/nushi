@@ -13,8 +13,6 @@ Widget _app(Daemon d, {bool still = false, Tokens tokens = Tokens.dark}) =>
     themed(
       Column(
         children: [
-          // The window's width, so CI's few pixels of text are under the
-          // 1% a golden may differ by there.
           RepaintBoundary(child: Center(child: DaemonBanner(d))),
           const Expanded(child: SizedBox()),
         ],
@@ -113,7 +111,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, lost and reconnected, $name', (tester) async {
+    testWidgets('lost and reconnected, $name', (tester) async {
       viewport(tester, const Size(520, 120));
       final fake = FakeDaemon([]);
       final d = await fake.connect(tester);
@@ -121,14 +119,16 @@ void main() {
       await link(tester, fake, d, down: true);
       await tester.pump(const Duration(milliseconds: 810));
       await tester.pump(const Duration(milliseconds: 300));
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(DaemonBanner),
-        matchesGoldenFile('goldens/daemon_banner_lost_$name.png'),
+        'daemon_banner_lost_$name',
       );
       await link(tester, fake, d, down: false);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(DaemonBanner),
-        matchesGoldenFile('goldens/daemon_banner_back_$name.png'),
+        'daemon_banner_back_$name',
       );
       await tester.pumpAndSettle();
       await closeView(tester, d);

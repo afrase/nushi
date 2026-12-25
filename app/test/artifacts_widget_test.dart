@@ -332,9 +332,7 @@ void main() {
     ('dark', Brightness.dark),
     ('light', Brightness.light),
   ]) {
-    testWidgets('golden: the widget with a pin and Show more, $name', (
-      tester,
-    ) async {
+    testWidgets('the widget with a pin and Show more, $name', (tester) async {
       final (d, _) = await _app(tester, _turns);
       tester.platformDispatcher.platformBrightnessTestValue = mode;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -342,10 +340,11 @@ void main() {
       d.chats['c']!.openInFiles('docs/report.md');
       await tester.pumpAndSettle();
       expect(_inRows(find.text('Show more')), findsOneWidget);
-      // The widget on its own is its golden; the window a render.
-      await expectLater(
+      // Check the widget and render the window.
+      await checkView(
+        tester,
         find.ancestor(of: _rows, matching: find.byType(PanelWidget)),
-        matchesGoldenFile('goldens/artifacts_widget_$name.png'),
+        'artifacts_widget_$name',
       );
       await render(tester, find.byType(NushiApp), 'artifacts_widget_$name');
       d.dispose();

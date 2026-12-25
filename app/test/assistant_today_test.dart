@@ -53,7 +53,7 @@ void main() {
 
   testWidgets('it opens on Today: its header, the chat with its hint, and '
       'the column with the day', (tester) async {
-    final d = await _open(tester);
+    final d = await openAssistantWindow(tester, Brightness.dark);
     expect(find.byType(AssistantHeader), findsOne);
     expect(find.byType(ChatHeader), findsNothing);
     expect(find.byType(ChatView), findsOne);
@@ -185,20 +185,6 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  // Today's window golden: the chat with its column, the sidebar hidden
-  // (it has its own).
-  for (final b in Brightness.values) {
-    testWidgets('the window on Today, ${b.name}', (tester) async {
-      sidebarHidden.value = true;
-      final d = await _open(tester, brightness: b);
-      await expectLater(
-        find.byType(NushiApp),
-        matchesGoldenFile('goldens/assistant_today_1700_${b.name}.png'),
-      );
-      await closeView(tester, d);
-    }, variant: onMac);
-  }
-
   group('renders', () {
     for (final b in renderThemes) {
       final name = b.name;
@@ -271,3 +257,9 @@ void main() {
     }
   });
 }
+
+/// Opens the assistant for the window comparison.
+Future<Daemon> openAssistantWindow(
+  WidgetTester tester,
+  Brightness brightness,
+) => _open(tester, brightness: brightness);

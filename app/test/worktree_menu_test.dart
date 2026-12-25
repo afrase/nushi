@@ -1,6 +1,3 @@
-import 'dart:ui' as ui;
-
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/changes/changes_bar.dart';
 import 'package:nushi/changes/chat_changes.dart';
@@ -103,39 +100,6 @@ Finder _row(String label, [String detail = '']) =>
 
 /// The chat's folder's row, which names its branch.
 const _own = "Chat's folder   nushi/paginate-feed";
-
-/// The open menu's panel as a picture (as branch_menu_test's): the
-/// window's layer cut to it.
-Future<ui.Image> _menuImage(WidgetTester tester) {
-  final panel = tester.getRect(
-    find
-        .ancestor(
-          of: find.byType(MenuItemButton).first,
-          matching: find.byType(Material),
-        )
-        .first,
-  );
-  var boundary = tester.renderObject(find.byType(MaterialApp));
-  while (!boundary.isRepaintBoundary) {
-    boundary = boundary.parent!;
-  }
-  final layer = boundary.debugLayer! as OffsetLayer;
-  final ratio = tester.view.devicePixelRatio;
-  // The window's own layer is in physical pixels; a box's, in points.
-  return boundary is RenderBox
-      ? layer.toImage(
-          boundary.globalToLocal(panel.topLeft) & panel.size,
-          pixelRatio: ratio,
-        )
-      : layer.toImage(
-          Rect.fromLTRB(
-            panel.left * ratio,
-            panel.top * ratio,
-            panel.right * ratio,
-            panel.bottom * ratio,
-          ),
-        );
-}
 
 void main() {
   setUpAll(loadFonts);
@@ -447,7 +411,7 @@ void main() {
   // removed records left out. Its panel is the same at any window width
   // past its own, so one size.
   for (final b in Brightness.values) {
-    testWidgets('golden: the menu open, ${b.name}', (tester) async {
+    testWidgets('the menu open, ${b.name}', (tester) async {
       showDetails.value = false;
       final (_, d) = await openFollow(
         tester,
@@ -466,9 +430,15 @@ void main() {
       d.chats['c']!.tab.value = ChatTab.changes;
       await tester.pumpAndSettle();
       await _openMenu(tester, "Chat's folder");
-      await expectLater(
-        _menuImage(tester),
-        matchesGoldenFile('goldens/changes_worktree_menu_${b.name}.png'),
+      await checkView(
+        tester,
+        find
+            .ancestor(
+              of: find.byType(MenuItemButton).first,
+              matching: find.byType(Material),
+            )
+            .first,
+        'changes_worktree_menu_${b.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);

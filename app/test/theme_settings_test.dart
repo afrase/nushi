@@ -454,7 +454,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, the theme picker, $name', (tester) async {
+    testWidgets('the theme picker, $name', (tester) async {
       final d = await FakeDaemon([]).connect(tester);
       await pumpSettings(
         tester,
@@ -463,10 +463,7 @@ void main() {
         tokens: tokens,
         size: const Size(1000, 900),
       );
-      await expectLater(
-        find.byType(ThemeGroup),
-        matchesGoldenFile('goldens/theme_picker_$name.png'),
-      );
+      await checkView(tester, find.byType(ThemeGroup), 'theme_picker_$name');
       d.dispose();
     });
   }

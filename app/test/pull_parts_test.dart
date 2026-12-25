@@ -311,7 +311,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('goldens, $name', (tester) async {
+    testWidgets('layout, $name', (tester) async {
       final d = await daemon(
         tester,
         answer: (input) =>
@@ -323,9 +323,10 @@ void main() {
         tokens: tokens,
         width: 270,
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('part')),
-        matchesGoldenFile('goldens/pull_side_$name.png'),
+        'pull_side_$name',
       );
       final [open, resolved, outdated] = overviewPull().threads;
       await show(
@@ -348,15 +349,17 @@ void main() {
         ),
         tokens: tokens,
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('part')),
-        matchesGoldenFile('goldens/pull_thread_$name.png'),
+        'pull_thread_$name',
       );
       final commits = PullCommits(d, ref)..want('h');
       await show(tester, PullCommitsList(commits: commits), tokens: tokens);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('part')),
-        matchesGoldenFile('goldens/pull_commits_$name.png'),
+        'pull_commits_$name',
       );
       commits.dispose();
       d.dispose();

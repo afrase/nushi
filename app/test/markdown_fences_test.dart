@@ -87,7 +87,7 @@ void main() {
     });
 
     for (final b in Brightness.values) {
-      testWidgets('a nested block, the golden, ${b.name}', (tester) async {
+      testWidgets('a nested block, the layout, ${b.name}', (tester) async {
         final tokens = b == Brightness.dark ? Tokens.dark : Tokens.light;
         await tester.pumpWidget(
           themed(
@@ -97,7 +97,7 @@ void main() {
               child: SizedBox(
                 width: 420,
                 child: RepaintBoundary(
-                  key: const ValueKey('golden'),
+                  key: const ValueKey('layout'),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
@@ -125,9 +125,10 @@ void main() {
             ),
           ),
         );
-        await expectLater(
-          find.byKey(const ValueKey('golden')),
-          matchesGoldenFile('goldens/fences_nested_${b.name}.png'),
+        await checkView(
+          tester,
+          find.byKey(const ValueKey('layout')),
+          'fences_nested_${b.name}',
         );
       }, variant: onMac);
     }

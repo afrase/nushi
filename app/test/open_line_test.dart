@@ -80,10 +80,7 @@ void main() {
         (box.change.status, box.line, box.review),
         ('unchanged', 70, null),
       );
-      await expectLater(
-        find.byType(ChangesView),
-        matchesGoldenFile('goldens/open_line_$name.png'),
-      );
+      await checkView(tester, find.byType(ChangesView), 'open_line_$name');
 
       // Picking a changed file leaves the one shown as it is.
       await tester.tap(

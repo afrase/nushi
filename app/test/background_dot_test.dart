@@ -165,7 +165,7 @@ void main() {
   }
 
   for (final b in Brightness.values) {
-    testWidgets('golden, the background dot beside idle and working, '
+    testWidgets('the background dot beside idle and working, '
         '${b.name}', (tester) async {
       final tokens = b == Brightness.dark ? Tokens.dark : Tokens.light;
       final d = await FakeDaemon([
@@ -198,9 +198,10 @@ void main() {
         ),
       );
       await tester.pump();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(FittedBox),
-        matchesGoldenFile('goldens/background_dot_${b.name}.png'),
+        'background_dot_${b.name}',
       );
       d.dispose();
     });

@@ -43,10 +43,10 @@ void main() {
       (Brightness.light, 'light'),
     ]) {
       for (final s in SettingsSection.values) {
-        final golden = sizeName == 'wide' && s == SettingsSection.general;
-        if (lightCopy(brightness) && !golden) continue;
+        final wide = sizeName == 'wide' && s == SettingsSection.general;
+        if (lightCopy(brightness)) continue;
         testWidgets('${s.name}, $sizeName, $theme', (tester) async {
-          if (golden) sidebarHidden.value = true;
+          if (wide) sidebarHidden.value = true;
           native.speller = FakeSpeller({}); // the Mac's: it has one
           final d = await pumpSettingsApp(
             tester,
@@ -63,14 +63,7 @@ void main() {
           );
           expectControlsAtEdge(tester);
           final name = 'settings_${s.name}_${sizeName}_$theme';
-          if (golden) {
-            await expectLater(
-              find.byType(MaterialApp),
-              matchesGoldenFile('goldens/$name.png'),
-            );
-          } else {
-            await render(tester, find.byType(MaterialApp), name);
-          }
+          await render(tester, find.byType(MaterialApp), name);
           d.dispose();
         }, variant: onMac);
       }

@@ -239,7 +239,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, a receipt with its sparks, $name', (tester) async {
+    testWidgets('a receipt with its sparks, $name', (tester) async {
       final chat = _working(const Duration(minutes: 2, seconds: 30));
       await tester.pumpWidget(
         _app(
@@ -261,10 +261,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump(const Duration(milliseconds: 110));
-      await expectLater(
-        find.byType(FittedBox),
-        matchesGoldenFile('goldens/turn_receipt_$name.png'),
-      );
+      await checkView(tester, find.byType(FittedBox), 'turn_receipt_$name');
       await tester.pumpAndSettle();
     });
   }

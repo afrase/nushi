@@ -340,17 +340,8 @@ void main() {
                 default:
                   fail('no check for $name');
               }
-              // The empty window, wide, is its window golden; the rest are
-              // renders.
               final shot = 'sidebar_hidden_${name}_${width.toInt()}_${b.name}';
-              if (name == 'nothing' && width == 1700) {
-                await expectLater(
-                  find.byType(NushiApp),
-                  matchesGoldenFile('goldens/$shot.png'),
-                );
-              } else {
-                await render(tester, find.byType(NushiApp), shot);
-              }
+              await render(tester, find.byType(NushiApp), shot);
               d.dispose();
             }, variant: onMac);
           }

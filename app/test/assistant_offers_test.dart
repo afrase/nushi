@@ -368,7 +368,7 @@ void main() {
 
   // The reply and its pills on their own, the chat's last, on the theme's
   // fill.
-  testWidgets('golden of a reply with its offers, both themes', (tester) async {
+  testWidgets('of a reply with its offers, both themes', (tester) async {
     for (final (b, tokens) in [
       (Brightness.dark, Tokens.dark),
       (Brightness.light, Tokens.light),
@@ -383,9 +383,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Scaffold),
-        matchesGoldenFile('goldens/assistant_offers_${b.name}.png'),
+        'assistant_offers_${b.name}',
       );
       await closeView(tester, d);
     }

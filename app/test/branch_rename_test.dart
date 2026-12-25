@@ -95,9 +95,7 @@ void main() {
     // At the panel's usual width and its widest: the pencil right after the
     // name, a long name cut before it.
     for (final width in [DetailsPanel.width, 480.0]) {
-      testWidgets('golden, Environment ${width.round()} wide, $name', (
-        tester,
-      ) async {
+      testWidgets('Environment ${width.round()} wide, $name', (tester) async {
         viewport(tester, Size(width, 520), ratio: 2);
         final d = await _panel(
           tester,
@@ -114,17 +112,16 @@ void main() {
           greaterThan(tester.getRect(find.textContaining('nushi/bump')).right),
         );
         expect(tester.takeException(), isNull);
-        await expectLater(
+        await checkView(
+          tester,
           _environment,
-          matchesGoldenFile('goldens/branch_row_${width.round()}_$name.png'),
+          'branch_row_${width.round()}_$name',
         );
         d.dispose();
       });
     }
 
-    testWidgets('golden, the Rename branch dialog refused, $name', (
-      tester,
-    ) async {
+    testWidgets('the Rename branch dialog refused, $name', (tester) async {
       viewport(tester, const Size(720, 420), ratio: 2);
       final fake = _fake(
         'nushi/bump-go-1-27-3',
@@ -146,10 +143,7 @@ void main() {
       await tester.tap(find.text('Rename'));
       await tester.pumpAndSettle();
       expect(find.text('Rename branch'), findsOneWidget);
-      await expectLater(
-        find.byType(AlertDialog),
-        matchesGoldenFile('goldens/branch_rename_$name.png'),
-      );
+      await checkView(tester, find.byType(AlertDialog), 'branch_rename_$name');
       d.dispose();
     });
   }

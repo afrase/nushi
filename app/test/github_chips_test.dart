@@ -256,7 +256,7 @@ void main() {
     await closeView(tester, d);
   });
 
-  // Each state the hover card shows, as goldens in both themes.
+  // Each state the hover card shows, in both themes.
   for (final (name, tokens) in [
     ('dark', Tokens.dark),
     ('light', Tokens.light),
@@ -354,10 +354,7 @@ void main() {
       expect(find.textContaining("doesn't show this"), findsOneWidget);
       expect(find.textContaining('Sign in'), findsOneWidget);
       expect(find.textContaining('As it was 25m ago'), findsOneWidget);
-      await expectLater(
-        find.byType(Wrap),
-        matchesGoldenFile('goldens/github_card_states_$name.png'),
-      );
+      await checkView(tester, find.byType(Wrap), 'github_card_states_$name');
       await render(tester, find.byType(Wrap), 'github_card_states_$name');
     });
   }
@@ -387,9 +384,6 @@ void main() {
         ),
       ),
     );
-    await expectLater(
-      find.byType(Row),
-      matchesGoldenFile('goldens/github_state_icons.png'),
-    );
+    await checkView(tester, find.byType(Row), 'github_state_icons');
   });
 }

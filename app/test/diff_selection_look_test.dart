@@ -155,15 +155,12 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, selected code in a diff, $name', (tester) async {
+    testWidgets('selected code in a diff, $name', (tester) async {
       viewport(tester, const Size(760, 430));
       await tester.pumpWidget(_boxes(tokens));
       await tester.pumpAndSettle();
       await _select(tester);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/diff_selection_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'diff_selection_$name');
     }, variant: onMac);
   }
 

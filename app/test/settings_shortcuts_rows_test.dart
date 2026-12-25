@@ -2,7 +2,7 @@
 // a cap at the group's edge that never moves, No key under the pointer or
 // the focus, Reset on a changed row, a click on the row that listens, Tab
 // through each, a line under the name for a clash, a refusal or a note,
-// narrow and on Linux; and goldens of a group in each state.
+// narrow and on Linux, and a group in each state.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart' show KeyCapButton, Tap;
@@ -340,7 +340,7 @@ void main() {
     ('light', Tokens.light),
   ]) {
     for (final state in ['pending', 'refused', 'states']) {
-      testWidgets('golden, $state, $name', (tester) async {
+      testWidgets('$state, $name', (tester) async {
         final d = await shortcutsPage(tester, tokens: tokens);
         switch (state) {
           case 'pending':
@@ -362,16 +362,17 @@ void main() {
             await tester.pumpAndSettle();
             await tapIt(tester, keyOf('closeTab'));
         }
-        // The pointer and the focus away, as a golden is looked at; a row
+        // The pointer and the focus away for the render; a row
         // listening keeps it.
         if (state != 'states') FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
-        await expectLater(
+        await checkView(
+          tester,
           find.ancestor(
             of: rowOf('closeTab'),
             matching: find.byType(SettingsGroup),
           ),
-          matchesGoldenFile('goldens/settings_shortcuts_${state}_$name.png'),
+          'settings_shortcuts_${state}_$name',
         );
         d.dispose();
       }, variant: onMac);

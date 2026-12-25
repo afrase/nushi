@@ -346,10 +346,7 @@ void main() {
       tester.platformDispatcher.platformBrightnessTestValue = brightness;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(SideChat),
-        matchesGoldenFile('goldens/side_chat_empty_$name.png'),
-      );
+      await checkView(tester, find.byType(SideChat), 'side_chat_empty_$name');
       await closeView(tester, d);
     }, variant: onMac);
 
@@ -392,10 +389,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       fake.emit(_config);
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(SideChat),
-        matchesGoldenFile('goldens/side_chat_pickers_$name.png'),
-      );
+      await checkView(tester, find.byType(SideChat), 'side_chat_pickers_$name');
       await closeView(tester, d);
     }, variant: onMac);
 

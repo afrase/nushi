@@ -339,14 +339,9 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, PiG’s servers in an untrusted folder, $name', (
-      tester,
-    ) async {
+    testWidgets('PiG’s servers in an untrusted folder, $name', (tester) async {
       final (_, d) = await pigPage(tester, tokens: tokens);
-      await expectLater(
-        find.byType(McpView),
-        matchesGoldenFile('goldens/mcp_pig_$name.png'),
-      );
+      await checkView(tester, find.byType(McpView), 'mcp_pig_$name');
       await closeView(tester, d);
     });
   }

@@ -555,7 +555,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, $name', (tester) async {
+    testWidgets('layout, $name', (tester) async {
       final (_, d, _) = await _open(tester, tokens: tokens);
       // The description's image, decoded on the real clock.
       await untilReal(
@@ -564,10 +564,7 @@ void main() {
             .widgetList<RawImage>(find.byType(RawImage))
             .any((r) => r.image != null),
       );
-      await expectLater(
-        find.byType(JiraIssuePane),
-        matchesGoldenFile('goldens/jira_issue_$name.png'),
-      );
+      await checkView(tester, find.byType(JiraIssuePane), 'jira_issue_$name');
       await closeView(tester, d);
     });
   }

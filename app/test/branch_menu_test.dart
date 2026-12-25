@@ -1,8 +1,6 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:connectrpc/connect.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/details_panel.dart';
@@ -119,40 +117,6 @@ Future<void> _open(
   await tester.pumpAndSettle();
 }
 
-/// The open menu's own surface, cut from the window's picture: its panel
-/// alone.
-Future<ui.Image> _menuImage(WidgetTester tester) {
-  final panel = tester.getRect(
-    find
-        .ancestor(
-          of: find.byType(MenuItemButton).first,
-          matching: find.byType(Material),
-        )
-        .first,
-  );
-  var boundary = tester.renderObject(find.byType(MaterialApp));
-  while (!boundary.isRepaintBoundary) {
-    boundary = boundary.parent!;
-  }
-  final layer = boundary.debugLayer! as OffsetLayer;
-  final ratio = tester.view.devicePixelRatio;
-  final around = panel;
-  // The window's own layer is in physical pixels; a box's, in points.
-  return boundary is RenderBox
-      ? layer.toImage(
-          boundary.globalToLocal(around.topLeft) & around.size,
-          pixelRatio: ratio,
-        )
-      : layer.toImage(
-          Rect.fromLTRB(
-            around.left * ratio,
-            around.top * ratio,
-            around.right * ratio,
-            around.bottom * ratio,
-          ),
-        );
-}
-
 /// A menu row by its label (its detail follows it in the same text).
 Finder _row(String label) => find.ancestor(
   of: find.textContaining(RegExp('^${RegExp.escape(label)}(\\s|\$)')),
@@ -256,13 +220,19 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, the Branch menu open, $name', (tester) async {
+    testWidgets('the Branch menu open, $name', (tester) async {
       final d = await _panel(tester, _fake(), _chat(), tokens: tokens);
       await _open(tester, 'main');
       expect(tester.takeException(), isNull);
-      await expectLater(
-        _menuImage(tester),
-        matchesGoldenFile('goldens/branch_menu_$name.png'),
+      await checkView(
+        tester,
+        find
+            .ancestor(
+              of: find.byType(MenuItemButton).first,
+              matching: find.byType(Material),
+            )
+            .first,
+        'branch_menu_$name',
       );
       d.dispose();
     });
@@ -466,13 +436,19 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, the Worktree menu open, $name', (tester) async {
+    testWidgets('the Worktree menu open, $name', (tester) async {
       final d = await _panel(tester, _fake(), _chat(), tokens: tokens);
       await _open(tester, 'None');
       expect(tester.takeException(), isNull);
-      await expectLater(
-        _menuImage(tester),
-        matchesGoldenFile('goldens/worktree_menu_$name.png'),
+      await checkView(
+        tester,
+        find
+            .ancestor(
+              of: find.byType(MenuItemButton).first,
+              matching: find.byType(Material),
+            )
+            .first,
+        'worktree_menu_$name',
       );
       d.dispose();
     });

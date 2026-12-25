@@ -177,11 +177,10 @@ void main() {
           ),
           findsAtLeast(3),
         );
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(MaterialApp),
-          matchesGoldenFile(
-            'goldens/composer_plus_${dark ? 'dark' : 'light'}.png',
-          ),
+          'composer_plus_${dark ? 'dark' : 'light'}',
         );
         _end();
       },
@@ -234,9 +233,10 @@ void main() {
       expect(find.text('notes.txt'), findsOne);
       expect(find.text('PDF, 3.0 MB'), findsOne);
       await tester.pumpAndSettle(); // the cards' line grows in
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(MaterialApp),
-        matchesGoldenFile('goldens/composer_file_cards_dark.png'),
+        'composer_file_cards_dark',
       );
 
       await tester.enterText(find.byType(TextField), 'Check these');
@@ -261,9 +261,10 @@ void main() {
     await press(tester, LogicalKeyboardKey.keyU, cmd: true, settle: false);
     await tester.pumpAndSettle();
     expect(find.byType(FileCard), findsNWidgets(2));
-    await expectLater(
+    await checkView(
+      tester,
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/composer_file_cards_light.png'),
+      'composer_file_cards_light',
     );
     _end();
   }, variant: onMac);

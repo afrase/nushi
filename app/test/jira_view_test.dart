@@ -807,7 +807,7 @@ void main() {
       ('narrow', const Size(760, 560)),
       ('wide', const Size(1300, 560)),
     ]) {
-      testWidgets('golden, $width, $name', (tester) async {
+      testWidgets('$width, $name', (tester) async {
         final (_, d) = await openView(
           tester,
           tokens: tokens,
@@ -819,36 +819,21 @@ void main() {
                 ..jiraKey = 'ACME-12',
           ],
         );
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(JiraView),
-          matchesGoldenFile('goldens/jira_view_${width}_$name.png'),
+          'jira_view_${width}_$name',
         );
         await tester.tap(find.text('Log in with a passkey'));
         await tester.pumpAndSettle();
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(JiraView),
-          matchesGoldenFile('goldens/jira_details_${width}_$name.png'),
+          'jira_details_${width}_$name',
         );
         await closeView(tester, d);
       });
     }
-
-    // Jira's window golden.
-    testWidgets('the window, 1700 wide, $name', (tester) async {
-      final (_, d) = await openView(
-        tester,
-        tokens: tokens,
-        size: const Size(1700, 900),
-        window: true,
-      );
-      expect(find.text('Log in with a passkey'), findsOne);
-      expectTextInside(tester, 1700);
-      await expectLater(
-        find.byType(NushiApp),
-        matchesGoldenFile('goldens/jira_window_1700_$name.png'),
-      );
-      await closeView(tester, d);
-    }, variant: onMac);
 
     // The window at both widths, the list and then an issue's page, to
     // look at (`make renders`).

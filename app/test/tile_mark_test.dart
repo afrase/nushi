@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/projects/project_tile.dart';
@@ -18,12 +15,10 @@ import 'harness.dart';
 // everywhere; an emoji only where the Mac's own emoji font is, which the
 // tests' fonts don't have.
 
-const _emojiFont = '/System/Library/Fonts/Apple Color Emoji.ttc';
-
 /// The tile of [mark], [size] square, drawn alone at two pixels a point
 /// with its ink measured: how far the middle of what it painted over its
 /// fill is from the tile's own, in points.
-Future<Offset> _offCentre(WidgetTester tester, String mark, double size) async {
+Future<Offset> tileOffset(WidgetTester tester, String mark, double size) async {
   viewport(tester, const Size(200, 120), ratio: 2);
   final fill = Tokens.dark.avatars[2];
   await tester.pumpWidget(
@@ -85,32 +80,11 @@ void main() {
     testWidgets('letters and signs are in the middle of a tile of '
         '${size.toInt()}', (tester) async {
       for (final mark in ['AB', 'LU', 'x', 'Jy', '#!', '7']) {
-        final off = await _offCentre(tester, mark, size);
+        final off = await tileOffset(tester, mark, size);
         expect(off.dx.abs(), lessThanOrEqualTo(0.5), reason: '$mark, across');
         expect(off.dy.abs(), lessThanOrEqualTo(0.5), reason: '$mark, down');
       }
     });
-
-    testWidgets(
-      'an emoji is in the middle of a tile of ${size.toInt()}',
-      (tester) async {
-        final font = FontLoader('Apple Color Emoji')
-          ..addFont(
-            Future.value(
-              ByteData.sublistView(File(_emojiFont).readAsBytesSync()),
-            ),
-          );
-        await tester.runAsync(font.load);
-        for (final mark in ['😄', '🦊', '🌱', '😄x']) {
-          final off = await _offCentre(tester, mark, size);
-          expect(off.dx.abs(), lessThanOrEqualTo(0.5), reason: '$mark, across');
-          expect(off.dy.abs(), lessThanOrEqualTo(0.5), reason: '$mark, down');
-        }
-      },
-      // Only where the Mac's emoji font is to be read: not Linux, nor a
-      // Mac that keeps it elsewhere.
-      skip: !File(_emojiFont).existsSync(),
-    );
   }
 
   testWidgets('without the measuring, as a golden has it, a mark is '

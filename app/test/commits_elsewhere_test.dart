@@ -204,7 +204,7 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  group('goldens', () {
+  group('layouts', () {
     for (final b in Brightness.values) {
       for (final width in [640.0, 300.0]) {
         testWidgets('the note, ${width.toInt()} wide, ${b.name}', (
@@ -221,11 +221,10 @@ void main() {
           );
           await tester.pumpAndSettle();
           expectTextInside(tester, width);
-          await expectLater(
+          await checkView(
+            tester,
             find.byType(Scaffold),
-            matchesGoldenFile(
-              'goldens/commits_elsewhere_${width.toInt()}_${b.name}.png',
-            ),
+            'commits_elsewhere_${width.toInt()}_${b.name}',
           );
         });
       }

@@ -63,10 +63,7 @@ void main() {
           expect(tester.getSize(find.byWidget(e.widget)).height, 30);
         }
         expect(find.byType(Divider), findsWidgets);
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile('goldens/chat_menu_$name.png'),
-        );
+        await checkView(tester, find.byType(MaterialApp), 'chat_menu_$name');
         d.dispose();
       },
     );

@@ -302,9 +302,10 @@ void main() {
         ),
       );
       await tester.pump();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(QuestionCard),
-        matchesGoldenFile('goldens/question_note_pending_$name.png'),
+        'question_note_pending_$name',
       );
       final answered = _item(status: 'answered', [
         _format(values: ['PDF']),
@@ -312,15 +313,17 @@ void main() {
       ]);
       await tester.pumpWidget(_card(answered, tokens: tokens));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(QuestionCard),
-        matchesGoldenFile('goldens/question_note_answered_$name.png'),
+        'question_note_answered_$name',
       );
       await tester.tap(find.byType(TurnChevron));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(QuestionCard),
-        matchesGoldenFile('goldens/question_note_open_$name.png'),
+        'question_note_open_$name',
       );
     });
   }

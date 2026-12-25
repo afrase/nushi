@@ -482,9 +482,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('row')),
-        matchesGoldenFile('goldens/files_top_row_$name.png'),
+        'files_top_row_$name',
       );
       await closeView(tester, d);
     }, variant: onMac);

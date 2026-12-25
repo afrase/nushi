@@ -409,7 +409,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    spellTest('golden: code in the box, $name', (tester) async {
+    spellTest('code in the box, $name', (tester) async {
       await spellBox(
         tester,
         FakeSpeller({'chekc'}),
@@ -422,9 +422,10 @@ void main() {
         '```sh\ngo vet ./... && go test ./...\n```\n'
         'and then `flutter test`.',
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('window')),
-        matchesGoldenFile('goldens/composer_code_$name.png'),
+        'composer_code_$name',
       );
     });
   }

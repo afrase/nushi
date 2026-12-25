@@ -137,9 +137,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const ValueKey('pane')),
-          matchesGoldenFile('goldens/browser_bar_$name.png'),
+          'browser_bar_$name',
         );
       }, variant: onMac);
 

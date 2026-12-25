@@ -440,9 +440,10 @@ void main() {
               ? '$_vite\x1b[31mError: Cannot find module vite\x1b[39m\r\n'
               : _vite,
         );
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(MaterialApp),
-          matchesGoldenFile('goldens/server_logs_${state}_$theme.png'),
+          'server_logs_${state}_$theme',
         );
         await closeView(tester, d);
       }, variant: onMac);

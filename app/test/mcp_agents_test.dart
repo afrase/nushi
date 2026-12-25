@@ -432,7 +432,7 @@ void main() {
   });
 
   for (final tokens in [Tokens.dark, Tokens.light]) {
-    testWidgets('golden, the agents’ headers, ${tokens.brightness.name}', (
+    testWidgets('the agents’ headers, ${tokens.brightness.name}', (
       tester,
     ) async {
       mcpFolded.value = {'claude', 'ante', 'pig'};
@@ -443,9 +443,10 @@ void main() {
         ante: anteFailed,
       );
       await mcpPage(tester, d, size: const Size(760, 300), tokens: tokens);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(McpView),
-        matchesGoldenFile('goldens/mcp_agents_${tokens.brightness.name}.png'),
+        'mcp_agents_${tokens.brightness.name}',
       );
       await closeView(tester, d);
     });

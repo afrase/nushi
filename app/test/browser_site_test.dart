@@ -307,9 +307,10 @@ void main() {
         tester,
       ) async {
         await pane(tester, const Size(560, 120), 'http://neverssl.com/');
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const ValueKey('pane')),
-          matchesGoldenFile('goldens/browser_not_secure_$name.png'),
+          'browser_not_secure_$name',
         );
       }, variant: onMac);
 
@@ -325,9 +326,10 @@ void main() {
           url: 'https://self-signed.badssl.com/',
         );
         await tester.pumpAndSettle();
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const ValueKey('pane')),
-          matchesGoldenFile('goldens/browser_certificate_$name.png'),
+          'browser_certificate_$name',
         );
       }, variant: onMac);
 

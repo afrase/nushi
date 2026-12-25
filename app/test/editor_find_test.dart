@@ -93,7 +93,7 @@ Future<void> _openFind(WidgetTester tester, Daemon d) async {
 /// Types [q] in the bar, settled: the bar says [count]. The match comes
 /// into view a frame or two after the key: those frames take no time on
 /// the test's clock, as when re_editor's isolate answered between them,
-/// so the bar's caret blinks as it did (the goldens').
+/// so the bar's caret blinks as it did.
 Future<void> _look(WidgetTester tester, String q, String count) async {
   await tester.enterText(_field, q);
   await tester.pump();
@@ -333,9 +333,10 @@ void main() {
       // The new engine's image has a name of its own until re_editor
       // goes (spec C.4.6).
       final sumi = onNewEngine ? 'sumi_' : '';
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(FileView),
-        matchesGoldenFile('goldens/editor_find_$sumi${brightness.name}.png'),
+        'editor_find_$sumi${brightness.name}',
       );
       // The window, wide and narrow, to look at.
       for (final width in [1700.0, 720.0]) {

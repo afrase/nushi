@@ -106,9 +106,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const ValueKey('page')),
-          matchesGoldenFile('goldens/outside_page_$name.png'),
+          'outside_page_$name',
         );
       }, variant: onLinux);
 
@@ -140,9 +141,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Open in Firefox'), findsOneWidget);
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const ValueKey('pane')),
-          matchesGoldenFile('goldens/outside_tab_$name.png'),
+          'outside_tab_$name',
         );
       }, variant: onLinux);
     });

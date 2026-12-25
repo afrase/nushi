@@ -70,7 +70,7 @@ void main() {
   });
 
   for (final b in Brightness.values) {
-    testWidgets('golden: a subagent row, wide (${b.name})', (tester) async {
+    testWidgets('a subagent row, wide (${b.name})', (tester) async {
       viewport(tester, const Size(760, 80));
       await tester.pumpWidget(
         themed(
@@ -83,9 +83,10 @@ void main() {
           banner: false,
         ),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(SubagentLine),
-        matchesGoldenFile('goldens/subagent_row_wide_${b.name}.png'),
+        'subagent_row_wide_${b.name}',
       );
       await tester.pumpWidget(const SizedBox());
     });

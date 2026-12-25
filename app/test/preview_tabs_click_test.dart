@@ -341,9 +341,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(FilesPane),
-        matchesGoldenFile('goldens/files_preview_tabs_$name.png'),
+        'files_preview_tabs_$name',
       );
       await closeView(tester, d);
     }, variant: onMac);

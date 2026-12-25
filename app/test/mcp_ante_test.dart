@@ -232,7 +232,7 @@ void main() {
     ('wide_dark', 1700.0, Tokens.dark),
     ('narrow_light', 720.0, Tokens.light),
   ]) {
-    testWidgets('golden, Claude’s and Ante’s, $name', (tester) async {
+    testWidgets('Claude’s and Ante’s, $name', (tester) async {
       final (_, d) = await _daemon(tester);
       viewport(tester, Size(width, 960), ratio: 3);
       await tester.pumpWidget(
@@ -243,10 +243,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(McpView),
-        matchesGoldenFile('goldens/mcp_ante_$name.png'),
-      );
+      await checkView(tester, find.byType(McpView), 'mcp_ante_$name');
       await closeView(tester, d);
     });
   }

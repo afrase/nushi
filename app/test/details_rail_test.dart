@@ -327,7 +327,7 @@ void main() {
       }
     }
 
-    testWidgets('golden: the panel, a busy chat, $name', (tester) async {
+    testWidgets('the panel, a busy chat, $name', (tester) async {
       final (d, _) = await railApp(
         tester,
         size: const Size(1400, 1000),
@@ -336,10 +336,7 @@ void main() {
       );
       await tester.tap(inRail(find.text('3 finished')));
       await tester.pumpAndSettle();
-      await expectLater(
-        railPanel,
-        matchesGoldenFile('goldens/details_rail_$name.png'),
-      );
+      await checkView(tester, railPanel, 'details_rail_$name');
       await closeView(tester, d);
     }, variant: onMac);
   }
@@ -414,20 +411,21 @@ void main() {
     ('dark', Brightness.dark),
     ('light', Brightness.light),
   ]) {
-    testWidgets('golden: Context, a total and Compact, $name', (tester) async {
+    testWidgets('Context, a total and Compact, $name', (tester) async {
       final (d, _) = await railApp(
         tester,
         size: const Size(1400, 1000),
         brightness: brightness,
       );
-      await expectLater(
+      await checkView(
+        tester,
         find
             .ancestor(
               of: inRail(find.text('55% used')),
               matching: find.byType(PanelWidget),
             )
             .first,
-        matchesGoldenFile('goldens/context_total_$name.png'),
+        'context_total_$name',
       );
       await closeView(tester, d);
     }, variant: onMac);

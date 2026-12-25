@@ -127,10 +127,7 @@ void main() {
           );
         }
         if (width == 720) {
-          await expectLater(
-            find.byType(Scaffold),
-            matchesGoldenFile('goldens/file_links_$name.png'),
-          );
+          await checkView(tester, find.byType(Scaffold), 'file_links_$name');
         }
         d.dispose();
       });
@@ -184,9 +181,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(FileLink), findsWidgets);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Scaffold),
-        matchesGoldenFile('goldens/file_links_long_${width.round()}.png'),
+        'file_links_long_${width.round()}',
       );
       d.dispose();
     });

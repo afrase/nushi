@@ -120,7 +120,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, a thought streaming, folded, $name', (tester) async {
+    testWidgets('a thought streaming, folded, $name', (tester) async {
       await tester.pumpWidget(
         themed(
           Align(
@@ -150,10 +150,7 @@ void main() {
           tokens: tokens,
         ),
       );
-      await expectLater(
-        find.byType(FittedBox),
-        matchesGoldenFile('goldens/thought_line_$name.png'),
-      );
+      await checkView(tester, find.byType(FittedBox), 'thought_line_$name');
     });
   }
 }

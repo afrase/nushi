@@ -16,7 +16,7 @@ import 'harness.dart';
 import 'ime_helpers.dart';
 import 'shown_source.dart';
 
-// The code view's goldens (spec C.4.3, TL9): 1 a mixed line with the
+// The code view's layouts (spec C.4.3, TL9): 1 a mixed line with the
 // caret after a wide character; 2 a selection across scripts; 4 Japanese
 // wrapped at 720; 5 other scripts and a 6-digit gutter; 6 a fold and its
 // chip; 7 highlighting in 5 languages; 8 whitespace, special marks and
@@ -80,7 +80,7 @@ Future<void> _focus(WidgetTester tester) async {
 }
 
 Future<void> _matches(WidgetTester tester, String name) =>
-    expectLater(find.byKey(_key), matchesGoldenFile('goldens/sumi_$name.png'));
+    checkView(tester, find.byKey(_key), 'sumi_$name');
 
 /// Invented lines in other scripts, numbered past 100,000.
 String _scripts() => [

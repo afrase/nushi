@@ -195,7 +195,7 @@ void main() {
     ('light', Brightness.light),
   ]) {
     for (final state in states.keys) {
-      testWidgets('golden: the widget $state, $name', (tester) async {
+      testWidgets('the widget $state, $name', (tester) async {
         final (d, _) = await openPullTab(
           tester,
           states[state]!(),
@@ -204,15 +204,12 @@ void main() {
           open: false,
           brightness: brightness,
         );
-        await expectLater(
-          _pull,
-          matchesGoldenFile('goldens/pull_widget_${state}_$name.png'),
-        );
+        await checkView(tester, _pull, 'pull_widget_${state}_$name');
         d.dispose();
       }, variant: onMac);
     }
 
-    testWidgets('golden: the collapsed summaries, $name', (tester) async {
+    testWidgets('the collapsed summaries, $name', (tester) async {
       final tokens = brightness == Brightness.dark ? Tokens.dark : Tokens.light;
       await tester.pumpWidget(
         MaterialApp(
@@ -254,9 +251,10 @@ void main() {
           ),
         ),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Scaffold),
-        matchesGoldenFile('goldens/pull_widget_collapsed_$name.png'),
+        'pull_widget_collapsed_$name',
       );
     }, variant: onMac);
   }

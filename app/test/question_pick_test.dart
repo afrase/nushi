@@ -540,9 +540,10 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         await tester.pumpWidget(card.build(tokens: tokens));
         await tester.pump();
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(QuestionCard),
-          matchesGoldenFile('goldens/question_pick_${state}_$name.png'),
+          'question_pick_${state}_$name',
         );
       }
     });

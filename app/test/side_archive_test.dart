@@ -252,9 +252,10 @@ void main() {
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       await _close(tester);
       // The toast's card.
-      await expectLater(
+      await checkView(
+        tester,
         find.descendant(of: _toast, matching: find.byType(Material)).first,
-        matchesGoldenFile('goldens/side_chat_archived_toast_$name.png'),
+        'side_chat_archived_toast_$name',
       );
       await closeView(tester, d);
     }, variant: onMac);

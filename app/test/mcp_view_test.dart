@@ -261,12 +261,9 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, an off server, $name', (tester) async {
+    testWidgets('an off server, $name', (tester) async {
       final (_, d) = await _view(tester, '/Users/me/$name', tokens: tokens);
-      await expectLater(
-        find.byType(McpView),
-        matchesGoldenFile('goldens/mcp_view_$name.png'),
-      );
+      await checkView(tester, find.byType(McpView), 'mcp_view_$name');
       await closeView(tester, d);
     });
   }

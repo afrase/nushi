@@ -26,7 +26,7 @@ void main() {
   });
 
   test('a PNG’s pixels from its header', () {
-    final png = File('test/goldens/github_wide_dark.png').readAsBytesSync();
-    expect(pngPixels(png), 1700 * 360);
+    final png = File('test/goldens/control_fields_dark.png').readAsBytesSync();
+    expect(pngPixels(png), 600 * 152);
   });
 }

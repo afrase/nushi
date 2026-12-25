@@ -164,7 +164,7 @@ void main() {
     await closeView(tester, d);
   });
 
-  testWidgets('golden: the arrow mid-swipe, dark', (tester) async {
+  testWidgets('the arrow mid-swipe, dark', (tester) async {
     final (_, d) = await openView(tester);
     await _openPull(tester);
     final g = await swipe(
@@ -174,10 +174,7 @@ void main() {
       lift: false,
     );
     expect(find.byType(BackArrow), findsOneWidget);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/back_swipe_dark.png'),
-    );
+    await checkView(tester, find.byType(MaterialApp), 'back_swipe_dark');
     await g.panZoomEnd();
     await tester.pumpAndSettle();
     expect(find.byType(GitHubPullPane), findsOneWidget);

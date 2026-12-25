@@ -449,7 +449,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden of the Shared section, $name', (tester) async {
+    testWidgets('of the Shared section, $name', (tester) async {
       final (_, d) = await _view(
         tester,
         '$_home/$name',
@@ -457,10 +457,7 @@ void main() {
         tokens: tokens,
         size: const Size(1000, 720),
       );
-      await expectLater(
-        find.byType(SkillsView),
-        matchesGoldenFile('goldens/skills_shared_$name.png'),
-      );
+      await checkView(tester, find.byType(SkillsView), 'skills_shared_$name');
       await closeView(tester, d);
     });
   }

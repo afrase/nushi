@@ -1,7 +1,6 @@
 // The transcript's parts and the composer in the look of ADR 0111, each
 // drawn whole: the window at 1700 and 720, in both themes, and the phone
-// (`make renders TEST=test/transcript_look_test.dart`), with goldens of the
-// parts that have none of their own.
+// (`make renders TEST=test/transcript_look_test.dart`).
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -559,9 +558,10 @@ void main() {
       expect(find.ancestor(of: stop, matching: find.byType(Tap)), findsOne);
       expect(tester.getSize(stop), const Size.square(28));
       expect(find.byType(SendButtons), findsNWidgets(6));
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('states')),
-        matchesGoldenFile('goldens/composer_states_${b.name}.png'),
+        'composer_states_${b.name}',
       );
       await closeView(tester, d);
     });
@@ -604,9 +604,10 @@ void main() {
           tokens: tokens,
         ),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('list')),
-        matchesGoldenFile('goldens/choice_list_${b.name}.png'),
+        'choice_list_${b.name}',
       );
     });
 
@@ -631,10 +632,7 @@ void main() {
           tokens: tokens,
         ),
       );
-      await expectLater(
-        find.byType(TrustCard),
-        matchesGoldenFile('goldens/trust_card_${b.name}.png'),
-      );
+      await checkView(tester, find.byType(TrustCard), 'trust_card_${b.name}');
     });
 
     if (!lightCopy(b)) {

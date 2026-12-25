@@ -640,16 +640,18 @@ void main() {
           ),
         ),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey(#host)),
-        matchesGoldenFile('goldens/pins_rail_${b.name}.png'),
+        'pins_rail_${b.name}',
       );
       await _openMenu(tester);
       await _move(tester, tester.getCenter(_row('Session start')));
       expect(tester.takeException(), isNull);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey(#host)),
-        matchesGoldenFile('goldens/pins_menu_${b.name}.png'),
+        'pins_menu_${b.name}',
       );
     }, variant: onMac);
   }
@@ -731,9 +733,10 @@ void main() {
       expect(_row('Relay restart plan'), findsOneWidget);
       expect(tester.takeException(), isNull);
       if (size.width == 390) {
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(PhoneApp),
-          matchesGoldenFile('goldens/message_pins_phone_${b.name}.png'),
+          'message_pins_phone_${b.name}',
         );
       } else {
         await render(

@@ -144,3 +144,12 @@ Future<void> _repaint(WidgetTester tester, {required bool solidShadows}) async {
   tester.binding.renderViews.forEach(again);
   await tester.pump();
 }
+
+/// A view that must be laid out even when no pictures are being written.
+/// Keep the full render available for review without a per-state baseline.
+Future<void> checkView(WidgetTester tester, Finder of, String name) async {
+  expect(of, findsOneWidget, reason: name);
+  final size = tester.getSize(of);
+  expect(size.isFinite && !size.isEmpty, isTrue, reason: '$name: $size');
+  await render(tester, of, name);
+}

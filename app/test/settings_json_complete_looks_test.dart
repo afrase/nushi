@@ -1,4 +1,4 @@
-// How settings.json's completion list looks (ADR 0166): a golden of the
+// How settings.json's completion list looks (ADR 0166): the
 // list in both themes, and renders at 1700 and 720 wide of it at a key,
 // filtered, at an enum's value, over the line near the window's bottom
 // (and kept there as it narrows) and at its right edge
@@ -86,18 +86,13 @@ void main() {
   setUpAll(loadFonts);
 
   for (final b in Brightness.values) {
-    testWidgets('golden: the list at a key, filtered, ${b.name}', (
-      tester,
-    ) async {
+    testWidgets('the list at a key, filtered, ${b.name}', (tester) async {
       final d = await _open(tester, _fake(), line: 4, column: 2, b: b);
       await _type(tester, '"no');
       await press(tester, LogicalKeyboardKey.arrowDown, settle: false);
       await tester.pump();
       expect(_list, findsOne);
-      await expectLater(
-        _list,
-        matchesGoldenFile('goldens/settings_json_completions_${b.name}.png'),
-      );
+      await checkView(tester, _list, 'settings_json_completions_${b.name}');
       await closeView(tester, d);
     }, variant: onMac);
   }

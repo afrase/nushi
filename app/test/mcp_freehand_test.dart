@@ -235,7 +235,7 @@ void main() {
     ('wide_dark', 1700.0, Tokens.dark),
     ('narrow_light', 720.0, Tokens.light),
   ]) {
-    testWidgets('golden, Claude’s and Freehand’s, $name', (tester) async {
+    testWidgets('Claude’s and Freehand’s, $name', (tester) async {
       final (_, d) = await _daemon(tester);
       viewport(tester, Size(width, 1300), ratio: 3);
       await tester.pumpWidget(
@@ -246,10 +246,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(McpView),
-        matchesGoldenFile('goldens/mcp_freehand_$name.png'),
-      );
+      await checkView(tester, find.byType(McpView), 'mcp_freehand_$name');
       await render(tester, find.byType(MaterialApp), 'mcp_freehand_$name');
       await closeView(tester, d);
     });
@@ -257,7 +254,7 @@ void main() {
 
   for (final tokens in [Tokens.dark, Tokens.light]) {
     final theme = tokens.brightness.name;
-    testWidgets('golden, Freehand’s add form, $theme', (tester) async {
+    testWidgets('Freehand’s add form, $theme', (tester) async {
       final (_, d) = await _daemon(tester);
       viewport(tester, const Size(720, 900), ratio: 3);
       await tester.pumpWidget(_form(d, tokens));
@@ -265,15 +262,12 @@ void main() {
       await tester.pumpAndSettle();
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(Dialog),
-        matchesGoldenFile('goldens/mcp_freehand_form_$theme.png'),
-      );
+      await checkView(tester, find.byType(Dialog), 'mcp_freehand_form_$theme');
       await closeView(tester, d);
     });
   }
 
-  // The page in the looks the goldens leave out (`make renders`).
+  // The page in other states (`make renders`).
   if (rendering) {
     for (final (name, width, tokens) in [
       ('wide_light', 1700.0, Tokens.light),

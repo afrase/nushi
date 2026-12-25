@@ -456,9 +456,10 @@ void main() {
       // Its short name: the long one doesn't fit beside the menu.
       expect(find.text('Send (1)'), findsOne);
       expect(tester.takeException(), isNull);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(ChangesBar),
-        matchesGoldenFile('goldens/related_bar_comments_$name.png'),
+        'related_bar_comments_$name',
       );
     });
   }

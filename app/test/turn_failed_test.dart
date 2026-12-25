@@ -136,10 +136,7 @@ void main() {
         tokens: tokens,
       );
       _wraps(tester, 760);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/turn_failed_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'turn_failed_$name');
       await closeView(tester, d);
     });
   }

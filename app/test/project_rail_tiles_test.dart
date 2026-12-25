@@ -15,8 +15,7 @@ import 'project_tile_fixture.dart';
 void main() {
   setUpAll(loadFonts);
 
-  // Every form of a tile and of the rail's own, in a strip wide enough
-  // that a golden isn't a few letters alone.
+  // Every form of a tile and of the rail's own, in one strip.
   for (final (name, tokens) in [
     ('dark', Tokens.dark),
     ('light', Tokens.light),
@@ -113,9 +112,10 @@ void main() {
         ),
       );
       await decodeImages(tester);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/project_tiles_$name.png'),
+        'project_tiles_$name',
       );
     });
   }

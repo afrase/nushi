@@ -294,14 +294,13 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('golden: parcel-poc collapsed, its dot amber (dark)', (
-    tester,
-  ) async {
+  testWidgets('parcel-poc collapsed, its dot amber (dark)', (tester) async {
     sidebarCollapsed.value = {'/Users/me/parcel-poc'};
     final d = await _sidebar(tester);
-    await expectLater(
+    await checkView(
+      tester,
       find.byKey(const Key('shot')),
-      matchesGoldenFile('goldens/sidebar_collapsed_dark.png'),
+      'sidebar_collapsed_dark',
     );
     d.dispose();
   });

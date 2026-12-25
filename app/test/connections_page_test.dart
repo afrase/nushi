@@ -377,9 +377,10 @@ void main() {
           brightness: b,
         );
         expectTextInside(tester, size.width);
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(ConnectionsPage),
-          matchesGoldenFile('goldens/connections_${sizeName}_${b.name}.png'),
+          'connections_${sizeName}_${b.name}',
         );
         await look('list');
         await tapInSight(tester, buttonLabeled('Add'));

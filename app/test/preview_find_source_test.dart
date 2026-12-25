@@ -55,7 +55,7 @@ Finder get _inView => codeTextReadOnly
     ? find.byType(CodeText)
     : find.textContaining('line 10: hay', findRichText: true).first;
 
-/// The goldens' infix for the code view: its images are its own.
+/// The code view's name in renders.
 String get _sumi => codeTextReadOnly ? 'sumi_' : '';
 
 Future<void> _openFind(WidgetTester tester) async {
@@ -163,10 +163,7 @@ void main() {
     await renderFind(tester, 'find-source', open);
     for (final b in Brightness.values) {
       final d = await open(1700, b);
-      await expectLater(
-        shownView,
-        matchesGoldenFile('goldens/find_source_$_sumi${b.name}.png'),
-      );
+      await checkView(tester, shownView, 'find_source_$_sumi${b.name}');
       await endEditor(tester, d);
     }
   }, variant: macCodeViews);

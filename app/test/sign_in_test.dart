@@ -354,9 +354,10 @@ void main() {
           gate.complete("Codex didn't sign in: Sign-in did not complete");
         }
         await tester.pump();
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(Scaffold),
-          matchesGoldenFile('goldens/sign_in_card_${state}_$name.png'),
+          'sign_in_card_${state}_$name',
         );
         if (!gate.isCompleted) gate.complete(null);
         await tester.pumpAndSettle();
@@ -368,10 +369,7 @@ void main() {
       viewport(tester, const Size(700, 400));
       final (fake, d) = await _sidebar(tester, tokens: tokens);
       await _startRefused(tester, fake);
-      await expectLater(
-        find.byType(Dialog),
-        matchesGoldenFile('goldens/sign_in_dialog_$name.png'),
-      );
+      await checkView(tester, find.byType(Dialog), 'sign_in_dialog_$name');
       d.dispose();
     });
   }

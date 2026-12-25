@@ -61,12 +61,13 @@ void main() {
 
   for (final tokens in [Tokens.dark, Tokens.light]) {
     final name = tokens.brightness.name;
-    testWidgets('golden, a menu waiting for its rows, $name', (tester) async {
+    testWidgets('a menu waiting for its rows, $name', (tester) async {
       viewport(tester, const Size(220, 110), ratio: 2);
       await _open(tester, [loadingEntry('Loading…')], tokens: tokens);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey((_shot, 'Loading…'))),
-        matchesGoldenFile('goldens/menu_loading_$name.png'),
+        'menu_loading_$name',
       );
     });
   }

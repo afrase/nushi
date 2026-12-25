@@ -187,13 +187,13 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  // Component goldens, both themes: the page with options.json
+  // In both themes: the page with options.json
   // unreadable.
   for (final (tokens, name) in [
     (Tokens.dark, 'dark'),
     (Tokens.light, 'light'),
   ]) {
-    testWidgets('golden ($name)', (tester) async {
+    testWidgets('($name)', (tester) async {
       final fake = _fake()..offers(on: false, problem: _unreadable);
       final d = await fake.connect(tester);
       await pumpSettings(
@@ -203,9 +203,10 @@ void main() {
         tokens: tokens,
         size: const Size(1000, 640),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(AssistantSection),
-        matchesGoldenFile('goldens/assistant_settings_offers_$name.png'),
+        'assistant_settings_offers_$name',
       );
       await tester.pumpWidget(const SizedBox());
       d.dispose();

@@ -211,9 +211,10 @@ void main() {
         expect(chip.right, box.right - Sidebar.rowPad);
         expect(chip.center.dy, box.center.dy);
         expect(chip.left, greaterThan(box.center.dx));
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const Key('shot')),
-          matchesGoldenFile('goldens/chat_colors_rows_$name.png'),
+          'chat_colors_rows_$name',
         );
         await closeView(tester, d);
       });

@@ -32,10 +32,7 @@ void main() {
       expect(find.text('Nushi daemon', findRichText: true), findsOne);
       expect(find.text('24 MB'), findsOne);
       expect(find.text('2 asleep'), findsOne);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/status_memory_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'status_memory_$name');
       await closeView(tester, d);
     });
   }

@@ -49,14 +49,13 @@ void main() {
 
   for (final tokens in [Tokens.dark, Tokens.light]) {
     final name = tokens.brightness.name;
-    testWidgets('golden, a checking pill beside an off one, $name', (
-      tester,
-    ) async {
+    testWidgets('a checking pill beside an off one, $name', (tester) async {
       viewport(tester, const Size(240, 40), ratio: 2);
       await tester.pumpWidget(_pills(tokens, busy: true));
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Padding).first,
-        matchesGoldenFile('goldens/note_pill_busy_$name.png'),
+        'note_pill_busy_$name',
       );
     });
   }

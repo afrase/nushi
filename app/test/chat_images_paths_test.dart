@@ -20,7 +20,7 @@ void main() {
   setUp(() {
     dir = tempDir('chat-images');
     folder = '${dir.path}/bakery';
-    final png = File('test/goldens/worktree_menu_dark.png').readAsBytesSync();
+    final png = File('test/goldens/control_fields_dark.png').readAsBytesSync();
     for (final p in ['bakery/out/menu.png', 'bakery/out/tart card.png']) {
       File('${dir.path}/$p')
         ..createSync(recursive: true)

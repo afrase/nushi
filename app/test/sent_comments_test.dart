@@ -295,7 +295,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, the pill and its list, $name', (tester) async {
+    testWidgets('the pill and its list, $name', (tester) async {
       viewport(tester, const Size(460, 280));
       await tester.pumpWidget(
         themed(
@@ -313,15 +313,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/sent_comments_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'sent_comments_$name');
       await tester.tap(pill());
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(MaterialApp),
-        matchesGoldenFile('goldens/sent_comments_open_$name.png'),
+        'sent_comments_open_$name',
       );
     }, variant: onMac);
   }

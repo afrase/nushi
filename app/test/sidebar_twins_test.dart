@@ -173,16 +173,17 @@ void main() {
 
   for (final b in Brightness.values) {
     final name = b.name;
-    testWidgets('golden: two pairs of twins ($name)', (tester) async {
+    testWidgets('two pairs of twins ($name)', (tester) async {
       final (d, _) = await arrangedSidebar(
         tester,
         chats: _twins(),
         tokens: b == Brightness.dark ? Tokens.dark : Tokens.light,
         size: const Size(400, 640),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/sidebar_twins_$name.png'),
+        'sidebar_twins_$name',
       );
       d.dispose();
     });

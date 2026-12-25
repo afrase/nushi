@@ -353,10 +353,7 @@ void main() {
         ),
       );
       await tester.pump();
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/turn_continue_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'turn_continue_$name');
       await closeView(tester, d);
     });
   }

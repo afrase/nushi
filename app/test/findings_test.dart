@@ -332,7 +332,7 @@ void main() {
       ('five', Findings(level: 'medium', items: twelve.sublist(0, 5)), true, 1),
       ('twelve', Findings(items: twelve), false, -1),
     ]) {
-      testWidgets('golden, $what finding(s), $name', (tester) async {
+      testWidgets('$what finding(s), $name', (tester) async {
         viewport(
           tester,
           Size(800, 60.0 + 34 * findings.items.length + (open >= 0 ? 60 : 0)),
@@ -350,9 +350,10 @@ void main() {
           await tester.tap(find.text(findings.items[open].shortSummary));
           await tester.pumpAndSettle(); // the row opens (a Disclosure)
         }
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(FindingsCard),
-          matchesGoldenFile('goldens/findings_${what}_$name.png'),
+          'findings_${what}_$name',
         );
       });
     }

@@ -112,10 +112,7 @@ void main() {
     await renderFind(tester, 'find-csv', open);
     for (final b in Brightness.values) {
       final d = await open(1700, b);
-      await expectLater(
-        find.byType(CsvTable),
-        matchesGoldenFile('goldens/find_csv_${b.name}.png'),
-      );
+      await checkView(tester, find.byType(CsvTable), 'find_csv_${b.name}');
       await endEditor(tester, d);
     }
   }, variant: onMac);

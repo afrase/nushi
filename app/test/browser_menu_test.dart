@@ -334,10 +334,7 @@ void main() {
       viewport(tester, const Size(560, 380), brightness: brightness);
       final c = await _pane(tester, tokens: tokens);
       await _open(tester, c, 'https://example.com');
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/browser_menu_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'browser_menu_$name');
     }, variant: onMac);
   }
 }

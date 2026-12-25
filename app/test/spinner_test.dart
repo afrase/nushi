@@ -81,10 +81,7 @@ void main() {
     );
     expect(tester.binding.hasScheduledFrame, isTrue);
     await tester.pump();
-    await expectLater(
-      find.byType(Scaffold),
-      matchesGoldenFile('goldens/spinner_dark.png'),
-    );
+    await checkView(tester, find.byType(Scaffold), 'spinner_dark');
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse);
     await tester.pumpWidget(const SizedBox());
@@ -162,13 +159,10 @@ void main() {
     ('light', Tokens.light),
     ('dark', Tokens.dark),
   ]) {
-    testWidgets('golden, a still frame, $name', (tester) async {
+    testWidgets('a still frame, $name', (tester) async {
       viewport(tester, const Size(40, 40), ratio: 3);
       await tester.pumpWidget(_spinner(tokens: tokens));
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile('goldens/spinner_$name.png'),
-      );
+      await checkView(tester, find.byType(Scaffold), 'spinner_$name');
     });
   }
 }

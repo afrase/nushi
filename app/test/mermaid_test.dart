@@ -99,15 +99,12 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: the block’s tabs, $name', (tester) async {
+    testWidgets('the block’s tabs, $name', (tester) async {
       await _show(tester, 'Here:\n\n```mermaid\n$_flow\n```\n', tokens: tokens);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Source'));
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(AgentMarkdown),
-        matchesGoldenFile('goldens/mermaid_tabs_$name.png'),
-      );
+      await checkView(tester, find.byType(AgentMarkdown), 'mermaid_tabs_$name');
     });
   }
 

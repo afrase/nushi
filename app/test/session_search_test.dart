@@ -216,10 +216,7 @@ void main() {
       fake.searches = sessionHits;
       await typeIn(tester, 'flaky');
       await press(tester, LogicalKeyboardKey.enter);
-      await expectLater(
-        find.byType(Dialog),
-        matchesGoldenFile('goldens/session_search_$name.png'),
-      );
+      await checkView(tester, find.byType(Dialog), 'session_search_$name');
       d.dispose();
     });
   }

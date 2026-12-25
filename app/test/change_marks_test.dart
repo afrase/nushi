@@ -677,16 +677,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('gutter')),
-        matchesGoldenFile(
-          'goldens/change_marks_gutter_${codeTextReadOnly ? 'sumi_' : ''}'
-          '$name.png',
-        ),
+        'change_marks_gutter_${codeTextReadOnly ? 'sumi_' : ''}'
+        '$name',
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('card')),
-        matchesGoldenFile('goldens/change_marks_card_$name.png'),
+        'change_marks_card_$name',
       );
     }, variant: codeViews);
   }

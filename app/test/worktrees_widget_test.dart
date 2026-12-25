@@ -355,33 +355,27 @@ void main() {
     expect(worktreeEnd(w(gone: true, merged: true)), 'Merged, removed');
   });
 
-  // The widget on its own, with a gone one Changes shows, is its golden.
+  // The widget on its own, including a worktree that is gone.
   for (final brightness in Brightness.values) {
-    testWidgets('golden: there, and a gone one shown, ${brightness.name}', (
+    testWidgets('there, and a gone one shown, ${brightness.name}', (
       tester,
     ) async {
       final d = await _app(tester, _cases['mixed']!, wide, brightness);
       await _show(tester, d, 'login-fix');
-      await expectLater(
-        _widget,
-        matchesGoldenFile('goldens/worktrees_widget_${brightness.name}.png'),
-      );
+      await checkView(tester, _widget, 'worktrees_widget_${brightness.name}');
       await closeView(tester, d);
     }, variant: onMac);
 
     // Folded whole, its count line says how many are listed.
-    testWidgets('golden: folded, its count line, ${brightness.name}', (
-      tester,
-    ) async {
+    testWidgets('folded, its count line, ${brightness.name}', (tester) async {
       final d = await _app(tester, _cases['mixed']!, wide, brightness);
       collapsedWidgets.value = {'Worktrees'};
       await tester.pumpAndSettle();
       expect(_in('3'), findsOne);
-      await expectLater(
+      await checkView(
+        tester,
         _widget,
-        matchesGoldenFile(
-          'goldens/worktrees_widget_folded_${brightness.name}.png',
-        ),
+        'worktrees_widget_folded_${brightness.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);

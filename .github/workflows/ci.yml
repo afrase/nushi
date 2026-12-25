@@ -1,25 +1,23 @@
-# What make check runs, as parallel jobs. macOS for what needs it, in four jobs (the account runs five macOS jobs at
-# once, and a release or another repository's CI needs one too): the
-# daemon (proc_info, sandbox-exec, launchd, the keychain's cgo), so Go's lint and tests side by side, with the window's
-# placement maths (swiftc); and the app's test files that need a Mac, in three shards: those with goldens, drawn with
-# macOS's text rendering (on Linux a third of them differ by 1-4%), and those reading the Mac's own fonts; a fifth, the
-# Mac app packaged, only for a change to what it reads (macos-app). Linux for the
+# What make check runs, as parallel jobs. Two Mac jobs for a change to both Go and the app: the daemon
+# (proc_info, sandbox-exec, launchd, the keychain's cgo) with the Swift checks, and the main views' and shared
+# controls' goldens with the Apple emoji font test. A third Mac packages and test-signs the app only when the
+# change touches its inputs (macos-app). Linux for the
 # rest: the protos' and Dart's lint, the Dart packages' tests, the web app's end-to-end test (nushid with Chrome) and
 # the relays with the web app built in, as the release builds them (tools/release.sh's relay part), and
 # the daemon on Linux (ADR 0101): every Go package's tests, its lint without cgo for Linux (golangci-lint type-checks
 # and vets), and its lint for Windows the same way, and the Go tests the change touches, many times (make stress);
-# and the Linux app (ADR 0104): every other app test file, in three shards, and its package built on each
+# and the Linux app (ADR 0104): every other app test file, in five shards, and its package built on each
 # architecture as the release builds it (tools/release.sh's linux part, on the oldest Ubuntu it supports, for the glibc
 # it needs), installed and started on a virtual display (tools/linux-smoke.sh), with the runner's channels tested for
 # real on amd64 (tools/linux-channels.sh); Windows for the daemon's Windows-only tests and the Windows app's build
-# (its C++ runner compiled, ADR 0125). tools/test-shards says which app test files are whose and splits each set by
-# app/test/timings.tsv, slowest first (ADR 0129); a shard's count is its matrix's, nowhere else. The ACP library,
+# (its C++ runner compiled, ADR 0125). tools/test-shards says which app test files are whose and splits the Linux set by
+# app/test/timings.tsv, slowest first (ADR 0129). The ACP library,
 # github.com/afrase/acp-go, has its own CI. Actions are pinned by commit.
 #
 # Every push and pull request also runs the twins check (make twins, tools/twins) on Linux, in seconds.
 #
 # A push or a pull request runs only the jobs its change can affect (the changes job, tools/ci-changes.sh): a docs-only
-# change none, a Go-only one all but the golden shards and the Windows app's build, an app-only one all but Go's five
+# change none, a Go-only one all but the goldens job and the Windows app's build, an app-only one all but Go's five
 # jobs; the Mac app's build runs only for what it reads (app/macos, the app's plugins, cmd/, and what runs everything).
 # Anything else, and any path it can't place, runs everything; the release counts only a run that skipped nothing but
 # the Mac app's build, which it does itself (release.yml).
@@ -260,23 +258,16 @@ jobs:
       - run: make test-packages PARTS=${{ matrix.part }}
 
   goldens:
-    name: App goldens (macOS, ${{ matrix.shard }}/${{ strategy.job-total }})
+    name: App goldens and fonts (macOS)
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: macos-latest
     timeout-minutes: 15
-    # Three shards, not two: a slow macOS host runs these files three to four times slower than a fast one (2026-11-16:
-    # 104 s and 448 s for the same weight in one run), and the run waits for the slowest shard.
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
     # Three test files at once: the runner has three cores, and flutter test takes half of them (one). Each file's
     # tests in a random order, as Go's are (-shuffle=on): a test that passes only after another fails here; flutter
     # test prints the seed first, for make test-app FLUTTER_TEST_FLAGS=--test-randomize-ordering-seed=<seed>.
     env:
       SET: macos
-      SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
       FLUTTER_TEST_FLAGS: --concurrency 3 --test-randomize-ordering-seed=random --file-reporter json:build/test-times.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -301,7 +292,7 @@ jobs:
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-times-${{ env.SET }}-${{ matrix.shard }}
+          name: test-times-macos-1
           path: app/build/test-times.json
           if-no-files-found: ignore
           retention-days: 30
@@ -309,7 +300,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: golden-failures-${{ matrix.shard }}
+          name: golden-failures
           path: app/test/failures/
           if-no-files-found: ignore
           retention-days: 7
@@ -646,9 +637,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     # Four test files at once: the runner has four cores. A golden in this set fails (make test-app). Each file's tests
-    # in a random order, as the macOS shards run theirs.
+    # in a random order, as the macOS job runs its own.
     env:
       SET: linux
       SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}

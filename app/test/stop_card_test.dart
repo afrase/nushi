@@ -141,9 +141,10 @@ void main() {
         final chat = _chat();
         d.chats['c'] = chat;
         await _pump(tester, d, chat, tokens, width);
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(Scaffold),
-          matchesGoldenFile('goldens/stop_card_${size}_$name.png'),
+          'stop_card_${size}_$name',
         );
         await closeView(tester, d);
       }, variant: onMac);

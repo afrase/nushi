@@ -382,11 +382,8 @@ void main() {
     await _type(tester, 's');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    // The palette on its own is its golden; the window a render.
-    await expectLater(
-      find.byType(Palette),
-      matchesGoldenFile('goldens/palette_box_dark.png'),
-    );
+    // Check the palette and render the window.
+    await checkView(tester, find.byType(Palette), 'palette_box_dark');
     await render(tester, find.byType(NushiApp), 'palette_dark');
     tester.daemonOf().dispose();
   }, variant: onMac);

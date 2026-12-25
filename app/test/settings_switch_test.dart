@@ -167,9 +167,6 @@ void main() {
         ),
       ),
     );
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/toggle_themes.png'),
-    );
+    await checkView(tester, find.byType(MaterialApp), 'toggle_themes');
   });
 }

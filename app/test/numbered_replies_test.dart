@@ -135,22 +135,22 @@ void main() {
     ('dark', Brightness.dark),
     ('light', Brightness.light),
   ]) {
-    testWidgets('goldens, three cards in the box and sent, $name', (
-      tester,
-    ) async {
+    testWidgets('three cards in the box and sent, $name', (tester) async {
       final end = await _open(tester, brightness: brightness);
       FocusManager.instance.primaryFocus?.unfocus(); // no caret blinking
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(ReplyCards),
-        matchesGoldenFile('goldens/numbered_reply_cards_$name.png'),
+        'numbered_reply_cards_$name',
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.ancestor(
           of: find.byType(UserMessageText),
           matching: find.byType(RewindTarget),
         ),
-        matchesGoldenFile('goldens/numbered_replies_sent_$name.png'),
+        'numbered_replies_sent_$name',
       );
       await end();
     }, variant: onMac);

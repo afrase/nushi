@@ -505,10 +505,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(_more);
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/files_menu_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'files_menu_$name');
       await closeView(tester, d);
     }, variant: onMac);
 
@@ -545,9 +542,10 @@ void main() {
           ),
         ),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('icons')),
-        matchesGoldenFile('goldens/files_icons_$name.png'),
+        'files_icons_$name',
       );
     }, variant: onMac);
   }

@@ -282,7 +282,7 @@ void main() {
     d.dispose();
   });
 
-  group('goldens', () {
+  group('layouts', () {
     for (final b in Brightness.values) {
       testWidgets('the row: offer, disabled, none, ${b.name}', (tester) async {
         viewport(tester, const Size(640, 150), ratio: 2, brightness: b);
@@ -308,10 +308,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await expectLater(
-          find.byType(Scaffold),
-          matchesGoldenFile('goldens/move_here_${b.name}.png'),
-        );
+        await checkView(tester, find.byType(Scaffold), 'move_here_${b.name}');
         d.dispose();
       });
     }

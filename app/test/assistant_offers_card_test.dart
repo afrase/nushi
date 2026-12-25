@@ -108,14 +108,13 @@ void main() {
   }, variant: onMac);
 
   for (final b in Brightness.values) {
-    testWidgets('golden of the card, unreadable, ${b.name}', (tester) async {
+    testWidgets('of the card, unreadable, ${b.name}', (tester) async {
       final fake = _fake()..offers(on: false, problem: _problem);
       final d = await _open(tester, fake, brightness: b);
-      await expectLater(
+      await checkView(
+        tester,
         find.ancestor(of: _card(), matching: find.byType(PanelWidget)),
-        matchesGoldenFile(
-          'goldens/assistant_offers_card_problem_${b.name}.png',
-        ),
+        'assistant_offers_card_problem_${b.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);

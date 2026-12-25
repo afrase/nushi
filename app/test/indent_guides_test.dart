@@ -437,11 +437,10 @@ void main() {
       );
       await tester.pump();
       if (codeTextReadOnly) await flushWork(tester);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('guides')),
-        matchesGoldenFile(
-          'goldens/indent_guides_${codeTextReadOnly ? 'sumi_' : ''}$name.png',
-        ),
+        'indent_guides_${codeTextReadOnly ? 'sumi_' : ''}$name',
       );
     }, variant: macCodeViews);
   }

@@ -260,7 +260,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: the title buttons, Back on, Forward off ($name)', (
+    testWidgets('the title buttons, Back on, Forward off ($name)', (
       tester,
     ) async {
       viewport(tester, const Size(160, 60));
@@ -283,9 +283,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/title_buttons_$name.png'),
+        'title_buttons_$name',
       );
       d.dispose();
     }, variant: onMac);

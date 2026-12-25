@@ -63,7 +63,7 @@ Item _subagent(String id, String state) => Item(
   subagent: Subagent(state: state),
 );
 
-/// The rows the golden and renders show: a subagent's, running; a
+/// The rows the renders show: a subagent's, running; a
 /// finished workflow's; a running workflow's.
 final List<RelatedWorktree> _three = [
   _worktree('docs-pass', 'a'),
@@ -482,17 +482,14 @@ void main() {
   }, variant: onMac);
 
   // The widget with a subagent's running row, a finished run's and a
-  // running run's is its golden.
+  // running run's.
   for (final brightness in Brightness.values) {
-    testWidgets('golden: a subagent and two runs, ${brightness.name}', (
-      tester,
-    ) async {
+    testWidgets('a subagent and two runs, ${brightness.name}', (tester) async {
       final d = await _app(tester, _threeItems, _three, brightness: brightness);
-      await expectLater(
+      await checkView(
+        tester,
         _widget,
-        matchesGoldenFile(
-          'goldens/worktrees_widget_runs_${brightness.name}.png',
-        ),
+        'worktrees_widget_runs_${brightness.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);

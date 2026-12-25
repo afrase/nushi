@@ -332,9 +332,10 @@ void main() {
     testWidgets('the page, ${b.name}', (tester) async {
       sidebarHidden.value = true;
       final d = await _open(tester, size: const Size(1200, 640), brightness: b);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(AssistantSchedules),
-        matchesGoldenFile('goldens/assistant_schedules_${b.name}.png'),
+        'assistant_schedules_${b.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);

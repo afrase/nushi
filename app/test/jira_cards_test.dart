@@ -126,7 +126,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, $name', (tester) async {
+    testWidgets('layout, $name', (tester) async {
       final (_, d) = await openView(
         tester,
         tokens: tokens,
@@ -138,10 +138,7 @@ void main() {
           _site: ['Done'],
         },
       );
-      await expectLater(
-        find.byType(JiraView),
-        matchesGoldenFile('goldens/jira_cards_$name.png'),
-      );
+      await checkView(tester, find.byType(JiraView), 'jira_cards_$name');
       await closeView(tester, d);
     });
   }

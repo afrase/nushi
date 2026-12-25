@@ -151,9 +151,10 @@ void main() {
       expect(shells.typed['a'], ['python3 -m tennis.server\r']);
       expect(find.byType(Spinner), findsOne);
       expect(find.text('INFO serving on http://127.0.0.1:8000'), findsOne);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('view')),
-        matchesGoldenFile('goldens/code_run_running_$name.png'),
+        'code_run_running_$name',
       );
 
       // A pointer's hover shows as on the Mac, after the test's taps.
@@ -182,9 +183,10 @@ void main() {
       await _runIt(tester, shells, output: 'ok\r\n', exit: 0);
       expect(find.text('exit 0'), findsOne);
       expect(find.text('ok'), findsOne);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('view')),
-        matchesGoldenFile('goldens/code_run_ended_$name.png'),
+        'code_run_ended_$name',
       );
       await _end(tester, d);
     });
@@ -225,9 +227,10 @@ void main() {
         'Output of python3 -m tennis.serverexit 0, 2 lines',
       );
       await tester.pumpAndSettle(); // the box's line grown in
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('view')),
-        matchesGoldenFile('goldens/code_run_card_$name.png'),
+        'code_run_card_$name',
       );
 
       await _runIt(tester, shells, output: 'three\r\n', exit: 1);

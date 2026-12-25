@@ -122,7 +122,7 @@ void main() {
     });
   }
 
-  testWidgets('golden of the offer, both themes', (tester) async {
+  testWidgets('of the offer, both themes', (tester) async {
     for (final (b, tokens) in [
       (Brightness.dark, Tokens.dark),
       (Brightness.light, Tokens.light),
@@ -137,9 +137,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Scaffold),
-        matchesGoldenFile('goldens/assistant_missed_run_${b.name}.png'),
+        'assistant_missed_run_${b.name}',
       );
       await closeView(tester, d);
     }

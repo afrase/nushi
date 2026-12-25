@@ -346,7 +346,7 @@ void main() {
 
   // The transcript on its own, on the theme's fill, so the place's
   // header and column around it change nothing here.
-  testWidgets('golden of its transcript, both themes', (tester) async {
+  testWidgets('of its transcript, both themes', (tester) async {
     for (final (b, tokens) in [
       (Brightness.dark, Tokens.dark),
       (Brightness.light, Tokens.light),
@@ -361,9 +361,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Scaffold),
-        matchesGoldenFile('goldens/assistant_transcript_${b.name}.png'),
+        'assistant_transcript_${b.name}',
       );
       await closeView(tester, d);
     }

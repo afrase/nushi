@@ -324,7 +324,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: projects with no chats, one collapsed ($name)', (
+    testWidgets('projects with no chats, one collapsed ($name)', (
       tester,
     ) async {
       sidebarProjects.value = {_parcel, _cubby, _garden, '/Users/me/notes'};
@@ -339,14 +339,15 @@ void main() {
           chat('e', 'ante', 'Jot it down', folder: '/Users/me/notes', age: 3),
         ],
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/sidebar_projects_$name.png'),
+        'sidebar_projects_$name',
       );
       d.dispose();
     });
 
-    testWidgets("golden: an empty project's menu ($name)", (tester) async {
+    testWidgets("an empty project's menu ($name)", (tester) async {
       sidebarProjects.value = {_parcel, _cubby};
       // In a window of a size, which a menu's width goes by.
       viewport(tester, const Size(560, 420));
@@ -380,9 +381,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       await _menu(tester, 'cubby');
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(MaterialApp),
-        matchesGoldenFile('goldens/sidebar_project_menu_$name.png'),
+        'sidebar_project_menu_$name',
       );
       d.dispose();
     }, variant: onMac);

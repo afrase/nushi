@@ -169,7 +169,7 @@ double _editorLeft(WidgetTester tester) => onNewEngine
     ? sumiController(tester).globalRectOfLines(0, 0)!.left
     : tester.getTopLeft(find.byType(DefaultCodeLineNumber)).dx;
 
-/// The goldens' infix for the code view: its images are its own.
+/// The code view's name in renders.
 String get _sumi => codeTextReadOnly ? 'sumi_' : '';
 
 void main() {
@@ -321,9 +321,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const Key('blame')),
-          matchesGoldenFile('goldens/blame_gutter_$_sumi$name.png'),
+          'blame_gutter_$_sumi$name',
         );
       }, variant: codeViews);
 
@@ -339,9 +340,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await expectLater(
+        await checkView(
+          tester,
           find.byKey(const Key('blame')),
-          matchesGoldenFile('goldens/blame_gutter_narrow_$_sumi$name.png'),
+          'blame_gutter_narrow_$_sumi$name',
         );
       }, variant: codeViews);
     }

@@ -174,10 +174,7 @@ void main() {
           expect(meter.right, lessThan(spent.left));
           expect(spent.right, lessThanOrEqualTo(panel.right));
           expect(spent.right, greaterThan(panel.right - 30));
-          await expectLater(
-            _context,
-            matchesGoldenFile('goldens/side_usage_panel_$name.png'),
-          );
+          await checkView(tester, _context, 'side_usage_panel_$name');
         } else {
           expect(_context, findsNothing);
           expect(find.byType(SideChip), findsOne);

@@ -514,7 +514,7 @@ void main() {
   }, variant: onMac);
 
   for (final mode in Brightness.values) {
-    testWidgets("golden: the widget with a workflow's files and one no "
+    testWidgets("the widget with a workflow's files and one no "
         'longer there, ${mode.name}', (tester) async {
       final (d, _) = await _app(
         tester,
@@ -525,9 +525,10 @@ void main() {
       tester.platformDispatcher.platformBrightnessTestValue = mode;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.ancestor(of: _rows, matching: find.byType(PanelWidget)),
-        matchesGoldenFile('goldens/artifacts_workflow_${mode.name}.png'),
+        'artifacts_workflow_${mode.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);

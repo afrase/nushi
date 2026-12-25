@@ -248,7 +248,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: a tile mid-drag, $name', (tester) async {
+    testWidgets('a tile mid-drag, $name', (tester) async {
       // The window is the sidebar: the lifted tile is drawn over it, in
       // the app's overlay.
       final (d, _) = await _sidebar(
@@ -258,9 +258,10 @@ void main() {
       );
       final drag = await _drag(tester, 'cubby', _bottom(tester, 'notes') - 6);
       await tester.pump();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(MaterialApp),
-        matchesGoldenFile('goldens/project_rail_drag_$name.png'),
+        'project_rail_drag_$name',
       );
       await drag.up();
       await tester.pumpAndSettle();

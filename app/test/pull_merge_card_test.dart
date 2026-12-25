@@ -207,32 +207,36 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('goldens, $name', (tester) async {
+    testWidgets('layout, $name', (tester) async {
       var d = await card(tester, overviewPull(), tokens: tokens);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('card')),
-        matchesGoldenFile('goldens/pull_merge_card_blocked_$name.png'),
+        'pull_merge_card_blocked_$name',
       );
       await tester.tap(_segment('checks'));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('card')),
-        matchesGoldenFile('goldens/pull_merge_card_checks_$name.png'),
+        'pull_merge_card_checks_$name',
       );
       d.dispose();
       d = await card(tester, overviewPull(ready: true), tokens: tokens);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('card')),
-        matchesGoldenFile('goldens/pull_merge_card_ready_$name.png'),
+        'pull_merge_card_ready_$name',
       );
       d.dispose();
       // One cancelled check among passed ones, its list open.
       d = await card(tester, cancelledPull(), tokens: tokens);
       await tester.tap(_segment('checks'));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('card')),
-        matchesGoldenFile('goldens/pull_merge_card_cancelled_$name.png'),
+        'pull_merge_card_cancelled_$name',
       );
       d.dispose();
     });

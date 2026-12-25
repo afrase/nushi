@@ -561,10 +561,7 @@ void main() {
           "Ante isn't installed: there's no ante on PATH or in ~/.ante/bin";
       await tester.tap(find.byTooltip('New chat here'));
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(Dialog),
-        matchesGoldenFile('goldens/new_chat_$name.png'),
-      );
+      await checkView(tester, find.byType(Dialog), 'new_chat_$name');
       d.dispose();
     });
     testWidgets('the sessions ($name)', (tester) async {
@@ -574,10 +571,7 @@ void main() {
       await _open(tester);
       await _key(tester, LogicalKeyboardKey.arrowUp); // Claude
       await _key(tester, LogicalKeyboardKey.arrowRight);
-      await expectLater(
-        find.byType(Dialog),
-        matchesGoldenFile('goldens/sessions_$name.png'),
-      );
+      await checkView(tester, find.byType(Dialog), 'sessions_$name');
       d.dispose();
     });
   }

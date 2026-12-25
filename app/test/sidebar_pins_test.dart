@@ -312,16 +312,17 @@ void main() {
     d.dispose();
   }, variant: onMac);
 
-  testWidgets('golden: two pinned chats and a reordered project (dark)', (
+  testWidgets('two pinned chats and a reordered project (dark)', (
     tester,
   ) async {
     sidebarChats.value = {
       parcelFolder: ['f', 'a'],
     };
     final d = await _sidebar(tester, fourProjects(pins: {'e': 1, 'c': 2}));
-    await expectLater(
+    await checkView(
+      tester,
       find.byKey(const Key('shot')),
-      matchesGoldenFile('goldens/sidebar_pinned_dark.png'),
+      'sidebar_pinned_dark',
     );
     d.dispose();
   });

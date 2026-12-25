@@ -430,13 +430,13 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  // Component goldens, both themes: the page off and on, the sheet the
+  // In both themes: the page off and on, the sheet the
   // first time, and again with a problem.
   for (final (tokens, name) in [
     (Tokens.dark, 'dark'),
     (Tokens.light, 'light'),
   ]) {
-    testWidgets('goldens ($name)', (tester) async {
+    testWidgets('layouts ($name)', (tester) async {
       native.loginItem = _Login(LoginItemState.off);
       final fake = _fake();
       final d = await fake.connect(tester);
@@ -447,16 +447,14 @@ void main() {
         tokens: tokens,
         size: const Size(1000, 640),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(AssistantSection),
-        matchesGoldenFile('goldens/assistant_settings_off_$name.png'),
+        'assistant_settings_off_$name',
       );
       await tester.tap(find.byKey(_turnOnOpen));
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(Dialog),
-        matchesGoldenFile('goldens/assistant_turn_on_$name.png'),
-      );
+      await checkView(tester, find.byType(Dialog), 'assistant_turn_on_$name');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       fake
@@ -471,9 +469,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(_turnOn));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Dialog),
-        matchesGoldenFile('goldens/assistant_turn_on_again_$name.png'),
+        'assistant_turn_on_again_$name',
       );
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -482,9 +481,10 @@ void main() {
         ..assistantOn(agent: 'codex');
       await d.fetchAssistant();
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(AssistantSection),
-        matchesGoldenFile('goldens/assistant_settings_on_$name.png'),
+        'assistant_settings_on_$name',
       );
       await tester.pumpWidget(const SizedBox());
       d.dispose();

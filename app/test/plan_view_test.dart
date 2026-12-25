@@ -150,10 +150,7 @@ void main() {
           ),
         ),
       );
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/plan_view_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'plan_view_$name');
     });
   }
 }

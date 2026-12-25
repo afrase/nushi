@@ -223,9 +223,7 @@ void main() {
     expect(tester.getSize(title.first).width, whole);
   });
 
-  testWidgets('golden, input only, raw output only, nothing, dark', (
-    tester,
-  ) async {
+  testWidgets('input only, raw output only, nothing, dark', (tester) async {
     viewport(tester, const Size(720, 460), ratio: 2);
     Collapsible.opened.addAll(['1', '2', '3']);
     await tester.pumpWidget(
@@ -241,9 +239,6 @@ void main() {
       ]),
     );
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(Scaffold),
-      matchesGoldenFile('goldens/tool_parts_dark.png'),
-    );
+    await checkView(tester, find.byType(Scaffold), 'tool_parts_dark');
   });
 }

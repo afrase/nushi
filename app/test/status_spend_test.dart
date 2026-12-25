@@ -262,15 +262,16 @@ void main() {
   ]) {
     for (final usd in [12.4, 0.0]) {
       final which = usd > 0 ? 'spend' : 'no_spend';
-      testWidgets('golden: the card, $which ($name)', (tester) async {
+      testWidgets('the card, $which ($name)', (tester) async {
         final fake = FakeDaemon([
           chat('a', 'claude', 'A', status: ChatStatus(busy: true)),
           chat('b', 'claude', 'B', status: ChatStatus(asleep: true)),
         ])..usage = _day(usd);
         final d = await _card(tester, fake, tokens: tokens);
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(MaterialApp),
-          matchesGoldenFile('goldens/status_card_${which}_$name.png'),
+          'status_card_${which}_$name',
         );
         await closeView(tester, d);
       });

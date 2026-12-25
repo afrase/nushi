@@ -127,9 +127,10 @@ void main() {
       await tester.tap(find.text('Rename').last);
       await tester.pumpAndSettle();
       expect(find.byType(RenameField), findsOne);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/rename_row_$name.png'),
+        'rename_row_$name',
       );
       d.dispose();
     });
@@ -160,10 +161,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(RenameField), findsOne);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/rename_header_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'rename_header_$name');
       d.dispose();
     }, variant: onMac);
   }

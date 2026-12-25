@@ -40,9 +40,10 @@ void main() {
       final pill = tester.getRect(find.byType(SelectionToolbar));
       final text = tester.getRect(find.text('Side chat'));
       expect(text.left - pill.left, 13); // the inset, then the padding
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('bar')),
-        matchesGoldenFile('goldens/selection_toolbar_hover_$name.png'),
+        'selection_toolbar_hover_$name',
       );
       await pointer.removePointer();
     });

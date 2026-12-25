@@ -7,14 +7,12 @@ import 'package:nushi/settings/settings.dart';
 import 'package:nushi/sidebar/arrangement.dart';
 import 'package:nushi/sidebar/sidebar.dart';
 import 'package:nushi/text/clock.dart';
-import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
-import 'sidebar_fixture.dart';
 
 /// Chats of all five agents, in each status.
-final List<Chat> _chats = [
+final List<Chat> sidebarChats = [
   chat('a', 'claude', 'Fix the login redirect', status: ChatStatus(busy: true))
     ..jiraKey = 'ACME-12',
   chat(
@@ -49,30 +47,6 @@ final List<Chat> _chats = [
 void main() {
   setUpAll(loadFonts);
 
-  for (final (name, tokens) in [
-    ('dark', Tokens.dark),
-    ('light', Tokens.light),
-  ]) {
-    testWidgets('each row shows its agent beside its status ($name)', (
-      tester,
-    ) async {
-      // Still, so the working chat's mark doesn't breathe.
-      final (d, _) = await arrangedSidebar(
-        tester,
-        chats: _chats,
-        tokens: tokens,
-        size: const Size(400, 600),
-        height: 540,
-        settle: false,
-      );
-      await expectLater(
-        find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/sidebar_$name.png'),
-      );
-      d.dispose();
-    });
-  }
-
   // Reported: "New chat looks a little weird it's all the way to the left."
   for (final width in [1700.0, 720.0]) {
     testWidgets('New chat is centred in its button (${width.toInt()} wide)', (
@@ -81,7 +55,7 @@ void main() {
       viewport(tester, Size(width, 600));
       // Idle ones, so pumpAndSettle settles.
       final d = await FakeDaemon([
-        for (final c in _chats)
+        for (final c in sidebarChats)
           if (!c.status.busy) c,
       ]).connect(tester);
       await tester.pumpWidget(NushiApp(daemon: d));

@@ -621,30 +621,22 @@ void main() {
         }, variant: onMac);
       }
 
-      if (sizeName == 'wide' || !lightCopy(brightness)) {
+      if (!lightCopy(brightness)) {
         testWidgets('the search filtering, $sizeName, $theme', (tester) async {
-          // Wide, it's Chat history's window golden (the sidebar hidden: it
-          // has its own); small, a render.
-          final golden = sizeName == 'wide';
+          // Hide the sidebar in the wide window.
+          final wide = sizeName == 'wide';
           final d = await open(
             tester,
             _fake(200),
             size: size,
             brightness: brightness,
-            sidebar: !golden,
+            sidebar: !wide,
           );
           await tester.enterText(_inSettings(find.byType(TextField)), 'review');
           await tester.pumpAndSettle();
           expect(find.textContaining('review'), findsWidgets);
           final shot = 'history_search_${sizeName}_$theme';
-          if (golden) {
-            await expectLater(
-              find.byType(MaterialApp),
-              matchesGoldenFile('goldens/$shot.png'),
-            );
-          } else {
-            await render(tester, find.byType(MaterialApp), shot);
-          }
+          await render(tester, find.byType(MaterialApp), shot);
           d.dispose();
         }, variant: onMac);
       }

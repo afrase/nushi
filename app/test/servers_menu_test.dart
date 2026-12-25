@@ -702,9 +702,10 @@ void main() {
         final s = _Servers()..rows = rows();
         await _pane(tester, s, tokens: tokens, brightness: brightness);
         await _openMenu(tester);
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(MaterialApp),
-          matchesGoldenFile('goldens/servers_menu_${state}_$theme.png'),
+          'servers_menu_${state}_$theme',
         );
         await _close(tester);
       }, variant: onMac);

@@ -211,8 +211,5 @@ Future<void> _looks(WidgetTester tester, Tokens tokens, String name) async {
   await mouse.moveTo(const Offset(314, 30));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
-  await expectLater(
-    find.byType(Scaffold),
-    matchesGoldenFile('goldens/scrollbar_$name.png'),
-  );
+  await checkView(tester, find.byType(Scaffold), 'scrollbar_$name');
 }

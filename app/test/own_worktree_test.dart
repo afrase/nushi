@@ -207,7 +207,7 @@ void main() {
 
   // The widget with a subagent's running row and the chat's own agent's.
   for (final brightness in Brightness.values) {
-    testWidgets("golden: a subagent's row and the chat's own agent's, "
+    testWidgets("a subagent's row and the chat's own agent's, "
         '${brightness.name}', (tester) async {
       final d = await _app(
         tester,
@@ -215,11 +215,10 @@ void main() {
         [_docs, _own],
         brightness: brightness,
       );
-      await expectLater(
+      await checkView(
+        tester,
         _widget,
-        matchesGoldenFile(
-          'goldens/worktrees_widget_own_${brightness.name}.png',
-        ),
+        'worktrees_widget_own_${brightness.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);

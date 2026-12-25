@@ -836,9 +836,7 @@ void main() {
     ('dark', Brightness.dark),
     ('light', Brightness.light),
   ]) {
-    testWidgets('golden: Context with its auto-compact row, $name', (
-      tester,
-    ) async {
+    testWidgets('Context with its auto-compact row, $name', (tester) async {
       final (d, _) = await railApp(
         tester,
         size: const Size(1400, 1000),
@@ -851,14 +849,15 @@ void main() {
         usage: Usage(contextUsed: Int64(143300), contextSize: Int64(500000)),
         commands: const ['compact', 'autocompact'],
       );
-      await expectLater(
+      await checkView(
+        tester,
         find
             .ancestor(
               of: inRail(find.text('29% used')),
               matching: find.byType(PanelWidget),
             )
             .first,
-        matchesGoldenFile('goldens/context_autocompact_$name.png'),
+        'context_autocompact_$name',
       );
       await closeView(tester, d);
     }, variant: onMac);

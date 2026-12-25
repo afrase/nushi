@@ -95,10 +95,7 @@ void main() {
           kind == 'updating' ? findsOneWidget : findsNothing,
         );
         expectOneSpinner(tester, updateToast, reason: kind);
-        await expectLater(
-          updateToast,
-          matchesGoldenFile('goldens/update_toast_${kind}_$name.png'),
-        );
+        await checkView(tester, updateToast, 'update_toast_${kind}_$name');
       }
       await closeView(tester, d);
     }, variant: onMac);

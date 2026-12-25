@@ -384,10 +384,7 @@ void main() {
       testWidgets(name, (tester) async {
         final b = await _box(tester, size: size, tokens: tokens);
         await _rewind(tester, b);
-        await expectLater(
-          find.byType(Scaffold),
-          matchesGoldenFile('goldens/rewind_lock_$name.png'),
-        );
+        await checkView(tester, find.byType(Scaffold), 'rewind_lock_$name');
         await _answer(tester, b, RewindChatResponse());
         await _done(tester, b);
       }, variant: onMac);

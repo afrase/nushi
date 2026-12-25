@@ -361,26 +361,24 @@ void main() {
     ('light', Tokens.light, Brightness.light),
     ('dark', Tokens.dark, Brightness.dark),
   ]) {
-    testWidgets('goldens: a modified file unified, an added file ($name)', (
+    testWidgets('a modified file unified, an added file ($name)', (
       tester,
     ) async {
       diffUnified.value = true;
       final (d, _) = await _changes(tester, tokens: tokens);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(ChangesView),
-        matchesGoldenFile('goldens/unified_modified_$name.png'),
+        'unified_modified_$name',
       );
       // Side by side picked: an added file is still one column.
       diffUnified.value = false;
       await _pick(tester, 'neg.go');
-      await expectLater(
-        find.byType(ChangesView),
-        matchesGoldenFile('goldens/unified_added_$name.png'),
-      );
+      await checkView(tester, find.byType(ChangesView), 'unified_added_$name');
       await closeView(tester, d);
     });
 
-    // To look at only (`make renders`): the goldens above check it.
+    // To look at only (`make renders`).
     renderTest('renders: Changes unified, 1700 and 720 wide ($name)', (
       tester,
     ) async {

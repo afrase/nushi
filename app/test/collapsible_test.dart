@@ -14,7 +14,7 @@ void main() {
     ('light', Tokens.light),
   ]) {
     // Enlarged, so the corners show: the card's fill, cut to a control's.
-    testWidgets('golden, a call’s row, $name', (tester) async {
+    testWidgets('a call’s row, $name', (tester) async {
       viewport(tester, const Size(240, 60), ratio: 4);
       await tester.pumpWidget(
         themed(
@@ -28,9 +28,10 @@ void main() {
           tokens: tokens,
         ),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Collapsible),
-        matchesGoldenFile('goldens/collapsible_row_$name.png'),
+        'collapsible_row_$name',
       );
     });
   }

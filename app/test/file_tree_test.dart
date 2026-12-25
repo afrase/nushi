@@ -124,10 +124,7 @@ main.go +2''');
       await mouse.moveTo(const Offset(120, 195));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile('goldens/file_tree_$name.png'),
-      );
+      await checkView(tester, find.byType(Scaffold), 'file_tree_$name');
     }, variant: onMac);
   }
 }

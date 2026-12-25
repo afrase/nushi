@@ -324,9 +324,10 @@ void main() {
         ),
       );
       await tester.pump();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(QuestionCard),
-        matchesGoldenFile('goldens/question_replace_pending_$name.png'),
+        'question_replace_pending_$name',
       );
     });
   }

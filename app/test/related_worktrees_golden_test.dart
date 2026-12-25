@@ -153,16 +153,7 @@ void main() {
         final right = tester.getTopRight(find.byTooltip('Reload')).dx;
         expect(right, greaterThan(tester.view.physicalSize.width - 40));
       }
-      // A worktree in Changes, wide, is the Changes tab's window golden
-      // (the sidebar hidden: it has its own); the others are renders.
-      if (name == 'related_changes_1700') {
-        await expectLater(
-          find.byType(NushiApp),
-          matchesGoldenFile('goldens/${name}_$theme.png'),
-        );
-      } else {
-        await render(tester, find.byType(NushiApp), '${name}_$theme');
-      }
+      await render(tester, find.byType(NushiApp), '${name}_$theme');
     }
 
     for (final width in [1700.0, 720.0]) {
@@ -186,15 +177,10 @@ void main() {
         }, variant: onMac);
       }
 
-      if (width == 1700 || !lightCopy(brightness)) {
+      if (!lightCopy(brightness)) {
         testWidgets('a worktree in Changes, $w wide, $theme', (tester) async {
           if (width == 1700) sidebarHidden.value = true;
-          final d = await _app(tester, size(), brightness);
-          final chat = d.chats['c']!;
-          chat.tab.value = ChatTab.changes;
-          await tester.pumpAndSettle();
-          chat.related.pick(_worktrees.first.path);
-          await tester.pumpAndSettle();
+          final d = await openChanges(tester, size(), brightness);
           await shot(tester, 'related_changes_$w');
           await closeView(tester, d);
         }, variant: onMac);
@@ -334,4 +320,19 @@ void main() {
       }
     }
   }
+}
+
+/// The Changes tab on the first related worktree.
+Future<Daemon> openChanges(
+  WidgetTester tester,
+  Size size,
+  Brightness brightness,
+) async {
+  final d = await _app(tester, size, brightness);
+  final chat = d.chats['c']!;
+  chat.tab.value = ChatTab.changes;
+  await tester.pumpAndSettle();
+  chat.related.pick(_worktrees.first.path);
+  await tester.pumpAndSettle();
+  return d;
 }

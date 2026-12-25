@@ -205,9 +205,10 @@ void main() {
   for (final b in Brightness.values) {
     testWidgets('the column, ${b.name}', (tester) async {
       final d = await _open(tester, brightness: b);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(TodayColumn),
-        matchesGoldenFile('goldens/assistant_today_column_${b.name}.png'),
+        'assistant_today_column_${b.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);

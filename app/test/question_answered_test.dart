@@ -124,7 +124,7 @@ Widget _card(
       padding: const EdgeInsets.all(16),
       child: SizedBox(
         width: width,
-        // Its own layer, so a golden is the card alone.
+        // Its own layer, so a render is the card alone.
         child: RepaintBoundary(
           child: QuestionCard(
             item,
@@ -398,14 +398,16 @@ void main() {
       viewport(tester, const Size(600, 640));
       await tester.pumpWidget(_card(_three(), tokens: tokens));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(QuestionCard),
-        matchesGoldenFile('goldens/question_answered_closed_$name.png'),
+        'question_answered_closed_$name',
       );
       await _toggle(tester);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(QuestionCard),
-        matchesGoldenFile('goldens/question_answered_open_$name.png'),
+        'question_answered_open_$name',
       );
     });
 

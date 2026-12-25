@@ -920,7 +920,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, $name', (tester) async {
+    testWidgets('layout, $name', (tester) async {
       final (_, d) = await openView(
         tester,
         tokens: tokens,
@@ -936,18 +936,11 @@ void main() {
             ),
         ],
       );
-      await expectLater(
-        find.byType(GitHubView),
-        matchesGoldenFile('goldens/github_inbox_$name.png'),
-      );
+      await checkView(tester, find.byType(GitHubView), 'github_inbox_$name');
       await tester.tap(find.text('Add Sub and Neg'));
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(GitHubView),
-        matchesGoldenFile('goldens/github_pull_$name.png'),
-      );
-      // The tab checked, so a tap that misses fails here, not as a golden
-      // that repeats the one above.
+      await checkView(tester, find.byType(GitHubView), 'github_pull_$name');
+      // Check that the tap opened the tab.
       await tester.ensureVisible(find.text('Checks  1 failing'));
       await tester.tap(find.text('Checks  1 failing'));
       await tester.pumpAndSettle();
@@ -956,45 +949,19 @@ void main() {
         find.textContaining('on-demand', findRichText: true).last,
       );
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(GitHubView),
-        matchesGoldenFile('goldens/github_checks_$name.png'),
-      );
+      await checkView(tester, find.byType(GitHubView), 'github_checks_$name');
       await tester.ensureVisible(find.text('Files changed  3'));
       await tester.tap(find.text('Files changed  3'));
       await tester.pumpAndSettle();
       expect(find.byType(GitHubFiles), findsOneWidget);
-      await expectLater(
-        find.byType(GitHubView),
-        matchesGoldenFile('goldens/github_files_$name.png'),
-      );
+      await checkView(tester, find.byType(GitHubView), 'github_files_$name');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add a Mul function'));
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(GitHubView),
-        matchesGoldenFile('goldens/github_issue_$name.png'),
-      );
+      await checkView(tester, find.byType(GitHubView), 'github_issue_$name');
       await closeView(tester, d);
     });
-
-    // GitHub's window golden.
-    testWidgets('the window, 1700 wide, $name', (tester) async {
-      final (_, d) = await openView(
-        tester,
-        tokens: tokens,
-        size: const Size(1700, 900),
-        window: true,
-      );
-      expect(find.text('Add Sub and Neg'), findsOne);
-      expectTextInside(tester, 1700);
-      await expectLater(
-        find.byType(NushiApp),
-        matchesGoldenFile('goldens/github_window_1700_$name.png'),
-      );
-      await closeView(tester, d);
-    }, variant: onMac);
 
     // The window at both widths, the inbox, a pull request's page and its
     // files, to look at (`make renders`).

@@ -374,7 +374,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, the mark and the arrow under the pointer, 4×, '
+    testWidgets('the mark and the arrow under the pointer, 4×, '
         '$name', (tester) async {
       await tester.pumpWidget(
         themed(
@@ -407,14 +407,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find
             .descendant(
               of: find.byKey(_shot),
               matching: find.byType(RepaintBoundary),
             )
             .first,
-        matchesGoldenFile('goldens/jump_mark_$name.png'),
+        'jump_mark_$name',
       );
     });
   }
@@ -423,7 +424,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, idle the arrow on the same face, and Needs you, '
+    testWidgets('idle the arrow on the same face, and Needs you, '
         '4×, $name', (tester) async {
       await tester.pumpWidget(
         themed(
@@ -449,14 +450,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find
             .descendant(
               of: find.byKey(_shot),
               matching: find.byType(RepaintBoundary),
             )
             .first,
-        matchesGoldenFile('goldens/jump_chip_mac_$name.png'),
+        'jump_chip_mac_$name',
       );
     });
   }

@@ -437,7 +437,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: the Checks tab with a cancelled card beside the '
+    testWidgets('the Checks tab with a cancelled card beside the '
         'failing and running ones, $name', (tester) async {
       final d = await FakeDaemon([]).connect(tester);
       viewport(tester, const Size(760, 560));
@@ -453,9 +453,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(GitHubChecks),
-        matchesGoldenFile('goldens/github_checks_cancelled_$name.png'),
+        'github_checks_cancelled_$name',
       );
       d.dispose();
     });

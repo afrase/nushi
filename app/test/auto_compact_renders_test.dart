@@ -35,7 +35,7 @@ Finder get _contextCard => find
     .first;
 
 // The Context card's auto-compact row, closed and its menu open, to look
-// at (NUSHI_RENDERS); the golden of the card is in auto_compact_test.dart.
+// at (NUSHI_RENDERS).
 // Under 1000 wide the details hide, so 1000 is the narrowest the card
 // shows; 720 shows the window without it.
 void main() {

@@ -579,8 +579,7 @@ void main() {
     await closeView(tester, d);
   }, variant: macAndLinux);
 
-  // The window with its panes, compared (macOS only; CI within
-  // golden_tolerance.dart): the hairlines' seams, the tabs in the top row
+  // The window with its panes: the tabs in the top row
   // and the rail's band, each way the panes are laid out, with two
   // browser tabs.
   final shots = <(String, double, bool, PanesOpen, String)>[
@@ -596,7 +595,7 @@ void main() {
     ),
     // The side chat, Files and the browser want 2120 of the chat's room
     // and need 1460, each at its least: at 1700 Files narrows; the sidebar
-    // hidden, as in every window golden. At 760 Files alone (500, and 360
+    // hidden. At 760 Files alone (500, and 360
     // for the transcript) lies over it; two or more never do, the ones
     // opened earliest giving way.
     (
@@ -649,11 +648,10 @@ void main() {
             expect(header().width, ChatView.leastBesideWide);
         }
         expect(tester.takeException(), isNull);
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(NushiApp),
-          matchesGoldenFile(
-            'goldens/right_panes_${name}_${brightness.name}.png',
-          ),
+          'right_panes_${name}_${brightness.name}',
         );
         await closeView(tester, d);
       }, variant: onMac);

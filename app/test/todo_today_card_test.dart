@@ -277,22 +277,16 @@ void main() {
   }, variant: onMac);
 
   for (final b in Brightness.values) {
-    testWidgets('golden of the card, and ticked, ${b.name}', (tester) async {
+    testWidgets('of the card, and ticked, ${b.name}', (tester) async {
       final fake = todoFake();
       final d = await openToday(tester, fake: fake, brightness: b);
-      await expectLater(
-        todayCard,
-        matchesGoldenFile('goldens/todo_today_card_${b.name}.png'),
-      );
+      await checkView(tester, todayCard, 'todo_today_card_${b.name}');
       final five = _firstFive(fake);
       await tester.tap(_tick(five[0]));
       await tester.pumpAndSettle();
       await tester.tap(_tick(five[2]));
       await tester.pumpAndSettle();
-      await expectLater(
-        todayCard,
-        matchesGoldenFile('goldens/todo_today_card_ticked_${b.name}.png'),
-      );
+      await checkView(tester, todayCard, 'todo_today_card_ticked_${b.name}');
       await closeView(tester, d);
     }, variant: onMac);
   }

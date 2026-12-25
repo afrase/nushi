@@ -585,12 +585,9 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, $name', (tester) async {
+    testWidgets('layout, $name', (tester) async {
       final (_, d) = await _view(tester, '$_home/$name', tokens: tokens);
-      await expectLater(
-        find.byType(SkillsView),
-        matchesGoldenFile('goldens/skills_view_$name.png'),
-      );
+      await checkView(tester, find.byType(SkillsView), 'skills_view_$name');
       // The plugins, scrolled to: each one's counts a muted line under its
       // author's description (issue 119).
       await tester.ensureVisible(find.text('team@market'));
@@ -599,10 +596,7 @@ void main() {
         find.text('1 skill, 2 commands, 1 agent, 1 MCP server'),
         findsOneWidget,
       );
-      await expectLater(
-        find.byType(SkillsView),
-        matchesGoldenFile('goldens/skills_plugins_$name.png'),
-      );
+      await checkView(tester, find.byType(SkillsView), 'skills_plugins_$name');
       await closeView(tester, d);
     });
   }

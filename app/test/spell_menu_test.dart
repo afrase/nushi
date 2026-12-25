@@ -685,20 +685,21 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    spellTest('golden: the open menu, $name', (tester) async {
+    spellTest('the open menu, $name', (tester) async {
       final (_, chat) = await spellBox(tester, _speller(), tokens: tokens);
       await typed(
         tester,
         'Can you chekc why the helper stops at the thrid try?',
       );
       await _clickWord(tester, chat, 'chekc');
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('window')),
-        matchesGoldenFile('goldens/spell_menu_$name.png'),
+        'spell_menu_$name',
       );
     });
 
-    spellTest('golden: ↑ lit Ignore, $name', (tester) async {
+    spellTest('↑ lit Ignore, $name', (tester) async {
       final (_, chat) = await spellBox(tester, _speller(), tokens: tokens);
       await typed(
         tester,
@@ -707,9 +708,10 @@ void main() {
       await _clickWord(tester, chat, 'chekc');
       await _key(tester, LogicalKeyboardKey.arrowUp);
       await _key(tester, LogicalKeyboardKey.arrowUp);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('window')),
-        matchesGoldenFile('goldens/spell_menu_ignore_$name.png'),
+        'spell_menu_ignore_$name',
       );
     });
   }

@@ -204,14 +204,13 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: the mark while the agent waits, $name', (
-      tester,
-    ) async {
+    testWidgets('the mark while the agent waits, $name', (tester) async {
       viewport(tester, const Size(360, 56));
       await waiting(tester, const Duration(milliseconds: 7900), tokens: tokens);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Scaffold),
-        matchesGoldenFile('goldens/retried_mark_waiting_$name.png'),
+        'retried_mark_waiting_$name',
       );
       await tester.pumpWidget(const SizedBox()); // its timer ends
     });
@@ -221,15 +220,10 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: the retried mark between messages, $name', (
-      tester,
-    ) async {
+    testWidgets('the retried mark between messages, $name', (tester) async {
       viewport(tester, const Size(720, 320));
       await _column(tester, tokens: tokens);
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile('goldens/retried_mark_$name.png'),
-      );
+      await checkView(tester, find.byType(Scaffold), 'retried_mark_$name');
     });
   }
 

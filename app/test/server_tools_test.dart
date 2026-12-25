@@ -384,9 +384,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       // The Scaffold, not the app: the app adds the debug banner.
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Scaffold),
-        matchesGoldenFile('goldens/preview_start_card_$theme.png'),
+        'preview_start_card_$theme',
       );
     }, variant: onMac);
   }

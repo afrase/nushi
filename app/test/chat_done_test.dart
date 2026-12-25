@@ -202,17 +202,14 @@ void main() {
   });
 
   // The four states side by side, in the dark theme.
-  testWidgets('golden: working, needs you, done, idle', (tester) async {
+  testWidgets('working, needs you, done, idle', (tester) async {
     viewport(tester, const Size(400, 400));
     final fake = FakeDaemon(_chats().take(4).toList())
       ..jiraSites = [aJiraSite()];
     final d = await fake.connect(tester);
     await tester.pumpWidget(_app(Sidebar(daemon: d)));
     await tester.pump();
-    await expectLater(
-      find.byKey(const Key('shot')),
-      matchesGoldenFile('goldens/sidebar_done_dark.png'),
-    );
+    await checkView(tester, find.byKey(const Key('shot')), 'sidebar_done_dark');
     d.dispose();
   });
 }

@@ -13,7 +13,7 @@ import 'harness.dart';
 
 void main() {
   setUpAll(loadFonts);
-  _goldens();
+  _layouts();
 
   testWidgets('the title row: the open hand, and under the pointer the '
       "grip on the right in the summary's place, left of a button", (
@@ -240,24 +240,19 @@ Widget _widgets(Tokens tokens) => themed(
 MouseCursor? _cursor() =>
     RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
 
-void _goldens() {
+void _layouts() {
   for (final (name, tokens) in [
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, a folded widget and an open one, $name', (
-      tester,
-    ) async {
+    testWidgets('a folded widget and an open one, $name', (tester) async {
       viewport(tester, const Size(320, 190), ratio: 2);
       collapsedWidgets.value = {'Context'};
       await tester.pumpWidget(_widgets(tokens));
       final mouse = await addMouse(tester, const Offset(1, 1));
       await mouse.moveTo(tester.getCenter(find.text('Context')));
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(PanelWidgets),
-        matchesGoldenFile('goldens/panel_widgets_$name.png'),
-      );
+      await checkView(tester, find.byType(PanelWidgets), 'panel_widgets_$name');
     });
   }
 

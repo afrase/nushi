@@ -175,7 +175,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: a project sorted its own way, its menu open '
+    testWidgets('a project sorted its own way, its menu open '
         '($name)', (tester) async {
       projectSorts.value = {_nushi: const ProjectSort(SortBy.updated)};
       final (d, _) = await arrangedSidebar(
@@ -185,9 +185,10 @@ void main() {
       );
       await tester.tap(_sortOf('nushi'));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(MaterialApp),
-        matchesGoldenFile('goldens/project_sort_menu_$name.png'),
+        'project_sort_menu_$name',
       );
       d.dispose();
     });

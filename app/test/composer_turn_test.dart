@@ -78,9 +78,10 @@ void main() {
       expect(find.byTooltip('Stop and send\u2002⌘⏎'), findsOne);
       expect(find.byTooltip('Stop\u2002Esc'), findsOne);
       await tester.pump(Motion.quick); // the buttons popped in
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('box')),
-        matchesGoldenFile('goldens/composer_turn_dark.png'),
+        'composer_turn_dark',
       );
       await tester.tap(find.byTooltip('Stop and send\u2002⌘⏎'));
       await tester.pump();

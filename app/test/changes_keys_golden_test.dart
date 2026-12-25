@@ -70,15 +70,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(ChangesView),
-        matchesGoldenFile('goldens/changes_keys_list_$theme.png'),
+        'changes_keys_list_$theme',
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(ChangesView),
-        matchesGoldenFile('goldens/changes_keys_diff_$theme.png'),
+        'changes_keys_diff_$theme',
       );
       await tester.pumpWidget(const SizedBox());
       daemon.dispose();

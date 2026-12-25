@@ -615,16 +615,18 @@ void main() {
         workflowChat(),
         tokens: tokens,
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(WorkflowPane),
-        matchesGoldenFile('goldens/workflow_pane_tree_$name.png'),
+        'workflow_pane_tree_$name',
       );
       await tester.tap(find.text('review:ui'));
       await tester.pump();
       await tester.pump();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(WorkflowPane),
-        matchesGoldenFile('goldens/workflow_pane_agent_$name.png'),
+        'workflow_pane_agent_$name',
       );
       await closeView(tester, d);
     });

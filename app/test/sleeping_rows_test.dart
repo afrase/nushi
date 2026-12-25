@@ -15,7 +15,7 @@ import 'sidebar_fixture.dart';
 
 // A sleeping chat recedes: no mark in its dot's place (the slot keeps its
 // size) and its title in the muted ink, unless an unseen end shows its
-// green dot. The rows of every state side by side, in goldens and in the
+// green dot. The rows of every state side by side, alone and in the
 // window at full size (`make renders TEST=test/sleeping_rows_test.dart`).
 
 Chat _chat(
@@ -233,9 +233,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: a row in each state, three asleep ($name)', (
-      tester,
-    ) async {
+    testWidgets('a row in each state, three asleep ($name)', (tester) async {
       final (d, fake) = await arrangedSidebar(
         tester,
         chats: _chats(),
@@ -244,9 +242,10 @@ void main() {
       _keepAsleep(fake);
       d.select(_selected);
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/sidebar_sleeping_$name.png'),
+        'sidebar_sleeping_$name',
       );
       d.dispose();
     });

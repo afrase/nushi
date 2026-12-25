@@ -8,6 +8,7 @@ import 'package:nushi/settings/settings.dart';
 import 'package:nushi/sidebar/sidebar.dart';
 
 import 'fake_daemon.dart';
+import 'harness.dart';
 import 'sidebar_fixture.dart';
 
 // The sidebar's drags slide: the other rows or projects move
@@ -273,7 +274,7 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('golden: a chat mid-drag, the gap open (dark)', (tester) async {
+  testWidgets('a chat mid-drag, the gap open (dark)', (tester) async {
     final (d, _) = await _sidebar(tester, pins: {'e': 1, 'c': 2});
     final drag = await _drag(
       tester,
@@ -282,9 +283,10 @@ void main() {
     );
     await tester.pump(_slide * 2);
     await tester.pump(); // the hover, moved after the slide's last frame
-    await expectLater(
+    await checkView(
+      tester,
       find.byKey(const Key('screen')),
-      matchesGoldenFile('goldens/sidebar_drag_dark.png'),
+      'sidebar_drag_dark',
     );
     await drag.up();
     await tester.pump(_slide * 2);

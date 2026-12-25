@@ -145,10 +145,7 @@ void main() {
         findsOneWidget,
       );
       await render(tester, find.byType(MaterialApp), 'usage-hover-$theme');
-      await expectLater(
-        chart,
-        matchesGoldenFile('goldens/usage_chart_hover_$theme.png'),
-      );
+      await checkView(tester, chart, 'usage_chart_hover_$theme');
 
       // It follows the pointer along the same day.
       final was = tester.getRect(card).topLeft;
@@ -753,9 +750,10 @@ void main() {
           size: Size(1000, height),
           tokens: tokens,
         );
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(MaterialApp),
-          matchesGoldenFile('goldens/usage_${name}_$theme.png'),
+          'usage_${name}_$theme',
         );
         d.dispose();
       }, variant: onMac);

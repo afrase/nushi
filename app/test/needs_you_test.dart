@@ -229,7 +229,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, a waiting card, 2×, $name', (tester) async {
+    testWidgets('a waiting card, 2×, $name', (tester) async {
       await tester.pumpWidget(
         themed(
           Align(
@@ -249,10 +249,7 @@ void main() {
           tokens: tokens,
         ),
       );
-      await expectLater(
-        find.byType(FittedBox),
-        matchesGoldenFile('goldens/waiting_card_$name.png'),
-      );
+      await checkView(tester, find.byType(FittedBox), 'waiting_card_$name');
     });
   }
 }

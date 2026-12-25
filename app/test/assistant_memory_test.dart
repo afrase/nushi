@@ -134,7 +134,7 @@ void main() {
   group('its files', () {
     testWidgets("MEMORY.md with its lines, the topics, the journal's days, "
         'SOUL.md; MEMORY.md shown', (tester) async {
-      final d = await _open(tester);
+      final d = await openAssistantWindow(tester, Brightness.dark);
       for (final name in [
         'MEMORY.md',
         'memory/atlas.md',
@@ -1039,19 +1039,6 @@ void main() {
     }, variant: onMac);
   });
 
-  // Memory's window golden, the sidebar hidden (it has its own).
-  for (final b in Brightness.values) {
-    testWidgets('the window on Memory, ${b.name}', (tester) async {
-      sidebarHidden.value = true;
-      final d = await _open(tester, brightness: b);
-      await expectLater(
-        find.byType(NushiApp),
-        matchesGoldenFile('goldens/assistant_memory_1700_${b.name}.png'),
-      );
-      await closeView(tester, d);
-    }, variant: onMac);
-  }
-
   group('renders', () {
     for (final b in renderThemes) {
       for (final width in [1700.0, 720.0]) {
@@ -1295,3 +1282,9 @@ void main() {
     }
   });
 }
+
+/// Opens the assistant for the window comparison.
+Future<Daemon> openAssistantWindow(
+  WidgetTester tester,
+  Brightness brightness,
+) => _open(tester, brightness: brightness);

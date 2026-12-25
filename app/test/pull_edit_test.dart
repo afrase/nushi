@@ -312,7 +312,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('goldens: the description and the title being edited, '
+    testWidgets('the description and the title being edited, '
         '$name', (tester) async {
       final d = await FakeDaemon([]).connect(tester);
       viewport(tester, const Size(820, 280));
@@ -345,16 +345,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('editors')),
-        matchesGoldenFile('goldens/pull_edit_rest_$name.png'),
+        'pull_edit_rest_$name',
       );
       await tester.tap(find.byKey(const ValueKey('edit title')));
       await tester.tap(find.byKey(const ValueKey('edit description')));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('editors')),
-        matchesGoldenFile('goldens/pull_edit_editing_$name.png'),
+        'pull_edit_editing_$name',
       );
       d.dispose();
     });

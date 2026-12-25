@@ -445,9 +445,7 @@ void main() {
       ('image', null),
       ('framed', const TileCrop(zoom: 3, x: 0.45, y: 0.4)),
     ]) {
-      testWidgets('golden: Change tile… with an image, $shot, $name', (
-        tester,
-      ) async {
+      testWidgets('Change tile… with an image, $shot, $name', (tester) async {
         viewport(tester, const Size(640, 480));
         final image = keepTileImage((
           bytes: await photoPng(tester),
@@ -458,24 +456,26 @@ void main() {
         };
         final d = await _changeTile(tester, tokens: tokens);
         await _framed(tester);
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(ChangeTileDialog),
-          matchesGoldenFile('goldens/project_tile_dialog_${shot}_$name.png'),
+          'project_tile_dialog_${shot}_$name',
         );
         d.dispose();
         setProjectTile(garden, const TileLook());
       });
     }
 
-    testWidgets('golden: Change tile…, $name', (tester) async {
+    testWidgets('Change tile…, $name', (tester) async {
       viewport(tester, const Size(640, 360));
       projectTiles.value = {garden: const TileLook(mark: 'G7', color: 'rust')};
       final d = await _changeTile(tester, tokens: tokens);
       await tester.tap(find.byTooltip('Violet'));
       await tester.pump();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(ChangeTileDialog),
-        matchesGoldenFile('goldens/project_tile_dialog_$name.png'),
+        'project_tile_dialog_$name',
       );
       d.dispose();
     });

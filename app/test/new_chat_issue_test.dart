@@ -272,16 +272,10 @@ void main() {
       await _open(tester);
       await _key(tester, LogicalKeyboardKey.keyI);
       await _type(tester, 'login');
-      await expectLater(
-        find.byType(Dialog),
-        matchesGoldenFile('goldens/issue_picker_$name.png'),
-      );
+      await checkView(tester, find.byType(Dialog), 'issue_picker_$name');
       viewport(tester, const Size(700, 440));
       await _key(tester, LogicalKeyboardKey.enter);
-      await expectLater(
-        find.byType(Dialog),
-        matchesGoldenFile('goldens/new_chat_issue_$name.png'),
-      );
+      await checkView(tester, find.byType(Dialog), 'new_chat_issue_$name');
       d.dispose();
     });
   }

@@ -96,7 +96,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: three cards, one collapsed, $name', (tester) async {
+    testWidgets('three cards, one collapsed, $name', (tester) async {
       githubCollapsed.value = {'mine'};
       final (_, d) = await openView(
         tester,
@@ -105,16 +105,11 @@ void main() {
         keep: true,
         inbox: inboxForTests(),
       );
-      await expectLater(
-        find.byType(GitHubView),
-        matchesGoldenFile('goldens/github_cards_$name.png'),
-      );
+      await checkView(tester, find.byType(GitHubView), 'github_cards_$name');
       await closeView(tester, d);
     });
 
-    testWidgets('golden: a row at rest, hovered and selected, $name', (
-      tester,
-    ) async {
+    testWidgets('a row at rest, hovered and selected, $name', (tester) async {
       final (_, d) = await openView(
         tester,
         tokens: tokens,
@@ -127,9 +122,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('Start work\u2002⌘⏎'), findsOneWidget);
       expect(find.byTooltip('Start work'), findsOneWidget); // the hovered
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(CardShell).first,
-        matchesGoldenFile('goldens/github_row_states_$name.png'),
+        'github_row_states_$name',
       );
       await closeView(tester, d);
     });

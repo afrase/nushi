@@ -384,12 +384,9 @@ void main() {
   }, variant: onMac);
 
   for (final b in Brightness.values) {
-    testWidgets('golden of the card, ${b.name}', (tester) async {
+    testWidgets('of the card, ${b.name}', (tester) async {
       final d = await _open(tester, _fake(), brightness: b);
-      await expectLater(
-        _card(),
-        matchesGoldenFile('goldens/assistant_notes_card_${b.name}.png'),
-      );
+      await checkView(tester, _card(), 'assistant_notes_card_${b.name}');
       await closeView(tester, d);
     }, variant: onMac);
   }

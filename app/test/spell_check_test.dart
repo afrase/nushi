@@ -399,12 +399,9 @@ void main() {
       ('dark', Tokens.dark),
       ('light', Tokens.light),
     ]) {
-      spellTest('golden: its row, $name', (tester) async {
+      spellTest('its row, $name', (tester) async {
         final d = await settings(tester, tokens);
-        await expectLater(
-          row(),
-          matchesGoldenFile('goldens/spell_setting_$name.png'),
-        );
+        await checkView(tester, row(), 'spell_setting_$name');
         await closeView(tester, d);
       });
     }
@@ -414,15 +411,16 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    spellTest('golden: an underlined prompt, $name', (tester) async {
+    spellTest('an underlined prompt, $name', (tester) async {
       await spellBox(tester, FakeSpeller({'chekc', 'thrid'}), tokens: tokens);
       await typed(
         tester,
         'Can you chekc why the `chekc` helper stops after the thrid failure?',
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('window')),
-        matchesGoldenFile('goldens/spell_underline_$name.png'),
+        'spell_underline_$name',
       );
     });
   }

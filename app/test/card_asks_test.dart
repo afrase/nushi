@@ -295,9 +295,10 @@ void main() {
           tokens: tokens,
         ),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Scaffold),
-        matchesGoldenFile('goldens/settings_card_asks_$theme.png'),
+        'settings_card_asks_$theme',
       );
     }, variant: onMac);
   }

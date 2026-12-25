@@ -35,7 +35,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, the parts on the window, a pane and a card, $name', (
+    testWidgets('the parts on the window, a pane and a card, $name', (
       tester,
     ) async {
       viewport(tester, const Size(760, 330));
@@ -109,9 +109,10 @@ void main() {
           ),
         ),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/frame_parts_$name.png'),
+        'frame_parts_$name',
       );
     });
   }

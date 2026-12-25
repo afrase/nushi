@@ -327,10 +327,7 @@ void main() {
   });
 
   // The box under the staged files' checks, as Uncommitted's side shows
-  // them: a component golden. The view at the window's sizes is a render
-  // with its layout asserted below (docs/development.md's Goldens and
-  // renders: Changes' window golden is related_worktrees_golden's, on
-  // Branch, which has no box).
+  // them. The view's layout at the window's sizes is checked below.
   for (final (tokens, theme) in [
     (Tokens.dark, 'dark'),
     (Tokens.light, 'light'),
@@ -383,9 +380,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('2 of 3 staged'), findsOne);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('side')),
-        matchesGoldenFile('goldens/commit_box_$theme.png'),
+        'commit_box_$theme',
       );
     });
   }
@@ -412,7 +410,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           // The view's own layout at the window's size, which the
-          // component golden above builds a copy of: Uncommitted's bar
+          // component test above builds a copy of: Uncommitted's bar
           // above, and the box at the foot of the files' column, as wide
           // as it, under the last file.
           final view = tester.getRect(find.byType(ChangesView));

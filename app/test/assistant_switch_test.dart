@@ -467,12 +467,12 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  // Component goldens, both themes: the sheet on Freehand.
+  // In both themes: the sheet on Freehand.
   for (final (tokens, name) in [
     (Tokens.dark, 'dark'),
     (Tokens.light, 'light'),
   ]) {
-    testWidgets('golden ($name)', (tester) async {
+    testWidgets('($name)', (tester) async {
       // A refusal, as a daemon below settingsAllApi has the sheet say.
       final fake = _older(_fake())..readsMcpOf({'claude', 'freehand'});
       final d = await fake.connect(tester);
@@ -489,9 +489,10 @@ void main() {
       d.assistantChat!.busy = true;
       await tester.tap(find.byKey(_switch));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Dialog),
-        matchesGoldenFile('goldens/assistant_agent_switch_$name.png'),
+        'assistant_agent_switch_$name',
       );
       await tester.pumpWidget(const SizedBox());
       d.dispose();

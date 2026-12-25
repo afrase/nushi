@@ -698,14 +698,16 @@ void main() {
         icons: {garden: await iconPng(tester)},
       );
       await decodeImages(tester);
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/project_rail_$name.png'),
+        'project_rail_$name',
       );
       await _press(tester, 'parcel-poc');
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('shot')),
-        matchesGoldenFile('goldens/project_rail_one_$name.png'),
+        'project_rail_one_$name',
       );
       d.dispose();
     });

@@ -311,17 +311,14 @@ void main() {
     ('dark', Brightness.dark),
     ('light', Brightness.light),
   ]) {
-    testWidgets('golden, the reply box with four lines, $name', (tester) async {
+    testWidgets('the reply box with four lines, $name', (tester) async {
       final (_, end) = await _open(tester, brightness: brightness, low: true);
       await _reply(tester);
       await tester.enterText(_field, _lines.join('\n'));
       await tester.pumpAndSettle();
       FocusManager.instance.primaryFocus?.unfocus(); // no caret blinking
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(ReplyBox),
-        matchesGoldenFile('goldens/reply_box_$name.png'),
-      );
+      await checkView(tester, find.byType(ReplyBox), 'reply_box_$name');
       await end();
     }, variant: onMac);
   }

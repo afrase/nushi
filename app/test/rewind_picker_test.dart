@@ -199,7 +199,7 @@ void main() {
     await _done(tester, daemon);
   });
 
-  testWidgets('golden: the rewind picker, dark', (tester) async {
+  testWidgets('the rewind picker, dark', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     final (daemon, _) = await _box(tester, _chat());
@@ -208,10 +208,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/rewind_picker_dark.png'),
-    );
+    await checkView(tester, find.byType(MaterialApp), 'rewind_picker_dark');
     await _done(tester, daemon);
   });
 }

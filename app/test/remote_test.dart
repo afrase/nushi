@@ -189,10 +189,7 @@ void main() {
     viewport(tester, const Size(720, 560));
     await tester.tap(find.text('Pair a phone'));
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/remote_pair_link.png'),
-    );
+    await checkView(tester, find.byType(MaterialApp), 'remote_pair_link');
     await tester.tap(find.text('Copy link'));
     await tester.pumpAndSettle();
     expect(copied.last, _link);
@@ -324,10 +321,7 @@ void main() {
         );
       }
       await render(tester, find.byType(MaterialApp), 'remote_devices_$name');
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/remote_devices_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'remote_devices_$name');
       await tester.tap(find.text('Send a test notification').first);
       await tester.pump();
       expect(daemon.tests.single.deviceId, 'w');

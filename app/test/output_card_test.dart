@@ -124,9 +124,10 @@ void main() {
         find.descendant(of: cards.at(2), matching: find.byIcon(Icons.error)),
         findsOne,
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const Key('view')),
-        matchesGoldenFile('goldens/command_cards_$name.png'),
+        'command_cards_$name',
       );
       await _end(tester, d);
     });

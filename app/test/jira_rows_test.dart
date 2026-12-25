@@ -377,17 +377,16 @@ void main() {
     ('light', Tokens.light),
   ]) {
     for (final width in [1700.0, 900.0]) {
-      testWidgets('golden, $width, $name', (tester) async {
+      testWidgets('$width, $name', (tester) async {
         final (_, d) = await _open(
           tester,
           size: Size(width, 600),
           tokens: tokens,
         );
-        Future<void> shot(String list) => expectLater(
+        Future<void> shot(String list) => checkView(
+          tester,
           find.byType(MaterialApp),
-          matchesGoldenFile(
-            'goldens/jira_rows_${list}_${width.toInt()}_$name.png',
-          ),
+          'jira_rows_${list}_${width.toInt()}_$name',
         );
         _expectColumns(tester);
         await shot('mine');

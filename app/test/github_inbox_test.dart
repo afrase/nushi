@@ -307,7 +307,7 @@ void main() {
     ('light', Tokens.light),
   ]) {
     for (final (wide, width) in [('narrow', 480.0), ('wide', 1100.0)]) {
-      testWidgets('golden, $wide, $name', (tester) async {
+      testWidgets('$wide, $name', (tester) async {
         final (_, d) = await openView(
           tester,
           tokens: tokens,
@@ -315,9 +315,10 @@ void main() {
           inbox: inboxForTests(),
           chats: _chats,
         );
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(GitHubView),
-          matchesGoldenFile('goldens/github_rows_${wide}_$name.png'),
+          'github_rows_${wide}_$name',
         );
         await closeView(tester, d);
       });

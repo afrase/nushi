@@ -1,7 +1,7 @@
 // Settings › Appearance: its place in the nav and the palette, Mode and
 // Chat width as segments, the theme first and picked once, every font in
 // one group, a user's card's Show in Finder; the page and a
-// card as goldens, and renders with a theme of the user's.
+// card in a theme of the user's.
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -346,10 +346,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    // A card has no golden of its own: its preview's small text draws
-    // differently on CI's Mac than here (1% of a 220-wide card), and the
-    // page's golden below holds the cards.
-    testWidgets('golden, the page, $name', (tester) async {
+    testWidgets('the page, $name', (tester) async {
       final d = await FakeDaemon([]).connect(tester);
       await pumpSettings(
         tester,
@@ -358,9 +355,10 @@ void main() {
         tokens: tokens,
         size: const Size(960, 720),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(SettingsView),
-        matchesGoldenFile('goldens/settings_appearance_$name.png'),
+        'settings_appearance_$name',
       );
       d.dispose();
     });

@@ -201,7 +201,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: the older items line, $name', (tester) async {
+    testWidgets('the older items line, $name', (tester) async {
       githubHidden.value = {
         'github.com': ['lakeside-kits/swan-moodboards'],
       };
@@ -213,10 +213,7 @@ void main() {
         more: (input) =>
             input is ListGitHubInboxRequest ? _answer(input) : null,
       );
-      await expectLater(
-        find.byType(GitHubView),
-        matchesGoldenFile('goldens/github_older_$name.png'),
-      );
+      await checkView(tester, find.byType(GitHubView), 'github_older_$name');
       await closeView(tester, d);
     });
 
@@ -224,7 +221,7 @@ void main() {
       ('repos', 'All repositories, 1 hidden'),
       ('updated', 'Last 90 days'),
     ]) {
-      testWidgets('golden: the $menu menu, $name', (tester) async {
+      testWidgets('the $menu menu, $name', (tester) async {
         // The whole window, the menu's overlay with it, at 1×.
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetDevicePixelRatio);
@@ -240,9 +237,10 @@ void main() {
         );
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(MaterialApp),
-          matchesGoldenFile('goldens/github_${menu}_menu_$name.png'),
+          'github_${menu}_menu_$name',
         );
         await closeView(tester, d);
       });

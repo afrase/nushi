@@ -69,7 +69,7 @@ void main() {
   ]) {
     // Each mark in its colors on the sidebar's surface, then in the
     // header's ink, then muted as an archived chat's.
-    testWidgets('golden, the agents’ marks, $name', (tester) async {
+    testWidgets('the agents’ marks, $name', (tester) async {
       viewport(tester, const Size(298, 84), ratio: 2);
       final t = tokens;
       await tester.pumpWidget(
@@ -101,10 +101,7 @@ void main() {
           ),
         ),
       );
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/agent_marks_$name.png'),
-      );
+      await checkView(tester, find.byType(MaterialApp), 'agent_marks_$name');
     });
   }
 }

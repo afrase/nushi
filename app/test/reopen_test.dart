@@ -110,10 +110,7 @@ void main() {
       for (final label in ['Agents…', 'Move…', 'Try again']) {
         expect(find.text(label), findsOneWidget);
       }
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile('goldens/reopen_$name.png'),
-      );
+      await checkView(tester, find.byType(Scaffold), 'reopen_$name');
       d.dispose();
     });
   }
@@ -290,10 +287,7 @@ void main() {
       expect(find.text('Try again'), findsNothing);
       // Delete… is in the composer's place (history_test.dart).
       expect(find.text('Delete…'), findsNothing);
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile('goldens/reopen_gone_$name.png'),
-      );
+      await checkView(tester, find.byType(Scaffold), 'reopen_gone_$name');
       d.dispose();
     });
   }

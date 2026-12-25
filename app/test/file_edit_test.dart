@@ -531,11 +531,10 @@ void main() {
       // The new engine's image has a name of its own until re_editor
       // goes (spec C.4.6).
       final sumi = onNewEngine ? 'sumi_' : '';
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(FilesPane),
-        matchesGoldenFile(
-          'goldens/file_edit_conflict_$sumi${brightness.name}.png',
-        ),
+        'file_edit_conflict_$sumi${brightness.name}',
       );
       for (final width in [1700.0, 720.0]) {
         viewport(tester, Size(width, 900), brightness: brightness);

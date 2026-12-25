@@ -229,14 +229,11 @@ void main() {
   });
 
   // Enlarged, so the band shows; stopped mid-sweep.
-  testWidgets('golden, a running call, still, dark', (tester) async {
+  testWidgets('a running call, still, dark', (tester) async {
     Shine.stopAt = 0.4;
     addTearDown(() => Shine.stopAt = 0);
     viewport(tester, const Size(360, 60), ratio: 3);
     await tester.pumpWidget(_app(ToolCallView(_call('in_progress'))));
-    await expectLater(
-      find.byType(ToolCallView),
-      matchesGoldenFile('goldens/shine_running_dark.png'),
-    );
+    await checkView(tester, find.byType(ToolCallView), 'shine_running_dark');
   });
 }

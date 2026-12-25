@@ -19,10 +19,6 @@ Widget _app(Tokens tokens, Daemon d, [void Function(BuildContext)? onGo]) =>
     themed(
       Column(
         children: [
-          // The golden is the window's width, not the card's: CI draws
-          // text a few pixels apart from a Mac, which a golden may differ
-          // by in 1% of its pixels (flutter_test_config.dart), and a card
-          // as wide as its few words is over that (57 of 5530).
           RepaintBoundary(child: Center(child: DaemonBanner(d))),
           Expanded(
             child: Builder(
@@ -72,9 +68,10 @@ void main() {
       await tester.pump();
       await tester.pump(DaemonBanner.slideFor);
       expect(find.text('Restarting the daemon…'), findsOneWidget);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(DaemonBanner),
-        matchesGoldenFile('goldens/daemon_banner_restarting_$name.png'),
+        'daemon_banner_restarting_$name',
       );
 
       p.phase = 'gone';
@@ -86,9 +83,10 @@ void main() {
       await run;
       await tester.pump();
       expect(find.text('Daemon restarted'), findsOneWidget);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(DaemonBanner),
-        matchesGoldenFile('goldens/daemon_banner_restarted_$name.png'),
+        'daemon_banner_restarted_$name',
       );
       await tester.pump(DaemonBanner.backFor);
       await tester.pumpAndSettle();

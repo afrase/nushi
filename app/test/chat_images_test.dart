@@ -861,9 +861,10 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 300));
         // The Scaffold, not the app: the app adds the debug banner.
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(Scaffold),
-          matchesGoldenFile('goldens/image_ref_${state}_$name.png'),
+          'image_ref_${state}_$name',
         );
       });
     }

@@ -63,14 +63,13 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, a checking group over an empty one, $name', (
-      tester,
-    ) async {
+    testWidgets('a checking group over an empty one, $name', (tester) async {
       viewport(tester, const Size(420, 240), ratio: 2);
       await tester.pumpWidget(_groups(tokens));
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(Column).first,
-        matchesGoldenFile('goldens/settings_group_busy_$name.png'),
+        'settings_group_busy_$name',
       );
     });
   }

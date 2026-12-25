@@ -7,8 +7,7 @@ import 'package:sumi/sumi.dart';
 /// that lands on nothing fails its test; each test starts with every
 /// counter at 0, the caret held still and a fresh `SyncExecutor` as the
 /// default, so no test sees what another left and nothing runs on an
-/// isolate unless a test under `test/vm` starts one. No goldens here: the
-/// app's `sumi_golden_test` draws them on macOS.
+/// isolate unless a test under `test/vm` starts one.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   WidgetController.hitTestWarningShouldBeFatal = true;
   setUp(() {

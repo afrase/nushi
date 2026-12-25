@@ -113,9 +113,10 @@ void main() {
       await press(tester, LogicalKeyboardKey.keyF, cmd: true);
       await look(tester, 'teapot');
       await stepFind(tester);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(OutlinedMarkdown),
-        matchesGoldenFile('goldens/find_markdown_${b.name}.png'),
+        'find_markdown_${b.name}',
       );
       await endEditor(tester, d);
     }

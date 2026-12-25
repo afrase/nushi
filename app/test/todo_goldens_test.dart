@@ -8,7 +8,7 @@ import 'harness.dart';
 import 'shown_source.dart' show menuItem;
 import 'todo_fixture_app.dart';
 
-// The To do page's rows in each state, as goldens in both themes:
+// The To do page's rows in each state, in both themes:
 // plain, late, with a chip, selected with its detail, ticked with its
 // Undo, moved to Someday, removed, just added; a row being edited; a
 // chat-added item opened, with its quote, notes and a Result.
@@ -17,7 +17,7 @@ void main() {
   setUpAll(loadFonts);
 
   for (final b in Brightness.values) {
-    testWidgets('golden of the rows, ${b.name}', (tester) async {
+    testWidgets('of the rows, ${b.name}', (tester) async {
       final d = await openTodo(
         tester,
         size: const Size(1000, 1300),
@@ -50,14 +50,11 @@ void main() {
       // The toasts gone, so only the page shows.
       await tester.pump(const Duration(seconds: 11));
       await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(TodoPage),
-        matchesGoldenFile('goldens/todo_rows_${b.name}.png'),
-      );
+      await checkView(tester, find.byType(TodoPage), 'todo_rows_${b.name}');
       await closeView(tester, d);
     }, variant: onMac);
 
-    testWidgets('golden of a row edited, ${b.name}', (tester) async {
+    testWidgets('of a row edited, ${b.name}', (tester) async {
       final d = await openTodo(
         tester,
         size: const Size(1000, 800),
@@ -72,14 +69,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(menuItem('Edit title'));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         todoRow('Fix the coupon rounding on the bakery site'),
-        matchesGoldenFile('goldens/todo_row_editing_${b.name}.png'),
+        'todo_row_editing_${b.name}',
       );
       await closeView(tester, d);
     }, variant: onMac);
 
-    testWidgets('golden of an item opened, ${b.name}', (tester) async {
+    testWidgets('of an item opened, ${b.name}', (tester) async {
       const coupons = 'Fix the coupon rounding on the bakery site';
       final fake = todoFake();
       // Its chat still there, as a link.
@@ -100,10 +98,7 @@ void main() {
       );
       await tester.tap(find.text(coupons));
       await tester.pumpAndSettle();
-      await expectLater(
-        todoRow(coupons),
-        matchesGoldenFile('goldens/todo_detail_${b.name}.png'),
-      );
+      await checkView(tester, todoRow(coupons), 'todo_detail_${b.name}');
       await closeView(tester, d);
     }, variant: onMac);
   }

@@ -153,9 +153,10 @@ void main() {
         find.text("Couldn't read your shell's environment: fish took over 5s."),
         findsOneWidget,
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(SettingsView),
-        matchesGoldenFile('goldens/agents_env_problem_$name.png'),
+        'agents_env_problem_$name',
       );
       d.dispose();
     });
@@ -187,9 +188,10 @@ void main() {
           find.byType(SettingsView),
           'agents_${sizeName}_$name',
         );
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(SettingsView),
-          matchesGoldenFile('goldens/agents_${sizeName}_$name.png'),
+          'agents_${sizeName}_$name',
         );
         d.dispose();
       });
@@ -198,10 +200,7 @@ void main() {
     // A chat that couldn't start Codex sent you here: its row stands out.
     testWidgets('the page, an agent marked ($name)', (tester) async {
       final (_, d) = await _settings(tester, tokens: tokens, agent: 'codex');
-      await expectLater(
-        find.byType(SettingsView),
-        matchesGoldenFile('goldens/agents_marked_$name.png'),
-      );
+      await checkView(tester, find.byType(SettingsView), 'agents_marked_$name');
       d.dispose();
     });
   }

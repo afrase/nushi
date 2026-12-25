@@ -150,7 +150,7 @@ void main() {
     ('dark', Brightness.dark),
     ('light', Brightness.light),
   ]) {
-    testWidgets('golden: the path line, its path pointed at, the source '
+    testWidgets('the path line, its path pointed at, the source '
         'button off and on, $name', (tester) async {
       viewport(tester, const Size(520, 120), brightness: brightness);
       await tester.pumpWidget(
@@ -188,9 +188,10 @@ void main() {
         tester.getCenter(find.text('docs / roadmap.md').first),
       );
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey('lines')),
-        matchesGoldenFile('goldens/preview_path_line_$name.png'),
+        'preview_path_line_$name',
       );
     }, variant: onMac);
   }

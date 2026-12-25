@@ -80,10 +80,7 @@ void main() {
         );
         // Notice lines, not messages: no bold label.
         expect(find.textContaining('**'), findsNothing);
-        await expectLater(
-          find.byType(Scaffold),
-          matchesGoldenFile('goldens/safeguards_$name.png'),
-        );
+        await checkView(tester, find.byType(Scaffold), 'safeguards_$name');
         d.dispose();
       });
     }

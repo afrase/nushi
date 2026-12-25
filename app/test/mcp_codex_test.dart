@@ -497,17 +497,14 @@ void main() {
     ('wide_dark', 1700.0, Tokens.dark),
     ('narrow_light', 720.0, Tokens.light),
   ]) {
-    testWidgets('golden, Codex’s servers, $name', (tester) async {
+    testWidgets('Codex’s servers, $name', (tester) async {
       final (_, d) = await codexPage(
         older: true,
         tester,
         size: Size(width, 1100),
         tokens: tokens,
       );
-      await expectLater(
-        find.byType(McpView),
-        matchesGoldenFile('goldens/mcp_codex_$name.png'),
-      );
+      await checkView(tester, find.byType(McpView), 'mcp_codex_$name');
       await closeView(tester, d);
     });
   }

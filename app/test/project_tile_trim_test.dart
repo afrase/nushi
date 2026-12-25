@@ -302,9 +302,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden: Change tile… with a trimmed GIF, $name', (
-      tester,
-    ) async {
+    testWidgets('Change tile… with a trimmed GIF, $name', (tester) async {
       viewport(tester, const Size(640, 560));
       final image = keepTileImage((bytes: ballGif(), kind: 'gif'));
       projectTiles.value = {
@@ -316,9 +314,10 @@ void main() {
         ),
       };
       final d = await _changeTile(tester, tokens: tokens);
-      await expectLater(
+      await checkView(
+        tester,
         find.byType(ChangeTileDialog),
-        matchesGoldenFile('goldens/project_tile_dialog_trim_$name.png'),
+        'project_tile_dialog_trim_$name',
       );
       d.dispose();
       setProjectTile(garden, const TileLook());

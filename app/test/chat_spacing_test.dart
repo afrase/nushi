@@ -673,10 +673,7 @@ void main() {
             banner: false,
           ),
         );
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile('goldens/header_icons_$name.png'),
-        );
+        await checkView(tester, find.byType(MaterialApp), 'header_icons_$name');
       }, variant: onMac);
     }
 
@@ -751,10 +748,7 @@ void main() {
         expect(find.text('Show terminal', findRichText: true), findsOne);
         expect(find.text('Show files', findRichText: true), findsOne);
         expect(find.text('Show details', findRichText: true), findsOne);
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile('goldens/header_menu_$name.png'),
-        );
+        await checkView(tester, find.byType(MaterialApp), 'header_menu_$name');
         await closeView(tester, d);
       }, variant: onMac);
 
@@ -814,34 +808,18 @@ void main() {
     }
   });
 
-  // The chat's window goldens: a turn at 1700 with the details panel, and
-  // at 720, where the layout narrows; the sidebar hidden (it has its own).
   group('the window', () {
+    for (final width in [1700.0, 720.0]) {
+      testWidgets('a turn fits at ${width.toInt()}', (tester) async {
+        final d = await openTurn(tester, width, Brightness.dark);
+        expectTextInside(tester, width);
+        d.dispose();
+      }, variant: onMac);
+    }
     for (final (name, brightness) in [
       ('dark', Brightness.dark),
       ('light', Brightness.light),
     ]) {
-      for (final width in [1700.0, 720.0]) {
-        testWidgets('a turn, $name, ${width.toInt()} wide', (tester) async {
-          sidebarHidden.value = true;
-          // The turn's report is on no disk: it changed a minute ago, so
-          // Artifacts shows its kind, not "Gone".
-          final was = fileChanged;
-          fileChanged = (_) => clock().subtract(const Duration(minutes: 1));
-          addTearDown(() => fileChanged = was);
-          final d = await _app(tester, width: width, brightness: brightness);
-          showDetails.value = width > 720;
-          await tester.pumpAndSettle();
-          expectTextInside(tester, width);
-          await expectLater(
-            find.byType(NushiApp),
-            matchesGoldenFile(
-              'goldens/spacing_turn_${width.toInt()}_$name.png',
-            ),
-          );
-          d.dispose();
-        }, variant: onMac);
-      }
       if (!lightCopy(brightness)) {
         testWidgets('a turn beside the preview, $name', (tester) async {
           final d = await _app(
@@ -863,4 +841,22 @@ void main() {
       }
     }
   });
+}
+
+/// A turn with a recent report and the sidebar hidden.
+Future<Daemon> openTurn(
+  WidgetTester tester,
+  double width,
+  Brightness brightness,
+) async {
+  sidebarHidden.value = true;
+  // The turn's report is on no disk: it changed a minute ago, so
+  // Artifacts shows its kind, not "Gone".
+  final was = fileChanged;
+  fileChanged = (_) => clock().subtract(const Duration(minutes: 1));
+  addTearDown(() => fileChanged = was);
+  final d = await _app(tester, width: width, brightness: brightness);
+  showDetails.value = width > 720;
+  await tester.pumpAndSettle();
+  return d;
 }

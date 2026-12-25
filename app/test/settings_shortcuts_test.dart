@@ -2,7 +2,7 @@
 // keys and their names (recording: settings_shortcuts_record_test.dart;
 // refusals and clashes: settings_shortcuts_clash_test.dart; No key and
 // resets: settings_shortcuts_reset_test.dart; the rows' layout and
-// goldens: settings_shortcuts_rows_test.dart; renders:
+// layout: settings_shortcuts_rows_test.dart; renders:
 // settings_shortcuts_renders_test.dart).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';

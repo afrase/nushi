@@ -362,7 +362,7 @@ void main() {
           // Linux's font metrics put it a little further off.
           expect(
             end.dx / editorColumn,
-            closeTo(3008, Platform.isMacOS ? 0.05 : 0.1),
+            closeTo(3008, Platform.isLinux || Platform.isWindows ? 0.1 : 0.05),
           );
         }
       }

@@ -9,8 +9,7 @@ import 'pull_fixture.dart';
 
 /// The Pull request tab at the window's real widths (1440, and 1100: the
 /// narrowest with the details panel), in both themes, its text inside the
-/// window. At 1440 it's the tab's window golden (the sidebar hidden: it has
-/// its own); the rest are renders.
+/// window. At 1440 the sidebar is hidden.
 void main() {
   setUpAll(loadFonts);
 
@@ -19,10 +18,10 @@ void main() {
       ('dark', Brightness.dark),
       ('light', Brightness.light),
     ]) {
-      if (width == 1440 || !lightCopy(brightness)) {
+      if (!lightCopy(brightness)) {
         testWidgets('the tab at ${width.toInt()}, $name', (tester) async {
-          final golden = width == 1440;
-          if (golden) sidebarHidden.value = true;
+          final wide = width == 1440;
+          if (wide) sidebarHidden.value = true;
           final (d, _) = await openPullTab(
             tester,
             fixturePull(),
@@ -31,14 +30,7 @@ void main() {
           );
           expectTextInside(tester, width);
           final shot = 'pull_tab_${width.toInt()}_$name';
-          if (golden) {
-            await expectLater(
-              find.byType(NushiApp),
-              matchesGoldenFile('goldens/$shot.png'),
-            );
-          } else {
-            await render(tester, find.byType(NushiApp), shot);
-          }
+          await render(tester, find.byType(NushiApp), shot);
           d.dispose();
         }, variant: onMac);
       }

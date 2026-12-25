@@ -135,15 +135,12 @@ void main() {
     testWidgets('the chats, grouped by folder, with their states ($name)', (
       tester,
     ) async {
-      final (phone, _) = await _app(tester, FakeDaemon(_chats), brightness: b);
+      final phone = await openPhoneList(tester, b);
       expect(find.text('working'), findsOneWidget);
       expect(find.text('needs you'), findsOneWidget);
       expect(find.text('done'), findsOneWidget);
       expect(find.text('asleep'), findsOneWidget);
-      await expectLater(
-        find.byType(PhoneApp),
-        matchesGoldenFile('goldens/phone_chats_$name.png'),
-      );
+      await checkView(tester, find.byType(PhoneApp), 'phone_chats_$name');
       await endPhone(tester, phone);
     });
 
@@ -160,10 +157,7 @@ void main() {
         reason: 'the daemon knows the chat shows: no push for it',
       );
       expect(platform.closed, ['b'], reason: 'its notifications go');
-      await expectLater(
-        find.byType(PhoneApp),
-        matchesGoldenFile('goldens/phone_question_$name.png'),
-      );
+      await checkView(tester, find.byType(PhoneApp), 'phone_question_$name');
       // Answering it is a tap, with a target a finger finds (44 points).
       expect(
         tester
@@ -1023,4 +1017,12 @@ void main() {
     expect(phone.canPush, isTrue);
     await endPhone(tester, phone);
   });
+}
+
+/// The paired phone on its chat list, with a question waiting in chat b.
+Future<Phone> openPhoneList(WidgetTester tester, Brightness brightness) async {
+  final fake = FakeDaemon(_chats)
+    ..answer = (input) => input is GetChatRequest ? _question() : null;
+  final (phone, _) = await _app(tester, fake, brightness: brightness);
+  return phone;
 }

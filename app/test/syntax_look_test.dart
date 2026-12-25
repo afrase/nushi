@@ -128,10 +128,7 @@ void main() {
         () => lines.lineAt(PaneSide.neu, 0)!.syntax.isNotEmpty,
       );
       await tester.pump();
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile('goldens/syntax_$name.png'),
-      );
+      await checkView(tester, find.byType(Scaffold), 'syntax_$name');
     });
 
     testWidgets('a Go function head ($name)', (tester) async {
@@ -147,10 +144,7 @@ void main() {
         ),
       );
       await tester.pump();
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile('goldens/syntax_go_$name.png'),
-      );
+      await checkView(tester, find.byType(Scaffold), 'syntax_go_$name');
     });
 
     testWidgets('jsonnet, HCL and Zig ($name)', (tester) async {
@@ -166,10 +160,7 @@ void main() {
         ),
       );
       await tester.pump();
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile('goldens/syntax_others_$name.png'),
-      );
+      await checkView(tester, find.byType(Scaffold), 'syntax_others_$name');
     });
   }
 }

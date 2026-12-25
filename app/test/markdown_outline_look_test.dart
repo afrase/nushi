@@ -16,7 +16,7 @@ import 'fake_daemon.dart' show loadFonts;
 import 'harness.dart';
 import 'outline_fixture.dart';
 
-// The Markdown outline's looks: its goldens, its renders, and the phone's.
+// The Markdown outline's looks: its renders, and the phone's.
 
 void main() {
   setUpAll(loadFonts);
@@ -25,13 +25,10 @@ void main() {
     ('dark', Brightness.dark),
     ('light', Brightness.light),
   ]) {
-    testWidgets('golden: the rail and its menu, $name', (tester) async {
+    testWidgets('the rail and its menu, $name', (tester) async {
       // Wide enough for the Files pane at 820, its viewer 560.
       final d = await outlineApp(tester, brightness: brightness);
-      await expectLater(
-        find.byType(FileView),
-        matchesGoldenFile('goldens/markdown_outline_$name.png'),
-      );
+      await checkView(tester, find.byType(FileView), 'markdown_outline_$name');
       await closeView(tester, d);
       // The rail on its own, its menu open, a row under the pointer.
       viewport(tester, const Size(360, 300), brightness: brightness);
@@ -68,16 +65,18 @@ void main() {
           ),
         ),
       );
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey(#host)),
-        matchesGoldenFile('goldens/markdown_outline_rail_$name.png'),
+        'markdown_outline_rail_$name',
       );
       final mouse = await hoverRail(tester);
       await mouse.moveTo(tester.getCenter(find.text('The app')));
       await tester.pumpAndSettle();
-      await expectLater(
+      await checkView(
+        tester,
         find.byKey(const ValueKey(#host)),
-        matchesGoldenFile('goldens/markdown_outline_menu_$name.png'),
+        'markdown_outline_menu_$name',
       );
     }, variant: onMac);
 

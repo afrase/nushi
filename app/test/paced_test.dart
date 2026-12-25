@@ -179,7 +179,7 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    testWidgets('golden, a reply streaming: its newest words fading in, '
+    testWidgets('a reply streaming: its newest words fading in, '
         'the caret, 2×, $name', (tester) async {
       final d = await FakeDaemon([]).connect(tester);
       final chat = ChatState('c', '/x')
@@ -212,10 +212,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
       await frames(tester, 9, const Duration(milliseconds: 33));
-      await expectLater(
-        find.byType(FittedBox),
-        matchesGoldenFile('goldens/paced_reply_$name.png'),
-      );
+      await checkView(tester, find.byType(FittedBox), 'paced_reply_$name');
       await closeView(tester, d);
     });
   }

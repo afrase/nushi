@@ -568,10 +568,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await expectLater(
-        _pull,
-        matchesGoldenFile('goldens/cleanup_done_$name.png'),
-      );
+      await checkView(tester, _pull, 'cleanup_done_$name');
       d.dispose();
     }, variant: onMac);
   }

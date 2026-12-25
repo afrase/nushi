@@ -198,9 +198,7 @@ void main() {
   for (final tokens in [Tokens.dark, Tokens.light]) {
     final name = tokens.brightness.name;
     for (final w in [440.0, 300.0]) {
-      testWidgets('golden, the narrow rows at ${w.toInt()}, $name', (
-        tester,
-      ) async {
+      testWidgets('the narrow rows at ${w.toInt()}, $name', (tester) async {
         final (_, d) = await threeAgents(
           tester,
           claude: _servers,
@@ -208,9 +206,10 @@ void main() {
         );
         await mcpPage(tester, d, size: Size(w, 900), tokens: tokens);
         // The page on its own, narrow: its rows in each state.
-        await expectLater(
+        await checkView(
+          tester,
           find.byType(MaterialApp),
-          matchesGoldenFile('goldens/mcp_rows_${w.toInt()}_$name.png'),
+          'mcp_rows_${w.toInt()}_$name',
         );
         await closeView(tester, d);
       });

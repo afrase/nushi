@@ -295,7 +295,7 @@ void main() {
     ('light', Tokens.light, Brightness.light),
     ('dark', Tokens.dark, Brightness.dark),
   ]) {
-    testWidgets('golden: find in the unified view ($name)', (tester) async {
+    testWidgets('find in the unified view ($name)', (tester) async {
       diffUnified.value = true;
       final (d, chat) = await _found(tester, tokens: tokens, height: 460);
       // The second hit current: the deleted line's above it, the new
@@ -303,10 +303,7 @@ void main() {
       chat.changesFind.step(1);
       await tester.pumpAndSettle();
       expect(find.text('2 of 4'), findsOne);
-      await expectLater(
-        find.byType(ChangesView),
-        matchesGoldenFile('goldens/unified_find_$name.png'),
-      );
+      await checkView(tester, find.byType(ChangesView), 'unified_find_$name');
       await closeView(tester, d);
     }, variant: onMac);
 

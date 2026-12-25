@@ -51,4 +51,4 @@ A copy of logic that already exists for another system, format or service goes i
 A widget file in its feature's folder of `app/lib/` ([`architecture.md`](architecture.md)'s The app's files), built from `controls.dart` and the theme's tokens (no raw colors, corner radii or ad hoc buttons); read [`docs/design.md`](../design.md) first.
 
 - If it takes the chat's place: a `Place` (`place.dart`; `Daemon.go` and `back`) and a branch in `main.dart`'s main area, and an `Act` in `app_actions.dart` for its key and menu item.
-- Widget tests, component goldens in both themes, and renders at full size ([`testing.md`](testing.md)'s Goldens and Renders).
+- Widget tests and full-size renders, with goldens only for a main path or shared control ([`testing.md`](testing.md)'s Goldens and Renders).

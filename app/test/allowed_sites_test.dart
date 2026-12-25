@@ -200,15 +200,12 @@ void main() {
       };
       await _open(tester, tokens: tokens, ratio: 2);
       await _add(tester, 'localhost:3000');
-      await expectLater(
-        find.byType(AlertDialog),
-        matchesGoldenFile('goldens/allowed_sites_$name.png'),
-      );
+      await checkView(tester, find.byType(AlertDialog), 'allowed_sites_$name');
     }, variant: onMac);
   }
 
   for (final width in [1700.0, 720.0]) {
-    // To look at only (`make renders`): the goldens above check it.
+    // To look at only (`make renders`).
     renderTest('render at ${width.round()}', (tester) async {
       localNetworkSites.value = {'keishicho-gto.metro.tokyo.lg.jp'};
       await _open(tester, size: Size(width, 900));
