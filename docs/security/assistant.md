@@ -1,21 +1,20 @@
 # The assistant
 
-The assistant's home and its git store, its chat, the schedules Nushi runs with nobody pressing anything, its generated instructions, the nightly memory consolidation, Undo and Restore, the Offers switch, the MCP servers of its home, `chats_activity`, project chats adding to its To do list (`todo_add`), and keeping the computer awake for a run ([ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)).
-
-Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
+[Security notes](../security.md) · [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)
 
 ## Git store
 
 ### The assistant's history
 
-Nushi keeps the assistant's home in a git store of its own, outside the home, so each change to its memory can be looked at and undone. The store's git runs with none of your git setup, so nothing of yours runs or signs there.
+Nushi keeps git history outside the assistant's home so you can review and undo memory changes. Store commands run as you without your git settings, hooks or signing keys.
 
-- **Runs:** git, as you, on `<data>/assistant/history.git` with the work tree the home, `~/.nushi/assistant` (`<data>/assistant/home` with `NUSHI_DATA`): `init` when the store opens, which names the work tree in the store's config, then `add --all`, `diff --cached --quiet`, `commit`, `rev-parse` and `gc --auto` for each commit. The `gc` packs loose objects once there are many (git's `gc.auto`) and runs to its end inside the call, so no git of the store's is left running after it.
-- **Runs:** reads of the store for the assistant's memory pages, Undo, Restore and the missing-home check, with the same settings, in the store's folder so they work while the home is gone: `rev-list` (the last commit and a file's commits), `ls-tree` and `cat-file blob` (a file as it was), `diff --numstat` and `diff -U0` with `--no-ext-diff --no-textconv --no-renames` (what changed between two commits), `grep -I -c` (how many lines the files hold). Revisions come after `--end-of-options` and paths as `:(literal)` pathspecs, so neither is read as an option or a pattern.
-- **Runs:** `merge-file -p` on three versions of one file, written to the call's throwaway home and removed with it.
-- **Runs:** `ls-files` and `ls-files --deleted`, to count the home's tracked files and those gone from it.
-- **Runs:** before Turn on, a check that git can run: on a Mac whose git is `/usr/bin/git`, the stub that offers to install the Command Line Tools, `xcode-select -p` first, which opens no dialog; then `git --version`. With no git, nothing is written.
-- **Runs:** with these settings:
+- **Runs:** Before Turn on, Nushi checks `git --version`. For the Mac `/usr/bin/git` stub it first calls `xcode-select -p` to avoid the Command Line Tools installation dialog. Without git it writes nothing.
+  - On open, `init` sets the work tree of `<data>/assistant/history.git` to `~/.nushi/assistant` (`<data>/assistant/home` with `NUSHI_DATA`).
+  - Each commit uses `add --all`, `diff --cached --quiet`, `commit`, `rev-parse` and `gc --auto`. At the `gc.auto` threshold `gc` packs loose objects. Nushi waits for completion.
+  - Memory, Undo, Restore and recovery read from the store directory even without the home. `rev-list` finds the latest commit and file history. `ls-tree` and `cat-file blob` read earlier files. `grep -I -c` counts lines.
+  - `diff --numstat` and `diff -U0` compare commits with `--no-ext-diff --no-textconv --no-renames`. Revisions follow `--end-of-options` and paths use `:(literal)` to prevent option or pattern interpretation.
+  - `ls-files` and `ls-files --deleted` count tracked and missing files. `merge-file -p` compares three file versions in the call's temporary home. Nushi removes them with that folder.
+  - Every call uses these settings.
 
   ```
   GIT_DIR, GIT_WORK_TREE     the store and the home
@@ -39,93 +38,79 @@ Nushi keeps the assistant's home in a git store of its own, outside the home, so
   init --template=           no sample hooks
   ```
 
-- **Writes:** the store, and its `info/exclude` each time it opens, from the caller's list: the assistant's `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.mcp.json` and `.pig/` are never committed. A file already tracked that the list now names leaves the store's index then (`ls-files --cached --ignored`, `update-index --force-remove`): it stays in the home and in the older commits, and the next commit records it as gone. A `.gitignore` in the home untracks nothing.
-- **Writes:** the home's tracked files as an earlier commit holds them (`checkout <commit> -- .`), over what is there, making the home folder first when it is gone; files that commit doesn't hold are left as they are.
-- **Writes:** removes the store's `index.lock`, `HEAD.lock` and the `.lock` files under its `refs/` when it opens: one daemon holds the data folder, so one found then was left by a crash.
-- **Limits:** the home holds no `.git`, so the agent's own git in the home finds no repository of the store's.
-- **Limits:** no commit records the home as deleted: while `SOUL.md`, `MEMORY.md` or `TODO.md` is missing, nothing is committed, so a home removed and made again by a stray write keeps its last whole version as the newest. Removing most of the other files (a clean-up, a consolidation folding files together, an Undo of one that added many) is committed as any change is: the home's check acts only on a missing starter, so a refusal there would never clear.
-- **Limits:** every call ends with the daemon's context, with what it started (`procgroup`).
-- **Not covered:** if the data folder sits inside a git repository (a home folder kept in git), the agent's own git calls in the home find that repository, and so does Nushi's worktree check. The store's own calls never touch it.
-- **Not covered:** the store keeps every version of every file in the home, and nothing is pruned.
+- **Writes:** On open, Nushi updates the store's `info/exclude` to omit `AGENTS.md`, `CLAUDE.md`, `rules/`, `.claude/`, `.mcp.json` and `.pig/`. It untracks newly excluded files with `ls-files --cached --ignored` and `update-index --force-remove`. The next commit records removal. Home files and old commits stay intact. A home `.gitignore` untracks nothing.
+  - Recovery creates the home if necessary. `checkout <commit> -- .` replaces files from that commit and leaves other files alone.
+  - Only one daemon holds the data folder. On open it clears crash leftovers (`index.lock`, `HEAD.lock` and `.lock` files under `refs/`).
+- **Limits:** If `SOUL.md`, `MEMORY.md` or `TODO.md` goes missing, commits stop to preserve the latest complete home, even after a stray write recreates the folder. Removing other files in bulk still counts as a normal change. Only missing starters trigger recovery.
+  - The home has no store `.git`. The daemon's context cancels each call and its children (`procgroup`).
+- **Not covered:** The agent's git and Nushi's worktree check can find an enclosing repository, such as a home directory in git. Store commands never touch it. Nushi keeps all committed versions indefinitely.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/gitstore/`.
 
 ## Chat changes
 
 ### A schedule's prompt
 
-The scheduler sends a schedule's text to the assistant's chat as the user, with nobody pressing anything: the agent runs it in the chat's own mode, so a schedule an agent wrote runs as the user, through whatever tools that mode allows.
+The scheduler acts as you in the assistant's current mode. Anyone who can edit the schedule file, including the agent, controls the prompt.
 
-- **Sends:** to the chat's agent, a turn of its own: `<nushi-scheduled name="…" due="…"/>`, the name's `&` `"` `<` `>` as entities, then the schedule's text, always as text: never one of the commands Nushi runs in the agent's place, and never first in the prompt, so `/compact` and the like go as words.
-- **Limits:** never steered into a running turn and never held after a stopped or failed one; it waits for the chat to be idle. Nushi answers no permission or question it brings: they wait for the user (ADR 0007).
-- **Limits:** refused once the daemon rests for a restart (`ErrRestarting`); one queued when the chat closes or its reopen fails is dropped and says so to the scheduler, never sent later.
-- **Not covered:** the schedule's text is whatever its file says, the agent's own words included.
-- **Not covered:** a run that answers only `<nushi-quiet/>` hides its tool calls with it: they stay in the chat's transcript copy and the agent's own session, but nothing shows in the chat, `chat/`, `chats_activity`, a notice or a push, and its row on Schedules says only "stayed quiet". A run that a mail or page it read led to change things outside the home, in a mode that asks nothing, leaves no other trace in Nushi.
+- **Sends:** A separate turn starts with `<nushi-scheduled name="…" due="…"/>`. Nushi escapes `&`, `"`, `<` and `>` in the name as entities. Schedule text follows as ordinary text, so even `/compact` cannot start a Nushi command.
+- **Limits:** The prompt waits for an idle chat. It never steers a running turn or stays on hold after a stopped or failed turn. Permission requests and questions wait for you (ADR 0007).
+  - Nushi refuses new runs during restart preparation (`ErrRestarting`). If the chat closes or fails to reopen, it drops queued runs and informs the scheduler.
+- **Not covered:** A reply of only `<nushi-quiet/>` hides the entire turn, including tool calls. The transcript copy and agent session retain it. Schedules says “stayed quiet”. Nothing appears in chat, `chat/`, `chats_activity`, notices or push notifications.
+  - In a mode that asks nothing, mail or a page could prompt changes outside the home without any other trace in Nushi.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), [ADR 0084](../adr/0084-a-code-block-runs-in-your-terminal.md)'s amendment of 2026-12-13, `internal/features/chats/scheduled.go`.
 
 ### A roll
 
-A roll swaps the assistant's chat's agent session for a fresh one in the home, under the same chat. The agent starts it as it starts any session, with the home's `AGENTS.md` as its only past.
+A roll gives the same assistant chat a new session. The agent gets past context through the home's `AGENTS.md`.
 
-- **Runs:** `session/new` in the home on the chat's agent, then the chat's mode and picks put back on it, then `session/close` of the old one; with no agent running (its session gone, its home gone), the agent is started first, as for a new chat.
-- **Writes:** the chat's record: the old session goes to `Earlier`, where Delete would find it if the chat were ever deleted.
-- **Limits:** only the assistant's chat rolls; a roll waits for a running turn or reopen and is refused while a question waits or work runs in the background, since closing the session would end it. A failed `session/new` keeps the old session, and the home's `AGENTS.md` is put back.
-- **Limits:** a prompt rolls first at once when the chat's session or home is gone, and otherwise only when the assistant says a pending roll goes first. Nothing is written in the transcript about it.
-- **Limits:** while the assistant is on, a reopen of its chat that fails rolls it once at once, unless the agent isn't ready or wants signing in; the messages that waited on the reopen then go to the new session, unchanged, as a reopen sends them. A roll that fails too leaves the reopen's notice and tries nothing more.
-- **Sends:** again, once, a user's prompt of the assistant's chat whose turn failed before any tool call: the chat rolls, and the same message goes unchanged to the new session. A turn that made a tool call may have acted and is never sent again, nor is a schedule's run (the scheduler retries those), a stopped turn, a refusal or a limit reached; a second failure keeps its notice.
+- **Runs:** Nushi starts the agent if necessary, calls `session/new` in the home, restores mode and picks, then calls `session/close` on the old session.
+- **Writes:** The chat record keeps the old session in `Earlier` where Delete could find it. The transcript gets no roll entry. If `session/new` fails, Nushi keeps the old session and restores `AGENTS.md`.
+- **Limits:** Only the assistant chat rolls. A roll waits for a turn or reopen. Pending questions and background work block it because closing the session would end them.
+  - A missing session or home triggers a roll before the next prompt. Otherwise the assistant decides whether a pending roll must go first.
+  - While on, the assistant tries one immediate roll after a failed reopen unless the agent needs setup or sign-in. Waiting messages go unchanged to the new session. If the roll fails, the reopen notice stays and retries stop.
+- **Sends:** If a user turn fails before any tool call, Nushi rolls and resends the unchanged prompt once. A second failure leaves a notice. It never retries after a tool call, stop, refusal or limit. The scheduler handles scheduled retries.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/chats/roll.go`.
 
 ### A hidden turn
 
-The assistant's memory consolidation runs as a turn of Nushi's own in a new session of the chat's agent in the home, which nobody watches. It runs in the agent's mode that asks nothing, so its tools run as the user with no approval.
+Memory consolidation runs unattended. In a mode that asks nothing, tools can act as you without approval.
 
-- **Runs:** `session/new` in the chat's folder on the chat's running agent, beside the chat's own session; an asleep chat's session is loaded first.
-- **Runs:** the hidden session in the agent's no-ask mode (Claude's `bypassPermissions`), or the chat's mode for an agent with none, with the chat's picks: set on that session only, never remembered as the agent's.
-- **Sends:** the consolidation's text as the session's one prompt.
-- **Writes:** the chat's record: the session under `Throwaway` from when it is made until the agent deletes it, so a crash leaves it for the next open to delete.
-- **Limits:** only a chat whose record is the assistant's runs one; any other is refused before a session is made, so no project chat gets a turn in the no-ask mode nobody watches. Nothing in the API asks for one: the consolidation is its only caller.
-- **Limits:** a permission the agent asks anyway is answered cancelled, and a question is declined.
-- **Limits:** no time cut; the caller's context ends it, cancelling the turn. Refused once the daemon rests for a restart, which waits for one that runs.
-- **Limits:** the session is deleted when its turn ends, as a side chat's is.
-- **Limits:** its Nushi tools are under a key of their own that leaves out `chat_send`, `chat_new` and `chat_rename` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)): text in the day files, which hold other chats' words, can't have it message, start or rename chats unseen. A commit message's fork gets the same key.
-- **Not covered:** what the agent does in the home is whatever the consolidation's text and the home's files lead it to, through any tool the no-ask mode allows.
+- **Runs:** Nushi loads the assistant chat if asleep and calls `session/new` alongside its session on the same agent in the home. The new session alone gets the chat's picks and the agent's no-ask mode (Claude's `bypassPermissions`) or the chat's mode if none exists. Agent defaults stay intact.
+- **Sends:** The consolidation text as the only prompt.
+- **Writes:** The chat record tracks the session under `Throwaway` until the agent deletes it at turn end, as for side chats. After a crash, the next open handles deletion.
+- **Limits:** Only consolidation can request this turn. No API exposes it. Nushi checks the assistant chat record before creating a session and rejects project chats.
+  - Nushi cancels permission requests and declines questions. No timeout applies. The caller's context can cancel the turn. A restart blocks new runs and waits for active ones.
+  - A separate tool key excludes `chat_send`, `chat_new` and `chat_rename` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). This prevents text in day files from silently directing those chat actions. Commit message forks get the same restrictions.
+- **Not covered:** The prompt and home files can still direct the agent to use any tool its mode allows.
 - **See:** [ADR 0007](../adr/0007-harness-owns-permissions.md) and [ADR 0079](../adr/0079-stage-and-commit-from-changes.md)'s amendments of 2026-12-13, `internal/features/chats/hidden.go`.
 
 ### The assistant's transcript copy
 
-Nushi's copy of the assistant's chat's transcript (ADR 0047) is written whatever Keep transcripts says, and no clear removes it.
-
-- **Writes:** `transcripts/<chat id>/` in the data folder, as any chat's copy, with Keep transcripts off too.
-- **Limits:** Clear, Clear all, a clear of those picked and the clean-up by age skip it; while the assistant is off, Settings › Chat history doesn't list it.
-- **Not covered:** it holds every word of the chat in the data folder for good, as the home's `chat/` day files do.
+- **Writes:** Nushi always saves the transcript under `transcripts/<chat id>/` in the data folder (ADR 0047), even with Keep transcripts off.
+- **Limits:** Clear, Clear all, selective clearing and age cleanup skip it. Settings › Chat history hides it while the assistant is off.
+- **Not covered:** The transcript retains the entire conversation indefinitely. The home's `chat/` day files also persist.
 - **See:** [ADR 0047](../adr/0047-nushis-copy-of-transcripts.md)'s amendment of 2026-12-13, `internal/features/chats/copies.go`.
 
 ## Schedules
 
 ### Scheduled prompts
 
-A schedule is a file in the home's `schedules/` folder, which the agent writes when asked. At each of its slots Nushi sends the file's text into the assistant's chat with nobody pressing anything, so whatever wrote the file decides what the agent is asked to do, in the chat's own mode.
-
-- **Reads:** the home's `schedules/*.md` on each tick, once a minute while the assistant is on, and at each of its turn ends.
-- **Writes:** `<data>/assistant/slots.json` and `runs.json`, 0600 and atomically: each schedule's slot times and a hash of its file, then the last 100 runs.
-- **Writes:** a schedule's file, whole, when its row's switch is pressed (`SetScheduleOn`): only its `on` line changes, under the home's lock.
-- **Writes:** a schedule's file, whole, when its sheet is saved (`SaveSchedule`): its name, when, on, late, once a day and task as the sheet gives them, under the home's lock, only when the when reads and only to a file already there; the save is committed "Schedules changed".
-- **Writes:** removes a prompt schedule's file when its sheet's Delete is confirmed (`DeleteSchedule`), under the home's lock; the "Schedules changed" commit keeps it in the history. `dream.md` can't be deleted.
-- **Limits:** the row's switch, a sheet's save and its Delete are refused while the consolidation runs ("The consolidation is running. Change it when it ends."): the write would land in the consolidation's commits, and Undo last consolidation would take it back.
-- **Runs:** git, through the home's store, to commit "Schedules changed" after a change and "Before <name>" ahead of each run when the home changed since the last commit (no empty commits).
-- **Sends:** the schedule's text as a turn of the chat's agent, after a `<nushi-scheduled name="…" due="…"/>` note carrying the schedule's name, escaped, and its slot ([A schedule's prompt](#a-schedules-prompt)), with no approval step. The agent's mode decides what it may do.
-- **Limits:** the sheet's Stop (`StopScheduleRun`) stops a prompt run's turn only while that run is the chat's turn, never a turn of the user's; a run still queued is not stopped.
-- **Limits:** one run of a schedule at a time; a slot that comes while its last run still goes is logged "skipped", and Run now (`RunScheduleNow`) is refused.
-- **Limits:** nothing runs while the assistant is off, and a slot from before an edit of the file or before Turn on never runs.
-- **Limits:** a run is sent only within 10 minutes of its slot, or inside a "sometime" window. Later, asleep or with Nushi down, it is logged "missed" and never sent by itself, unless the file has the line `late: run`: then the latest missed slot alone is sent once at the first chance, as the consolidation is.
-- **Limits:** with the line `once a day: true`, a slot is logged "skipped" and not sent when the slot's local day already has a run of the schedule (by its slot's day, or the press for Run now) that ended done or quiet, or still goes, as `runs.json` keeps them. It only holds runs back; Run now is never refused for it.
-- **Limits:** a run that started its turn before a crash is never sent again on its own.
-- **Sends:** a missed slot's notice into the assistant's chat while offers are on, one per schedule, with Run now (`model.NoticeMissedRun`): drawn by the app, never sent to the agent. It runs nothing; only a press of its Run now does.
-- **Limits:** a run that failed is sent again once, 2 minutes later and only while still on time, and only when it made no tool call: a turn that ended with an error, or a send or reopen that failed. Never after a run that used a tool, after Stop, after the user took it out of the queue, or after Run now.
-- **Limits:** a schedule added, changed or removed during a turn gets a notice at that turn's end ("Schedule added: <name>"), drawn by the app and never sent to the agent. An edit made while the chat is idle gets none.
-- **Limits:** the consolidation (`schedules/dream.md`) runs at its time or later, once the chat has no turn running and only when a day file grew; one consolidation at a time, and a restart waits for it.
-- **Not covered:** an agent or anything else that can write the home can add a schedule that runs unattended as the user.
-- **Limits:** a project chat's agent can message the assistant's chat (`chat_send`, [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). Its instructions say a message that starts with `<nushi-from-chat/>` is never the user's yes to add, change or remove schedules or other setup, as during a scheduled turn, and to use `chat_send`, `chat_new` and `chat_rename` only when the user asks.
-- **Not covered:** that rule is the model's to keep. A relayed instruction it follows anyway can set up a schedule that runs unattended.
+- **Reads:** Nushi checks `schedules/*.md` every minute while the assistant is on and at each turn end. The agent can write these files on request.
+- **Writes:** Atomic 0600 files hold slot times and file hashes (`<data>/assistant/slots.json`) and the last 100 runs (`runs.json`).
+  - Under the home lock, `SetScheduleOn` rewrites the file changing only `on`. `SaveSchedule` replaces an existing file with the sheet's name, when, on, late, once a day and task. It requires a valid time specification.
+  - After confirmation, `DeleteSchedule` removes a prompt schedule. It cannot remove `dream.md`.
+- **Runs:** Git commits “Schedules changed” after edits (including deletions) and “Before <name>” before runs. It skips empty commits.
+- **Sends:** At each slot the agent gets `<nushi-scheduled name="…" due="…"/>` with the escaped name and slot, then the text without another approval step. The chat's mode controls actions. See [A schedule's prompt](#a-schedules-prompt).
+  - With offers on, a missed slot produces one notice per schedule with Run now (`model.NoticeMissedRun`). Only pressing it starts work. Changes during a turn produce notices at turn end (“Schedule added: <name>”). Idle edits produce none. Only the app sees these notices.
+- **Limits:** During consolidation the switch, save and Delete would enter its commit and risk reversal by Undo. Nushi reports “The consolidation is running. Change it when it ends.”
+  - `StopScheduleRun` stops only the current scheduled turn. It leaves queued runs and user turns alone. A concurrent slot for the same schedule counts as “skipped”. Nushi also refuses Run now (`RunScheduleNow`) during that run.
+  - Nothing runs with the assistant off. Slots before Turn on or a file edit expire. Runs must start within 10 minutes of their slot or inside a “sometime” window.
+  - Slots outside that window, including during sleep or downtime, count as “missed”. With `late: run`, only the latest missed slot runs once at the next opportunity, as for consolidation.
+  - `once a day: true` skips automatic runs if `runs.json` shows a done, quiet or active run for that local day. The slot date counts for automatic runs and the press date for Run now. This rule never blocks Run now.
+  - A failed turn, send or reopen gets one retry after 2 minutes only if still timely and before any tool call. No automatic retry follows Stop, queue removal, Run now or a crash after the turn began.
+  - `schedules/dream.md` runs at its time or later when a day file grew and the chat is idle. Only one consolidation runs at a time. Restarts wait for it.
+- **Not covered:** Anyone with write access to the home can schedule unattended actions as you. A project chat can also message the assistant through `chat_send` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)).
+  - Instructions say neither a scheduled turn nor `<nushi-from-chat/>` authorizes schedule or setup changes. Only user requests should trigger `chat_send`, `chat_new` or `chat_rename`. A model that follows relayed instructions anyway could schedule work.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/schedule/`.
 
 ## Home and instructions
