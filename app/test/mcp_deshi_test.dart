@@ -66,7 +66,8 @@ void main() {
     expect(find.text('Not used: the Project one has the same name'), findsOne);
     expect(find.text(longReason), findsOne);
     expect(find.text(_notTrusted), findsNothing);
-    expect(find.text('2 need login'), findsOne);
+    expect(find.text('3 need login'), findsOne);
+    expect(find.text(refusedKey), findsOne);
     // No word of a chat that has to restart, on the page or in a tooltip.
     expect(find.textContaining('restart'), findsNothing);
     expect(deshiTooltips().where((t) => t.contains('restart')), isEmpty);
@@ -114,7 +115,7 @@ void main() {
   ) async {
     final fake = deshiFake();
     final d = await deshiPage(tester, fake);
-    expect(buttonLabeled('Log in'), findsNWidgets(2));
+    expect(buttonLabeled('Log in'), findsNWidgets(3));
     await tester.ensureVisible(buttonLabeled('Log in').last);
     await tester.pumpAndSettle();
     await tester.tap(buttonLabeled('Log in').last);
@@ -245,6 +246,7 @@ void main() {
     expect(find.text('Deshi has none'), findsNothing);
     expect(find.text('oven-timer'), findsNWidgets(2));
     expect(find.byTooltip(_notTrusted), findsNWidgets(3));
+    expect(find.byTooltip(refusedKey), findsOne);
     final toggle = find.byTooltip(
       'On in every folder, for you only: set in $deshiYours. '
       '$_nextMessage',

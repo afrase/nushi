@@ -356,6 +356,9 @@ class _Row extends StatelessWidget {
     final untrusted = server.untrusted;
     final off = !untrusted && (server.off || server.state == 'disabled');
     final failed = server.state == 'failed' && server.detail.isNotEmpty;
+    // What to know before signing in: that its key was refused, or what the
+    // server says (Deshi's).
+    final login = server.state == 'needs_auth' && server.detail.isNotEmpty;
     // Why it wasn't checked (Freehand's persistent server), when the
     // daemon says: else "Not checked" looks like a check that broke.
     final unchecked = server.state == 'unknown' && server.detail.isNotEmpty;
@@ -535,6 +538,8 @@ class _Row extends StatelessWidget {
               Text(homeNoSwitch, style: theme.ui(t.textMuted, size: 11.5)),
             if (failed)
               Text(server.detail, style: theme.ui(t.crashed, size: 11.5)),
+            if (login)
+              Text(server.detail, style: theme.ui(t.textSecondary, size: 11.5)),
             if (unchecked)
               Text(
                 list.detailIn(server),

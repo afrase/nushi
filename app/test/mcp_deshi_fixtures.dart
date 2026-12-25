@@ -54,6 +54,11 @@ const longReason =
     'orders-mcp, or name another book with --book.\n'
     'orders-mcp: nothing was changed';
 
+/// What the daemon says of an address that refused the key in its entry.
+const refusedKey =
+    'The server didn’t take the key in this entry. Check the key first, or '
+    'sign in. The server says: invalid api key';
+
 /// Every state in a folder that is trusted: the project's oven-timer hides
 /// yours.
 List<McpServer> deshiServers() => [
@@ -70,6 +75,13 @@ List<McpServer> deshiServers() => [
     detail: longReason,
   ),
   _yours('meadow', '{"url":"https://meadow.example/mcp"}', 'needs_auth'),
+  _yours(
+    'frost',
+    '{"type":"http","url":"https://frost.example/mcp",'
+        '"headers":{"X-Api-Key":"••••"}}',
+    'needs_auth',
+    detail: refusedKey,
+  ),
   _yours(
     'price-list',
     '{"url":"https://prices.example/mcp",'

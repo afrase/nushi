@@ -124,6 +124,8 @@ class _Servers extends StatelessWidget {
                           ? list.readyTip
                           : s.untrusted
                           ? McpServers.untrustedNote(list.agent, home: home)
+                          : {'failed', 'needs_auth'}.contains(s.state)
+                          ? s.detail
                           : '',
                       Text(list.stateIn(s, t).$1, style: muted),
                     ),
