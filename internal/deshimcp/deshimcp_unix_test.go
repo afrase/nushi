@@ -349,6 +349,38 @@ func TestSigningInAndOut(t *testing.T) {
 	}
 }
 
+// A server that moves from your file to the project's keeps its sign-in, and once
+// it is in neither there is none.
+func TestAMoveKeepsTheSignIn(t *testing.T) {
+	g := newGarden(t)
+	shed := newShed(t)
+	entry := `{"type":"http","url":"` + shed.url + `/mcp"}`
+	testcheck.NoErr(t, g.Add(t.Context(), g.folder, "user", "shed", entry))
+	testcheck.NoErr(t, g.Login(t.Context(), g.folder, "shed"))
+	testcheck.NoErr(t, g.Add(t.Context(), g.folder, "project", "shed", entry))
+	testcheck.NoErr(t, g.Remove(t.Context(), g.folder, "user", "shed"))
+	if all, _ := g.list(true); all["project shed"].State != "connected" {
+		t.Errorf("moved to the project: %+v", all)
+	}
+	testcheck.NoErr(t, g.Remove(t.Context(), g.folder, "project", "shed"))
+	testcheck.NoErr(t, g.Add(t.Context(), g.folder, "user", "shed", entry))
+	if all, _ := g.list(true); all["user shed"].State != "needs_auth" {
+		t.Errorf("added again: %+v", all)
+	}
+}
+
+// A name in the words of a refusal is written as the user wrote it.
+func TestARefusalKeepsTheName(t *testing.T) {
+	g := newGarden(t)
+	testcheck.Write(t, g.projects(), `{"mcpServers":{"pump":{"url":"https://pump.test/mcp"}}}`)
+	if err := g.Logout(t.Context(), g.folder, "pump"); err == nil || !strings.HasPrefix(err.Error(), "pump is a server of the project") {
+		t.Errorf("a server nobody trusted: %v", err)
+	}
+	if err := g.Logout(t.Context(), g.folder, "mill"); err == nil || !strings.HasPrefix(err.Error(), "There is no server") {
+		t.Errorf("no server: %v", err)
+	}
+}
+
 // Going away ends a sign-in the user never finishes, and no server's words go to
 // the log.
 func TestASignInEndsWithItsRequest(t *testing.T) {

@@ -161,6 +161,15 @@ func without(name string, err error) string {
 	return sentence(strings.TrimPrefix(err.Error(), name+" "))
 }
 
+// said is the library's words on a server as a sentence. A name that they begin
+// with stays as it is.
+func said(name string, err error) string {
+	if strings.HasPrefix(err.Error(), name+" ") {
+		return err.Error()
+	}
+	return sentence(err.Error())
+}
+
 // sentence begins text with a capital.
 func sentence(text string) string {
 	r, n := utf8.DecodeRuneInString(text)
@@ -222,13 +231,14 @@ func (d Deshi) save(folder, scope, name string, entry json.RawMessage) error {
 	})
 }
 
-// Remove takes a server out of its file, and forgets a sign-in to it.
+// Remove takes a server out of its file, and forgets a sign-in to it. That of one of
+// yours stays if the project of folder has the server too.
 func (d Deshi) Remove(_ context.Context, folder, scope, name string) error {
 	return d.change(folder, scope, name, func(lib *harness.Harness) error {
 		if scope == "project" {
 			return lib.DeleteProjectMCPServer(folder, name)
 		}
-		return lib.DeleteMCPServer(name)
+		return lib.DeleteMCPServer(name, folder)
 	})
 }
 
@@ -283,7 +293,7 @@ func (d Deshi) Login(ctx context.Context, folder, name string) error {
 		return &accountError{"You are signed in to " + name + " until Nushi restarts. The key store couldn't keep the sign-in, so after that you have to sign in again.",
 			"signed in to a server of deshi's, but the key store didn't keep it"}
 	}
-	return &accountError{sentence(err.Error()), "a sign-in to a server of deshi's failed"}
+	return &accountError{said(name, err), "a sign-in to a server of deshi's failed"}
 }
 
 // Logout forgets the sign-in to a server, and tells its authorization server.
@@ -295,7 +305,7 @@ func (d Deshi) Logout(ctx context.Context, folder, name string) error {
 	within, cancel := context.WithTimeout(ctx, signOutFor)
 	defer cancel()
 	if err := lib.SignOut(within, folder, name); err != nil {
-		return &accountError{sentence(err.Error()), "a sign-out from a server of deshi's failed"}
+		return &accountError{said(name, err), "a sign-out from a server of deshi's failed"}
 	}
 	return nil
 }
