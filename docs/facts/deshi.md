@@ -3,7 +3,7 @@
 What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `d442656df446` (2026-12-25, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
-- A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts, no skills. It starts no MCP server yet.
+- A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts, no skills. It starts MCP servers (below).
 - It speaks three APIs: OpenAI's Responses (`responses`), Anthropic's Messages (`messages`) and OpenAI's Chat Completions (`chat`).
 - It knows no vendor, model or effort by name. What a model can do comes from the user, its server or the public list at models.dev, in that order.
 - `New` touches nothing. A chat can be open once in one harness, so the daemon has one (`deshi.Host`).
@@ -12,6 +12,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 ## Its folder (read)
 - `DESHI_HOME`, else `~/.deshi`, shared with the CLI. Folders are 0700, files 0600.
 - `connections.json` and `models.json` (each server's last list, and what the server has named in refusals since), behind `connections.lock`. No key is in them: a connection names a variable (`KeyEnv`), or its key is in the system's key store under the service `deshi`, on the Mac through `/usr/bin/security`.
+- `mcp.json`: the user's MCP servers under `mcpServers`, and under `projectServers` which of a project's are on or off for the user. `mcp-tools.json` has the tools each server last had.
 - `sessions/<id>/`: `log.jsonl` (the chat, which only grows), `lock` (who works in it now), the commands' output files and `img/`.
 
 ## A chat's events (read, seen)
@@ -60,6 +61,20 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - `Config.Prompt` is asked for a new chat's first text, in place of `DefaultPrompt()`. `{folder}`, `{system}` and `{date}` are filled in then, other braces stay. `AGENTS.md` and the tools come in notes, so another text leaves them alone (seen). Deshi's own says what `<note>` tags are, which another one should say too.
 - `Config.System` is asked for a new chat's text of the program's, after the library's own. It stands in the chat's first line and stays, in a fork too. It is asked for a hidden session as for any other.
 - A chat begun with an earlier version has no `mcp` tool, for good.
+
+## MCP servers (read, seen)
+Read at commit `cfd5538`.
+- They come from `mcp.json` in its folder, and from the nearest `.mcp.json` between the chat's folder and the repository's top. In no repository only the folder's own counts, and none in the home folder or above. Of two with one name the project's counts, unless its entry can't be used.
+- stdio and Streamable HTTP only. `${NAME}` and `${NAME:-default}` are filled in from the environment. `timeout` is in seconds in the user's file and in milliseconds in a project's.
+- Both files are read again for each message. A server that is gone, off or changed is ended, and a new one is there with the next message (seen). It starts with the first call.
+- `Config.ProjectServers` is asked for each message, just before the project's file is read, whether that file counts. `ProjectMCPServers` gives its servers without asking it. `MCPServers` asks it, so Nushi's answer never calls that.
+- `Config.ServerNames` has names that no entry can have, whatever the case and separators: `nushi`.
+- `CheckMCPServers` starts servers eight at a time, each with a minute to start and one to list. The user's programs run in an empty folder, a project's in that of its `.mcp.json`. It says off, not allowed, ok, failed or needs a sign-in (seen).
+- `SignInError.Keyed` says that a server may have refused a key rather than want a sign-in. The page then says to check the key first (seen).
+- `SignIn` gives an address to open and waits up to five minutes for the browser at a local port. The tokens go in the key store. With `ErrNotKept` the user is signed in until the program ends (seen).
+- An entry is saved whole, with fields the library doesn't know. A project's gets `"type": "http"` when it has a url and no type.
+- `DeleteMCPServer` forgets the sign-in, which is for a name and an address in any file. It keeps it if the user's file still has the two, or the counted project of a folder that the call names (seen).
+- `TurnProjectMCPServer` never writes the project's file. The choice holds in all worktrees of the repository (read).
 
 ## Compact, rewind, fork, ask (read, seen)
 - `Compact` runs as a turn of its own, with the cause `compact` and no message. The model writes a summary, or, asked for a plain one, nobody does: the library lists the user's messages. The note that stands for the chat ends with a sentence of the library's own, that says where the whole log is, and a plain one begins with one too. Nushi shows neither (seen).

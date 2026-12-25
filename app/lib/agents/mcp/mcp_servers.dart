@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:nushi/agents/agent_words.dart';
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/agents/trust_ask.dart' show trustGiven;
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/widgets.dart' show errorText;
 import 'package:nushi/daemon/daemon.dart';
@@ -38,6 +39,7 @@ class McpServers extends ChangeNotifier {
   new _(this.daemon, this.folder, this.agent) {
     _path = knownAgents[agent]?.path;
     agentList.addListener(_agentsChanged); // userOnly is the agent's to say
+    trustGiven.addListener(_trustGiven);
     unawaited(refresh());
   }
 
@@ -49,6 +51,7 @@ class McpServers extends ChangeNotifier {
   /// longer the folder's (tests start afresh).
   void _forget() {
     agentList.removeListener(_agentsChanged);
+    trustGiven.removeListener(_trustGiven);
     _back.cancel();
   }
 
@@ -74,6 +77,22 @@ class McpServers extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  /// The user trusted a folder for this agent: its project's servers are
+  /// used from now on, here or in a folder below or a worktree.
+  void _trustGiven() {
+    if (trustGiven.value.$1 == agent) _askAgain();
+  }
+
+  /// Has the list asked for again: now when it's shown or being read, else
+  /// when next asked for (of).
+  void _askAgain() {
+    if (checking || hasListeners) {
+      unawaited(refresh());
+    } else {
+      _stale = true;
+    }
   }
 
   /// How long a list is taken as current.
@@ -120,9 +139,13 @@ class McpServers extends ChangeNotifier {
   /// config for the home, so the note says why they stay unloaded and
   /// sends no one to a terminal (the daemon's errTrustedProjectInHome).
   /// An agent whose chats here load them anyway (Codex's) says so
-  /// ([AgentWords]' mcpTerminalTrust).
+  /// ([AgentWords]' mcpTerminalTrust), and one the user trusts a folder for
+  /// in Nushi (Deshi) says how (mcpTrust).
   static String untrustedNote(String agent, {bool home = false}) =>
       switch (agentWords(agent).command) {
+        _ when home && agentWords(agent).mcpTrust != null =>
+          'Folder not trusted: ${agentTitle(agent)} doesn’t load these in '
+              'the assistant’s home. Add a server under Yours instead.',
         _ when home =>
           'Folder not trusted: ${agentTitle(agent)} loads these only in a '
               'folder it trusts, and trusting the home would change its '
@@ -130,6 +153,9 @@ class McpServers extends ChangeNotifier {
         _ when agentWords(agent).mcpTerminalTrust != null =>
           'Folder not trusted in ${agentTitle(agent)}: '
               '${agentWords(agent).mcpTerminalTrust!}',
+        _ when agentWords(agent).mcpTrust != null =>
+          'Folder not trusted: ${agentWords(agent).mcpTrust!}, then Check '
+              'again.',
         final command? =>
           'Folder not trusted: run $command here in a terminal and trust '
               'it, then Check again.',
@@ -187,12 +213,7 @@ class McpServers extends ChangeNotifier {
     // A copy: a refresh tells its listeners at once, which may ask for
     // another folder's list.
     for (final MapEntry(key: (a, _), value: l) in _byFolder.entries.toList()) {
-      if (l == this || a != agent) continue;
-      if (l.checking || l.hasListeners) {
-        unawaited(l.refresh());
-      } else {
-        l._stale = true;
-      }
+      if (l != this && a == agent) l._askAgain();
     }
     unawaited(refresh());
   }
@@ -265,6 +286,15 @@ const scopes = {
       _ => scopes[scope] ?? (scope, ''),
     };
 
+/// What a change to [file], [agent]'s for a project's servers, says beside
+/// that everyone on the project shares it: Claude reads a .mcp.json too,
+/// where that isn't [agent] itself. '' for another file, with a space
+/// before it otherwise.
+String claudesToo(String agent, String file) =>
+    agentWords(agent).mcpProjectFile != null && file.endsWith('.mcp.json')
+    ? ' Claude reads this file too.'
+    : '';
+
 /// A server's config, decoded; empty when it isn't a JSON object. A
 /// repository's .mcp.json is anyone's, and the daemon passes its values
 /// through as written, so the readers below check each one's type.
@@ -288,7 +318,7 @@ String transport(Map<String, dynamic> c) => switch (c['type']) {
 
 /// Its command line, or its URL, as text whatever their types.
 String target(Map<String, dynamic> c) => switch ((c['url'], c['args'])) {
-  (final Object url, _) => '$url',
+  (final Object url, _) when transport(c) != 'stdio' => '$url',
   (_, final List<Object?> args) => [c['command'], ...args].join(' '),
   (_, final Object args) => '${c['command']} $args',
   _ => '${c['command']}',

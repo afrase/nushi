@@ -9,6 +9,7 @@ This beta feature defaults to on. A message runs as instructions under the recei
 - **Sends:** `chat_send` and `chat_new` deliver the original text to the receiving agent and provider after `<nushi-from-chat id="…" title="…"/>`. A leading `/` reaches the agent as text without invoking Nushi commands.
   - With `notify`, the sender receives a turn containing only `<nushi-chat-ended id="…" title="…" end="done"/>` once the receiving turn ends and nothing else runs there.
 - **Runs:** `chat_new` starts the CLI as New chat does. It uses the remembered mode, model and effort. The caller can override model and effort, never mode or worktree.
+  - In a folder whose code nobody trusted it is refused. Deshi starts there without the project's MCP servers ([trust card](trust.md#deshi)).
   - The prompt and row identify the requested model, which may cost more. Nushi checks both choices against the open session before delivery. Invalid choices leave no chat. Overrides never become defaults.
 
 #### Who can send and receive

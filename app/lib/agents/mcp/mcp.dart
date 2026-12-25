@@ -297,6 +297,10 @@ class _Group extends StatelessWidget {
     // Once for the project's group, not on each row (each keeps only its
     // pill), by the daemon's word: also before the folder has a server.
     final untrusted = scope == 'project' && list.folderTrusted == false;
+    // An agent with no server at all says how to add the first, once.
+    final first = scope == 'user' && list.loaded && list.servers.isEmpty
+        ? 'None yet. Choose Add server at the top to add one.'
+        : 'None';
     return SettingsGroup(
       title: title,
       about: about,
@@ -306,7 +310,7 @@ class _Group extends StatelessWidget {
               style: theme.ui(theme.t.textSecondary, size: 12),
             )
           : null,
-      empty: later && list.checking ? 'Checking…' : 'None',
+      empty: later && list.checking ? 'Checking…' : first,
       busy: later && list.checking,
       children: [
         for (final s in list.servers)
@@ -352,6 +356,9 @@ class _Row extends StatelessWidget {
     final untrusted = server.untrusted;
     final off = !untrusted && (server.off || server.state == 'disabled');
     final failed = server.state == 'failed' && server.detail.isNotEmpty;
+    // What to know before signing in: that its key was refused, or what the
+    // server says (Deshi's).
+    final login = server.state == 'needs_auth' && server.detail.isNotEmpty;
     // Why it wasn't checked (Freehand's persistent server), when the
     // daemon says: else "Not checked" looks like a check that broke.
     final unchecked = server.state == 'unknown' && server.detail.isNotEmpty;
@@ -531,6 +538,8 @@ class _Row extends StatelessWidget {
               Text(homeNoSwitch, style: theme.ui(t.textMuted, size: 11.5)),
             if (failed)
               Text(server.detail, style: theme.ui(t.crashed, size: 11.5)),
+            if (login)
+              Text(server.detail, style: theme.ui(t.textSecondary, size: 11.5)),
             if (unchecked)
               Text(
                 list.detailIn(server),

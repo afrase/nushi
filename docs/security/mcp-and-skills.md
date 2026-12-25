@@ -14,7 +14,8 @@ Agent configs can store secrets in plain text.
   - It hides passwords in `-u` or `--user` user:password pairs and passwords attached to `-p`. It masks `internal/secrets` token patterns anywhere in commands, arguments or URLs.
   - For PiG OAuth, it hides `clientSecret` and applies URL rules to `callbackUrl` and `authServerMetadataUrl`.
   - It hides Claude's entire `headersHelper`, Codex's `http_headers_helper`, OAuth `client_secret` and any `bearer_token` in the file.
-  - Edit restores a masked value only to the same server.
+  - A value of the wrong kind, such as `env` as a list or `args` as one text, is hidden whole, because a key can be anywhere in it.
+  - Edit restores a masked value only to the same server. An added or edited server that still has `••••` in a value is refused, so the dots never replace a key.
 - **Not covered:** Unrecognized secrets remain visible. In arguments, `secrets.NotSecret` exempts names that indicate only token counts, tokenizers or key paths, such as `--max-tokens`, `--token-limit` and `TOKENIZER`.
 - **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [ADR 0058](../adr/0058-antes-mcp-servers-in-its-settings.md), [`internal/secrets`](../../internal/secrets/), [`internal/pigmcp`](../../internal/pigmcp/).
 
@@ -32,7 +33,7 @@ Agent configs can store secrets in plain text.
 ### Who may change MCP servers
 
 - **Limits:** Only the desktop app can add, edit, remove or switch servers and sign in or out (`macOnly`).
-  - This applies to Claude, Codex, Ante, PiG and Freehand. These changes can configure programs that run as you. Sign-in can open the desktop browser.
+  - This applies to Claude, Codex, Ante, PiG, Freehand and Deshi. These changes can configure programs that run as you. Sign-in can open the desktop browser.
   - The phone has no MCP page. Paired devices can list and check servers.
   - The form rejects only empty names and names starting with `-`. Before any command or write, `target` in `features/mcp` checks the agent's naming rules.
   - The daemon rejects changes to read-only scopes and names the file. Older daemons treat Codex project servers this way. The app disables the corresponding ⋯ actions.
@@ -139,6 +140,29 @@ Project settings can affect everyone who uses the repository. The form warns tha
   - Your own copy keeps all keys. Overrides cover only observed startup behavior. The real home still runs your usual config.
   - Removal and addition move the entry to the end and drop the preceding comment line. If the daemon dies, the copy remains in its 0700 folder until another change at least 15 minutes later.
 - **See:** [ADR 0171](../adr/0171-codexs-mcp-servers-through-its-own-writer.md), [`internal/codexmcp`](../../internal/codexmcp/), [facts](../facts/codex.md).
+
+### Deshi's MCP servers
+
+Deshi's library reads, changes, checks and signs in to servers inside the daemon. Chats call every tool without asking.
+
+- **Reads:** `$DESHI_HOME/mcp.json` or `~/.deshi/mcp.json`, up to 1 MiB, and the project's `.mcp.json`, up to 256 KiB.
+- **Writes:** Only on a Settings action, the library changes one entry in the file that defines the server. Other entries and keys stay.
+  - `.mcp.json` is shared with everyone on the repository. A new one goes in the repository root. Links can't lead a write outside it.
+  - Switches change only your own `mcp.json`, even for a project server.
+  - `mcp-tools.json` and `mcp.salt` in the same folder keep each reached server's tools, without its keys.
+- **Runs:** Opening the page starts or contacts each enabled server, up to eight at once, and ends them afterward. They run as you with the login environment.
+  - Your programs run in an empty temporary folder, a project's in the folder of its `.mcp.json`. An untrusted project's aren't started ([Deshi's trust](trust.md#deshi)).
+  - A sign-in opens the server's page with Mac `open` or Linux `xdg-open`. The address must be `http` or `https` and goes as one argument, never through a shell.
+- **Sends:** Requests to a server's address carry its headers and sign-in token. Entries can take values from your environment with `${NAME}`.
+  - Signing in registers with the server's authorization service and listens on a local port for up to five minutes.
+- **Limits:** The end of the app's request ends a check or sign-in. A check ends after three minutes at most, a sign-in after six and a sign-out after one.
+  - Sign-ins go in the Mac login keychain or Linux Secret Service under `deshi`. If it refuses, the sign-in lasts until the daemon stops and the page says so.
+  - Changing a server's address or removing it deletes its sign-in. A sign-in belongs to a name and an address, so other projects with the same server lose it too. It stays when your own file still has the server, or when you remove yours and the trusted project on the page has it.
+  - The daemon masks all config values and check results, as [for every agent](#masking-secrets-in-mcp-config). Edits put back hidden values only if nothing else changed.
+  - The log gets fixed text for sign-in errors, without the server's words.
+  - The name `nushi`, in any spelling with separators or capitals, belongs to Nushi's own tools.
+- **Not covered:** A server you add runs with your rights. Plain `http` addresses get headers without encryption.
+- **See:** [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md), [`internal/deshimcp`](../../internal/deshimcp/), [`internal/browser`](../../internal/browser/), [facts](../facts/deshi.md).
 
 ### Claude: adding, removing and signing in
 

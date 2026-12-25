@@ -16,6 +16,15 @@ export 'package:nushi/agents/trust_ask.dart';
 String trustFileShown(TrustAsk ask, String file) =>
     insideOf(ask.folder, file) ?? tildePath(file);
 
+/// What the card says of an agent that uses a project's servers only once
+/// they are allowed ([TrustAsk.holdsBack]).
+String heldBackWords(TrustAsk ask) => ask.shownAs == null
+    ? '${agentTitle(ask.agent)} uses these only once you allow it. Then the '
+          'model can call them without asking, and a program runs as you. '
+          'Review them first.'
+    : 'You allowed the same servers for this repository, but the files they '
+          'run come from the pull request. Review it before you start.';
+
 /// What a folder would have the agent run on its own, before a chat starts
 /// or moves there: each file and what it runs, exactly, with "Start
 /// anyway" and Cancel. A warning, not a rule (ADR 0023).
@@ -33,6 +42,9 @@ class TrustCard extends StatelessWidget {
       (byFile[r.file] ??= []).add(r);
     }
     final agent = agentTitle(ask.agent);
+    final brings = ask.holdsBack
+        ? 'has MCP servers of its own'
+        : 'includes commands that run automatically';
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
@@ -51,15 +63,16 @@ class TrustCard extends StatelessWidget {
                     Icon(Icons.warning_amber_rounded, size: 16, color: t.needs),
                     Flexible(
                       child: Text(
-                        '${ask.shownAs ?? folderParts(ask.folder).$1} '
-                        'includes commands that run automatically',
+                        '${ask.shownAs ?? folderParts(ask.folder).$1} $brings',
                         style: theme.ui(t.text, weight: FontWeight.w600),
                       ),
                     ),
                   ],
                 ),
                 Text(
-                  ask.shownAs == null
+                  ask.holdsBack
+                      ? heldBackWords(ask)
+                      : ask.shownAs == null
                       ? '$agent doesn’t trust ${tildePath(ask.folder)} yet. '
                             'When a chat starts there, $agent runs these '
                             'commands without asking. Review them before you '
@@ -108,8 +121,13 @@ class TrustCard extends StatelessWidget {
                       label: 'Cancel',
                       onPressed: () => ask.decide(start: false),
                     ),
+                    if (ask.canLeaveOut)
+                      Button(
+                        label: ask.goOnWithout,
+                        onPressed: () => ask.decide(start: true, without: true),
+                      ),
                     Button(
-                      label: 'Start anyway',
+                      label: ask.goOn,
                       kind: ButtonKind.primary,
                       onPressed: () => ask.decide(start: true),
                     ),

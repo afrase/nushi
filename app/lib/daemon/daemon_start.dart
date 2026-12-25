@@ -9,7 +9,8 @@ extension DaemonStart on Daemon {
   /// Whether a chat with [agent] may start or move into [folder] (doing
   /// [action]): when the folder brings code for it to run that nobody trusted,
   /// [trustAsk] shows it and this waits for "Start anyway", which the
-  /// daemon remembers, or Cancel.
+  /// daemon remembers, or Cancel. An agent that leaves such code out by
+  /// itself may start without it, and then nothing is remembered.
   Future<bool> _mayRun(String folder, TrustFor action, String agent) async {
     if (folder.isEmpty) return true;
     while (true) {
@@ -22,11 +23,12 @@ extension DaemonStart on Daemon {
       if (remote && action == TrustFor.move) throw TrustOnComputer(ask);
       final start = await _ask(ask);
       // A folder without a key is for this start only.
-      if (!start || check.key.isEmpty) return start;
+      if (!start || ask.without || check.key.isEmpty) return start;
       try {
         await client.trustFolder(
           TrustFolderRequest(folder: folder, agent: agent, key: check.key),
         );
+        trustGiven.value = (agent, trustGiven.value.$2 + 1);
         return true;
       } on connect.ConnectException catch (e) {
         if (e.code != connect.Code.aborted) rethrow; // changed: look again

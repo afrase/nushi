@@ -366,8 +366,32 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('Deshi: what it lacks in place of its mode and servers, and why '
-      "it can't start", (tester) async {
+  testWidgets("Deshi with servers of yours: their line and page, no mode's", (
+    tester,
+  ) async {
+    final d = await _settings(tester, _fake()..readsMcpOf({'claude', 'deshi'}));
+    await _open(tester);
+    await _pick(tester, 'Deshi');
+    expect(find.textContaining('last mode applies'), findsNothing);
+    expect(
+      find.text(
+        "Deshi's MCP servers apply. Mail and calendar work only if Deshi has "
+        'them.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining("can't use your MCP servers"), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('assistant-switch-mcp-link')));
+    await tester.pumpAndSettle();
+    expect(d.settingsOpen?.section, SettingsSection.mcp);
+    expect(d.mcpFolder, assistantHome);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Deshi from a daemon that reads none of its servers: what it '
+      "lacks in place of its mode and servers, and why it can't start", (
+    tester,
+  ) async {
     final fake = _fake();
     final deshi = _notReady(fake);
     final d = await _settings(tester, fake);

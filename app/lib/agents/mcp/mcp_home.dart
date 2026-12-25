@@ -1,3 +1,4 @@
+import 'package:nushi/agents/agent_words.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/mcp/mcp_servers.dart';
 import 'package:nushi/controls/controls.dart';
@@ -56,7 +57,10 @@ extension McpHome on McpServers {
   (String, String) groupOf(String scope) => switch (scope) {
     'project' when inHome => (
       'This assistant only',
-      'The home’s .mcp.json: only the assistant’s chat loads it.',
+      // One behind Nushi's trust card isn't loaded here (untrustedNote).
+      agentWords(agent).mcpTrust == null
+          ? 'The home’s .mcp.json: only the assistant’s chat loads it.'
+          : 'The home’s .mcp.json.',
     ),
     'user' when inHome => (
       'Yours',

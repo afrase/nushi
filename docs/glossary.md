@@ -50,7 +50,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Sleep** | Stop the agent while keeping the chat. The default idle interval is 30 minutes. | `SleepChat`, `ChatStatus.asleep` | 0032 |
 | **Wake** | Resume a sleeping session without sending a message. | `WakeChat` | 0032 |
 | **Archive** | Stop the agent and keep the chat read-only at the end of the list. **Unarchive** reopens it. | `ArchiveChat`, `ChatRecord.Archived` | |
-| **Reload** | Restart the agent in its session to apply changes to MCP servers. | `ReloadChat` | |
+| **Reload** | Restart the agent in its session to apply changes to MCP servers. Deshi applies them with the next message. | `ReloadChat` | |
 | **Move** | Continue the chat in another folder or worktree. The agent forks its session there. | `MoveChat`, `moveChat`, `MoveHereButton`, `moveOffer`, `MoveChatHere` | 0014, 0150 |
 | **Delete** | Remove a chat and its agent history where supported. Worktree and branch removal require separate choices. | `PlanDeleteChat`, `DeleteChat` | 0015 |
 | **Expired** | A chat whose agent removed its session. A saved transcript remains read-only. | `session_gone`, `RemovedChat` | 0015, 0047 |

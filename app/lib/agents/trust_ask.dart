@@ -1,8 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/conventions.dart' show phoneHost;
+import 'package:nushi/run_state.dart';
+
+/// The agent the user last trusted a folder for, and how often they have
+/// trusted one: what the app knows of that agent's servers there is old
+/// from then on.
+final ValueNotifier<(String agent, int times)> trustGiven = runValue(('', 0));
 
 /// What a trust card holds back until its folder's code is approved; each
 /// case says what didn't happen when the card is left unanswered.
@@ -26,7 +33,10 @@ enum TrustFor {
 }
 
 /// What [folder] would have the agent run, shown before a chat starts or
-/// moves there; [answer] is true for "Start anyway".
+/// moves there; [answer] is true for "Start anyway". An agent built into
+/// Nushi (`Agent.builtIn`, Deshi) runs none of it by itself: Nushi keeps
+/// the project's MCP servers from it until they are allowed ([holdsBack]),
+/// so the card says that, and a chat can start [without] them.
 class TrustAsk {
   new(this.folder, this.action, this.runs, this.agent, {this.shownAs});
 
@@ -40,14 +50,37 @@ class TrustAsk {
   final String agent; // the agent that runs them (Agent.name)
   final answer = Completer<bool>();
 
-  void decide({required bool start}) {
-    if (!answer.isCompleted) answer.complete(start);
+  /// Whether the user chose to start without what the card shows, which
+  /// then stays untrusted.
+  bool without = false;
+
+  void decide({required bool start, bool without = false}) {
+    if (answer.isCompleted) return;
+    this.without = without;
+    answer.complete(start);
   }
+
+  /// Whether the agent leaves out what nobody allowed.
+  bool get holdsBack => knownAgents[agent]?.builtIn ?? false;
+
+  /// Whether a chat can start without what the card shows. Not at a pull
+  /// request's head: the daemon starts there without asking, unless the
+  /// same was allowed before.
+  bool get canLeaveOut => holdsBack && shownAs == null;
+
+  /// What the button that goes on with all of it says.
+  String get goOn => holdsBack ? '$_verb with them' : 'Start anyway';
+
+  /// What the button that goes on without it says ([canLeaveOut]).
+  String get goOnWithout => '$_verb without them';
+
+  String get _verb => action == TrustFor.move ? 'Move' : 'Start';
 
   /// What didn't happen, said when the user leaves the card unanswered:
   /// "Didn't start Claude in site: its code wasn't approved."
   String get left =>
-      "${action.didnt(agent, _where)}: its code wasn't approved.";
+      '${action.didnt(agent, _where)}: its '
+      "${holdsBack ? "MCP servers weren't" : "code wasn't"} approved.";
 
   String get _where => shownAs ?? folder.substring(folder.lastIndexOf('/') + 1);
 }

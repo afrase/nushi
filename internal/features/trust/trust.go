@@ -32,6 +32,17 @@ type Agent interface {
 	Trusted(folder string, also []string) (bool, error)
 }
 
+// holder is an Agent that starts in a folder nobody trusted without what the
+// card shows (deshi, which leaves a project's MCP servers out until then).
+type holder interface{ HoldsBack() bool }
+
+// HoldsBack says that agent runs nothing of an untrusted folder's by itself, so
+// a chat that nobody is there to answer the card for can start there.
+func (s *Service) HoldsBack(agent string) bool {
+	h, ok := s.agents[agent].(holder)
+	return ok && h.HoldsBack()
+}
+
 // ErrChanged says the folder isn't as its card showed it.
 var ErrChanged = errors.New("the folder changed since you looked at it; look again")
 
@@ -110,10 +121,18 @@ func (e *UntrustedHeadError) Error() string {
 // is asked about again. *UntrustedHeadError otherwise. A fork's head is an outsider's: no earlier trust counts
 // (Claude's is the repository's, which any head would ride on) and Start
 // anyway is for this start only. A head of the repository's own is
-// remembered as a folder's card is.
+// remembered as a folder's card is. An agent that holds back what nobody trusted
+// (HoldsBack) starts at such a head without it, and asks only at a fork's whose
+// code would run: what the card shows of it was trusted before, but the files that
+// it starts are the fork's.
 func (s *Service) Head(agent, folder, commit string, fork bool, shown string) error {
 	if commit == "" {
 		return fmt.Errorf("the pull request's head in %s has no commit to check", folder)
+	}
+	if s.HoldsBack(agent) {
+		if runs, _, err := s.Check(agent, folder); err != nil || len(runs) > 0 {
+			return nil //nolint:nilerr // what can't be checked is held back too
+		}
 	}
 	var runs []model.FolderRun
 	var key string

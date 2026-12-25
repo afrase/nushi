@@ -90,7 +90,9 @@ class _McpActionsState extends State<McpActions> {
     final title = agentTitle(list.agent);
     final command = agentWords(list.agent).command;
     if (list.folderTrusted == false) {
-      final how = command == null
+      final how = agentWords(list.agent).mcpTrust != null
+          ? agentWords(list.agent).mcpTrust!
+          : command == null
           ? 'trust it in $title first'
           : 'run $command here in a terminal and trust it first';
       return '$title signs in to a project’s server only in a folder it '
@@ -102,6 +104,47 @@ class _McpActionsState extends State<McpActions> {
           'folder, which Nushi doesn’t do$where.';
     }
     return '';
+  }
+
+  /// Why Log out can't act on this row, or '' when it can. Deshi's goes by
+  /// name to the server in use in the folder (`Agent.builtIn`), so from
+  /// another row of the name it would sign out of that one. What the other
+  /// agents' own commands do then isn't known (docs/facts).
+  String get _signOutHeld {
+    if (!(knownAgents[list.agent]?.builtIn ?? false)) return '';
+    if (server.untrusted) {
+      return '${agentTitle(list.agent)} logs out of a project’s server only '
+          'in a folder it trusts.';
+    }
+    // A project's that can't be used gives way to yours without hiding it.
+    final broken = server.scope == 'project' && server.state == 'failed';
+    if (!server.shadowed && !broken) return '';
+    final used = list.used
+        .where(
+          (s) =>
+              s.name == server.name && s.scope != server.scope && !s.untrusted,
+        )
+        .firstOrNull;
+    if (used == null) return '';
+    return 'Log out acts on the ${list.groupOf(used.scope).$1} one of the '
+        'same name, which is in use here.';
+  }
+
+  /// What a removal says of the sign-in to it, or '': nothing where a
+  /// server of the other scope has the same name and address, which keeps
+  /// it.
+  String get _signInGoes {
+    final said = agentWords(list.agent).mcpRemoved;
+    final url = config(server)['url'];
+    if (said == null || transport(config(server)) == 'stdio') return '';
+    final kept = list.servers.any(
+      (s) =>
+          s.name == server.name &&
+          s.scope != server.scope &&
+          !s.untrusted &&
+          config(s)['url'] == url,
+    );
+    return kept ? '' : ' $said';
   }
 
   Future<void> _login() => _do(
@@ -116,21 +159,22 @@ class _McpActionsState extends State<McpActions> {
 
   Future<void> _remove() async {
     final (scope, about) = list.groupOf(server.scope);
+    final words = list.userOnly
+        ? 'It goes from your ${agentTitle(list.agent)} settings '
+              '(${tildePath(server.source)}).'
+        // A project's file named: an agent may read more than one
+        // (Ante's .ante/settings.json and Claude's .mcp.json).
+        : server.scope == 'project' &&
+              !list.inHome &&
+              server.source.startsWith('/')
+        ? 'It goes from ${tildePath(server.source)}, shared with everyone '
+              'on the project.${claudesToo(list.agent, server.source)}'
+        : 'It goes from the $scope scope: ${about[0].toLowerCase()}'
+              '${about.substring(1)}';
     final ok = await confirm(
       context,
       'Remove ${server.name}?',
-      list.userOnly
-          ? 'It goes from your ${agentTitle(list.agent)} settings '
-                '(${tildePath(server.source)}).'
-          // A project's file named: an agent may read more than one
-          // (Ante's .ante/settings.json and Claude's .mcp.json).
-          : server.scope == 'project' &&
-                !list.inHome &&
-                server.source.startsWith('/')
-          ? 'It goes from ${tildePath(server.source)}, shared with everyone '
-                'on the project.'
-          : 'It goes from the $scope scope: ${about[0].toLowerCase()}'
-                '${about.substring(1)}',
+      '$words$_signInGoes',
       'Remove',
       destructive: true,
     );
@@ -153,7 +197,7 @@ class _McpActionsState extends State<McpActions> {
     final project = server.scope == 'project';
     // A URL's server may have a sign-in to forget, unless the agent has
     // none (Freehand's send static headers).
-    final remote = config(server)['url'] != null && !list.shape.noSignIn;
+    final remote = transport(config(server)) != 'stdio' && !list.shape.noSignIn;
     // A project's server the agent signs in to only where Nushi doesn't
     // run it: signing in is held, saying why.
     final held = _signInHeld;
@@ -209,6 +253,8 @@ class _McpActionsState extends State<McpActions> {
         )
       else if (remote && signInHeld)
         MenuEntry('Log out', tooltip: held)
+      else if (remote && _signOutHeld.isNotEmpty)
+        MenuEntry('Log out', tooltip: _signOutHeld)
       else if (remote)
         MenuEntry(
           'Log out',
@@ -299,7 +345,8 @@ const switchable = {'project', 'user', 'local'};
 /// too, with no words of where it reaches (its row says why). On the
 /// page the words sit in a slot of the longest's width, so the switches,
 /// and the state pills before them, line up down the page whatever the
-/// words or the agent. A change reaches a chat when it restarts.
+/// words or the agent. A change reaches a chat when it restarts, unless
+/// the agent's words say otherwise ([AgentWords]' mcpApplies).
 class McpSwitch extends StatelessWidget {
   const new(this.list, this.server, {super.key, this.label = true});
 
@@ -404,18 +451,20 @@ class McpSwitch extends StatelessWidget {
         server.scope == 'user' &&
         list.shape.userSwitch == McpUserSwitch.MCP_USER_SWITCH_EVERYWHERE;
     final now = server.off ? 'Off' : 'On';
-    const restart = 'Chats pick up a change when they restart.';
+    final applies =
+        agentWords(list.agent).mcpApplies ??
+        'Chats pick up a change when they restart.';
     final file = server.source.isEmpty ? 'its file' : tildePath(server.source);
     final tip = held
         ? server.held
         : elsewhere
         ? 'Turned off in ${tildePath(server.offBy)}; turn it on there.'
         : everywhere
-        ? '$now in every folder, for you only: set in $file. $restart'
+        ? '$now in every folder, for you only: set in $file. $applies'
         // A project server's switch whose file everyone on the
         // repository shares (McpShape.project_switch_shared, PiG's).
         : server.scope == 'project' && list.shape.projectSwitchShared
-        ? '$now in this project, for everyone on it: set in $file. $restart'
+        ? '$now in this project, for everyone on it: set in $file. $applies'
         : server.scope == 'project' &&
               server.state == 'pending' &&
               !server.off &&
@@ -423,8 +472,12 @@ class McpSwitch extends StatelessWidget {
         ? 'Approved. $title in a terminal uses it once you trust the folder '
               'there.'
         : list.inHome
-        ? '$now for the assistant. $restart'
-        : '$now in this project. $restart';
+        ? '$now for the assistant. $applies'
+        // A project server's switch that is kept beside its file, not in
+        // it, for an agent with no approvals (Deshi's).
+        : server.scope == 'project' && !list.shape.approval
+        ? '$now in this project, for you only: $file stays as it is. $applies'
+        : '$now in this project. $applies';
     return tooltip(
       context,
       tip,

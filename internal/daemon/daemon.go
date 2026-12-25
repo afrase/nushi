@@ -206,6 +206,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	for _, a := range known {
 		if a.Connections != nil {
 			sv.Connections = a.Connections
+			a.Connections.UseTrust(trustSvc)
 			a.Connections.UseNushi(toolSvc, deshi.Wishes{Prompt: set.DeshiPrompt, Instructions: set.DeshiInstructions, ModelsDev: set.DeshiModelsDev, Catalog: l.ModelsDev()})
 		}
 	}
@@ -238,7 +239,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	go hub.Follow(follow, remoteSvc.Follow)
 	socket, devices := api.Handlers(sv, toolSvc, token)
 	stopDevices := l.ServeDevices(devices)
-	closeChats := sync.OnceFunc(func() {
+	closeChats := sync.OnceFunc(func() { //nolint:contextcheck // deshi gets the stop's own few seconds, past ctx's end
 		// A stop while the app asks for the update's restart (its Restart
 		// now), or the restart itself: the next daemon starts the servers
 		// again.
@@ -253,6 +254,11 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		chatSvc.Close()
 		if asst != nil {
 			asst.closed() // the last turns' ends written
+		}
+		for _, a := range known {
+			if a.Connections != nil {
+				a.Connections.Close()
+			}
 		}
 		closeUsage()
 	})

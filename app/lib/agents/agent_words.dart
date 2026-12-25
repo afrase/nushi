@@ -7,8 +7,11 @@
 /// tools of its own, what a server says that one of another scope of its
 /// name hides when the agent merges the two rather than using one, what
 /// a project's servers do in a folder a terminal's agent doesn't trust
-/// when Nushi's chats load them anyway, how a token stays out of a
-/// project's file, and its program as typed in a terminal. Wording
+/// when Nushi's chats load them anyway, how the user trusts a folder where
+/// that isn't in its own program, how a token stays out of a project's
+/// file, when a chat takes a change of its servers where that isn't as it
+/// restarts, what becomes of the sign-in to a server that is removed, and
+/// its program as typed in a terminal. Wording
 /// only, keyed by name as per-agent words may be (ADR 0077): nothing is
 /// shown or offered by it. Null where Nushi doesn't know the agent's, and
 /// the words then go without.
@@ -21,7 +24,10 @@ typedef AgentWords = ({
   String? mcpCalls,
   String Function(String scope)? mcpMerged,
   String? mcpTerminalTrust,
+  String? mcpTrust,
   String? mcpTokenFromEnv,
+  String? mcpApplies,
+  String? mcpRemoved,
   String? command,
 });
 
@@ -36,7 +42,10 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpCalls: null,
     mcpMerged: null,
     mcpTerminalTrust: null,
+    mcpTrust: null,
     mcpTokenFromEnv: null,
+    mcpApplies: null,
+    mcpRemoved: null,
     command: 'claude',
   ),
   'pig' => (
@@ -48,7 +57,10 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpCalls: null,
     mcpMerged: null,
     mcpTerminalTrust: null,
+    mcpTrust: null,
     mcpTokenFromEnv: null,
+    mcpApplies: null,
+    mcpRemoved: null,
     command: 'pig',
   ),
   'codex' => (
@@ -65,11 +77,14 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpTerminalTrust:
         'Codex chats in Nushi use a project’s servers. Codex in a terminal '
         'uses them once you trust this folder there.',
+    mcpTrust: null,
     // Its own keys that name an environment variable rather than hold a
     // value (docs/facts/codex.md).
     mcpTokenFromEnv:
         'Codex can take one from your environment by its name: '
         'env_vars or bearer_token_env_var, in Edit as JSON.',
+    mcpApplies: null,
+    mcpRemoved: null,
     command: 'codex',
   ),
   // Its MCP servers aren't listed (docs/facts/antigravity.md), so only
@@ -83,7 +98,10 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpCalls: null,
     mcpMerged: null,
     mcpTerminalTrust: null,
+    mcpTrust: null,
     mcpTokenFromEnv: null,
+    mcpApplies: null,
+    mcpRemoved: null,
     command: 'agy',
   ),
   // From Ante 0.4.1 (docs/facts/ante.md): the nearest .ante/settings.json,
@@ -99,7 +117,10 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpCalls: null,
     mcpMerged: null,
     mcpTerminalTrust: null,
+    mcpTrust: null,
     mcpTokenFromEnv: null,
+    mcpApplies: null,
+    mcpRemoved: null,
     command: 'ante',
   ),
   'freehand' => (
@@ -112,20 +133,33 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpCalls: 'Freehand calls MCP tools from its bash tool, without asking.',
     mcpMerged: null,
     mcpTerminalTrust: null,
+    mcpTrust: null,
     mcpTokenFromEnv: null,
+    mcpApplies: null,
+    mcpRemoved: null,
     command: 'freehand',
   ),
-  // It has no MCP servers yet (docs/facts/deshi.md), so only its program.
+  // docs/facts/deshi.md: it runs in the daemon, so Nushi's own trust card
+  // says whether a project's servers count, and every message begins with
+  // the servers as they are then.
   'deshi' => (
     mcpCommand: null,
     pluginCommand: null,
     builtInSetting: null,
-    mcpProjectFile: null,
-    mcpProjectAbout: null,
-    mcpCalls: null,
+    mcpProjectFile: 'the nearest .mcp.json',
+    mcpProjectAbout:
+        'The nearest .mcp.json, shared with everyone on the repository. '
+        'Claude reads it too.',
+    mcpCalls: 'Deshi calls their tools without asking.',
     mcpMerged: null,
     mcpTerminalTrust: null,
-    mcpTokenFromEnv: null,
+    mcpTrust:
+        'start a new Deshi chat in this folder and choose Start with them',
+    mcpTokenFromEnv:
+        r'Deshi can take one from your environment: write ${NAME} for it.',
+    mcpApplies: 'A chat picks up a change with its next message.',
+    // A sign-in is for a name and an address, whichever file has them.
+    mcpRemoved: 'A sign-in to it is forgotten, in other projects too.',
     command: 'deshi',
   ),
   _ => (
@@ -137,7 +171,10 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpCalls: null,
     mcpMerged: null,
     mcpTerminalTrust: null,
+    mcpTrust: null,
     mcpTokenFromEnv: null,
+    mcpApplies: null,
+    mcpRemoved: null,
     command: null,
   ),
 };

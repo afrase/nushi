@@ -105,15 +105,21 @@ MenuEntry assistantAgentRow(
   );
 }
 
-/// Whether [agent] has modes and MCP servers. The one built into Nushi has
-/// neither.
-bool agentHasModesAndMcp(String agent) =>
-    !(knownAgents[agent]?.builtIn ?? false);
+/// Whether [agent] has permission modes. The one built into Nushi has none.
+bool agentHasModes(String agent) => !(knownAgents[agent]?.builtIn ?? false);
+
+/// Whether [agent] uses MCP servers of the user's. One whose config Nushi
+/// doesn't read has its own; the one built into Nushi has them only where
+/// the daemon says so.
+bool agentHasMcp(String agent) => switch (knownAgents[agent]) {
+  final a? => a.mcp || !a.builtIn,
+  null => true,
+};
 
 /// The note shown with an agent that has a real gap for the assistant (spec
 /// 11.2): Freehand forgets in a home it doesn't trust, an agent that can't
-/// delete a session keeps each consolidation's, and Deshi has no MCP servers
-/// of the user's; null for the others.
+/// delete a session keeps each consolidation's, and one that can't use the
+/// user's MCP servers has no mail; null for the others.
 String? assistantAgentNote(String agent) => switch (agent) {
   'freehand' =>
     "Run freehand once in a terminal in the assistant's home, or it "
@@ -122,7 +128,9 @@ String? assistantAgentNote(String agent) => switch (agent) {
   'omp' =>
     "Each consolidation leaves one session in ${agentTitle(agent)}'s "
         'session list.',
-  'deshi' => "Deshi can't use your MCP servers, so it has no mail or calendar.",
+  _ when !agentHasMcp(agent) =>
+    "${agentTitle(agent)} can't use your MCP servers, so it has no mail or "
+        'calendar.',
   _ => null,
 };
 
@@ -370,7 +378,7 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
                 ),
               )
             else ...[
-              if (agentHasModesAndMcp(picked)) ...[
+              if (agentHasModes(picked))
                 line(
                   Text(
                     "$title's last mode applies. Change it in the assistant's "
@@ -378,6 +386,7 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
                     style: body,
                   ),
                 ),
+              if (agentHasMcp(picked))
                 line(
                   Text(
                     "$title's MCP servers apply. Mail and calendar work only "
@@ -385,7 +394,6 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
                     style: body,
                   ),
                 ),
-              ],
               if (mcp && home.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),

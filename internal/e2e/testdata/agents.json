@@ -134,7 +134,20 @@
   {
     "name": "deshi",
     "title": "Deshi",
-    "mcpShape": null,
+    "mcpShape": {
+      "scopes": [
+        "user",
+        "project"
+      ],
+      "offSwitch": true,
+      "approval": false,
+      "sse": false,
+      "userSwitch": "MCP_USER_SWITCH_EVERYWHERE",
+      "checkedScopes": [],
+      "projectSwitchShared": false,
+      "noSignIn": false,
+      "readOnlyScopes": []
+    },
     "signIn": "",
     "expires": "",
     "builtIn": true,

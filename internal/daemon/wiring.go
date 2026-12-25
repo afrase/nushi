@@ -133,9 +133,13 @@ func newTrust(known []knownagents.Agent, st trust.Store) *trust.Service {
 
 // untrusted says folder brings code of its own for agent to run that
 // nobody trusted, by the trust card's check (ADR 0023); a folder it
-// can't look at counts as one.
+// can't look at counts as one. An agent that holds such code back by itself
+// (deshi) needs nobody's word first.
 func untrusted(t *trust.Service) func(agent, folder string) bool {
 	return func(agent, folder string) bool {
+		if t.HoldsBack(agent) {
+			return false
+		}
 		runs, _, err := t.Check(agent, folder)
 		return err != nil || len(runs) > 0
 	}

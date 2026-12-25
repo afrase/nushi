@@ -198,9 +198,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('the sheet on Deshi: no mode, no mail and what it lacks', (
-    tester,
-  ) async {
+  testWidgets('the sheet on Deshi from a daemon that reads none of its '
+      'servers: no mode, no mail and what it lacks', (tester) async {
     final d = await _settings(tester, _fake());
     await _openSheet(tester);
     await tester.tap(find.byKey(const ValueKey('assistant-agent')));
@@ -213,6 +212,26 @@ void main() {
     expect(find.textContaining('Runs in the mode'), findsNothing);
     expect(find.textContaining('mail and calendar included'), findsNothing);
     expect(find.textContaining('while this Mac is awake'), findsOneWidget);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('the sheet on Deshi with servers of yours: what mail and '
+      'calendar need', (tester) async {
+    final d = await _settings(tester, _fake()..readsMcpOf({'deshi'}));
+    await _openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('assistant-agent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deshi').last);
+    await tester.pumpAndSettle();
+    expect(assistantAgentNote('deshi'), isNull);
+    expect(find.textContaining('Runs in the mode'), findsNothing);
+    expect(find.textContaining('mail and calendar included'), findsNothing);
+    expect(
+      find.textContaining(
+        'Mail and calendar work only if you give Deshi MCP servers for them.',
+      ),
+      findsOneWidget,
+    );
     await closeView(tester, d);
   }, variant: onMac);
 

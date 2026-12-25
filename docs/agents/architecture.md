@@ -59,7 +59,7 @@ Declare native interfaces beside their callers, for example `speller.dart`, `ale
 
 - `internal/knownagents` registers agents, feature implementations and capabilities (`capabilities.go`). `agentproc` handles processes and ACP connections. `toolcall` handles tools. `acptest` supplies fakes.
 - Agent packages include `internal/claude`, `codex`, `omp`, `opencode`, `freehand`, `antigravity` and `ante`. The `pi` bridge uses `pi.Flavor` for Pi and PiG. `deshi` maps `github.com/afrase/deshi` events directly to chat events.
-- Folder and skill support lives in `*trust`, `*skills` and `skillfile`. MCP integrations include `claudemcp`, `antemcp`, `codexmcp`, `freehandmcp` and `pigmcp`. `claudehistory` reads Claude sessions.
+- Folder and skill support lives in `*trust`, `*skills` and `skillfile`. MCP integrations include `claudemcp`, `antemcp`, `codexmcp`, `deshimcp`, `freehandmcp` and `pigmcp`. `claudehistory` reads Claude sessions.
 - Fix the Claude and Codex Go agents in their [library repositories](../development.md). `github.com/afrase/claude-acp-go` contains `claudeagent`, `claudeacp`, `sessions` and `claudetest` (`fakeapi`, `cmd/claude-tee`, `cmd/mcp-echo`, ADR 0066). `github.com/afrase/codex-acp-go` contains `codexacp`, `appserver`, `appserver/appservertest` and live tests (ADR 0142).
 
 ### Shared packages in `internal/`

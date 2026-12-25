@@ -14,7 +14,8 @@ import 'package:nushi/theme/theme.dart';
 
 /// The details panel's MCP widget: the servers the agent uses in the chat's
 /// folder, each with its state and its switch for the project (a change
-/// reaches the chat when it restarts, which the widget then offers);
+/// reaches the chat when it restarts, which the widget then offers where
+/// the daemon says so: Deshi's chats take it with their next message);
 /// "Manage…" opens the MCP servers view. Claude's, Ante's (no switch:
 /// Ante can't turn one off) and PiG's; an agent whose MCP config Nushi
 /// doesn't read gets a note, and so does one that isn't installed (its
@@ -28,7 +29,7 @@ PanelWidget mcpWidget(ChatState chat, Daemon daemon, {String title = 'MCP'}) {
     return PanelWidget(
       title: title,
       rows: const [],
-      // One built into Nushi (deshi) has no config of its own for them.
+      // One built into Nushi, from a daemon that gave it none yet.
       note: known!.builtIn
           ? '${chat.agentName} has none'
           : "In ${chat.agentName}'s own config",
@@ -86,7 +87,7 @@ class _Servers extends StatelessWidget {
               home
                   ? 'No MCP servers. Mail, calendar and the like come from '
                         'MCP servers you add.'
-                  : 'No MCP servers',
+                  : 'No MCP servers. Choose Manage… to add one.',
               style: muted,
             ),
           if (list.error.isNotEmpty && !list.checking) ...[
@@ -119,11 +120,19 @@ class _Servers extends StatelessWidget {
                   else
                     tooltip(
                       context,
-                      list.ready(s) ? list.readyTip : '',
+                      list.ready(s)
+                          ? list.readyTip
+                          : s.untrusted
+                          ? McpServers.untrustedNote(list.agent, home: home)
+                          : {'failed', 'needs_auth'}.contains(s.state)
+                          ? s.detail
+                          : '',
                       Text(list.stateIn(s, t).$1, style: muted),
                     ),
-                  // Toggle has no side padding of its own.
-                  const SizedBox(width: 8),
+                  // Toggle has no side padding of its own; a state with
+                  // no switch after it ends at the card's edge.
+                  if (list.shape.offSwitch && !s.untrusted)
+                    const SizedBox(width: 8),
                   McpSwitch(list, s, label: false),
                 ],
               ),

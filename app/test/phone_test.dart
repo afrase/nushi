@@ -375,6 +375,48 @@ void main() {
     await endPhone(tester, phone);
   });
 
+  testWidgets('a Deshi chat on the phone starts without a project’s servers', (
+    tester,
+  ) async {
+    final fake = FakeDaemon(_chats)
+      ..answer = (input) => input is CheckFolderRequest
+          ? CheckFolderResponse(
+              key: 'k',
+              runs: [
+                FolderRun(
+                  file: '/Users/me/notes/.mcp.json',
+                  what: 'MCP server garden',
+                  command: 'garden-mcp --plots',
+                ),
+              ],
+            )
+          : null;
+    final (phone, _) = await _app(tester, fake);
+    await tester.tap(find.bySemanticsLabel('New chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('notes', findRichText: true).first);
+    await tester.pump();
+    for (final label in ['Deshi', 'Start']) {
+      final found = find.text(label, findRichText: true);
+      await tester.scrollUntilVisible(
+        found,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(found);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Start Deshi here?'), findsOne);
+    expect(find.text('Start with them'), findsOne);
+    await render(tester, find.byType(PhoneApp), 'phone_trust_deshi_dark');
+    await tester.tap(find.text('Start without them'));
+    await tester.pumpAndSettle();
+    expect(fake.started.single.agent, 'deshi');
+    expect(fake.calls.whereType<TrustFolderRequest>(), isEmpty);
+    await endPhone(tester, phone);
+  });
+
   testWidgets("a folder's code: the trust question shows each command, and "
       'backing out is a no', (tester) async {
     final fake = FakeDaemon(_chats)

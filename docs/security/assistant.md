@@ -337,8 +337,8 @@ The assistant can reach mail and calendars through your servers or its own `.mcp
 - **Runs:** Only the enabled assistant's own agent bypasses the trust card for its home check (`claude mcp list` for Claude).
   - Real paths count, including links to the home. Other agents and checks while off follow ordinary trust rules.
 - **Limits:** This exception records no trust and shows no card. The home belongs to you and the assistant, whose chat already runs its servers.
-  - The API rejects Local scope, PiG project scope and switches for Claude user and local servers here.
-  - Each would change the agent's own config for the home. Claude project switches write `.claude/settings.local.json` in the home.
+  - The API rejects Local scope, PiG and Deshi project scope and switches for Claude user and local servers here.
+  - Deshi would leave a project server out, since nobody is shown a card for the home. The others would change the agent's own config for it. Claude project switches write `.claude/settings.local.json` in the home.
   - History excludes `.mcp.json` and `.pig/` because environment and header values can include tokens. Consolidation cannot read them from new commits.
 - **Not covered:** Pre-beta 2 commits may still contain these files after a later commit records removal.
   - Turn off leaves sign-in tokens in the agent's credential store. A server the assistant adds can start at the next check or session without review.

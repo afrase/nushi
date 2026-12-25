@@ -330,16 +330,16 @@ In settings, `"assistant.offers"` mirrors the file while the assistant runs. Cha
 
 ## MCP servers
 
-For mail or calendar access, configure the agent's servers. Open **⋯ › MCP servers…** from the assistant or select its home in **Settings › MCP servers**. Choose **Reload** on Today's MCP card to apply changes to a running chat.
+For mail or calendar access, configure the agent's servers. Open **⋯ › MCP servers…** from the assistant or select its home in **Settings › MCP servers**. Choose **Reload** on Today's MCP card to apply changes to a running chat. Deshi applies them with your next message.
 
 | Scope | Who can use the server |
 | --- | --- |
 | **This assistant only** | Claude loads the home's `.mcp.json` without a trust prompt. This is the default when adding from the home. |
-| **Yours** | Every chat of that agent. This is the only editable scope here for PiG, Codex, Ante and Freehand. |
+| **Yours** | Every chat of that agent. This is the only editable scope here for PiG, Codex, Ante, Freehand and Deshi. |
 
 Claude checks user servers only in folders it trusts from a terminal. An unchecked server can still load in the assistant. Claude's Local scope and user or local switches aren't available here because they would change `~/.claude.json`. The claude.ai group appears only if a check finds a connector.
 
-PiG project scope isn't available. A home `.codex/config.toml` appears read-only. Codex and PiG user switches affect every folder. Manage OpenCode, oh-my-pi, Pi and Antigravity servers in the agent's configuration.
+PiG and Deshi project scopes aren't available. A home `.codex/config.toml` appears read-only. Codex, PiG and Deshi user switches affect every folder. Manage OpenCode, oh-my-pi, Pi and Antigravity servers in the agent's configuration.
 
 **Log in** stores credentials with the agent. Disabling a server or the assistant doesn't sign you out.
 

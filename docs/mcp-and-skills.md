@@ -10,11 +10,11 @@ Only installed agents appear ([ADR 0037](adr/0037-agents-you-set-up.md)). Removi
 
 Click an agent's heading to collapse its groups. Nushi remembers your choice and keeps problems visible. Hover over a count such as "2 more" for hidden details. With only one agent, the heading stays open.
 
-Changes apply to new sessions. To update an existing chat, choose **Reload** in its MCP widget when you see "Applies when the chat restarts".
+Changes apply to new sessions. To update an existing chat, choose **Reload** in its MCP widget when you see "Applies when the chat restarts". Deshi chats need no reload and pick up a change with the next message.
 
 ### Choose an agent and scope
 
-Use **Add server ▾** to choose an agent. Ante, PiG, Freehand and Codex support stdio and HTTP, without SSE. For agents outside this table, use the agent's own tools, such as `agy mcp` for Antigravity.
+Use **Add server ▾** to choose an agent. Ante, PiG, Freehand, Codex and Deshi support stdio and HTTP, without SSE. For agents outside this table, use the agent's own tools, such as `agy mcp` for Antigravity.
 
 | Agent | User settings | Project settings | Switch |
 | --- | --- | --- | --- |
@@ -23,8 +23,9 @@ Use **Add server ▾** to choose an agent. Ante, PiG, Freehand and Codex support
 | [Ante](#ante) | `~/.ante/settings.json` or `$ANTE_HOME` | Nearest `.ante/settings.json` and `.mcp.json` from Ante 0.4.1 | Remove the server to disable it |
 | [PiG](#pig) | `mcp.json` in `~/.pig/agent` or `$PIG_CODING_AGENT_DIR` | Current folder's `.pig/mcp.json` only | User or project |
 | [Freehand](#freehand) | `~/.freehand/config.json` or `$FREEHAND_HOME` | None | Remove the server to disable it |
+| [Deshi](#deshi) | `~/.deshi/mcp.json` or `$DESHI_HOME` | Nearest `.mcp.json` | User or project |
 
-For Codex and PiG, a user switch applies "in every folder" for you. A project switch applies "in this project" for everyone sharing the file. Both write the agent's `enabled` setting in the file that defines the server.
+For Codex and PiG, a user switch applies "in every folder" for you. A project switch applies "in this project" for everyone sharing the file. Both write the agent's `enabled` setting in the file that defines the server. Deshi's user switch works the same way. Its project switch is yours alone: it covers all worktrees of the repository and leaves `.mcp.json` unchanged.
 
 ### Claude
 
@@ -76,6 +77,18 @@ Freehand uses static HTTP headers and offers no login flow. It expands `${NAME}`
 Nushi edits only `mcp_servers` under Freehand's lock. It avoids `freehand mcp add` so tokens stay off the command line. Removals follow `freehand mcp remove`. **Edit as JSON** lets you change hidden fields such as `"persistent": true` and `cwd`. Ordinary edits preserve them.
 
 **Check again** runs `freehand mcp tools <name> --json` per server. It starts and stops a local server or posts to a URL. Persistent servers show "Not checked" because a check would leave a background process running. See [ADR 0163](adr/0163-freehands-mcp-servers-in-its-config.md) and [Freehand facts](facts/freehand.md).
+
+### Deshi
+
+**Deshi calls MCP tools without asking.** A server starts when the model first uses it. Chats started before Deshi supported MCP servers can't use them. Start a new chat.
+
+Deshi reads the nearest `.mcp.json` from the chat's folder up to the repository root. Outside a repository, it reads only the folder's own file. Claude and other tools read this file too, so additions, edits and removals affect them. If there is no file, Nushi creates one at the repository root. A project server replaces a user server with the same name.
+
+For "Folder not trusted", start a new Deshi chat in the folder. Check the servers on the trust card, then choose **Start with them**. Deshi loads no project servers until then. This also covers the repository's worktrees with the same servers. **Start without them** starts the chat and leaves them out. If the file changes, the card asks again. Changes you make in Nushi keep the folder trusted. In the assistant's home, Deshi loads only your own servers.
+
+**Keep tokens out of `.mcp.json`.** Write `${NAME}` to take a value from your environment, or `${NAME:-default}` to add a fallback. Both files accept this. **Edit as JSON** exposes extra fields such as `timeout` and `oauth`. `timeout` is in seconds in your own file and in milliseconds in `.mcp.json`. Reserve the name `nushi` for Nushi's own tools.
+
+**Log in** opens the server's sign-in page in your browser. Deshi keeps the sign-in in the system key store until you choose **⋯ › Log out** or remove the server. A sign-in belongs to a name and an address, so both also sign out other projects that have the same server. A server with an `Authorization` header uses that header and offers no sign-in.
 
 ### Nushi's tools
 

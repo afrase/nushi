@@ -127,3 +127,31 @@ func TestAForksHead(t *testing.T) {
 		t.Errorf("a head with no commit: %v", err)
 	}
 }
+
+// holding is an agent that leaves out what nobody trusted.
+type holding struct{ agent }
+
+func (*holding) HoldsBack() bool { return true }
+
+// Such an agent needs no word to start at a head: what it brings stays out. Only a
+// fork's that would run, as the same was trusted in the repository, is asked about.
+func TestAHeadOfAnAgentThatHoldsBack(t *testing.T) {
+	a, st := &holding{agent{key: "repo", file: ".mcp.json"}}, &store{}
+	s := New(map[string]Agent{"x": a}, st)
+	for _, fork := range []bool{false, true} {
+		if err := s.Head("x", "/repo/.worktrees/a", c1, fork, ""); err != nil || len(st.keys) > 0 {
+			t.Errorf("fork %v: %v, kept %v", fork, err, st.keys)
+		}
+	}
+	st.keys = []string{"repo"}
+	if err := s.Head("x", "/repo/.worktrees/a", c1, false, ""); err != nil {
+		t.Errorf("a trusted repository's own head: %v", err)
+	}
+	var head *UntrustedHeadError
+	if err := s.Head("x", "/repo/.worktrees/a", c1, true, ""); !errors.As(err, &head) {
+		t.Fatalf("a fork's files run on the repository's trust: %v", err)
+	}
+	if err := s.Head("x", "/repo/.worktrees/a", c1, true, head.Shown); err != nil {
+		t.Errorf("once accepted: %v", err)
+	}
+}
