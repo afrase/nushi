@@ -109,12 +109,16 @@ func (c *chat) tell(session string, e model.AgentEvent) {
 	if to == nil {
 		return
 	}
+	call, isCall := e.(model.CallChanged)
+	if isCall {
+		call.Item.Images = hashed(call.Item.Images) // here, before the chat's lock
+	}
 	to.mu.Lock()
 	defer to.mu.Unlock()
 	if to.agent == nil && !to.opening {
 		return
 	}
-	if call, ok := e.(model.CallChanged); ok {
+	if isCall {
 		maskCall(&call.Item)
 		e = call
 	}

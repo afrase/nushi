@@ -133,7 +133,7 @@ func shownLines(c *chat) string {
 }
 
 func lines(items []model.Item) string {
-	letters := map[model.ItemKind]string{model.UserMessage: "U", model.AgentMessage: "A", model.Thought: "T", model.ToolCall: "C", model.Notice: "N"}
+	letters := map[model.ItemKind]string{model.UserMessage: "U", model.AgentMessage: "A", model.Thought: "T", model.ToolCall: "C", model.Notice: "N", model.Question: "Q"}
 	var out []string
 	for _, it := range items {
 		out = append(out, letters[it.Kind]+" "+it.Text)
@@ -392,6 +392,9 @@ func TestTheHistoryDecides(t *testing.T) {
 	failed := func(id string) model.Item { return notice(id, model.NoticeTurnFailed, "The turn failed: no flour") }
 	rewound := func(id string) model.Item { return notice(id, model.NoticeRewound, "Rewound") }
 	call := func(id, text string) model.Item { return model.Item{ID: id, Kind: model.ToolCall, Text: text} }
+	question := func(id, text string) model.Item {
+		return model.Item{ID: id, Kind: model.Question, Status: "answered", Text: text}
+	}
 	for _, c := range []struct {
 		name       string
 		have, told []model.Item
@@ -488,6 +491,22 @@ func TestTheHistoryDecides(t *testing.T) {
 			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), failed("n1")},
 			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), rewound("w5"), user("i6", "From the CLI"), rewound("w9")},
 			want: "U Bake|A Yes.|N Rewound|U From the CLI|N Rewound"},
+		{name: "a question stays after the call that asked it",
+			have: []model.Item{user("m1", "Bake"), call("c2", "Rye"), question("q1", "Which flour?"), agent("r3", "Rye it is.")},
+			told: []model.Item{user("m1", "Bake"), call("c2", "Rye"), agent("r3", "Rye it is.")},
+			want: "U Bake|C Rye|Q Which flour?|A Rye it is."},
+		{name: "also when the chat goes back to after that call",
+			have: []model.Item{user("m1", "Bake"), call("c2", "Rye"), question("q1", "Which flour?"), agent("r3", "Rye it is."), failed("n1")},
+			told: []model.Item{user("m1", "Bake"), call("c2", "Rye"), rewound("w9")}, gone: []string{"r3"},
+			want: "U Bake|C Rye|Q Which flour?|N Rewound"},
+		{name: "and to after the call alone",
+			have: []model.Item{user("m1", "Bake"), call("c2", "Rye"), question("q1", "Which flour?"), failed("n1")},
+			told: []model.Item{user("m1", "Bake"), call("c2", "Rye"), rewound("w9")},
+			want: "U Bake|C Rye|Q Which flour?|N Rewound"},
+		{name: "but goes with a call that is gone",
+			have: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), user("m3", "More"), call("c4", "Rye"), question("q1", "Which flour?")},
+			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes."), rewound("w9")}, gone: []string{"m3", "c4"},
+			want: "U Bake|A Yes.|N Rewound"},
 		{name: "an earlier session's items stay",
 			have: []model.Item{user("a1", "Old"), agent("b2", "Old answer"), user("m1", "Bake")},
 			told: []model.Item{user("m1", "Bake"), agent("r2", "Yes.")}, earlier: true,
@@ -513,6 +532,30 @@ func TestAMessageOfTheHistory(t *testing.T) {
 	}}, false, "")
 	if len(got) != 2 || len(got[0].Files) != 1 || len(got[1].Images) != 1 || got[1].Images[0].Hash == "" || asked != "m2" {
 		t.Errorf("got %+v, images of %q", got, asked)
+	}
+}
+
+// A call's images come from the history once: the chat then has them.
+func TestTheImagesOfACall(t *testing.T) {
+	have := []model.Item{{ID: "c1", Kind: model.ToolCall, Images: []model.Image{{MimeType: "image/png", Hash: "kept", Size: 9}}}, {ID: "c2", Kind: model.ToolCall}}
+	told := []model.Item{{ID: "c1", Kind: model.ToolCall}, {ID: "c2", Kind: model.ToolCall}, {ID: "c3", Kind: model.ToolCall}}
+	asked := ""
+	got := joined(have, model.HistoryTold{Items: told, Images: func(id string) []model.Image {
+		asked += id
+		return []model.Image{{MimeType: "image/png", Data: []byte("x")}}
+	}}, false, "")
+	if len(got) != 3 || len(got[0].Images) != 1 || got[0].Images[0].Hash != "kept" || len(got[1].Images) != 1 || got[2].Images[0].Hash == "" || asked != "c2c3" {
+		t.Errorf("got %+v, images of %q", got, asked)
+	}
+}
+
+// A question that still waits when the history is told again goes on waiting.
+func TestAWaitingQuestionAndTheHistory(t *testing.T) {
+	have := []model.Item{{ID: "m1", Kind: model.UserMessage}, {ID: "c2", Kind: model.ToolCall}, {ID: "q1", Kind: model.Question, Status: "pending"}}
+	for sending, want := range map[string]string{"m1": "pending", "": "cancelled"} {
+		if got := joined(have, model.HistoryTold{Items: slices.Clone(have[:2])}, false, sending); len(got) != 3 || got[2].Status != want {
+			t.Errorf("with %q under way: %+v", sending, got)
+		}
 	}
 }
 
