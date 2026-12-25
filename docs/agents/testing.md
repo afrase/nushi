@@ -76,7 +76,8 @@ Run focused tests such as `go test ./tools/test-shards` or `cd app && flutter te
 
 | Target | Coverage |
 |---|---|
-| `make test-go` | `-race` and `-timeout 5m`. CI adds `GOTESTFLAGS=-shuffle=on`. Replay a failure with `-shuffle=<seed>` from the log. |
+| `make test-go` | `-race` and `-timeout 5m`. Replay a failure with `GOTESTFLAGS=-shuffle=<seed>` from the log. |
+| `make test-go-ci` | CI shuffles the full race suite on Linux and Mac-specific packages on macOS. See [individual test timings](../development.md#test-distribution-and-replay). |
 | `make test-packages` | Dart packages. Select `PARTS=other`, `sumi-vm` or `sumi-web`. Chrome also runs `noise`, `daemon_transport` and `sumi` when available. sumi shuffles tests within files. Its web suite uses `test/core_web.dart` and widget folders, excluding `test/vm`. |
 | `make test-web` | Web app in Chrome. Skips without Chrome. |
 | `make test-app SET=macos` | Goldens and Mac fonts. `SET=linux` runs the rest. See [test distribution](../development.md#test-distribution-and-replay) for `app/test/timings.tsv`, `make test-timings RUN=<id>` and `--test-randomize-ordering-seed=random`. The default is `FLUTTER_TEST_FLAGS=--concurrency 3`. |

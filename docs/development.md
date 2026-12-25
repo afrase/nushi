@@ -131,12 +131,16 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 
 ### Platform jobs
 
-- macOS runs Go lint and race tests in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate.
-- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs `make test-go`, `go mod tidy -diff`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
+- macOS runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate.
+- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
 - Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
 - Windows builds the daemon and runs selected tests. App changes also trigger `flutter build windows` in `app/`. This compiles the C++ runner with the pinned WebView2 SDK without launching it (ADR 0125).
 
 ### Test distribution and replay
+
+Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List shared packages with runtime-only Mac behavior in `tools/ci-go.sh`.
+
+The job log and summary show the 25 slowest top-level tests. Download `go-test-times-Linux` or `go-test-times-macOS` within 14 days for every test and subtest (seconds, package, name, result, tab-separated). Parent times include subtests. Parallel tests overlap.
 
 `tools/test-shards` assigns files containing `matchesGoldenFile(`, `Platform.isMacOS` or `/System/Library/` to macOS. Put golden calls in the test file itself. A missed golden fails on Linux. Linux assigns the slowest remaining file to the lightest shard, then runs slow files first.
 

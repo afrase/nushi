@@ -4,7 +4,7 @@
 # change touches its inputs (macos-app). Linux for the
 # rest: the protos' and Dart's lint, the Dart packages' tests, the web app's end-to-end test (nushid with Chrome) and
 # the relays with the web app built in, as the release builds them (tools/release.sh's relay part), and
-# the daemon on Linux (ADR 0101): every Go package's tests, its lint without cgo for Linux (golangci-lint type-checks
+# the daemon on Linux (ADR 0101): every Go package with -race, its lint without cgo for Linux (golangci-lint type-checks
 # and vets), and its lint for Windows the same way, and the Go tests the change touches, many times (make stress);
 # and the Linux app (ADR 0104): every other app test file, in five shards, and its package built on each
 # architecture as the release builds it (tools/release.sh's linux part, on the oldest Ubuntu it supports, for the glibc
@@ -123,11 +123,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: macos-latest
-    # Usually 14 minutes; a changed go.mod empties the cache and adds a few.
     timeout-minutes: 25
-    # The tests in a new order each run: one that passes only after another shows (the log has the seed).
-    env:
-      GOTESTFLAGS: -shuffle=on
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -164,7 +160,7 @@ jobs:
       # The lint beside the tests (they wait on processes and timers much of their time), its output after theirs
       # (macOS's make 3.81 can't keep two jobs' output apart); then the window's placement maths. Each runs whatever
       # the others did, to see every failure.
-      - name: Time Go lint, race tests and Swift tests
+      - name: Time Go lint, Mac packages and Swift tests
         run: |
           {
             echo '### macOS checks'
@@ -175,12 +171,22 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           tools/ci-time.sh make lint-go CI_TIMER=tools/ci-time.sh > "$RUNNER_TEMP/lint-go.log" 2>&1 &
           lint=$!
-          tools/ci-time.sh make test-go && tests=0 || tests=$?
+          # Keep the test list out of the table while lint is writing its rows.
+          export GO_TEST_SUMMARY="$RUNNER_TEMP/go-tests.md"
+          tools/ci-time.sh make test-go-ci && tests=0 || tests=$?
           wait "$lint" && lint=0 || lint=$?
           echo "make lint-go, beside the tests (exit $lint):"
           cat "$RUNNER_TEMP/lint-go.log"
           tools/ci-time.sh make test-window && window=0 || window=$?
+          if [ -f "$GO_TEST_SUMMARY" ]; then cat "$GO_TEST_SUMMARY" >> "$GITHUB_STEP_SUMMARY"; fi
           [ "$tests$lint$window" = 000 ]
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-test-times-${{ runner.os }}
+          path: ${{ runner.temp }}/go-test-times.tsv
+          retention-days: 14
+          if-no-files-found: warn
       - if: ${{ !cancelled() && github.event_name == 'push' && steps.lint-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -365,9 +371,6 @@ jobs:
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    # As on the Mac: the tests in a new order each run.
-    env:
-      GOTESTFLAGS: -shuffle=on
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -384,7 +387,14 @@ jobs:
       - run: |
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends dbus-daemon libglib2.0-bin gnupg openssh-client procps util-linux
-      - run: make test-go
+      - run: make test-go-ci
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-test-times-${{ runner.os }}
+          path: ${{ runner.temp }}/go-test-times.tsv
+          retention-days: 14
+          if-no-files-found: warn
       # go.mod and go.sum name what the code imports, no more and no less.
       - if: ${{ !cancelled() }}
         run: go mod tidy -diff
@@ -396,7 +406,7 @@ jobs:
   # 44 flakes failed within a week of landing). A pull request's whole branch, a push's own commits, as the changes
   # job reads them; not in the release's call. Linux only: its runners are free, and macOS's are the account's five
   # (14 runs cancelled for want of one in a week). A local make stress on a Mac includes its files. Planned to 5
-  # minutes beside the other jobs (Go's macOS job takes 7 to 10), each cut said in the summary; a failure prints its
+  # minutes beside the other jobs, each cut said in the summary; a failure prints its
   # seed and the go test line that runs it again. 20: setup and a cold build, the 5 minutes with half again before
   # the last round starts, and that round's own 5 minute timeout.
   stress:
