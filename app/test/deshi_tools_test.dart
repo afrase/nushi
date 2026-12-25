@@ -2,9 +2,9 @@
 // thing in the transcript for each question.
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/composer/composer.dart';
 import 'package:nushi/composer/composer_parts.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
