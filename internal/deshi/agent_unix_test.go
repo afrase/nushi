@@ -44,6 +44,7 @@ type garden struct {
 	server *fake.Server
 	folder string
 	log    *bytes.Buffer
+	answer Ask // the user
 
 	mu   sync.Mutex
 	told []model.AgentEvent
@@ -87,6 +88,8 @@ func (g *garden) open() {
 		if g.only == "" || g.only == acp.SessionID(id) {
 			g.told = append(g.told, e)
 		}
+	}, func(ctx context.Context, r *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error) {
+		return g.answer(ctx, r)
 	}, slog.New(slog.NewTextHandler(&lockedBuffer{b: g.log}, nil)))
 	testcheck.NoErr(g.t, err)
 	g.Agent = a
@@ -550,7 +553,7 @@ func TestReady(t *testing.T) {
 	if err := h.Ready(); err == nil || !strings.Contains(err.Error(), "Settings › Model providers") {
 		t.Errorf("without a connection: %v", err)
 	}
-	if a, err := h.Open(environ, nil, slog.New(slog.DiscardHandler)); err == nil {
+	if a, err := h.Open(environ, nil, nil, slog.New(slog.DiscardHandler)); err == nil {
 		t.Errorf("opened %v", a)
 	}
 	t.Setenv("DESHI_HOME", "beds")

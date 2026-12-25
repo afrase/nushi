@@ -93,9 +93,20 @@ const _serverKind = ToolKind(Icons.dns_outlined, 'used', 'server tool');
 /// [chatVerbs]'.
 const _chatKind = ToolKind(chatIcon, 'used', 'chat tool');
 
+/// A question to the user that has no card; its row's words are
+/// [toolTitle]'s.
+const _askKind = ToolKind(Icons.help_outline, 'asked', 'question');
+
+/// A look at what a tool server offers; its row's words are the daemon's.
+const _lookupKind = ToolKind(Icons.manage_search, 'looked up', 'tool');
+
 /// The kind of tool call [it] is.
 ToolKind kindOf(Item it) => isShow(it)
     ? (showUrl(it) == null ? _showKind : _showPageKind)
+    : isAsk(it)
+    ? _askKind
+    : isToolLookup(it)
+    ? _lookupKind
     : serverTool(it) != null
     ? _serverKind
     : chatTool(it) != null

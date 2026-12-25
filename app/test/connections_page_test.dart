@@ -41,7 +41,7 @@ void main() {
     await tapInSight(tester, find.text('Anthropic'));
     expect(find.text('Your key goes to https://api.anthropic.com.'), findsOne);
     // Only what it takes: the key.
-    expect(find.byType(TextField), findsOne);
+    expect(inForm(find.byType(TextField)), findsOne);
     expect(find.text('Cancel'), findsNothing);
     await tester.enterText(fieldHinted('Paste your key'), ' $_key\n');
     await tapInSight(tester, buttonLabeled('Add'));
@@ -71,7 +71,7 @@ void main() {
     await tapInSight(tester, buttonLabeled('Add'));
     await tapInSight(tester, find.text('Gateway or other server'));
     // Its address and a key; the name is one of the options.
-    expect(find.byType(TextField), findsNWidgets(2));
+    expect(inForm(find.byType(TextField)), findsNWidgets(2));
     await tapInSight(tester, buttonLabeled('Add'));
     expect(find.text('Type the server’s address first'), findsOne);
     await tester.enterText(
@@ -223,7 +223,7 @@ void main() {
       fieldHinted('Stored, paste another to replace it'),
       _key,
     );
-    await tapInSight(tester, buttonLabeled('Save'));
+    await tapInSight(tester, inForm(buttonLabeled('Save')));
     expect(find.text('keychain locked'), findsOne);
     // Asked anew where it is now, without the key it had.
     expect(find.text('ovens.example'), findsOne);
@@ -231,7 +231,7 @@ void main() {
     c.says.remove('bakery');
     expect(fieldHinted('Paste your key, if it needs one'), findsOne);
     fake.answer = c.answer;
-    await tapInSight(tester, buttonLabeled('Save'));
+    await tapInSight(tester, inForm(buttonLabeled('Save')));
     final saved = c.asked.whereType<SaveConnectionRequest>().single;
     expect(utf8.decode(saved.key), _key);
     expect(saying('bakery', .connected), findsOne);
@@ -254,7 +254,7 @@ void main() {
     expect(find.textContaining('Paste the one for'), findsOne);
     expect(find.textContaining('extra headers'), findsOne);
     await tester.enterText(_address, 'https://models.bakery.example/api');
-    await tapInSight(tester, buttonLabeled('Save'));
+    await tapInSight(tester, inForm(buttonLabeled('Save')));
     final saved = c.asked.whereType<SaveConnectionRequest>().single;
     expect(saved.add, isFalse);
     expect(saved.key, isEmpty);
@@ -283,7 +283,7 @@ void main() {
       fieldHinted('Paste your key, if it needs one'),
       _key,
     );
-    await tapInSight(tester, buttonLabeled('Save'));
+    await tapInSight(tester, inForm(buttonLabeled('Save')));
     final saved = c.asked.whereType<SaveConnectionRequest>().single;
     expect(utf8.decode(saved.key), _key);
     expect(saved.connection.keyEnv, isEmpty);
@@ -400,7 +400,7 @@ void main() {
         await look('add_gateway_more');
         await tapInSight(tester, buttonLabeled('Cancel'));
         await pickMore(tester, 'garden', 'Change…');
-        await tester.ensureVisible(buttonLabeled('Save'));
+        await tester.ensureVisible(inForm(buttonLabeled('Save')));
         await tester.pumpAndSettle();
         await look('change');
         expect(tester.takeException(), isNull);

@@ -271,9 +271,15 @@ List<Widget> answerSummary(BuildContext context, Item item) {
       Text(item.status == 'declined' ? 'Skipped' : 'Cancelled', style: muted),
     ];
   }
+  // What was asked, unless the card's title says it: a box beside options
+  // is known by its title, "Other".
+  String asked(Field f) => switch (f) {
+    _ when f.otherFor.isNotEmpty || f.description.isEmpty => f.title,
+    _ => f.description,
+  };
   Widget line(Field f, String note) => Text.rich(
     TextSpan(
-      text: '${f.options.isEmpty ? f.title : f.description}  ',
+      text: asked(f).isEmpty ? '' : '${asked(f)}  ',
       style: muted,
       children: [
         TextSpan(

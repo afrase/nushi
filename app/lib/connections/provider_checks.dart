@@ -113,6 +113,10 @@ class ProviderChecks extends ChangeNotifier {
   /// since.
   List<Connection>? listed;
 
+  /// What Nushi adds to the system prompt of new Deshi chats, as it came
+  /// with them; empty before.
+  String prompt = '';
+
   /// What was last found of [c], if it was asked where it is now.
   Found? found(Connection c) =>
       _found[c.name]?.asked == c.modelsUrl ? _found[c.name] : null;

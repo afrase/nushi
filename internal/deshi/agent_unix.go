@@ -27,6 +27,7 @@ type Agent struct {
 	lib  *harness.Harness
 	home string
 	tell func(session string, e model.AgentEvent)
+	ask  Ask
 	log  *slog.Logger
 
 	mu       sync.Mutex
@@ -61,13 +62,15 @@ func (a *Agent) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*ac
 	}
 	s, err := a.adopt(chat, func(s *session) error {
 		s.view = newView(s.tell)
-		s.view.later = s.later
+		s.view.later, s.view.pictures = s.later, s.pictures
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &acp.NewSessionResponse{SessionID: acp.SessionID(chat.Info().ID), ConfigOptions: asACP(s.options())}, nil
+	id := acp.SessionID(chat.Info().ID)
+	s.serve(id, a.ask, req.MCPServers)
+	return &acp.NewSessionResponse{SessionID: id, ConfigOptions: asACP(s.options())}, nil
 }
 
 // LoadSession opens a chat again and tells its history before it returns; one
@@ -79,6 +82,7 @@ func (a *Agent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*
 	if s, err := a.session(req.SessionID); err == nil {
 		s.show.Lock()
 		defer s.show.Unlock()
+		s.serve(req.SessionID, a.ask, req.MCPServers)
 		if err := s.history(ctx); err != nil {
 			return nil, said(err)
 		}
@@ -92,6 +96,7 @@ func (a *Agent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*
 	if err != nil {
 		return nil, err
 	}
+	s.serve(req.SessionID, a.ask, req.MCPServers)
 	return &acp.LoadSessionResponse{ConfigOptions: asACP(s.options())}, nil
 }
 
@@ -113,7 +118,7 @@ func (a *Agent) notOpened(id string, err error) error {
 func (a *Agent) adopt(chat *harness.Session, ready func(*session) error) (*session, error) {
 	id := chat.Info().ID
 	s := &session{host: a.host, lib: a.lib, chat: chat, dir: filepath.Join(a.home, "sessions", id), log: a.log.With("session", id),
-		tell: func(e model.AgentEvent) { a.tell(id, e) }}
+		tell: func(e model.AgentEvent) { a.tell(id, e) }, asks: make(chan string, 1)}
 	s.show.Lock()
 	err := ready(s)
 	from := s.last

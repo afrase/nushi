@@ -161,7 +161,7 @@ void main() {
         fieldHinted('https://gateway.example.com'),
         address,
       );
-      await tapInSight(tester, buttonLabeled('Save'));
+      await tapInSight(tester, inForm(buttonLabeled('Save')));
     }
 
     // The new server fails, then the old one answers.

@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -31,9 +32,16 @@ func (c *chat) createElicitation(ctx context.Context, req *acp.CreateElicitation
 	}
 	answer := make(chan []model.Field, 1)
 	c.mu.Lock()
-	id := c.addLocked(model.Item{Kind: model.Question, Status: "pending", Text: req.Message, Fields: fields})
+	question := model.Item{Kind: model.Question, Status: "pending", Text: req.Message, Fields: fields}
+	if call := c.itemLocked(string(req.Form.ToolCallID)); call != nil && c.kind.QuestionTool != "" && cmp.Or(call.MCPTool, call.Tool) == c.kind.QuestionTool {
+		question.QuestionCall = call.ID
+	}
+	id := c.addLocked(question)
 	c.questions[id] = answer
 	c.statusChangedLocked()
+	if c.kind.SteerAtOnce {
+		c.deliverLocked() // a message that waits with an option change says something already
+	}
 	c.mu.Unlock()
 
 	var answered []model.Field
@@ -156,7 +164,7 @@ func formFields(schema *acp.ElicitationSchema) ([]model.Field, error) {
 func enumOptions(titled []acp.EnumOption, plain []string) []model.Option {
 	var out []model.Option
 	for _, o := range titled {
-		out = append(out, model.Option{ID: o.Const, Name: o.Title, Description: o.Description})
+		out = append(out, model.Option{ID: o.Const, Name: o.Title, Description: o.Description, Preview: model.OptionPreview(o.Meta)})
 	}
 	for _, v := range plain {
 		out = append(out, model.Option{ID: v, Name: v})

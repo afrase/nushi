@@ -577,4 +577,13 @@ const settingsList = <SettingInfo>[
     row: 'Assistant › Offers',
     program: 'daemon',
   ),
+  SettingInfo(
+    id: 'deshi.instructions',
+    type: 'string',
+    defaultJson: '""',
+    maxLength: 8000,
+    description: 'Your own text for every chat with Deshi, added to the system prompt of new ones. A chat keeps what it began with.',
+    row: 'Model providers › Instructions',
+    program: 'daemon',
+  ),
 ];

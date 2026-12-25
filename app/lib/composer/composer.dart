@@ -617,6 +617,11 @@ class _ComposerState extends State<Composer> {
                           ? rewindHint(chat)
                           : !chat.busy
                           ? _idleHint(touch: touch)
+                          : takesQuestionBack(chat)
+                          ? (touch
+                                ? 'Send instead of an answer'
+                                : '$sendKeyLabel takes the question back '
+                                      'and sends')
                           : touch
                           ? 'Queue it, or stop and send'
                           : '$sendKeyLabel queues it, '

@@ -30,6 +30,7 @@ type session struct {
 	dir  string // its folder of the library's
 	log  *slog.Logger
 	tell func(model.AgentEvent)
+	asks chan string // has the id of a call to ask's row while it is shown and no question came of it yet
 
 	// view is what is shown, under show: its timers show output too. It is
 	// never taken while mu is held, nor by what the chat calls with its own
@@ -100,6 +101,10 @@ func (s *session) history(ctx context.Context) error {
 func (s *session) read(ctx context.Context) (*collector, error) {
 	h := &collector{at: map[string]int{}, files: map[string][]harness.InputImage{}}
 	v := newView(h.take)
+	v.pictures = func(item string, files []harness.InputImage) []model.Image {
+		h.files[item] = files // read only when the chat hasn't them (HistoryTold.Images)
+		return nil
+	}
 	h.view = v
 	var from int64 // the last event of the chat that this one was forked from
 	for e, err := range s.chat.History(ctx) {
@@ -142,9 +147,14 @@ func (s *session) goOn(h *collector) {
 		s.view.quiet()
 	}
 	v := h.view
-	v.tell, v.later = s.tell, s.later
+	v.tell, v.later, v.pictures = s.tell, s.later, s.pictures
 	s.view, s.last = v, h.last
 	s.other = v.turn != 0 && !v.over && v.program != program
+}
+
+// pictures reads those that a call gave.
+func (s *session) pictures(_ string, files []harness.InputImage) []model.Image {
+	return images(s.dir, files)
 }
 
 // later runs a step of the view's after d, unless the chat was closed.
@@ -200,6 +210,21 @@ func (s *session) took(e harness.Event) {
 			return
 		}
 		s.listOptions()
+	case harness.CommandStarted:
+		if b.Server != "" && b.Tool == askTool.Name {
+			s.show.Lock()
+			row := b.Call + s.view.mark
+			s.show.Unlock()
+			select {
+			case s.asks <- row:
+			default:
+			}
+		}
+	case harness.CommandResult: // of a call that ended before its question was put
+		select {
+		case <-s.asks:
+		default:
+		}
 	default:
 	}
 }

@@ -55,11 +55,12 @@ var nushisCalls = map[string][]struct {
 // tool the agent's harness reads (chats.ToolReader). So every agent with
 // ClientMCP proves here that it reads them, in each shape, but one that
 // calls them from code of its own (MCPInCode), a call that names no file,
-// and has no shape of a direct call here.
+// and has no shape of a direct call here, and one in the daemon's process,
+// whose calls come as items with both (internal/deshi's TestRowsOfCalls).
 func TestAnAgentGivenNushisToolsReadsItsCalls(t *testing.T) {
 	for _, a := range All(t.TempDir()) {
 		n := a.Agent.Name
-		if info := a.Harness.Info(); !info.ClientMCP || info.MCPInCode && len(nushisCalls[n]) == 0 {
+		if info := a.Harness.Info(); !info.ClientMCP || info.MCPInCode && len(nushisCalls[n]) == 0 || a.Open != nil {
 			continue
 		}
 		reader, ok := a.Harness.(chats.ToolReader)
@@ -139,7 +140,7 @@ func TestEveryAgentIsWhole(t *testing.T) {
 		if a.Skills == nil || a.Trust == nil || (info.Resume == "") != (n == "deshi") { // its CLI shows no chat yet
 			t.Errorf("%s isn't whole: %+v", n, a)
 		}
-		if takes := n == "claude" || n == "codex" || n == "freehand" || n == "opencode"; info.ClientMCP != takes {
+		if takes := n == "claude" || n == "codex" || n == "deshi" || n == "freehand" || n == "opencode"; info.ClientMCP != takes {
 			t.Errorf("%s: ClientMCP %v, want %v (ADR 0043)", n, info.ClientMCP, takes)
 		}
 		if commands := n == "freehand" || n == "opencode"; info.MCPInCode != commands {

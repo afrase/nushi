@@ -112,8 +112,8 @@ bool agentHasModesAndMcp(String agent) =>
 
 /// The note shown with an agent that has a real gap for the assistant (spec
 /// 11.2): Freehand forgets in a home it doesn't trust, an agent that can't
-/// delete a session keeps each consolidation's, and Deshi takes no tools but
-/// its own; null for the others.
+/// delete a session keeps each consolidation's, and Deshi has no MCP servers
+/// of the user's; null for the others.
 String? assistantAgentNote(String agent) => switch (agent) {
   'freehand' =>
     "Run freehand once in a terminal in the assistant's home, or it "
@@ -122,9 +122,7 @@ String? assistantAgentNote(String agent) => switch (agent) {
   'omp' =>
     "Each consolidation leaves one session in ${agentTitle(agent)}'s "
         'session list.',
-  'deshi' =>
-    "Deshi has no MCP servers, so no mail or calendar, and it can't see "
-        'your other chats.',
+  'deshi' => "Deshi can't use your MCP servers, so it has no mail or calendar.",
   _ => null,
 };
 

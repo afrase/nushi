@@ -19594,6 +19594,7 @@ class Item extends $pb.GeneratedMessage {
     $fixnum.Int64? again,
     $core.bool? tooLong,
     $core.bool? unfinished,
+    $core.String? questionCall,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19646,6 +19647,7 @@ class Item extends $pb.GeneratedMessage {
     if (again != null) result.again = again;
     if (tooLong != null) result.tooLong = tooLong;
     if (unfinished != null) result.unfinished = unfinished;
+    if (questionCall != null) result.questionCall = questionCall;
     return result;
   }
 
@@ -19724,6 +19726,7 @@ class Item extends $pb.GeneratedMessage {
     ..aInt64(51, _omitFieldNames ? '' : 'again')
     ..aOB(52, _omitFieldNames ? '' : 'tooLong')
     ..aOB(53, _omitFieldNames ? '' : 'unfinished')
+    ..aOS(54, _omitFieldNames ? '' : 'questionCall')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -20264,6 +20267,19 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasUnfinished() => $_has(49);
   @$pb.TagNumber(53)
   void clearUnfinished() => $_clearField(53);
+
+  /// For a question: the id of the tool call that asks it ("" when the agent
+  /// names none). The transcript shows the question and not that call, which
+  /// still comes as an item: a chat can be forked or gone back to after it.
+  /// API 189.
+  @$pb.TagNumber(54)
+  $core.String get questionCall => $_getSZ(50);
+  @$pb.TagNumber(54)
+  set questionCall($core.String value) => $_setString(50, value);
+  @$pb.TagNumber(54)
+  $core.bool hasQuestionCall() => $_has(50);
+  @$pb.TagNumber(54)
+  void clearQuestionCall() => $_clearField(54);
 }
 
 /// The chat a message came from (ADR 0170). API 180.
@@ -21957,12 +21973,14 @@ class Option extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? kind,
     $core.String? description,
+    $core.String? preview,
   }) {
     final result = Option._();
     if (id != null) result.id = id;
     if (name != null) result.name = name;
     if (kind != null) result.kind = kind;
     if (description != null) result.description = description;
+    if (preview != null) result.preview = preview;
     return result;
   }
 
@@ -21983,6 +22001,7 @@ class Option extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'name')
     ..aOS(3, _omitFieldNames ? '' : 'kind')
     ..aOS(4, _omitFieldNames ? '' : 'description')
+    ..aOS(5, _omitFieldNames ? '' : 'preview')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -22042,6 +22061,17 @@ class Option extends $pb.GeneratedMessage {
   $core.bool hasDescription() => $_has(3);
   @$pb.TagNumber(4)
   void clearDescription() => $_clearField(4);
+
+  /// For a question's option: Markdown that shows what it means, such as
+  /// code, a layout or a picture by its path (Claude's and Deshi's). API 189.
+  @$pb.TagNumber(5)
+  $core.String get preview => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set preview($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPreview() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPreview() => $_clearField(5);
 }
 
 /// One entry of a question's form.
@@ -44230,10 +44260,12 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
   factory ListConnectionsResponse({
     $core.Iterable<Connection>? connections,
     $core.String? problem,
+    $core.String? prompt,
   }) {
     final result = ListConnectionsResponse._();
     if (connections != null) result.connections.addAll(connections);
     if (problem != null) result.problem = problem;
+    if (prompt != null) result.prompt = prompt;
     return result;
   }
 
@@ -44253,6 +44285,7 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
     ..pPM<Connection>(1, _omitFieldNames ? '' : 'connections',
         subBuilder: Connection.$_createMessage)
     ..aOS(2, _omitFieldNames ? '' : 'problem')
+    ..aOS(3, _omitFieldNames ? '' : 'prompt')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -44291,6 +44324,17 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
   $core.bool hasProblem() => $_has(1);
   @$pb.TagNumber(2)
   void clearProblem() => $_clearField(2);
+
+  /// What Nushi itself adds to the system prompt of every new Deshi chat,
+  /// before the user's own (the setting deshi.instructions). API 189.
+  @$pb.TagNumber(3)
+  $core.String get prompt => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set prompt($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPrompt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPrompt() => $_clearField(3);
 }
 
 class SaveConnectionRequest extends $pb.GeneratedMessage {

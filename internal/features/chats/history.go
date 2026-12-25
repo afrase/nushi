@@ -58,6 +58,9 @@ func (c *chat) historyLocked(e model.HistoryTold) {
 	}
 	untaken := false // in a fork: a message that never got to the agent, and what came of it
 	have = slices.DeleteFunc(slices.Clone(have), func(it model.Item) bool {
+		if c.op == opFork && it.QuestionCall != "" && !told(model.Item{ID: it.QuestionCall}) {
+			return true // of a step that the fork hasn't (forkLocked)
+		}
 		untaken = c.op == opFork && !told(it) && (untaken || it.Kind == model.UserMessage)
 		return untaken || shownOnly(it)
 	})
@@ -98,8 +101,9 @@ func (c *chat) sidePartLocked(e model.HistoryTold) int {
 
 // joined is the agent's history with what only the chat has (have) in its
 // place: after the item of the history it came after, the latest one if the
-// history has them in another order. That is the chat's notices and what the
-// agent never got, without what is in the part that a rewind the chat hasn't
+// history has them in another order. That is the chat's notices, its questions
+// to the user, which the history has only as calls, and what the agent never
+// got, without what is in the part that a rewind the chat hasn't
 // shown yet cut. earlier says the chat had other sessions before this one,
 // whose items the history hasn't: they stay, first. sending is the message of
 // the turn that runs, which goes last if the history hasn't it yet: what
@@ -132,14 +136,14 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 		case slices.Contains(e.Gone, it.ID): // maybe not cut now, but a command that ran on in the chat this one was forked from
 			cut = cut || rewind >= 0
 		case cut:
-		case it.Kind == model.Notice || it.Kind == model.UserMessage || earlier && before < 0:
-			ended(&it)
-			if sending == "" { // else a message may be on its way into the turn
-				it.Rewindable = false
+		case chatsOwn(it) || earlier && before < 0:
+			it = left(it, sending != "")
+			follows, behind := "", before
+			if call, ok := told[it.QuestionCall]; ok {
+				behind = max(behind, call) // in a fork at the text before the call (forkLocked)
 			}
-			follows := ""
-			if before >= 0 {
-				follows = e.Items[before].ID
+			if behind >= 0 {
+				follows = e.Items[behind].ID
 			}
 			after[follows] = append(after[follows], it)
 		}
@@ -148,7 +152,10 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 		}
 	}
 	if rewind > 0 && (first == nil || first.Kind != model.UserMessage) {
-		delete(after, e.Items[rewind-1].ID) // back to after that step: how its turn went on is gone too
+		// Back to after that step: how its turn went on is gone too, but for
+		// the question that it asked.
+		step := e.Items[rewind-1].ID
+		after[step] = slices.DeleteFunc(after[step], func(it model.Item) bool { return it.Kind != model.Question })
 	}
 	out := slices.Clone(after[""])
 	prev := ""
@@ -165,6 +172,22 @@ func joined(have []model.Item, e model.HistoryTold, earlier bool, sending string
 		out = append(out, after[it.ID]...)
 	}
 	return append(out, last...)
+}
+
+// chatsOwn says it is of a kind that a chat may have and its agent's history
+// not.
+func chatsOwn(it model.Item) bool {
+	return it.Kind == model.Notice || it.Kind == model.Question || it.Kind == model.UserMessage
+}
+
+// left is an item that the agent's history hasn't, as it stays in the chat.
+// While a turn runs, a question may still wait, and a message be on its way.
+func left(it model.Item, running bool) model.Item {
+	if !running || it.Kind != model.Question {
+		ended(&it)
+	}
+	it.Rewindable = it.Rewindable && running
+	return it
 }
 
 // newRewind is where in told, an agent's history, the first line of a rewind is
@@ -203,6 +226,11 @@ func endsTurn(it model.Item) bool {
 // apart from them there.
 func asMine(it model.Item, mine map[string]model.Item, images func(string) []model.Image) model.Item {
 	was, ok := mine[it.ID]
+	if it.Kind == model.ToolCall {
+		if it.Images = was.Images; len(it.Images) == 0 && images != nil {
+			it.Images = hashed(images(it.ID))
+		}
+	}
 	switch {
 	case it.Kind == model.UserMessage && ok:
 		was.Rewindable = it.Rewindable

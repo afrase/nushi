@@ -208,6 +208,8 @@ void main() {
     await tester.tap(find.text('Deshi').last);
     await tester.pumpAndSettle();
     expect(find.text(assistantAgentNote('deshi')!), findsOneWidget);
+    // It has Nushi's own tools, the chats among them.
+    expect(assistantAgentNote('deshi'), isNot(contains('chats')));
     expect(find.textContaining('Runs in the mode'), findsNothing);
     expect(find.textContaining('mail and calendar included'), findsNothing);
     expect(find.textContaining('while this Mac is awake'), findsOneWidget);

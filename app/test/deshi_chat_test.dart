@@ -120,8 +120,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('the models stand under their connection, each named once, and '
-      'the way to the connections last', (tester) async {
+  testWidgets('the models stand under their connection, each named once, '
+      'and nothing else is among them', (tester) async {
     recentModels.value = ['garden/tomato-large', 'bakery/rye-small'];
     addTearDown(() => recentModels.value = []);
     final d = await openApp(tester, _fake(_model('bakery/rye-small')));
@@ -135,12 +135,9 @@ void main() {
       'Rye Small',
       'garden',
       'tomato-large',
-      'Model providers…',
     ].map(y).toList();
     expect(rows, [...rows]..sort());
-    await tester.tap(find.text('Model providers…'));
-    await tester.pumpAndSettle();
-    expect(d.settingsOpen?.section, SettingsSection.connections);
+    expect(find.textContaining('provider'), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -153,7 +150,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.text('No models yet'), findsOne);
-    expect(find.text('Model providers…'), findsOne);
+    await tester.tap(find.text('Add a model provider…'));
+    await tester.pumpAndSettle();
+    expect(d.settingsOpen?.section, SettingsSection.connections);
     await closeView(tester, d);
   }, variant: onMac);
 

@@ -379,6 +379,24 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  test('a watch begun while the last one is still ending holds', () async {
+    final ending = Completer<void>();
+    var begun = 0;
+    themeFiles.changes = (_) {
+      begun++;
+      return StreamController<void>(onCancel: () => ending.future).stream;
+    };
+    addTearDown(themeFiles.stop);
+    themeFiles.watch();
+    final stopped = themeFiles.stop();
+    themeFiles.watch();
+    expect(begun, 2);
+    ending.complete();
+    await stopped;
+    themeFiles.watch();
+    expect(begun, 2);
+  });
+
   testWidgets('New from that can’t write says so', (tester) async {
     fakeDesktop();
     final d = await _app(tester);

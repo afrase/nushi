@@ -122,7 +122,8 @@ type HistoryTold struct {
 	// rewind, here or in another program). An item that the chat has and
 	// that is in neither never got to the agent.
 	Gone []string
-	// Images reads the images of user message id, for one the chat hasn't.
+	// Images reads the images of user message or tool call id, for one the
+	// chat hasn't.
 	Images func(id string) []Image
 }
 

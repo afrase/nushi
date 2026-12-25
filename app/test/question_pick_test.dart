@@ -548,4 +548,16 @@ void main() {
       }
     });
   }
+
+  testWidgets('on the phone the tabs of several questions share a row', (
+    tester,
+  ) async {
+    await _show(tester, [
+      for (final title in ['Flour', 'Oven'])
+        Field(id: title, title: title, type: FieldType.FIELD_TYPE_TEXT),
+    ], phone: true);
+    final tabs = ['Flour', 'Oven', 'Submit'].map((w) => find.text(w).first);
+    expect({for (final f in tabs) tester.getCenter(f).dy}, hasLength(1));
+    expect(tester.getSize(find.byType(Tap).first).height, TouchTargets.size);
+  });
 }

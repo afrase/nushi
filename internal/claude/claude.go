@@ -54,7 +54,8 @@ type Harness struct{}
 func (Harness) Info() model.HarnessInfo {
 	return model.HarnessInfo{Name: "claude", Title: "Claude", Resume: "claude --resume", ClientMCP: true,
 		Expires: "Claude Code deletes sessions after 30 days by default", NamesSessions: true, SubagentSessions: true, Redelete: 3 * time.Second, Moves: true,
-		TellsUnfinished: true,             // its "didn't finish" note with the next message (docs/facts/claude.md)
+		TellsUnfinished: true, // its "didn't finish" note with the next message (docs/facts/claude.md)
+		QuestionTool:    "AskUserQuestion",
 		OtherSuffix:     "_custom",        // AskUserQuestion's free text after a question
 		OtherNotes:      model.NotesOnOne, // claude-acp-go's `answered`: a note on one pick, one more answer to several
 		SessionMeta:     hostOptionsMeta(hostOptions{Env: map[string]string{"CLAUDE_CODE_REPORT_FINDINGS": "1"}}),

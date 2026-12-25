@@ -13,6 +13,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/preview/preview_entry.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/call_times.dart' show callRunning;
 import 'package:nushi/transcript/fold_marks.dart';
 import 'package:nushi/web/web_page.dart' show openInBrowserOrSay;
 import 'package:nushi/web/web_views.dart' show webEmbedded;
@@ -59,6 +60,18 @@ String _unwrapped(Item it) {
 /// Whether [it] is a call to Nushi's show tool (ADR 0068), or the ask to
 /// run one; the daemon's `isShow` goes by the same.
 bool isShow(Item it) => it.mcpServer == nushiServer && it.mcpTool == 'show';
+
+/// Whether [it] is Deshi's question to the user, `ask` of Nushi's tools. Its
+/// row shows only where no question card stands for it
+/// ([Item.questionCall]): one that never reached the user, or whose card a
+/// rewind took.
+bool isAsk(Item it) => it.mcpServer == nushiServer && it.mcpTool == 'ask';
+
+/// Whether [it] only asked what a tool server or one of its tools is for
+/// (Deshi's `mcp` without arguments, which the daemon gives this kind): no
+/// tool was used.
+bool isToolLookup(Item it) =>
+    it.tool == 'mcp' && it.toolKind == 'search' && it.mcpServer.isEmpty;
 
 /// The file a show call names, from its input: `path`, inside `arguments`
 /// on Codex. Null while its input hasn't come (Claude's comes just after
@@ -147,6 +160,13 @@ String plainPath(String path) => path.replaceAll(_unprintable, '�');
 /// 119).
 String toolTitle(Item it) {
   if (isShow(it)) return 'Showing a file';
+  if (isAsk(it)) {
+    return it.status == 'failed'
+        ? 'Ask a question'
+        : callRunning(it)
+        ? 'Asking a question'
+        : 'Asked a question';
+  }
   if (serverVerb(it) case final verb?) {
     // A name yet to come (or the list's, which names none).
     return serverTool(it) == 'preview_list' ? verb : '$verb a server';

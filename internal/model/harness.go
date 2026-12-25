@@ -12,7 +12,9 @@ type HarnessInfo struct {
 	// the session id.
 	Resume string
 	// ClientMCP says it takes the MCP servers a client names in session/new,
-	// so its chats get Nushi's tools (ADR 0043).
+	// so its chats get Nushi's tools (ADR 0043). One in the daemon's process
+	// takes only Nushi's own, by the key in its entry, and starts nothing
+	// (ADR 0173).
 	ClientMCP bool
 	// MCPInCode says it calls a client's MCP tools from code of its own,
 	// a shell command (Freehand's `freehand mcp call`) or a script
@@ -107,6 +109,12 @@ type HarnessInfo struct {
 	// itself, outside ACP, and the chat opens the moved session as the
 	// harness says (chats.SessionMover: omp's one-shot `omp --fork`).
 	Moves bool
+	// QuestionTool is the tool the agent puts its questions to the user with,
+	// as its calls name it ("AskUserQuestion"): a form that names such a call
+	// is shown in its place (Item.QuestionCall). A form of any other call, such
+	// as an MCP server's, stands beside it. "" when it has none, or its calls
+	// don't name it.
+	QuestionTool string
 	// OtherSuffix names the free-text "Other" answer the agent's forms put
 	// after a question with choices: the field `<question's id><suffix>`,
 	// with no choices of its own ("_custom": Claude's `color_custom`). ""

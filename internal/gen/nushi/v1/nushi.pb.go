@@ -15430,7 +15430,12 @@ type Item struct {
 	// For a "rewound" notice: the agent's turn isn't done where the chat now
 	// ends, as after a rewind to a step, so ContinueTurn goes on with it. API
 	// 187.
-	Unfinished    bool `protobuf:"varint,53,opt,name=unfinished,proto3" json:"unfinished,omitempty"`
+	Unfinished bool `protobuf:"varint,53,opt,name=unfinished,proto3" json:"unfinished,omitempty"`
+	// For a question: the id of the tool call that asks it ("" when the agent
+	// names none). The transcript shows the question and not that call, which
+	// still comes as an item: a chat can be forked or gone back to after it.
+	// API 189.
+	QuestionCall  string `protobuf:"bytes,54,opt,name=question_call,json=questionCall,proto3" json:"question_call,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15813,6 +15818,13 @@ func (x *Item) GetUnfinished() bool {
 		return x.Unfinished
 	}
 	return false
+}
+
+func (x *Item) GetQuestionCall() string {
+	if x != nil {
+		return x.QuestionCall
+	}
+	return ""
 }
 
 // The chat a message came from (ADR 0170). API 180.
@@ -17094,8 +17106,11 @@ type Option struct {
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// For a permission option, ACP's hint: allow_once, allow_always,
 	// reject_once or reject_always.
-	Kind          string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
-	Description   string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Kind        string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	// For a question's option: Markdown that shows what it means, such as
+	// code, a layout or a picture by its path (Claude's and Deshi's). API 189.
+	Preview       string `protobuf:"bytes,5,opt,name=preview,proto3" json:"preview,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17154,6 +17169,13 @@ func (x *Option) GetKind() string {
 func (x *Option) GetDescription() string {
 	if x != nil {
 		return x.Description
+	}
+	return ""
+}
+
+func (x *Option) GetPreview() string {
+	if x != nil {
+		return x.Preview
 	}
 	return ""
 }
@@ -33939,7 +33961,10 @@ type ListConnectionsResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Connections []*Connection          `protobuf:"bytes,1,rep,name=connections,proto3" json:"connections,omitempty"`
 	// What is wrong with those that can't be used, in words; empty for none.
-	Problem       string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	Problem string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	// What Nushi itself adds to the system prompt of every new Deshi chat,
+	// before the user's own (the setting deshi.instructions). API 189.
+	Prompt        string `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -33984,6 +34009,13 @@ func (x *ListConnectionsResponse) GetConnections() []*Connection {
 func (x *ListConnectionsResponse) GetProblem() string {
 	if x != nil {
 		return x.Problem
+	}
+	return ""
+}
+
+func (x *ListConnectionsResponse) GetPrompt() string {
+	if x != nil {
+		return x.Prompt
 	}
 	return ""
 }
@@ -35429,7 +35461,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x14\n" +
 	"\x05group\x18\x04 \x01(\tR\x05group\x12\x1d\n" +
 	"\n" +
-	"is_default\x18\x05 \x01(\bR\tisDefault\"\xf0\f\n" +
+	"is_default\x18\x05 \x01(\bR\tisDefault\"\x95\r\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x12.nushi.v1.ItemKindR\x04kind\x12\x12\n" +
@@ -35490,7 +35522,8 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\btoo_long\x184 \x01(\bR\atooLong\x12\x1e\n" +
 	"\n" +
 	"unfinished\x185 \x01(\bR\n" +
-	"unfinishedJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"F\n" +
+	"unfinished\x12#\n" +
+	"\rquestion_call\x186 \x01(\tR\fquestionCallJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"F\n" +
 	"\bFromChat\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
@@ -35588,12 +35621,13 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x06tokens\x18\b \x01(\x03R\x06tokens\"=\n" +
 	"\tPlanEntry\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\tR\acontent\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\tR\x06status\"b\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\"|\n" +
 	"\x06Option\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x03 \x01(\tR\x04kind\x12 \n" +
-	"\vdescription\x18\x04 \x01(\tR\vdescription\"\xa5\x02\n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x18\n" +
+	"\apreview\x18\x05 \x01(\tR\apreview\"\xa5\x02\n" +
 	"\x05Field\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -36787,10 +36821,11 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x06window\x18\x02 \x01(\x03R\x06window\x12\x16\n" +
 	"\x06output\x18\x03 \x01(\x03R\x06output\"I\n" +
 	"\x16ListConnectionsRequest\x12/\n" +
-	"\x13refresh_environment\x18\x01 \x01(\bR\x12refreshEnvironment\"k\n" +
+	"\x13refresh_environment\x18\x01 \x01(\bR\x12refreshEnvironment\"\x83\x01\n" +
 	"\x17ListConnectionsResponse\x126\n" +
 	"\vconnections\x18\x01 \x03(\v2\x14.nushi.v1.ConnectionR\vconnections\x12\x18\n" +
-	"\aproblem\x18\x02 \x01(\tR\aproblem\"q\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem\x12\x16\n" +
+	"\x06prompt\x18\x03 \x01(\tR\x06prompt\"q\n" +
 	"\x15SaveConnectionRequest\x124\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x14.nushi.v1.ConnectionR\n" +

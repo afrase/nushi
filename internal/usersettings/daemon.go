@@ -36,6 +36,10 @@ const (
 	Offers         = "assistant.offers"
 )
 
+// DeshisInstructions is the setting that is newer than the daemon's old
+// settings file, which has no copy of it.
+const DeshisInstructions = "deshi.instructions"
+
 // Old is the daemon's old settings file (internal/store's settings.json),
 // which keeps a copy of its six settings: what a release before the
 // settings file reads, after a downgrade, and what the daemon uses when
@@ -170,6 +174,10 @@ func (f *File) CheckUpdates() bool { return boolOf(f.values(), CheckForUpdates) 
 // AgentsMessageChats says agents can message other chats and start chats
 // (chat_send, chat_new; ADR 0170).
 func (f *File) AgentsMessageChats() bool { return boolOf(f.values(), AgentsMessageChats) }
+
+// DeshiInstructions is the user's own text for the system prompt of new Deshi
+// chats; "" for none.
+func (f *File) DeshiInstructions() string { return Str(f.values(), DeshisInstructions) }
 
 // ChangeSettings makes an older app's SetSettings in the file: each
 // field given, in one edit.

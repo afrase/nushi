@@ -17,7 +17,7 @@ type collector struct {
 	items []model.Item
 	at    map[string]int // where each is, by its id
 	usage *model.UsageTold
-	files map[string][]harness.InputImage // of each message with images
+	files map[string][]harness.InputImage // of each message and call with images
 
 	view    *view
 	last    int64 // the last event
@@ -93,7 +93,7 @@ func endNotice(v *view) (it model.Item, ok bool) {
 	return it, w.Notice != ""
 }
 
-// What is read of the images of a message: the library keeps none larger
+// What is read of the images of a message or a call: the library keeps none larger
 // than what Nushi sends.
 const (
 	maxImageFile = 8 << 20
@@ -103,6 +103,9 @@ const (
 // images reads files, which are in dir, the library's folder of the chat.
 // One that can't be read is left out.
 func images(dir string, files []harness.InputImage) []model.Image {
+	if len(files) == 0 {
+		return nil
+	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil

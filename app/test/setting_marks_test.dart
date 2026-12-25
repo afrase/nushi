@@ -29,6 +29,7 @@ const List<SettingsSection> _pages = [
   SettingsSection.appearance,
   SettingsSection.shortcuts,
   SettingsSection.terminal,
+  SettingsSection.connections,
   SettingsSection.history,
   SettingsSection.assistant,
   SettingsSection.github,

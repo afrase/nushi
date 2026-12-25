@@ -13,6 +13,12 @@ type Host struct{}
 // Ready says why no chat can start.
 func (*Host) Ready() error { return errors.New("Runs on macOS and Linux only so far") }
 
+// UseNushi does nothing, as no chat starts.
+func (*Host) UseNushi(Tools, func() string) {}
+
+// Prompt is nothing for the same reason.
+func (*Host) Prompt() string { return "" }
+
 // Its connections can't be used either.
 
 func (h *Host) Connections() ([]model.Connection, error) { return nil, h.Ready() }

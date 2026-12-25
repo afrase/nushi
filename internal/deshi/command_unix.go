@@ -27,17 +27,24 @@ const (
 	backgroundPause = 2 * time.Second
 )
 
-// command is a command of the model's as the chat shows it.
+// command is a command of the model's, or another call of its (asked), as the
+// chat shows it.
 type command struct {
-	item model.Item
-	tail []byte
-	cut  bool        // tail lacks the start
-	next *time.Timer // shows what came since; nil: nothing did
+	item  model.Item
+	asked bool
+	tail  []byte
+	cut   bool        // tail lacks the start
+	next  *time.Timer // shows what came since; nil: nothing did
 }
 
-// called shows a command the model asked for, which waits for its turn.
+// called shows a call the model made, which waits for its turn.
 func (v *view) called(c harness.Call, at time.Time) {
-	cmd := v.command(c.Call, c.Command, at)
+	var cmd *command
+	if c.Tool == "" {
+		cmd = v.command(c.Call, c.Command, at)
+	} else {
+		cmd = v.toolCall(c, at)
+	}
 	cmd.item.Rewindable = true
 	v.at[cmd.item.ID] = v.request
 	v.show(cmd)
@@ -67,7 +74,7 @@ func firstLine(s string) string {
 
 func (v *view) show(c *command) { v.tell(model.CallChanged{Item: c.item}) }
 
-// started takes the start of a command. One whose reply a rewind took back is
+// started takes the start of a call. A command whose reply a rewind took back is
 // in the history all the same, just after the rewind, while it ran on.
 func (v *view) started(b harness.CommandStarted, at time.Time) {
 	c := v.commands[b.Call]
@@ -128,7 +135,7 @@ func (c *command) still() {
 	}
 }
 
-// result takes what the model is told of a command: its end, or that it
+// result takes what the model is told of a call: its end, or that a command
 // goes on in the background.
 func (v *view) result(b harness.CommandResult, at time.Time) {
 	c := v.commands[b.Call]
@@ -136,6 +143,13 @@ func (v *view) result(b harness.CommandResult, at time.Time) {
 		return
 	}
 	c.still()
+	if c.asked {
+		v.answered(c, b)
+		c.item.Ended = at
+		delete(v.commands, b.Call)
+		v.show(c)
+		return
+	}
 	c.item.Status, c.item.Text = "completed", toolcall.Fence(b.Text)
 	switch {
 	case b.How == "running":

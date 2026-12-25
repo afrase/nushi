@@ -251,7 +251,8 @@ const (
 // its tool calls (ToolReader) gets none: which call is Nushi's is its to
 // say, and an ask for one nobody knew wouldn't name the file it opens or
 // the command it starts (ADR 0068). One that calls them from code of its
-// own (MCPInCode) needs none: that call is a plain command.
+// own (MCPInCode) needs none: that call is a plain command. Nor does one in
+// the daemon's process, whose calls come with their server and tool.
 func (c *chat) mcpServers() []acp.MCPServer { return c.mcpServersFor(OwnSession) }
 
 // sideMCPServers are mcpServers for a side or focus session of the chat:
@@ -264,7 +265,7 @@ func (c *chat) sideMCPServers() []acp.MCPServer { return c.mcpServersFor(SideSes
 func (c *chat) hiddenMCPServers() []acp.MCPServer { return c.mcpServersFor(HiddenSession) }
 
 func (c *chat) mcpServersFor(session Session) []acp.MCPServer {
-	if c.kind.tools == nil || !c.kind.ClientMCP || c.kind.toolReader == nil && !c.kind.MCPInCode {
+	if c.kind.tools == nil || !c.kind.ClientMCP || c.kind.toolReader == nil && !c.kind.MCPInCode && !c.kind.inProcess() {
 		return nil
 	}
 	return c.kind.tools(c.id, c.kind.Name, c.issue, session)

@@ -143,6 +143,9 @@ type Item struct {
 	Answer  string
 	// Fields are a question's form, in the agent's order.
 	Fields []Field
+	// QuestionCall is, for a question, the tool call that asks it: the
+	// transcript shows the question and not that call.
+	QuestionCall string `json:",omitempty"`
 	// Images are a message's or a tool call's images.
 	Images []Image
 	// Parent is the subagent tool call whose subagent made it, if one did.
@@ -373,6 +376,8 @@ func (img Image) Ref() bool { return img.Data == nil && img.Size > 0 }
 // option, such as "allow_once" or "reject_always".
 type Option struct {
 	ID, Name, Kind, Description string
+	// Preview is Markdown that shows what a question's option means.
+	Preview string `json:",omitempty"`
 }
 
 // ToConnections is the one option of a NoticeTurnFailed, or of a NoticeError

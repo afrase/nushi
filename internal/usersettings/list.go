@@ -72,7 +72,7 @@ type Setting struct {
 	NoRow       bool            `json:"noRow,omitempty"`
 	Program     string          `json:"program"`
 	OldFile     string          `json:"oldFile,omitempty"`
-	Old         string          `json:"old"`
+	Old         string          `json:"old,omitempty"`
 }
 
 //go:embed list.json
@@ -92,8 +92,9 @@ var list = func() []Setting {
 func List() []Setting { return slices.Clone(list) }
 
 // OwnOld says the daemon's old settings.json keeps s's copy: one of the
-// daemon's own five, not one a service keeps in a file of its own.
-func (s Setting) OwnOld() bool { return s.Program == Daemon && s.OldFile == "" }
+// daemon's own, not one a service keeps in a file of its own, nor one newer
+// than that file.
+func (s Setting) OwnOld() bool { return s.Program == Daemon && s.OldFile == "" && s.Old != "" }
 
 // Lookup is the setting called id.
 func Lookup(id string) (Setting, bool) {

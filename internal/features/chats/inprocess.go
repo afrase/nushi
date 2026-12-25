@@ -18,11 +18,18 @@ import (
 // it was sent with, and it has no process to sleep, to quit or to sweep.
 
 // Open starts such an agent. tell takes what happens in one of its
-// sessions; it may be called from any goroutine, and not from within a call
-// of the Agent's that the chat makes with its lock held (Cancel, CanSteer,
-// CanFork, Pid). An event of a session is told before the end of the turn
-// it is in answers the turn's prompt.
-type Open func(tell func(session string, e model.AgentEvent), log *slog.Logger) (Agent, error)
+// sessions, and ask puts a question of one to the user. Both may be called
+// from any goroutine, and not from within a call of the Agent's that the chat
+// makes with its lock held (Cancel, CanSteer, CanFork, Pid). An event of a
+// session is told before the end of the turn it is in answers the turn's
+// prompt.
+type Open func(tell func(session string, e model.AgentEvent), ask Ask, log *slog.Logger) (Agent, error)
+
+// Ask shows a form as a question card in the chat its session is in, and waits
+// for the answer (createElicitation). It is declined at once in a session that
+// nobody sees, and cancelled when ctx is done and by a Stop, whose Cancel
+// reaches the agent next.
+type Ask = func(context.Context, *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error)
 
 // Continuer is an Agent that goes on after a turn that failed or was cut
 // off, with no new message: Continue starts a turn as StartPrompt does.
@@ -85,7 +92,7 @@ func (open Open) launch(client acp.Client, log *slog.Logger) (Agent, error) {
 	if c, ok := client.(*chat); ok {
 		tell = c.tell
 	}
-	return open(tell, log)
+	return open(tell, client.CreateElicitation, log)
 }
 
 // inProcess says the agent runs in the daemon's own process.
@@ -109,12 +116,16 @@ func (c *chat) tell(session string, e model.AgentEvent) {
 	if to == nil {
 		return
 	}
+	call, isCall := e.(model.CallChanged)
+	if isCall {
+		call.Item.Images = hashed(call.Item.Images) // here, before the chat's lock
+	}
 	to.mu.Lock()
 	defer to.mu.Unlock()
 	if to.agent == nil && !to.opening {
 		return
 	}
-	if call, ok := e.(model.CallChanged); ok {
+	if isCall {
 		maskCall(&call.Item)
 		e = call
 	}

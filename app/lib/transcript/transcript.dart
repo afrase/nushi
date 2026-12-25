@@ -417,8 +417,13 @@ class _TranscriptState extends State<Transcript> {
         e is Item &&
         e.kind == ItemKind.ITEM_KIND_AGENT_MESSAGE &&
         canForkAt(widget.daemon, widget.chat, e, live: live);
-    // A chat that goes back to a step offers it on its calls too.
+    // A chat that goes back to a step offers it on its calls too, and on a
+    // question for the call it stands for.
+    final asks = e is Item && e.questionCall.isNotEmpty
+        ? widget.chat.items.where((it) => it.id == e.questionCall).firstOrNull
+        : null;
     final calls = switch (e) {
+      _ when asks != null => [asks],
       final List<Item> run => run,
       Item(kind: ItemKind.ITEM_KIND_TOOL_CALL) => [e],
       _ => const <Item>[],
@@ -475,6 +480,7 @@ class _TranscriptState extends State<Transcript> {
       rewindable: rewindable,
       forkable: forkable,
       steps: back > 0 || split,
+      asks: asks,
       pinned: pinned,
       pinnable: pinnable,
       moveHere: moveHere,
@@ -567,6 +573,7 @@ class _TranscriptState extends State<Transcript> {
     bool rewindable = false,
     bool forkable = false,
     bool steps = false,
+    Item? asks,
     bool pinned = false,
     bool pinnable = false,
     bool moveHere = false,
@@ -598,6 +605,7 @@ class _TranscriptState extends State<Transcript> {
           ? () => rewind(context, widget.daemon, widget.chat, e)
           : null,
       steps: steps ? _steps : null,
+      asks: asks,
       onFork: forkable
           ? () => forkChat(context, widget.daemon, widget.chat, at: e)
           : null,
