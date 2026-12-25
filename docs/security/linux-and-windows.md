@@ -272,9 +272,12 @@ The daemon tracks descendants so cancellation can stop an entire command group. 
 
 ### The daemon's log and console on Windows
 
-- **Writes:** The daemon opens `nushid.log` with read, write and delete sharing so it can rotate the open log. The file inherits the data folder ACL. Windows has no mode bits. Standard output and error use duplicate handles.
-- **Runs:** Without a console (as when the app starts it), the daemon restarts itself with `CREATE_NO_WINDOW` and exits. The new process keeps the arguments and environment, then clears the added `NUSHID_NO_WINDOW` flag. Children share its windowless console.
-- **Limits:** The first process calls `ownDataFolder` to create and secure the folder with a DACL before opening the log for the next process's stderr. If the check fails, it starts nothing and reports the error on its own stderr. The app copies up to about 4 KB into `app.log`.
+- **Writes:** The daemon opens `nushid.log` with read, write and delete sharing so it can rotate the open log.
+  - The file inherits the data folder ACL. Windows has no mode bits. Standard output and error use duplicate handles.
+- **Runs:** Without a console (as when the app starts it), the daemon restarts itself with `CREATE_NO_WINDOW` and exits.
+  - The new process keeps the arguments and environment, then clears the added `NUSHID_NO_WINDOW` flag. Children share its windowless console.
+- **Limits:** The first process calls `ownDataFolder` to create and secure the folder with a DACL before opening the log for the next process's stderr.
+  - If the check fails, it starts nothing and reports the error on its own stderr. The app copies up to about 4 KB into `app.log`.
 - **Not covered:** Any process of yours can rename or delete the open log, as on Unix.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md).
 
@@ -282,7 +285,8 @@ The daemon tracks descendants so cancellation can stop an entire command group. 
 
 - **Reads:** For Claude, the daemon checks only process liveness (`OpenProcess` with query rights) and start time (`GetProcessTimes` against `procStartFt`). It compares `os.Hostname` with `pidDomain`.
   - For Codex and omp, it reads the first byte of the session's `.lock` file with read, write and delete sharing. An exclusive `LockFileEx` lock blocks the read.
-- **Limits:** Access denial counts as a live process with unknown start time. A file open without sharing counts as held. The probe misses shared locks and takes no lock itself. The agent can still lock, write or remove the file.
+- **Limits:** Access denial counts as a live process with unknown start time. A file open without sharing counts as held.
+  - The probe misses shared locks and takes no lock itself. The agent can still lock, write or remove the file.
   - Ante uses `LockFileEx` on its settings `.lock` file.
 - **See:** [ADR 0124](../adr/0124-the-daemon-builds-on-windows.md), [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), [docs/facts/claude.md](../facts/claude.md).
 
@@ -300,7 +304,8 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 - **Sends:** A GET for the configured script or the one WPAD finds. “Automatically detect settings” queries DHCP then DNS for `wpad`, at most every 5 minutes while neither answers.
   - The script gets only `scheme://host:port/` for each destination. It can relay that information through calls such as `dnsResolve`.
 - **Limits:** WinHTTP returns PROXY and HTTPS entries. The daemon ignores subsequent DIRECT entries and script SOCKS entries.
-  - If detection finds no script, all hosts use the static list for 5 minutes. Script failure or a lookup over 30 seconds triggers a 30-second fallback. No new lookup starts until the previous one ends.
+  - If detection finds no script, all hosts use the static list for 5 minutes.
+  - Script failure or a lookup over 30 seconds triggers a 30-second fallback. No new lookup starts until the previous one ends.
   - The static list honors exceptions and treats `socks=` as SOCKS5. Loopback bypasses the proxy unless exceptions include `<-loopback>`.
 - **Not covered:** A WPAD proxy sees destination hosts. TLS protects traffic to GitHub, Jira and the relay.
 - **See:** [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), `internal/sysproxy`.
@@ -314,7 +319,8 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 ### How the Windows app starts and stops the daemon
 
 - **Writes:** The app stores `app.json`, `app.log` and `themes/` in the daemon's data folder (`%LOCALAPPDATA%\Nushi` or `NUSHI_DATA`).
-- **Runs:** If no daemon answers, the app starts a detached `nushid.exe` beside `nushi.exe`, never from `PATH`. It copies startup errors from stderr into `app.log`. It removes all `NUSHI_*` and `NUSHID_*` variables from the inherited environment, then adds `NUSHID_DATA`.
+- **Runs:** If no daemon answers, the app starts a detached `nushid.exe` beside `nushi.exe`, never from `PATH`.
+  - It copies startup errors from stderr into `app.log`. It removes all `NUSHI_*` and `NUSHID_*` variables from the inherited environment, then adds `NUSHID_DATA`.
 - **Limits:** The app stops the daemon only through its stop event. The daemon creates `Local\nushid-<pid>-stop` in the session namespace with the default DACL (your processes only). It ignores a preexisting event.
   - The app gets the PID from Ping over the socket and requests only permission to set the event. The daemon handles it like SIGTERM. Paired devices get no PID.
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
@@ -329,7 +335,8 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
     System32\reg.exe
     ```
 
-- **Limits:** The app accepts only http, https and file page addresses. It looks up your `https` browser through `AssocQueryStringW` and passes the address as one argument. This keeps a file URL from starting the file type's handler.
+- **Limits:** The app accepts only http, https and file page addresses.
+  - It looks up your `https` browser through `AssocQueryStringW` and passes the address as one argument. This keeps a file URL from starting the file type's handler.
   - Explorer passes `mailto:` addresses to your mail app and opens folders by path.
   - Open as text uses the `.txt` handler or Notepad for any file.
   - Show in Explorer selects the file through shell32's `SHOpenFolderAndSelectItems` in-process with the full path.
