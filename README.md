@@ -2,71 +2,80 @@
 
 <h1 align="center">Nushi</h1>
 
-<p align="center">A Mac and Linux app that runs your coding agents as chats, beside a diff viewer, your pull requests and your phone.</p>
+<p align="center">Run coding agents on Mac or Linux. Review changes and pull requests beside each chat, or follow the work from your phone.</p>
 
 <p align="center"><a href="#install">Install</a> · <a href="#what-it-does">What it does</a> · <a href="#docs">Docs</a> · <a href="https://github.com/afrase/nushi/releases">Releases</a></p>
 
-<p align="center"><img src="docs/images/hero.png" alt="Nushi: a Claude chat mid-turn, with tool rows and a plan, an Explore subagent in a pane beside it, and the details panel's context, pull request and background task widgets"></p>
+<p align="center"><img src="docs/images/hero.png" alt="Claude chat with tools and a plan beside an Explore subagent. The details panel shows context, a pull request and background tasks."></p>
 
 ## Install
+
+On a Mac with Homebrew, run the following command.
 
 ```sh
 brew install --cask afrase/tap/nushi
 ```
 
-Then open Nushi: **Settings › Agents** shows the agents it found. To install from the zip or upgrade or uninstall, see [Installing Nushi](docs/install.md). For Linux's tarball, see [On Linux](docs/install.md#on-linux).
+Open Nushi. Check **Settings › Agents** to see which agents Nushi found.
+
+For the Mac zip, upgrades and removal instructions, see [Installing Nushi](docs/install.md). For the Linux tarball, see [On Linux](docs/install.md#on-linux).
 
 ## What it does
 
 <table>
 <tr>
-<td width="44%"><b>Any ACP agent.</b> Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG, Freehand and Antigravity run as chats. Nushi talks to them over the <a href="https://agentclientprotocol.com">Agent Client Protocol</a> (ACP). Each agent is your own CLI, with its own login and history, so you can resume a chat in a terminal. A tenth agent, Deshi, is built in: give it a key for a model server and it works.</td>
+<td width="44%"><b>Agents.</b> Chat with Claude, Codex, Ante, oh-my-pi, OpenCode, Pi, PiG, Freehand or Antigravity. Nushi uses the <a href="https://agentclientprotocol.com">Agent Client Protocol</a> (ACP) to run your own command-line tools. Each agent keeps its login and history, so you can resume a chat in a terminal. You can also use Deshi, Nushi's built-in agent, with a key for a model server.</td>
 <td><a href="docs/images/agents.png"><img src="docs/images/agents.png" width="440" alt="The New chat dialog listing the agents"></a></td>
 </tr>
 <tr>
-<td><b>Changes and review.</b> See the chat's work as a side-by-side or unified diff. Comment on its lines, and the agent gets all your comments in one message.</td>
+<td><b>Changes and review.</b> Compare files side by side or read a unified diff. Leave comments on individual lines. The agent gets all your comments in one message.</td>
 <td><a href="docs/images/changes.png"><img src="docs/images/changes.png" width="440" alt="The Changes tab: a file tree and a side-by-side diff with two review comments"></a></td>
 </tr>
 <tr>
-<td><b>Artifacts and previews.</b> When the agent writes Markdown, HTML, images, PDFs, CSVs or Mermaid diagrams, they preview beside the chat and update as it rewrites them. An agent can open a file there itself. Several files open in tabs. To edit a file's source, click and type.</td>
+<td><b>Artifacts and previews.</b> Preview Markdown, HTML, images, PDFs, CSVs and Mermaid diagrams beside the chat. The agent can open files in separate tabs. Each preview updates as the agent edits the file. To edit the source yourself, click and type.</td>
 <td><a href="docs/images/preview.png"><img src="docs/images/preview.png" width="440" alt="A Markdown design note previewed beside the chat that wrote it"></a></td>
 </tr>
 <tr>
-<td><b>The Pull request tab.</b> Checks, reviews and threads in one place, with what blocks the merge at the top. One click puts any of them in the agent's message box. Merge from the same tab when it's ready.</td>
+<td><b>Pull requests.</b> The Pull request tab shows what blocks the merge above the checks, reviews and threads. A click adds a check, review or thread to the agent's message box. You can merge from the same tab.</td>
 <td><a href="docs/images/pull-request.png"><img src="docs/images/pull-request.png" width="440" alt="The Pull request tab: the merge status card, the description and the comments"></a></td>
 </tr>
 <tr>
-<td><b>Jira.</b> Your issues and sprints as a task list. <b>Start work</b> opens a chat in a worktree (a separate checkout on its own branch) named after the issue.</td>
+<td><b>Jira.</b> Browse your issues and sprints in a task list. <b>Start work</b> opens a chat in a worktree named after the issue. A worktree gives you a separate checkout on its own branch.</td>
 <td><a href="docs/images/jira.png"><img src="docs/images/jira.png" width="440" alt="The Jira view: a sprint's issues by status, with their assignees"></a></td>
 </tr>
 <tr>
-<td><b>Terminals.</b> Shells under each chat. Nushi's background service (the daemon) runs them, so they keep running after you quit the app.</td>
+<td><b>Terminals.</b> Open a shell under any chat. Nushi's background service (the daemon) keeps your shells running after you quit the app.</td>
 <td><a href="docs/images/terminal.png"><img src="docs/images/terminal.png" width="440" alt="A terminal under a chat, showing a test run"></a></td>
 </tr>
 <tr>
-<td><b>The phone.</b> Follow your chats and answer their questions from your phone. It connects through a relay, a small server you run, and the connection is end-to-end encrypted.</td>
+<td><b>Phone.</b> Follow your chats and answer questions from your phone. The connection uses end-to-end encryption and passes through a relay, a small server you run.</td>
 <td align="center"><a href="docs/images/phone.png"><img src="docs/images/phone.png" width="200" alt="The phone's web app: an agent's question, answered with a tap"></a></td>
 </tr>
 </table>
 
 ## Requirements
 
-- A Mac with Apple silicon and macOS 13 or later, or Linux on x86_64 or arm64 with glibc 2.34 or later ([On Linux](docs/install.md#on-linux)).
-- An agent's CLI, or a key for Anthropic's API or a gateway that speaks it, for the built-in agent Deshi. The CLIs are `claude`, `codex`, `ante`, `omp`, `opencode`, `pi`, `pig`, `freehand` or `agy` (Antigravity). Pi needs Node. Claude and Codex need neither, because Nushi runs them through its own built-in agents.
+Use a Mac with Apple silicon and macOS 13 or later. On Linux, you need x86_64 or arm64 and glibc 2.34 or later ([On Linux](docs/install.md#on-linux)).
+
+Choose how to run an agent.
+
+- For Deshi, use a key for Anthropic's API or a compatible gateway.
+- For other agents, install the agent's command-line tool (CLI). Nushi supports `claude`, `codex`, `ante`, `omp`, `opencode`, `pi`, `pig`, `freehand` and `agy` (Antigravity). Pi needs Node. Nushi runs Claude and Codex through built-in agents, so neither needs Node.
 
 ## Docs
 
-- **[The guide](https://github.com/afrase/nushi/wiki)**: how to use Nushi, in short steps. The pages below are the full reference.
-- [Installing Nushi](docs/install.md): the zip, Linux's tarball, updates, uninstalling, the daemon and its logs
-- [Chats](docs/chats.md): the window, keys, Changes, previews, terminals, worktrees, history, notifications
-- [Agents](docs/agent-setup.md): each agent and what Nushi uses of it
+[The guide](https://github.com/afrase/nushi/wiki) walks you through common tasks. For details, see the reference pages below.
+
+- [Installing Nushi](docs/install.md) covers the Mac zip, Linux tarball, updates, removal, daemon and logs.
+- [Chats](docs/chats.md) covers the window, keys, Changes, previews, terminals, worktrees, history and notifications.
+- [Agents](docs/agent-setup.md) explains which features Nushi uses for each agent.
 - [MCP servers and skills](docs/mcp-and-skills.md)
 - [Jira](docs/jira.md) and [GitHub](docs/github.md)
-- [Remote access and the phone](docs/remote.md): pairing, and running your own relay
-- [The assistant](docs/assistant.md): one long chat with memory, schedules and a nightly memory consolidation (a beta)
-- [Development](docs/development.md): building, testing, and the decisions in [`docs/adr/`](docs/adr/README.md)
-- [Contributing](CONTRIBUTING.md): setting up, checking a change, and opening a pull request
-- [Security policy](SECURITY.md): supported versions and how to report a vulnerability privately
+- [Remote access and the phone](docs/remote.md) explains how to run a relay and pair your phone.
+- [The assistant](docs/assistant.md) is a single chat with schedules and memory that it consolidates each night. It's in beta.
+- [Development](docs/development.md) covers builds, tests and the decisions in [`docs/adr/`](docs/adr/README.md).
+- [Contributing](CONTRIBUTING.md) covers setup, checks and pull requests.
+- [Security policy](SECURITY.md) lists supported versions and explains how to report a vulnerability privately.
 
 Nushi isn't affiliated with Anthropic, OpenAI, or the maker of any agent it runs.
 

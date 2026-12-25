@@ -1,10 +1,12 @@
 # Installing Nushi
 
-Nushi runs on a Mac with Apple silicon and macOS 13 or later, and on Linux ([below](#on-linux)). Windows isn't supported yet. The relay, the small server the phone connects through, runs anywhere ([Remote access](remote.md)).
+Nushi runs on Macs with Apple silicon and macOS 13 or later. It also runs [on Linux](#on-linux). Nushi doesn't support Windows yet.
+
+The relay is the small server that connects your phone to Nushi. You can run it anywhere. See [Remote access](remote.md).
 
 ## With Homebrew
 
-From the afrase Homebrew tap ([ADR 0055](adr/0055-releases-and-the-homebrew-cask.md)):
+The afrase Homebrew tap provides Nushi for Mac ([ADR 0055](adr/0055-releases-and-the-homebrew-cask.md)). Choose **one** command. The last command deletes Nushi's data.
 
 ```sh
 brew install --cask afrase/tap/nushi
@@ -13,29 +15,35 @@ brew uninstall --cask nushi            # the app; chats' data stays
 brew uninstall --zap --cask nushi      # the app and Nushi's data
 ```
 
-Neither removes the assistant's home, `~/.nushi/assistant`: it is the assistant's memory, kept for a Nushi installed again. `--zap` removes the home's history and state with the data folder. Delete `~/.nushi` by hand to remove the memory too.
+Both uninstall commands keep the assistant's memory in its home folder, `~/.nushi/assistant`. The assistant can use that memory if you reinstall Nushi. The `--zap` option deletes the home's history and state along with the data folder. If you no longer need the assistant's memory, you can delete `~/.nushi` by hand.
 
-Releases are signed with Nushi's own certificate, not one from Apple, and aren't notarized by Apple. The cask clears macOS's quarantine flag, so Gatekeeper doesn't block the first launch. Installing from the tap takes the place of that check.
+Nushi signs releases with its own certificate. Apple doesn't issue that certificate or notarize the releases. The cask clears the macOS quarantine flag, so Gatekeeper lets you open Nushi the first time. You rely on the tap in place of that check.
 
-The certificate is how macOS knows an update is the same Nushi, so the permissions you gave it stay through updates: access to your Downloads, Documents or Desktop folder, and App Management. The first version signed this way asks for them once more, since the versions before it were each a new program to macOS ([ADR 0055](adr/0055-releases-and-the-homebrew-cask.md)). It asks again only if the certificate is ever replaced.
+The certificate lets macOS recognize Nushi across updates. This preserves your permissions for App Management and access to Downloads, Documents and Desktop. Earlier versions each looked like a new program to macOS ([ADR 0055](adr/0055-releases-and-the-homebrew-cask.md)). The first version with this signature asks once more. After that, macOS asks again only if Nushi replaces the certificate.
 
 ## Without Homebrew
 
-1. Download `Nushi-X.Y.Z.zip` and its `.sha256` from [Releases](https://github.com/afrase/nushi/releases).
-2. Check it: `shasum -a 256 -c Nushi-X.Y.Z.zip.sha256`.
-3. Unzip it, move Nushi.app to Applications and open it.
-4. macOS blocks it the first time. Go to **System Settings › Privacy & Security** and click **Open Anyway**.
+1. Download `Nushi-X.Y.Z.zip` and its `.sha256` file from [Releases](https://github.com/afrase/nushi/releases).
+2. Check the download with `shasum -a 256 -c Nushi-X.Y.Z.zip.sha256`.
+3. Unzip the file.
+4. Move Nushi.app to Applications.
+5. Open Nushi. macOS blocks Nushi the first time you open it.
+6. Open **System Settings › Privacy & Security**.
+7. Click **Open Anyway**.
 
 ## On Linux
 
-Nushi runs on x86_64 and arm64 Linux ([ADR 0104](adr/0104-the-app-runs-on-linux.md)) with:
+Nushi runs on x86_64 and arm64 Linux ([ADR 0104](adr/0104-the-app-runs-on-linux.md)). You need GTK 3 and glibc 2.34 or later. Ubuntu 22.04, Debian 12, Fedora 35, RHEL 9 and later versions meet the glibc requirement.
 
-- glibc 2.34 or later (Ubuntu 22.04, Debian 12, Fedora 35, RHEL 9 and later);
-- GTK 3, which every desktop has;
-- a Secret Service keyring (GNOME Keyring, KWallet, KeePassXC) for a Jira or GitHub token;
-- an emoji font (Noto Color Emoji) for emoji, and enchant 2 with a Hunspell dictionary for spelling.
+Some features need additional software.
 
-From [Releases](https://github.com/afrase/nushi/releases), download `nushi-X.Y.Z-linux-amd64.tar.gz` (or `-arm64`) and its `.sha256`, then:
+| Feature | What you need |
+| --- | --- |
+| Jira or GitHub token storage | A Secret Service keyring such as GNOME Keyring, KWallet or KeePassXC |
+| Emoji | An emoji font such as Noto Color Emoji |
+| Spelling | enchant 2 and a Hunspell dictionary |
+
+Download `nushi-X.Y.Z-linux-amd64.tar.gz` (or `-arm64`) and its `.sha256` file from [Releases](https://github.com/afrase/nushi/releases). Run these commands for your version and architecture.
 
 ```sh
 sha256sum -c nushi-X.Y.Z-linux-amd64.tar.gz.sha256
@@ -43,85 +51,148 @@ tar -xzf nushi-X.Y.Z-linux-amd64.tar.gz
 nushi/install.sh
 ```
 
-`install.sh` puts Nushi in `~/.local/opt/nushi`, and its menu entry and icon in `~/.local/share`. It writes nothing outside your home folder and needs no root. Open Nushi from your applications. To upgrade, install a newer release the same way, over the old one. To uninstall, run `~/.local/opt/nushi/install.sh --uninstall`. It also removes the Start at login entry. The data folder stays, and so does the assistant's home, `~/.nushi/assistant`.
+Open Nushi from your applications menu. The `install.sh` script puts Nushi in `~/.local/opt/nushi` and its menu entry and icon in `~/.local/share`. It writes only to your home folder and needs no root access.
 
-On Linux:
+To upgrade, install the newer release over the old one with the same steps. To uninstall, run `~/.local/opt/nushi/install.sh --uninstall`. This also deletes the Start at login entry. You keep the data folder and the assistant's home, `~/.nushi/assistant`.
 
-- Pages (an HTML or PDF preview, a browser tab) open in your default browser when you click **Open in …**, not inside Nushi, and a diagram shows its source. Ubuntu's Firefox and Chromium are snaps, which can't read hidden folders in your home, so a scratch chat's page (in the data folder) doesn't open in them; a page in a project does.
-- The window has your desktop's own title bar.
-- Shortcuts use Ctrl where the Mac's use ⌘ (Ctrl+K for the palette, Ctrl+N for a new chat). The palette and tooltips show them that way. Ctrl+Q quits. In a terminal, Ctrl+Shift+C and Ctrl+Shift+V copy and paste, Ctrl+Shift+A selects all, and Ctrl with a letter goes to the shell.
-- Start at login is an autostart entry. Your desktop session starts it when you log in.
+### Linux desktop and shortcuts
+
+Nushi uses your desktop's title bar. **Start at login** adds an autostart entry so your desktop session starts Nushi when you log in.
+
+Use Ctrl wherever Mac shortcuts show ⌘. The command palette and tooltips show the Linux shortcuts.
+
+| Action | Shortcut |
+| --- | --- |
+| Open the command palette | Ctrl+K |
+| Start a chat | Ctrl+N |
+| Quit | Ctrl+Q |
+| Copy or paste in a terminal | Ctrl+Shift+C or Ctrl+Shift+V |
+| Select all in a terminal | Ctrl+Shift+A |
+
+In a terminal, Ctrl with a letter goes to the shell.
+
+For HTML or PDF previews and browser tabs, click **Open in …** to open the page in your default browser. For diagrams, Nushi shows the source.
+
+On Ubuntu, the Firefox and Chromium snaps can't read hidden folders in your home folder. They can open a page in a project. They can't open a scratch chat's page because Nushi keeps it in the data folder.
 
 ## Updates
 
-The daemon (Nushi's background service) asks GitHub for the latest release when it starts and every 2 hours, without a token ([ADR 0061](adr/0061-the-daemon-checks-for-a-newer-release.md)). When there's a newer one, a small card appears in the bottom right corner of the window, above anything there, including a message box ("Nushi 0.1.17 is available."):
+Nushi's background service (the daemon) checks GitHub for the latest release at startup and every 2 hours. It uses no token ([ADR 0061](adr/0061-the-daemon-checks-for-a-newer-release.md)).
 
-- **Update** installs it, when Homebrew installed the app: the daemon runs `brew update && brew upgrade --cask nushi` ([ADR 0109](adr/0109-update-runs-homebrew.md)); another tap that `brew update` can't fetch doesn't stop it. The button reads "Updating…" after a spinner, and the card says "Installing Nushi 0.1.17.", until Homebrew quits the app and opens the new one. **Release notes** opens the release.
-- If it fails, the card says why, with **Copy** beside the reason (copies the same command, to run in a terminal), then **Retry** and Release notes. The end of Homebrew's output is in `nushid.log`. "Homebrew doesn't have 0.1.17 yet" means the release is out but its cask isn't yet: retry in a few minutes. If macOS refused, allow Nushi Daemon in **System Settings › Privacy & Security › App Management**.
-- If the card says "Nushi 0.1.17 is installed. Quit Nushi and open it again.", Homebrew couldn't quit the app. Quit it and open it again yourself.
-- **Download** opens the release's page, when Homebrew didn't install it (and on Linux).
-- **×** hides the card until a newer release. It isn't there while Homebrew installs, so the card stays to say how the install went.
+When an update arrives, a card appears in the bottom right corner above other controls, including the message box. For example, it might say "Nushi 0.1.17 is available."
 
-Settings › General › Updates turns the check off, and its Nushi row has Check now: the button shows the wait, and the row says the answer ("Last checked just now, up to date"). The row's version is the app's; after an update, while the daemon still runs the older release, it names both ("App 0.69.0, daemon 0.68.0"), says the daemon updates when the chats are idle, and has Restart now in Check now's place. The palette's Check for updates does the same, and says the answer in a toast at the top, with a × to close it; it goes by itself after a few seconds.
+- For a Homebrew installation, click **Update**. **Release notes** opens the release page.
+- On Linux or a Mac without a Homebrew installation of Nushi, click **Download** to open the release page.
+- To hide the card until the next release, click **×**. During a Homebrew update, the card hides this button so you can see the result.
+
+### Homebrew updates
+
+The daemon runs `brew update && brew upgrade --cask nushi` ([ADR 0109](adr/0109-update-runs-homebrew.md)). The update continues even if `brew update` can't fetch another tap.
+
+The button shows a spinner followed by "Updating…". The card says "Installing Nushi 0.1.17." until Homebrew closes the app and opens the new version.
+
+If the update fails, the card shows the reason. The end of Homebrew's output appears in `nushid.log`.
+
+| What you see | What to do |
+| --- | --- |
+| "Homebrew doesn't have 0.1.17 yet" | The release is available, but the cask isn't ready. Wait a few minutes. Click **Retry**. |
+| macOS refused the update | Allow Nushi Daemon in **System Settings › Privacy & Security › App Management**. |
+| "Nushi 0.1.17 is installed. Quit Nushi and open it again." | Homebrew couldn't close the app. Quit Nushi. Open it again. |
+
+To run the command in a terminal, click **Copy** beside the error. You can also click **Retry** or **Release notes**.
+
+### Check for updates
+
+Open **Settings › General › Updates** to disable automatic checks or check the version. The Nushi row shows the app version. Click **Check now**. The button shows the wait, then the row shows the result, such as "Last checked just now, up to date".
+
+If the daemon still runs an older release, the row shows both versions, for example "App 0.69.0, daemon 0.68.0". It explains that the daemon updates when chats are idle. **Restart now** replaces **Check now**.
+
+You can also choose **Check for updates** from the command palette. The result appears at the top of the window for a few seconds. Click **×** to close it sooner.
 
 ### Beta versions
 
-A beta is a version you can try before it's released, such as 0.29.0-beta.1 ([ADR 0108](adr/0108-beta-versions.md)). The tap has a second cask that installs betas, and also each release that's newer than them:
+You can try a beta such as 0.29.0-beta.1 before the release ([ADR 0108](adr/0108-beta-versions.md)). The beta cask installs betas and any newer releases. To switch, choose one command below. Nushi has no setting for this.
 
 ```sh
 brew uninstall --cask nushi && brew install --cask afrase/tap/nushi@beta   # follow betas; chats' data stays
 brew uninstall --cask nushi@beta && brew install --cask afrase/tap/nushi   # back to releases only
 ```
 
-There's no setting for this. A Nushi installed from the beta cask tells you about a newer beta the same way it tells you about any update, and **Update** runs `brew update && brew upgrade --cask nushi@beta`. Without Homebrew (and on Linux), a beta installed from its [release's page](https://github.com/afrase/nushi/releases) tells you about newer betas too, with **Download**. A beta keeps chats and settings readable by the latest release.
+With the beta cask, Nushi announces newer betas like other updates. **Update** runs `brew update && brew upgrade --cask nushi@beta`.
+
+Without Homebrew, including on Linux, install a beta from its [release page](https://github.com/afrase/nushi/releases). Nushi offers **Download** for newer betas too. The latest release can still read your chats and settings after you use a beta.
 
 ## Upgrading
 
-Upgrading quits the app and opens the new one. The daemon keeps running, and so do its chats. The new app opens where the old one was: the chat you had open (or GitHub or Jira on the page you had open, and Settings on its page), with Back and Forward as they were. The daemon restarts into the new version by itself once nothing would be lost:
+The upgrade closes the app and opens the new version. The daemon keeps your chats running. Nushi restores your open chat or your page in GitHub or Jira. It also restores your Settings page and your Back and Forward history.
 
-- no chat has a turn running or waiting on you, and no agent works on its own;
-- no background task runs (a subagent, a background command or Claude's Monitor watch, a workflow); the bar names the first ("in background: Watch the build");
-- no agent is about to answer a background task that just ended by itself: its answer starts a few seconds later, and the restart waits for it, up to 30 seconds when none comes;
-- nothing is queued;
-- no terminal runs a command.
+The daemon restarts automatically when all of these conditions hold.
 
-Until then, a bar under the header says "Nushi will update its daemon when the chats are idle". It lists what it's waiting for (each a link to its chat) and has **Restart now**. The bar has a row of its own, so it covers nothing. After the restart, chats pick up where they were on their next message; each chat's context, cost and last turn's time show as they were until then. A side chat that was open comes back beside its chat once the chat reopens. Terminals sitting at their prompt close, but their tabs come back with their names and folders; each starts a new shell when you look at it, under a line saying its earlier output wasn't kept.
+- No chat has a turn in progress or waits for your answer.
+- No agent works on its own.
+- No subagent, background command, Claude Monitor watch or workflow is running.
+- No agent is about to answer a background task that just finished on its own. The answer starts a few seconds later. The daemon waits up to 30 seconds for it to start.
+- The queue is empty.
+- No terminal is running a command.
 
-A daemon more than about a week of releases behind the app (below its API floor, [ADR 0004](adr/0004-connect-over-unix-socket.md)) gets no bar: the window shows only "The daemon is older than this app", what the restart waits for (the chats by name) and **Restart daemon**, which asks first when it would stop something, until it has restarted, which it still does by itself once nothing runs. Meanwhile the menus, keys and command palette leave the hidden chats alone; only the screen's **Restart daemon** and Quit work.
+Until then, a separate row below the header says "Nushi will update its daemon when the chats are idle". It lists what prevents the restart and links to the chats. It names the first background task, for example "in background: Watch the build". The row covers no other controls. To restart sooner, click **Restart now**.
 
-A Jira token (or a GitHub token you pasted) that an earlier version kept may need your OK one last time. Click **Allow…** and give macOS your login password ([Jira](jira.md)). Later upgrades don't ask. gh's own login isn't affected.
+### After the daemon restarts
+
+Each chat resumes with your next message. Until then, the chat shows its previous context, cost and last turn time. When you reopen a chat, any open side chat returns beside it.
+
+Terminals at a prompt close. Their tabs keep their names and folders. When you view a tab, a new shell starts below a notice that the earlier output is gone.
+
+### If the daemon is too old
+
+The app requires a minimum API version ([ADR 0004](adr/0004-connect-over-unix-socket.md)). A daemon more than about a week of releases behind the app can fall below that minimum.
+
+In that case, the window shows "The daemon is older than this app" in place of the usual bar and workspace. The screen names the chats that delay the restart. Menus, shortcuts and the command palette can't affect the hidden chats. Only **Restart daemon** and Quit work.
+
+The daemon still restarts automatically when work stops. To restart sooner, click **Restart daemon**. Nushi asks for confirmation if the restart would stop anything.
+
+### Jira and GitHub access
+
+macOS may ask once more for permission to use a Jira token or a GitHub token you pasted in an earlier version. Click **Allow…**. Enter your macOS login password ([Jira](jira.md)). Later upgrades don't ask. This doesn't affect gh's own login.
 
 ## Uninstalling
 
-On Linux, `~/.local/opt/nushi/install.sh --uninstall` (above); the rest of this section is the Mac's.
+On Linux, run `~/.local/opt/nushi/install.sh --uninstall`. The following instructions apply to Macs.
 
-Uninstalling quits the app. Once the app is gone, the daemon stops by itself within about a minute. That's true when you drag the app to the Trash too. The Start at login item goes with the app.
+Uninstalling Nushi closes the app and deletes its Start at login item. The daemon stops within about a minute after you delete the app. This also applies if you drag the app to the Trash.
 
-Chats' data stays in `~/Library/Application Support/Nushi`. **`--zap` deletes it**:
+By default, your data stays in `~/Library/Application Support/Nushi`. **The `--zap` option deletes this data**, including the following items.
 
-- Nushi's copies of every chat's transcript;
-- settings, trust answers, remote access keys and paired devices;
-- the logs;
-- the app's preferences.
+- Nushi's copies of all chat transcripts
+- Settings, trust answers, remote access keys and paired devices
+- Logs and app preferences
 
-It doesn't touch the agents' own history (`~/.claude`, `~/.codex`, `~/.ante`, `~/.omp`, `~/.local/share/opencode`, `~/.pi`, `~/.pig`, `~/.gemini`), so those chats still resume in a terminal. The keychain's "Nushi Jira token" and "Nushi GitHub token" items stay too. To remove them, remove the sites in Settings first, or delete the items in Keychain Access.
+You can still resume chats in a terminal. The agents keep their own histories in `~/.claude`, `~/.codex`, `~/.ante`, `~/.omp`, `~/.local/share/opencode`, `~/.pi`, `~/.pig` and `~/.gemini`.
+
+The keychain keeps "Nushi Jira token" and "Nushi GitHub token". To clear these entries, delete the sites in Settings before you uninstall Nushi. You can also delete the items in Keychain Access.
 
 ## The daemon
 
-Nushi is two programs: a background service (the daemon, `nushid`, written in Go) that runs the agents, and a Flutter app that is the window.
+The Flutter app shows the window. The daemon (`nushid`, written in Go) runs your agents.
 
-- The packaged app carries `nushid` in `Contents/Helpers/Nushi Daemon.app`, a background-only app (on Linux in `lib/nushid`). The app starts the daemon when none is running, and leaves it running when the app quits ([ADR 0013](adr/0013-app-starts-its-daemon.md), [ADR 0036](adr/0036-the-daemon-is-a-background-helper-app.md)).
-- Settings › General › Startup and updates › Start at login also starts it at login.
-- If its app is deleted, the daemon stops within about a minute. If its app is replaced (by an upgrade or `make install`), it keeps running until it restarts.
-- Settings › Logs & advanced shows the app's version and the running daemon's. `nushid -version` in the helper app says the same.
+On Mac, the app includes `nushid` in `Contents/Helpers/Nushi Daemon.app`, an app that runs only in the background. On Linux, the daemon is in `lib/nushid`.
+
+Nushi starts the daemon if necessary and leaves it running when you quit ([ADR 0013](adr/0013-app-starts-its-daemon.md), [ADR 0036](adr/0036-the-daemon-is-a-background-helper-app.md)). **Settings › General › Startup and updates › Start at login** also starts the daemon at login.
+
+If you delete the app, the daemon stops within about a minute. If an upgrade or `make install` replaces the app, the daemon keeps running until it restarts.
+
+**Settings › Logs & advanced** shows the app version and the running daemon version. The helper app's `nushid -version` reports the same version information.
 
 ## Data and logs
 
-The daemon keeps its socket, token and log in `~/Library/Application Support/Nushi/` (on Linux `~/.local/share/nushi/`, or `$XDG_DATA_HOME/nushi`):
+The daemon keeps its socket, token and log in the data folder.
 
-- `nushid.log`, rotated at 10 MB, with two older copies;
-- `app.log`, for what the app logged while the daemon didn't answer: a daemon that didn't start or stop says why there (on the Mac, `open`'s exit code and what it printed), since it never wrote a log of its own.
+- On Mac, the folder is `~/Library/Application Support/Nushi/`.
+- On Linux, it's `~/.local/share/nushi/` or `$XDG_DATA_HOME/nushi`.
 
-Settings › Logs & advanced reveals them, and turns on debug lines (or set `NUSHI_LOG=debug`). One chat's lines are `grep 'chat=<id>' nushid.log`. [ADR 0038](adr/0038-logs-you-can-debug-from.md) says what is logged and what never is.
+Open **Settings › Logs & advanced** to find the logs or enable debug messages. You can also set `NUSHI_LOG=debug`.
 
-Everything Nushi writes outside its data folder, and why, is in [What Nushi changes outside its data folder](user/outside-the-data-folder.md).
+- The daemon rotates `nushid.log` at 10 MB and keeps two older copies. To find one chat's entries, run `grep 'chat=<id>' nushid.log`.
+- The app writes to `app.log` when the daemon doesn't answer. If the daemon fails to start or stop before it can write its own log, check this file. On Mac, it includes the exit code and output from `open`.
+
+[ADR 0038](adr/0038-logs-you-can-debug-from.md) explains what Nushi logs and what it never logs. For other files and why Nushi writes them, see [What Nushi changes outside its data folder](user/outside-the-data-folder.md).
