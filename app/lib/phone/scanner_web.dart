@@ -77,8 +77,9 @@ final class Scanner {
     } on Object catch (e) {
       return switch (_errorName(e)) {
         'NotAllowedError' || 'SecurityError' =>
-          'Nushi may not use the camera. Allow it in Settings › Apps › '
-              'Safari › Camera (or this site’s settings), or paste the link.',
+          'Nushi can’t access the camera. Allow access in Settings › Apps › '
+              'Safari › Camera or in this site’s settings. You can also paste '
+              'the pairing link.',
         'NotFoundError' || 'OverconstrainedError' =>
           'No camera was found: paste the link instead.',
         'NotReadableError' =>

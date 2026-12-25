@@ -22,9 +22,8 @@ class SettingsScreen extends StatelessWidget {
     final sure = await confirm(
       context,
       'Forget this $machine?',
-      'This device forgets the $machine and its own key; pairing again makes '
-          'a new one. Revoke it on the $machine too: until then the $machine '
-          'lists it.',
+      'This device deletes its pairing key. Pairing again creates a new key. '
+          'The $machine still lists this device until you choose Revoke there.',
       'Forget',
       destructive: true,
     );

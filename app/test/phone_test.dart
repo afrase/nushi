@@ -971,12 +971,12 @@ void main() {
   });
 
   testWidgets('Scan: the camera refused says so', (tester) async {
-    Scanner.refuse = 'Nushi may not use the camera.';
+    Scanner.refuse = 'Nushi can’t access the camera.';
     addTearDown(() => Scanner.refuse = null);
     final (phone, _) = await _app(tester, FakeDaemon(_chats), paired: false);
     await tester.tap(find.text('Scan QR code'));
     await tester.pumpAndSettle();
-    expect(find.text('Nushi may not use the camera.'), findsOneWidget);
+    expect(find.text('Nushi can’t access the camera.'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Back').first);
     await tester.pumpAndSettle();
     expect(Scanner.last!.stopped, isTrue);

@@ -146,7 +146,9 @@ class ConnectionBar extends StatelessWidget {
 String reason(Unreachable? why) => switch (why) {
   Unreachable.mac => "It's asleep or offline, or its remote access is off",
   Unreachable.relay => "The relay can't be reached: check this phone's network",
-  Unreachable.answer => "It didn't answer: was this phone removed there?",
+  Unreachable.answer =>
+    'No response. Check whether Remote access on your '
+        '${phoneHost.machine} still lists this phone.',
   null => 'The connection failed',
 };
 

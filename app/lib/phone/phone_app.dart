@@ -204,9 +204,8 @@ class _StorageFailed extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'The browser refused to read where Nushi keeps its pairing with '
-            'your computer. Reload to try again: pairing again would replace '
-            'this device’s key.',
+            'Nushi can’t read the pairing saved in this browser. Reload to '
+            'try again. Pairing again would replace this device’s key.',
             style: phoneText(context, color: t.textSecondary, size: 15),
           ),
           const SizedBox(height: 20),

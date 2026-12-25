@@ -200,8 +200,8 @@ class _PairingState extends State<_Pairing> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Scan it with Scan in Nushi on the phone’s Home Screen, or '
-                  'copy the link and paste it there.',
+                  'Open Nushi from your phone’s Home Screen. Tap Scan QR '
+                  'code or paste the link into Pairing link and tap Pair.',
                   textAlign: TextAlign.center,
                   style: theme.ui(t.textSecondary),
                 ),
