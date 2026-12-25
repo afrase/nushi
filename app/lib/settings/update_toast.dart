@@ -215,7 +215,7 @@ class _UpdateToastState extends State<UpdateToast> {
                 child: IconTap(
                   Icons.close,
                   size: 14,
-                  tooltip: 'Dismiss: not again until a newer one',
+                  tooltip: 'Dismiss until the next version',
                   onTap: () => dismissedUpdate.value = version,
                 ),
               ),

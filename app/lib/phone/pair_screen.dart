@@ -78,10 +78,9 @@ class _PairScreenState extends State<PairScreen> {
     } on WrongRelay catch (e) {
       _error = '$e.';
     } on FormatException {
-      _error =
-          "That isn't a Nushi pairing link: copy it again on your computer.";
+      _error = 'Invalid pairing link. Copy the link again from your computer.';
     } on PairingRefused {
-      _error = 'Your computer refused this device, or no one answered in time.';
+      _error = 'Pairing was denied or timed out. Try again from your computer.';
     } on Object catch (e) {
       // A relay that can't be reached says so ("Connection refused"), not
       // that the Mac refused.

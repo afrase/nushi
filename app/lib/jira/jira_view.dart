@@ -645,10 +645,10 @@ class _JiraViewState extends State<JiraView> with PickedList<JiraView, Task> {
             padding: const EdgeInsets.all(14),
             child: Text(
               _list is Jql && _jql.isEmpty
-                  ? 'Type JQL, then Enter'
+                  ? 'Enter a JQL query and press Enter'
                   : _tasks.isEmpty
-                  ? 'Nothing here'
-                  : 'Nothing here for ${who.label}',
+                  ? 'No issues found'
+                  : 'No issues for ${who.label}',
               style: theme.ui(t.textMuted, size: 12),
             ),
           ),

@@ -61,13 +61,13 @@ class FilesGroup extends StatelessWidget {
         indentGuidesOption.label,
         indentGuides,
         setting: 'files.indentGuides',
-        description: 'A faint line down each indent level.',
+        description: 'Show a guide at each indent level.',
       ),
       PrefSwitchRow(
         scrollPastEndOption.label,
         scrollPastEnd,
         setting: 'files.scrollPastEnd',
-        description: 'Scroll on until the last line is at the top.',
+        description: 'Scroll the last line to the top.',
       ),
     ],
   );
@@ -88,7 +88,7 @@ class ChangesGroup extends StatelessWidget {
         diffUnified,
         setting: 'changes.unifiedDiffs',
         segments: const [(false, 'Side by side'), (true, 'Unified')],
-        description: 'A narrow pane shows one column either way.',
+        description: 'Narrow panes always use one column.',
       ),
       _SegmentsRow(
         'Changed files',

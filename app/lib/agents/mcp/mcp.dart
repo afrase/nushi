@@ -105,7 +105,10 @@ class _McpViewState extends State<McpView> {
             if (!_listed || known.isEmpty)
               const BusyWords('Reading…')
             else
-              Text('No agent’s MCP servers are shown here', style: muted),
+              Text(
+                'No installed agents support MCP setup in Nushi',
+                style: muted,
+              ),
           ],
         );
       }

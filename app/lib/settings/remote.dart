@@ -161,7 +161,7 @@ class _RemoteSectionState extends State<RemoteSection> {
                 if (r.key.isNotEmpty)
                   SettingsRow(
                     "This ${conventions.machine}'s key",
-                    description: 'A paired phone shows the same.',
+                    description: 'Compare with the key in Nushi on your phone.',
                     control: Text(
                       keyFingerprint(r.key),
                       style: theme.code(t.textSecondary),
@@ -224,7 +224,7 @@ Widget? _phonesNote(Remote r) {
     if (!r.on) 'Turn on Remote access to pair a phone.',
     if (_noRelay(r)) 'Set a relay to pair a phone.',
     if (r.devices.any((d) => !d.push))
-      'A test notification needs the phone’s notifications on.',
+      'Turn on notifications on the phone to receive a test.',
   ];
   return lines.isEmpty ? null : Text(lines.join(' '));
 }

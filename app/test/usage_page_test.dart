@@ -179,7 +179,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(UsageDayCard),
-        matching: find.text('Nothing used'),
+        matching: find.text('No usage recorded'),
       ),
       findsOneWidget,
     );
@@ -400,7 +400,7 @@ void main() {
   testWidgets('nothing kept yet: one plain line, nothing else', (tester) async {
     final (_, d) = await _open(tester, emptyUsage());
     expect(
-      find.text('Nothing yet: usage is counted from now, turn by turn'),
+      find.text('Usage will appear here after the first turn.'),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('usage-limits')), findsNothing);
@@ -417,7 +417,7 @@ void main() {
       limits: busyUsage().limits,
     );
     final (_, d) = await _open(tester, quiet);
-    expect(find.text('Nothing used in the last 7 days'), findsOneWidget);
+    expect(find.text('No usage recorded in the last 7 days'), findsOneWidget);
     expect(find.byKey(const ValueKey('usage-limits')), findsOneWidget);
     expect(find.text('Spend by day'), findsNothing);
     d.dispose();

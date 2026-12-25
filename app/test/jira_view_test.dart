@@ -736,7 +736,7 @@ void main() {
     hold.complete();
     await tester.pumpAndSettle();
     expect(find.text('From Mine'), findsNothing);
-    expect(find.text('Type JQL, then Enter'), findsOneWidget);
+    expect(find.text('Enter a JQL query and press Enter'), findsOneWidget);
     await closeView(tester, d);
   });
 

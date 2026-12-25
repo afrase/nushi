@@ -148,7 +148,9 @@ class _WorkflowCardState extends State<WorkflowCard> implements FoldControl {
                     IconTap.drawn(
                       (size, color) =>
                           TurnChevron(open: _open, size: size, color: color),
-                      tooltip: _open ? 'Hide its phases' : 'Show its phases',
+                      tooltip: _open
+                          ? 'Hide workflow phases'
+                          : 'Show workflow phases',
                       size: 14,
                       padding: _chevronPad,
                       onTap: _toggle,

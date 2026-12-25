@@ -274,7 +274,7 @@ List<MenuEntry> pullRowMenu(
         'Send open threads to agent',
         onPick: () => _address(context, cp, link, it!, .chat),
         guard: ('threads', cp.chat.id, link.repo, link.number),
-        running: 'Sending the open threads to the agent…',
+        running: 'Adding open threads to your draft…',
       ),
       // A row of its own, while the chat has a side chat.
       if (cp.chat.side.value != null)
@@ -282,7 +282,7 @@ List<MenuEntry> pullRowMenu(
           'Send open threads to side chat',
           onPick: () => _address(context, cp, link, it!, .side),
           guard: ('threads', cp.chat.id, link.repo, link.number),
-          running: 'Sending the open threads to the side chat…',
+          running: 'Adding open threads to your side chat draft…',
         ),
     ],
     if (open && (it?.draft ?? false) && url.isNotEmpty)
@@ -301,7 +301,7 @@ List<MenuEntry> pullRowMenu(
       ),
     MenuEntry(
       'Unlink',
-      tooltip: "It isn't found or opened again for this chat",
+      tooltip: 'Stop auto-linking this pull request to this chat',
       onPick: () => cp.unlink(link),
       running: 'Unlinking pull request #${link.number}…',
     ),
@@ -414,7 +414,7 @@ class ChecksBadge extends StatelessWidget {
         if (n.failed > 0)
           MenuEntry(
             'Fix checks',
-            tooltip: "Each failed check as a reply card in the chat's box",
+            tooltip: 'Add each failed check to your draft as a reply card',
             onPick: () => _fix(context),
             guard: ('fix checks', cp.chat.id, link.repo, link.number),
             running: 'Reading the failed checks…',

@@ -142,7 +142,7 @@ void main() {
       await render(tester, updateToast, 'update_card_$kind');
       // A × in every state but while it installs, when closing would
       // hide the running install; its room kept either way.
-      final close = find.byTooltip('Dismiss: not again until a newer one');
+      final close = find.byTooltip('Dismiss until the next version');
       expect(
         close.hitTestable(),
         kind == 'updating' ? findsNothing : findsOne,

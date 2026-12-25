@@ -24,16 +24,13 @@ export 'package:nushi/files/marks_base.dart' show MarksFrom;
 enum NoMarks {
   notRepository(
     'Not in a git repository',
-    'Change marks come from git, and this folder has no repository',
+    'Change marks require a Git repository',
   ),
   ignored(
     'Ignored by git',
-    'Git ignores it (.gitignore), so has nothing to compare it with',
+    'Git ignores this file, so there’s no version to compare',
   ),
-  link(
-    'A link: no change marks',
-    'A symbolic link: git keeps the link, not the file',
-  ),
+  link('A link: no change marks', 'Git tracks the symbolic link itself'),
   binary('Not text: no change marks', 'Only text has change marks'),
   tooLarge('Too large for change marks', 'Change marks stop at 1 MiB'),
   tooManyLines(

@@ -23,24 +23,21 @@ ChatState? sendTarget(ChatState chat, SendTo to) {
   return side;
 }
 
-/// The box [to] fills, as a toast names it.
+/// The draft [to] fills, as a toast names it.
 String boxWords(SendTo to) =>
-    to == SendTo.chat ? "the chat's box" : "the side chat's box";
+    to == SendTo.chat ? 'your draft' : 'your side chat draft';
 
-/// What a toast says of [sent] cards put in the box [to] fills, [added] of
-/// them new there: "Added to the chat's box: CI / ruff", "Added 6 to
-/// the side chat's box", "Added 4 to the chat's box; 2 were there
-/// already", "Already in the chat's box: CI / ruff".
+/// Reports how many of the [sent] cards were [added] to the draft.
 String sentWords(int sent, int added, String what, {SendTo to = .chat}) {
   final box = boxWords(to);
   final there = sent - added;
   if (sent == 1 || (added == 0 && what.isNotEmpty)) {
     return added > 0 ? 'Added to $box: $what' : 'Already in $box: $what';
   }
-  if (added == 0) return 'All $sent are in $box already';
+  if (added == 0) return 'All $sent are already in $box';
   final also = there == 0
       ? ''
-      : '; $there ${there == 1 ? 'was' : 'were'} there already';
+      : '. Skipped $there ${there == 1 ? 'duplicate' : 'duplicates'}';
   return 'Added $added to $box$also';
 }
 
@@ -68,13 +65,13 @@ List<MenuEntry> sendToEntries(void Function(SendTo to) send) => [
     'Send to chat',
     icon: Icons.subdirectory_arrow_right,
     onPick: () => send(SendTo.chat),
-    running: 'Sending…',
+    running: 'Adding to draft…',
   ),
   MenuEntry(
     'Send to side chat',
     icon: Icons.forum_outlined,
     onPick: () => send(SendTo.side),
-    running: 'Sending…',
+    running: 'Adding to draft…',
   ),
 ];
 

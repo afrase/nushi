@@ -50,14 +50,14 @@ class LogsSection extends StatelessWidget {
             children: [
               SettingsRow(
                 'Logs',
-                description: 'nushid.log, and app.log beside it.',
+                description: 'Daemon (nushid.log) and app (app.log).',
                 control: Button(label: 'Show logs', onPressed: reveal),
               ),
               if (settings.value?.debugLog case final on?)
                 SettingsRow(
                   'Debug lines',
                   setting: 'logs.debugLines',
-                  description: 'Every agent and API call, with timings.',
+                  description: 'Log agent and API calls with timings.',
                   control: SettingsSwitch(
                     value: on,
                     run: ({required on}) =>

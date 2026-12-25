@@ -337,7 +337,7 @@ class SendIcon extends StatelessWidget {
       icon: IconTap(
         Icons.subdirectory_arrow_right,
         size: 14,
-        tooltip: "Send to the agent: a reply card in the chat's box, to send",
+        tooltip: 'Add a reply card to your draft. Send when ready.',
         onTap: () => send(.chat),
       ),
     );

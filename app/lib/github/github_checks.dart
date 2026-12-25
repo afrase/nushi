@@ -158,7 +158,7 @@ class _GitHubChecksState extends State<GitHubChecks> {
   /// Fix checks: each failed check as a reply card in the chat's box, or,
   /// with a side chat, its ▾ offers that one's.
   Widget _fix(BuildContext context, GitHubPull p) {
-    const tip = "Each failed check as a reply card in the chat's box, to send";
+    const tip = 'Add each failed check to your draft as a reply card';
     void fix(SendTo to) => toAgent(
       context,
       widget.daemon,

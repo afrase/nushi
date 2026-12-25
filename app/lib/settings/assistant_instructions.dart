@@ -37,8 +37,8 @@ class _AssistantInstructionsState extends State<AssistantInstructions> {
     return SettingsGroup(
       title: 'Instructions',
       about:
-          'Nushi keeps these. Your instructions come after them and win '
-          'where they differ.',
+          'The assistant reads your instructions last. They take priority '
+          'over Nushi’s instructions.',
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -77,7 +77,7 @@ class _AssistantInstructionsState extends State<AssistantInstructions> {
         ),
         SettingsRow(
           'Your instructions',
-          description: '$soulFile in its home, read after these.',
+          description: 'Edit $soulFile in the assistant’s home.',
           stackBelow: 420,
           control: Button(
             key: const ValueKey('assistant-edit-soul'),

@@ -412,7 +412,9 @@ void main() {
     // Remote access off, the phone's notifications off: both said.
     expect(find.textContaining('Turn on Remote access to pair'), findsOne);
     expect(
-      find.textContaining('A test notification needs the phone’s'),
+      find.textContaining(
+        'Turn on notifications on the phone to receive a test.',
+      ),
       findsOne,
     );
     await closeView(tester, d);

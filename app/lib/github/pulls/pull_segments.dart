@@ -297,7 +297,7 @@ Widget quietSend(
   bool narrow = false,
   String label = 'Send to agent',
 }) {
-  const tip = "A reply card in the chat's box, to send with your message";
+  const tip = 'Add a reply card to your draft. Send when ready.';
   final side = SendToAgent.maybeOf(context)?.side ?? false;
   return narrow
       ? sendIconMenu(

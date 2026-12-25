@@ -186,7 +186,7 @@ class ApprovalsList extends StatelessWidget {
               child: LinkText(
                 'Ping on GitHub',
                 size: 12,
-                tooltip: 'Open the pull request on GitHub, to ask them',
+                tooltip: 'Open GitHub to remind reviewers',
                 onTap: () => openWeb(context, p.item.url),
               ),
             ),
