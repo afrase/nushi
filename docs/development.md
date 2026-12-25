@@ -1,13 +1,16 @@
 # Development
 
-How to build, run and test Nushi from source. The rules for working in this repository (commits, size limits, words, docs) are in [AGENTS.md](../AGENTS.md) and the pages it points to in [`agents/`](agents/); the decisions are in [`docs/adr/`](adr/README.md), the security notes in [`security.md`](security.md) and its pages in [`security/`](security/), the plans in [GitHub issues](https://github.com/afrase/nushi/issues), the decisions still open in [`roadmap.md`](roadmap.md).
+See [AGENTS.md](../AGENTS.md) and [contributor guides](agents/) for repository rules. [ADRs](adr/README.md) explain decisions. The [security index](security.md) links to [security entries](security/). Track plans in [GitHub issues](https://github.com/afrase/nushi/issues) and open decisions in the [roadmap](roadmap.md).
 
 ## What you need
 
-- Go (the `go` line in `go.mod`) and Flutter 3.50.1 (CI's `NUSHI_FLUTTER_VERSION`; the workspace's `pubspec.yaml` refuses an older one) on `PATH`; after a Flutter upgrade, `make web-fonts`. The daemon builds with cgo on the Mac (Xcode's command-line tools), without it on Linux.
-- buf, golangci-lint, govulncheck and the Dart protoc plugins come pinned (`make gen-tools`). For `make gen`, nothing more: it activates the Dart protoc plugins at the versions it pins, and buf runs through `go run`.
+- Put Go and Flutter 3.50.1 on `PATH`. Use the `go` version in `go.mod`. CI sets `NUSHI_FLUTTER_VERSION` and `pubspec.yaml` enforces the minimum. Run `make web-fonts` after a Flutter upgrade.
+- Install Xcode command-line tools for cgo on Mac. The Linux daemon builds without cgo.
+- `make gen-tools` installs pinned tools. `make gen` activates the pinned Dart protoc plugins and runs buf through `go run`.
 
 ## Make targets
+
+**Without `NUSHI_DATA`, both `make run` and `make stop` use real data.** Follow the [isolated build instructions](../CONTRIBUTING.md#run-a-dev-build-without-touching-your-data). Use the same fresh, short path for both commands. Long paths can exceed the socket limit.
 
 ```sh
 make run         # starts nushid in the background (if it isn't running), then the app
@@ -39,78 +42,121 @@ tools/release.sh 1.2.0   # a release's files into dist/, as the release workflow
 tools/linux-smoke.sh dist/nushi-1.2.0-linux-amd64.tar.gz  # install and start it, as CI does
 ```
 
-- With `make run`, start and stop the daemon yourself.
-- Debug and Profile builds of the Mac app are `com.nushihq.Nushi.dev`, so Homebrew's reopen after an upgrade (`open -b com.nushihq.Nushi`) opens the installed release, not a build in `app/build`. Their settings (`~/Library/Preferences`) are the dev id's. A Release build has the release's id: `make check` takes the one it builds out of Launch Services again (`tools/forget-build.sh`), so a worktree's `app/build` never answers that reopen; after a `flutter build macos` by hand, run the script.
-- `make package` checks the bundle's layout and signatures (`tools/check-bundle.sh`); `make package-linux` the Linux package's layout, nushid's version against the app's, and the newest glibc it needs (no newer than `NUSHI_GLIBC` when set).
-- To try a build beside a Nushi that's in use, give both another data folder: `NUSHI_DATA=/tmp/nd1 make run` builds `bin/nushid`, starts it on that folder unless one runs there, then `flutter run`s the app; `NUSHI_DATA=/tmp/nd1 make stop`. Keep the path short (the socket's path has a length limit). Without `NUSHI_DATA` both use the real data. With it the assistant's home stays inside that folder (`<data>/assistant/home`) and nothing is made in `~/.nushi`, even when `NUSHI_DATA` names the default folder; a copied data folder whose home is a link to the real `~/.nushi/assistant` pauses the assistant rather than write there. Driving its API without the app: Working notes, below. On Linux the usual folder is `$XDG_DATA_HOME/nushi` (else `~/.local/share/nushi`), `make run` is the same (`make app` runs `flutter run -d linux`), and `make stop` needs psmisc's `fuser`.
+### Development builds
+
+For example, if `/tmp/nd1` is a fresh directory, `NUSHI_DATA=/tmp/nd1 make run` builds `bin/nushid`. It starts the daemon there if needed and launches the app with `flutter run`. Quit the dev app before `NUSHI_DATA=/tmp/nd1 make stop`. See [Working notes](#working-notes) for API checks.
+
+Setting `NUSHI_DATA` keeps the assistant in `<data>/assistant/home`, even if the path names the default data folder. Nushi creates nothing in `~/.nushi`. If a copied home links to `~/.nushi/assistant`, Nushi pauses the assistant.
+
+Mac Debug and Profile builds use `com.nushihq.Nushi.dev` and its own preferences in `~/Library/Preferences`. Homebrew uses `open -b com.nushihq.Nushi` to reopen the installed release. Local Release builds share that ID. After a manual `flutter build macos`, run `tools/forget-build.sh` to remove `app/build` from Launch Services. `make check` does this automatically.
+
+Linux defaults to `$XDG_DATA_HOME/nushi` or `~/.local/share/nushi`. `make app` runs `flutter run -d linux`. Install psmisc for `fuser` before using `make stop`.
+
+`make package` checks layout and signatures with `tools/check-bundle.sh`. `make package-linux` checks layout, matching app and daemon versions and the glibc requirement against `NUSHI_GLIBC` when set.
 
 ## Lint
 
-`make lint` runs:
+Use focused checks locally or let GitHub Actions run them. Agents run `make check` only on explicit request.
 
-- `tools/go-rules` (first in `make lint-go`): a map of string keys to `any` in hand-written Go fails, named with its line and declaration, unless `tools/go-rules/open-maps.txt` names that declaration (or `*` for a whole file) with why the open map stays, and so does an entry there that names none any more. It goes by types, built for macOS, Linux and Windows, so an alias, a named type or a generic one instantiated is found too: a type the list names may be named anywhere to pass a value on, but a literal, `make`, a conversion, an index, a range, `delete` or `clear` of one only in the declarations it names. A func named `Main`, or `os.Exit`, `os.Args`, `os.Stdin` or `log.Fatal`, outside package `main` fails too ([`agents/conventions.md`](agents/conventions.md)'s Go). Test files, the test helper packages its `helpers` names, `testdata`, generated code and the app are left out;
-- golangci-lint (with gofmt and goimports) and govulncheck;
-- `make lint-linux`: every Go package linted (golangci-lint, which type-checks it, tests included, and vets it) with `GOOS=linux CGO_ENABLED=0`, so macOS-only code outside a `_darwin.go` file fails (ADR 0097) and the `_linux.go` files, which the Mac's lint never sees, are linted (ADR 0101);
-- `make lint-windows`: every Go package linted (golangci-lint on amd64, which type-checks it, tests included, and vets it) with `GOOS=windows CGO_ENABLED=0`, so a Unix-only call outside a `_unix.go` or `_unix_test.go` file fails and the `_windows.go` files and their tests are checked on any OS (ADR 0124);
-- `tools/native-edge` (first in `make lint-dart`): a platform channel or message (a `BinaryMessenger`, a `MethodCall` or its codec, `SystemChannels`) or `dart:ffi` in the app's or a Dart package's `lib` outside a `*_macos.dart`, `*_linux.dart` or `*_windows.dart` file fails, named with its line, as do `webview_flutter_wkwebview` outside a `*_macos.dart` file, `dbus` outside a `*_linux.dart` one, `url_launcher` outside a `*_macos.dart` one and `web_views.dart` (the phone's web path; Linux opens links through its runner, ADR 0104), and a platform's file named (an import, export or part) anywhere but in that platform's own files and in `main.dart` (only `native_macos.dart`, `native_linux.dart` and `native_windows.dart`); protoc's and Connect's output is left out (ADR 0097, 0104, 0125);
-- `tools/design-check` (next in `make lint-dart`): app code that goes around the shared pieces of [`docs/design.md`](design.md) fails, named with its line: a raw `Tooltip(`, a Material button, an `AlertDialog(` outside `nushiDialog`, a tooltip's shortcut in brackets or after spaces (`withKey` instead), a `Color(0x…)` or a `Colors.<name>` other than `transparent`, a `fontSize:` number, a raw `SnackBar(` (`showToast`), a `Duration(milliseconds: …)` outside `motion.dart` (its `Motion` or `Waits`), a corner as a number (`Radius.circular(6)`, `radius: 6`; a radius token, ADR 0110; `// not a corner: <why>` keeps a size that isn't one) and a number given to `ui(size:)` or `code(size:)` off the type scale (design.md's Type). The controls' files (`controls*.dart`, but for durations, corners and the type scale), `theme/` and generated code make the pieces and are left out; a deliberate use stays with `// design: <why>` on its line or alone on the line above;
-- `tools/flutter-ui -check` (next): a Dart package's direct import of Flutter's deprecated Material or Cupertino library fails, naming its `flutter_ui.dart` to import instead ([`agents/conventions.md`](agents/conventions.md)'s Lint exclusions; `go run ./tools/flutter-ui` rewrites them);
-- `tools/test-shards -check` (next): every app test file in exactly one shard of its set for any shard count, no file that builds Go or tests Linux in the macOS set (the files with goldens), and `app/test/timings.tsv` well formed; it notes how many files the table lacks;
-- `buf lint`, `buf breaking` (WIRE, ADR 0004: a field removed or renumbered without its number reserved fails) against the commit the branch grew from (`git merge-base HEAD origin/main`; `BREAKING_BASE=<ref>` for another, CI's change's base), and `buf format`;
-- `flutter analyze` and `dart format`, each run once over the pub workspace (the app and each package; every folder's own `analysis_options.yaml` still applies).
+`tools/check` runs the app suite once (`--concurrency 3`), then web tests. Lint and other tests run in parallel with that work. The desktop build comes last (`flutter build macos` or `linux`). Failures do not stop other checks. Read the final verdict without piping the output. Logs live in `bin/check-logs`.
 
-Run focused checks locally or push and use GitHub Actions. The optional `make check` runs lint, Twins, the tests and the desktop build (`tools/check`): the app's suite (`--concurrency 3`, once) and then the web's tests in one lane, the lints and the other tests in another beside it, then `flutter build macos` (`linux` on Linux; build only). A failure stops nothing, so one run shows every failure; each step's log is in `bin/check-logs`. Its output is short, a line per step, then each failure's tests and reasons and its full log's path, and the verdict last, so don't pipe it.
+### Go checks
 
-**Go.** golangci-lint and govulncheck are pinned in their own module, `tools/lint/go.mod`. `make lint` builds them into `bin/` and runs them: nothing to install, and the daemon's `go.mod` doesn't take their dependencies.
+`make lint` builds golangci-lint and govulncheck from `tools/lint/go.mod` into `bin/`. `.golangci.yml` explains each disabled linter. Format with `bin/golangci-lint fmt ./...`.
 
-- `.golangci.yml` turns every linter on, and lists each one that's off with the reason.
-- govulncheck checks the daemon, the relay and the tools against vuln.go.dev (so `make lint` needs the network), and fails on a vulnerability the code calls.
-- The Go version is the `go` line in `go.mod`, which the go command fetches if yours is older.
-- To format: `bin/golangci-lint fmt ./...`.
+`make lint-go` starts with `tools/go-rules`. It checks handwritten code on all three platforms, including aliases, named types and generic instances. It skips tests, listed `helpers`, `testdata`, generated files and the app.
 
-**Dart.** Every package and the app include [very_good_analysis](https://pub.dev/packages/very_good_analysis) (strict casts, inference and raw types, and nearly every lint rule), then `analysis_options.yaml` at the root, which adds a few rules and turns off the ones that don't fit, each with why. The app also turns off `public_member_api_docs`, since it isn't a library. `dart fix --apply` in a package fixes much of what it reports.
+- Document maps from strings to `any` in `tools/go-rules/open-maps.txt` by declaration or `*` for a file. Give the reason. Remove stale entries. Other code can pass an approved type through. Only listed declarations can use literals, `make`, conversions, indexing, ranges, `delete` or `clear` on it.
+- Keep `Main`, `os.Exit`, `os.Args`, `os.Stdin` and `log.Fatal` in package `main`. See [Go conventions](agents/conventions.md).
+- golangci-lint includes gofmt and goimports. govulncheck needs network access to vuln.go.dev. It fails when the daemon, relay or tools call vulnerable code.
+- `make lint-linux` checks packages and tests with `GOOS=linux CGO_ENABLED=0`. Keep Mac code in `_darwin.go`. Linux checks include `_linux.go` (ADRs 0097 and 0101).
+- `make lint-windows` checks amd64 packages and tests with `GOOS=windows CGO_ENABLED=0`. Isolate Unix calls in `_unix.go` or `_unix_test.go`. This check includes `_windows.go` (ADR 0124).
+
+### Dart and protocol checks
+
+`make lint-dart` starts with `tools/native-edge` (ADRs 0097, 0104 and 0125). These rules cover app and package `lib` files except generated protoc and Connect output.
+
+- Keep platform messages, `BinaryMessenger`, `MethodCall`, codecs, `SystemChannels` and `dart:ffi` in `*_macos.dart`, `*_linux.dart` or `*_windows.dart` files.
+- Restrict `webview_flutter_wkwebview` to macOS and `dbus` to Linux. Use `url_launcher` only on macOS or in `web_views.dart` for the phone. Linux uses its runner.
+- Reference platform files only from the same platform. `main.dart` can import `native_macos.dart`, `native_linux.dart` and `native_windows.dart`.
+
+`tools/design-check` enforces [shared controls and tokens](design.md). Use `withKey` for `Tooltip(` replacements, `nushiDialog` for `AlertDialog(` and `showToast` for `SnackBar(`. Use tokens for `Color(0x…)` and `Colors.<name>` except `transparent`. Follow the type scale for `fontSize:`, `ui(size:)` and `code(size:)`. Use `Motion` or `Waits` from `motion.dart` for `Duration(milliseconds: …)`.
+
+Use radius tokens instead of `Radius.circular(6)` or `radius: 6` (ADR 0110). Explain other geometry with `// not a corner: <why>`. Put `// design: <why>` on the exception or directly above it. Checks for durations, corners and type sizes also cover `controls*.dart`. See the design guide for `theme/` and control rules.
+
+- `tools/flutter-ui -check` flags direct Material and Cupertino imports. Use the package’s `flutter_ui.dart`. Run `go run ./tools/flutter-ui` to rewrite imports.
+- `tools/test-shards -check` verifies assignments and `app/test/timings.tsv`. Every test file must appear once. Keep Go builds and Linux tests outside the macOS set.
+- Run `buf lint`, `buf breaking` and `buf format`. WIRE checks require reserving field numbers after removal or renumbering (ADR 0004). The base defaults to `git merge-base HEAD origin/main`. Override it with `BREAKING_BASE=<ref>`.
+- `flutter analyze` and `dart format` cover the workspace. Each package keeps its `analysis_options.yaml`.
+
+The app and packages use [very_good_analysis](https://pub.dev/packages/very_good_analysis) with strict casts, inference and raw types. The root configuration explains exceptions. The app disables `public_member_api_docs` because it is not a library. Run `dart fix --apply` in a package to apply suggested fixes.
 
 ### Lint exclusions
 
-The whole rule (ADR 0040; [`agents/conventions.md`](agents/conventions.md) has it in brief). A report wrong for one line: `//nolint:<linter> // <why>` on it, or on the function's line when it covers the function (contextcheck's mark on a function that rightly starts its own context stops the report spreading to callers); nolintlint refuses one without both, or one that silences nothing. Exclude by path in `.golangci.yml`'s `exclusions.rules` only where a whole package or kind of file is what the linter reports on (tests' temp files for gosec, the proto int32s), with a comment why; `disable` a linter only when it doesn't fit the code at all, the reason on its line. No comment needed for `_ = json.Unmarshal(…)` on an agent's payload (best effort; what's missing stays zero) or `defer f.Close() //nolint:errcheck // read-only`. Dart: `// ignore: <rule>` below a comment saying why, `// ignore_for_file:` when the whole file is about it; a rule that doesn't fit goes `false` in `analysis_options.yaml` with the reason. govulncheck: a standard-library finding is fixed by the `go` line's patch version (`go.mod` and `tools/lint/go.mod`), a module's by `go get` of the fix; one with no fix goes in [Updates, releases and signing](security/updates-and-releases.md) as a Known advisory entry, with its id.
+Use the narrowest exclusion (ADR 0040, [conventions](agents/conventions.md)).
+
+- Go requires `//nolint:<linter> // <why>` on the affected line or function. nolintlint rejects missing reasons, missing names and unused exclusions. A function-level contextcheck exclusion also protects callers when that function owns its context.
+- Use `exclusions.rules` in `.golangci.yml` only for a whole package or file category. Use `disable` only for a linter that never fits. Explain each exception.
+- Best-effort parsing of agent payloads (`_ = json.Unmarshal(…)`) needs no comment. For read-only files use `defer f.Close() //nolint:errcheck // read-only`.
+- In Dart, explain `// ignore: <rule>` on the previous line. Use `// ignore_for_file:` only for a whole file. Explain any rule you set to `false` in `analysis_options.yaml`.
+- For a standard-library advisory, update the `go` patch version in `go.mod` and `tools/lint/go.mod`. For a module, use `go get` with the fix. If no fix exists, record the ID under Known advisory in [Updates, releases and signing](security/updates-and-releases.md).
 
 ## ACP
 
-Agents are spoken to through the library [`github.com/afrase/acp-go`](https://github.com/afrase/acp-go) (its `unstable` package), at the version in `go.mod` ([ADR 0041](adr/0041-acp-through-acp-go.md)).
+Nushi uses the `unstable` package of [`github.com/afrase/acp-go`](https://github.com/afrase/acp-go) at the version in `go.mod` ([ADR 0041](adr/0041-acp-through-acp-go.md)).
 
-To change it and Nushi at once:
+To test a library change with Nushi, use a local workspace.
 
-1. Clone it beside Nushi and run `go work init . ../acp-go` here. The `go.work` (ignored by git) makes Nushi build with your checkout.
-2. Remove it to build with the tagged version again.
-3. Run `go get github.com/afrase/acp-go@vX.Y.Z` once the library has the release you need.
+1. Clone the library beside Nushi.
+2. Run the matching command from the Nushi root.
+   - ACP — `go work init . ../acp-go`
+   - Claude (`github.com/afrase/claude-acp-go`) — `go work init . ../claude-acp-go`
+   - Codex (`github.com/afrase/codex-acp-go`) — `go work init . ../codex-acp-go`
+3. Test the fix in the library repository. Wait for a tagged library release before updating Nushi.
+4. Remove the temporary `go.work` to resume tagged builds.
+5. Update the dependency with `go get`, for example `go get github.com/afrase/acp-go@vX.Y.Z`.
+6. Run focused tests with `GOWORK=off` to check the tag.
 
-With a `go.work`, `make lint` builds golangci-lint into `bin/` because `go tool -modfile` refuses a workspace; for a version change, run focused tests with `GOWORK=off` to use the tag in `go.mod`. A library fix is its own release there, then `go get` here.
-
-The same goes for Claude's library, `github.com/afrase/claude-acp-go` (`go work init . ../claude-acp-go`), and Codex's, `github.com/afrase/codex-acp-go` (`go work init . ../codex-acp-go`).
+Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/` because `go tool -modfile` rejects workspaces.
 
 ## CI
 
-CI (`.github/workflows/ci.yml`) runs the same parts as `make check`, as parallel jobs, with the work split by platform (ADR 0129):
+`.github/workflows/ci.yml` splits checks by platform (ADR 0129). `tools/ci-changes.sh` compares a pull request with its merge base or examines the commits in a push. Pushes to `main` do not cancel earlier runs.
 
-- on macOS: Go's lint and tests of packages with Mac-specific code or tests side by side, then the Swift tests (the job summary shows each duration and breaks down lint by command), and one job for the app's goldens and the Apple Color Emoji test (`make test-app SET=macos`);
-- on Linux: the protos' and Dart's lint (with `tools/native-edge`), the Dart packages' tests, the web app's end-to-end test in Chrome (`make test-web`) and then the relays with the web app built in as a release builds them (`tools/release.sh 0.0.0-ci relay`, so a Flutter bump without `make web-fonts`, or `app/fonts` changed without `make web-cut`, fails here rather than on a release), every Go package's tests with `-race` and `go mod tidy -diff`, and beside them `make lint-linux` and `make lint-windows` (ADR 0101, 0124) and the Go tests the change touches, many times (`make stress`, the Go stress job, for a pull request or a push, on Linux only since macOS runners are scarce; its summary says what ran, what the time budget cut, and for a failure its seed and the line that runs it again, and its artifact has a failed round's whole output);
-- on macOS, when the change touches `app/macos`, the app's plugins (the workspace's `pubspec.yaml`s and the root's `pubspec.lock`), `cmd/`, the Makefile, `tools/`, `packaging/` or CI: the Mac app packaged as a release packages it (`tools/release.sh 0.0.0-ci app`, signed ad hoc, build only; not in the release's call, whose app job is the same build), then signed on that runner with a certificate made for the run (Signing, below);
-- on Windows: the daemon built, and the Windows tests listed under Windows below (ADR 0124); and when the app changes, the Windows app built (`flutter build windows` in `app/`, build only: the one place its C++ runner compiles, fetching WebView2's pinned SDK; nothing of it runs, ADR 0125);
-- the Linux app (ADR 0104): every other app test file, in five shards (`make test-app SET=linux SHARD=1/5`; a golden there fails), and on each architecture (Ubuntu 22.04, amd64 and arm64) its package built as a release builds it (`tools/release.sh 0.0.0-ci linux`, glibc 2.34 at most), installed into a throwaway home and started on a virtual display until it connects to the daemon it started (`tools/linux-smoke.sh`, whose screenshot is the job's artifact), and on amd64 the runner's channels (`tools/linux-channels.sh`).
+- Docs (`docs/`, root Markdown, `LICENSE`) and `site/` run Changes and Twins without build or test jobs.
+- Go and Dart paths select the corresponding jobs. Shared fixtures can trigger both. Mac packaging also depends on `app/macos`, `pubspec.yaml` files, `pubspec.lock` and `cmd/`.
+- Unknown paths, workflow files, `tools/`, `packaging/`, the Makefile and protos trigger all jobs. Check the rules with `tools/ci-changes.sh --self-test`.
 
-Both Go jobs run `make test-go-ci` once, shuffled. The job log and summary show the 25 slowest top-level tests. Download `go-test-times-Linux` or `go-test-times-macOS` for every test and subtest (seconds, package, name, result, tab-separated). Times overlap. The Mac job compares Darwin and Linux source and test files and includes shared packages that exercise Mac behavior. Add new runtime-only cases in `tools/ci-go.sh`.
+`make twins` (`tools/twins`) checks every push and pull request on Linux. A partial change to a group in `tools/twins/twins.txt` requires a `Twins:` line. Stale entries also fail. See [Twins](agents/conventions.md#twins).
 
-**Which app test files run where.** `tools/test-shards` puts each file in one set: the macOS set is every file that calls `matchesGoldenFile(` or reads the Mac (`Platform.isMacOS`, `/System/Library/`), the Linux set the rest. The Linux set is split into its matrix's count of shards by `app/test/timings.tsv`, slowest file first to the least loaded shard, and each shard starts its slowest files first. CI runs each file's tests in a random order (`--test-randomize-ordering-seed=random`), as it shuffles Go's: a test that needs the one before it fails there. A failed shard's log starts with the seed; `make test-app FLUTTER_TEST_FLAGS=--test-randomize-ordering-seed=<seed>` runs that order here. A golden belongs in the test file itself, so the tool sees it; one it misses fails its Linux shard. `make lint-dart` runs `test-shards -check`, which fails on a file in the wrong set or a split that drops or repeats one. The table only balances the shards: rewrite it with `make test-timings RUN=<id>` from a CI run of every job (each app shard uploads its times) when `-check` reports more than 30 files missing from it, or when one shard runs more than a quarter longer than its siblings over three runs, and commit it on its own.
+### Platform jobs
 
-**What a change runs.** The changes job (`tools/ci-changes.sh`) reads a pull request's whole branch or a push's own commits. Docs (`docs/`, the root's Markdown, `LICENSE`) and the promo site (`site/`) run nothing, Go's folders all but the goldens job and the Windows app's build, the app's and the Dart packages' all but Go's five jobs, the Mac app's build only what it reads (`app/macos`, the `pubspec.yaml`s and `pubspec.lock`, `cmd/`); anything else (CI, the Makefile, `tools/`, protos), any path it can't place, and any other event run everything. `tools/ci-changes.sh --self-test` checks its table (`make lint`). Main's runs don't cancel each other, so each push's change is tested. The release checks a commit only with a run that skipped no job but the Mac app's build (its own app job is that build), or runs CI in full itself: a push's run, or a pull request's into `main` while `main` is an ancestor of the commit (then the merge it tested has the commit's files), so a beta reuses its pull request's green run.
+- macOS runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate.
+- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
+- Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
+- Windows builds the daemon and runs selected tests. App changes also trigger `flutter build windows` in `app/`. This compiles the C++ runner with the pinned WebView2 SDK without launching it (ADR 0125).
 
-**Twins.** The Twins job (`make twins`, `tools/twins`) runs on Linux for every pull request and push, docs-only ones too, on the same range the changes job reads, in seconds; it fails when a change touches some siblings of a group in `tools/twins/twins.txt` without a `Twins:` line, or the list names code that is gone ([`agents/conventions.md`](agents/conventions.md)'s Twins). Its job summary lists each group touched and how it was answered.
+### Test distribution and replay
 
-**Nightly stress.** `.github/workflows/stress.yml` runs every Go package's tests 10 times on Linux each night (`make stress-all N=10`; Actions › Stress › Run workflow takes another count), never on a fork. A failing test gets an issue titled `Stress: <test> fails in <package>` with its seed, its replay line and its output, or a comment on the open issue of that title; only that job may write issues, and it runs none of the repository's code.
+Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List shared packages with runtime-only Mac behavior in `tools/ci-go.sh`.
+
+The job log and summary show the 25 slowest top-level tests. Download `go-test-times-Linux` or `go-test-times-macOS` within 14 days for every test and subtest (seconds, package, name, result, tab-separated). Parent times include subtests. Parallel tests overlap.
+
+`tools/test-shards` assigns files containing `matchesGoldenFile(`, `Platform.isMacOS` or `/System/Library/` to macOS. Put golden calls in the test file itself. A missed golden fails on Linux. Linux assigns the slowest remaining file to the lightest shard, then runs slow files first.
+
+CI shuffles Go tests and tests within each app file (`--test-randomize-ordering-seed=random`). Replay an app failure with `make test-app FLUTTER_TEST_FLAGS=--test-randomize-ordering-seed=<seed>` using the seed at the start of the log.
+
+Refresh `app/test/timings.tsv` when `test-shards -check` reports more than 30 missing files. Also refresh it if one shard takes over 25% longer than its peers for three runs. Use `make test-timings RUN=<id>` with a full CI run. Commit the table separately.
+
+On Linux, `make stress` repeats affected Go tests. The summary lists tests, time limits, failure seeds and replay commands. Download the artifact for the failed round.
+
+Nightly `.github/workflows/stress.yml` runs `make stress-all N=10` on Linux outside forks. Actions › Stress accepts a different count. Only the reporting job can write issues. It runs no repository code. It creates or updates `Stress: <test> fails in <package>` with the seed, replay command and output.
 
 ### The daemon's tests on Linux
 
-On a Linux machine (x86_64 or arm64) with Go: `make test-go` (or `go test -race -shuffle=on ./...`) and `make lint-linux`, as CI's Linux job runs them. Some tests need programs there and skip, naming them, without (in CI they fail instead, `testcheck.Lacks`, so the Linux job installs them): `flock` (util-linux), `gio` (a skill to the Trash), `dbus-daemon` (the keychain's fake Secret Service); `script` (util-linux) is assumed, and zsh and fish, if there, are tried as login shells. The live keychain test against a real keyring, in a throwaway session with a throwaway home (a subshell, so your shell keeps its own; `HOME` is set before the lines that use it, since one `export` expands every word first):
+On x86_64 or arm64, run `make test-go` or `go test -race -shuffle=on ./...`, then `make lint-linux`. Install `script` and `flock` from util-linux, `gio` for Trash and `dbus-daemon` for the fake Secret Service. Missing optional tools cause local skips but fail CI (`testcheck.Lacks`). Tests also try installed zsh and fish login shells.
+
+The live keychain test uses a temporary home and session. Set `HOME` before the other exports. A single `export` expands every argument before assignment.
 
 ```sh
 go test -c -o /tmp/kc.test ./internal/keychain
@@ -123,69 +169,298 @@ go test -c -o /tmp/kc.test ./internal/keychain
 )
 ```
 
-The Linux app's runner channels (`app/linux/runner`: the clipboard, default apps, the window), for real, in a debug build: `tools/linux-channels.sh` from the repository root, with Flutter, the Linux build's packages (clang, cmake, ninja, GTK 3's headers), `xvfb-run`, `dbus-run-session` and `xclip`; it opens nothing of the machine's (fake default apps in throwaway XDG folders) and passes other arguments to `flutter test`.
+For clipboard, default app and window checks, run `tools/linux-channels.sh` at the root. It tests `app/linux/runner` in a debug build with fake default apps and temporary XDG folders. Install Flutter, clang, cmake, ninja, GTK 3 headers, `xvfb-run`, `dbus-run-session` and `xclip`. Extra arguments go to `flutter test`.
 
-On a Mac, an OrbStack machine works (`orb create arch nushi-linux`; it can't see your files unless you copy them in).
+On Mac, `orb create arch nushi-linux` creates an OrbStack machine. Copy the files into it.
 
-On a Windows machine with Go (ADR 0124; no make or cgo needed): `GOOS=windows CGO_ENABLED=0 go build ./...`, and `go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave` (with `NUSHI_KEYCHAIN_TEST=1` the keychain's round trip runs in your Credential Manager, its item removed after), `go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory`, `go test -run TestReadCountsLinks ./internal/filewatch`, `go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile` and `go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid`, the Windows tests so far (every package's tests build there, but the rest assume Unix: its paths, mode bits, signals). Clone with `core.autocrlf` false, or gofmt reports every file. `go build -o bin/nushid.exe ./cmd/nushid` runs on a short `NUSHI_DATA` (the socket's path has a limit); its API answers on `nushid.sock` over HTTP/2 without TLS, which neither Git for Windows' curl nor Windows' own speaks to a Unix socket, so call it from a few lines of Go (`http.Protocols`' unencrypted HTTP/2 and a `unix` dialer).
+### Windows
 
-The app on Windows (ADR 0125) needs Flutter, Visual Studio's Build Tools with the C++ desktop workload, and Developer Mode on (Settings › System › For developers: Flutter links plugins by symlink). `cd app && flutter build windows --debug` builds `build\windows\x64\runner\Debug\nushi.exe`; build the daemon beside it (`go build -o app/build/windows/x64/runner/Debug/nushid.exe ./cmd/nushid`) and the app starts it on `%LOCALAPPDATA%\Nushi`, or `NUSHI_DATA`. Rebuild both after pulling: a running `nushi.exe` can't be overwritten, and a running `nushid.exe` neither: Restart daemon (Ctrl+K) stops it and starts the new one (ADR 0134), or end it in Task Manager. Start it from Explorer or a shell of your own, not a packaged (MSIX) app's terminal: Windows redirects that app's children's `AppData` into its package folder, and a Unix socket made there can't be connected to, so the app says the daemon isn't answering (a `NUSHI_DATA` under `%TEMP%`, which isn't redirected, works there). `flutter test test/fonts_windows_test.dart test/shell_windows_test.dart` are the app's Windows tests, and `test/*_windows_test.dart` the rest (the spell checker's, the stop event's and presenting's run only there); `NUSHI_DATA=C:\nd flutter test integration_test/windows_web_views_test.dart -d windows` runs the runner's WebView2s for real (pages and diagrams, ADR 0134; diagrams after `make mermaid`, or `go run ./tools/mermaid`). The first build downloads WebView2's SDK (below) into `build\windows`.
+For daemon tests, install Go and clone with `core.autocrlf` set to false to avoid gofmt changes. Neither make nor cgo is necessary (ADR 0124). The full suite assumes Unix paths, permissions and signals. The Windows job builds the daemon and runs these tests.
+
+- `GOOS=windows CGO_ENABLED=0 go build ./...`
+- `go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave`
+- `go test -run '^TestPipe' ./internal/agentproc`
+- `go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory`
+- `go test -run TestReadCountsLinks ./internal/filewatch`
+- `go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile`
+- `go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid`
+
+`NUSHI_KEYCHAIN_TEST=1` runs a live Credential Manager test and removes its item afterward. Use `go build -o bin/nushid.exe ./cmd/nushid` for a standalone daemon. Keep `NUSHI_DATA` short. The `nushid.sock` socket serves HTTP/2 without TLS. Neither Windows curl nor Git for Windows curl supports this combination. Use Go with `http.Protocols` configured for unencrypted HTTP/2 and a `unix` dialer.
+
+Install Flutter and Visual Studio Build Tools with the C++ desktop workload (ADR 0125). Enable Developer Mode for plugin symlinks.
+
+1. From the root, run `cd app && flutter build windows --debug`. The output is `build\windows\x64\runner\Debug\nushi.exe`. The first build downloads WebView2 into `build\windows`.
+2. From the root, build the daemon beside it with `go build -o app/build/windows/x64/runner/Debug/nushid.exe ./cmd/nushid`.
+3. Set `NUSHI_DATA` to a fresh, short path before launching `nushi.exe`. The default is `%LOCALAPPDATA%\Nushi`.
+4. Launch from Explorer or an independent shell. MSIX terminals redirect `AppData` and can break socket connections. A data folder under `%TEMP%` avoids redirection.
+
+Rebuild both binaries after pulling changes. Windows locks running executables. Restart daemon (Ctrl+K) or Task Manager can stop `nushid.exe`.
+
+From the app directory, run `flutter test test/fonts_windows_test.dart test/shell_windows_test.dart`. See `test/*_windows_test.dart` for platform-specific cases. For diagram tests, run `make mermaid` or `go run ./tools/mermaid` at the root. The WebView2 integration test uses `NUSHI_DATA=C:\nd flutter test integration_test/windows_web_views_test.dart -d windows` (ADR 0134). Use a fresh test path for that example.
 
 ## Install, releases, logs
 
-- **Install**: `make install` packages a release app (`make package`: the app, the daemon in `Contents/Helpers/Nushi Daemon.app`, signed with the first "Apple Development" identity in the keychain (or `NUSHI_SIGN`; ad hoc when there is none, and then macOS asks for its permissions again after every install), checked by `tools/check-bundle.sh`), puts it in `~/Applications`. The running installed daemon keeps the old build until it restarts: restart it only when no chat's agent runs (stop it by its PID, then `open -n -g "$HOME/Applications/Nushi.app/Contents/Helpers/Nushi Daemon.app" --args -login` as the app does, and check `nushid started … api=<n>` in `nushid.log`); otherwise say so: an app of API 77 on asks it to restart itself once nothing runs (ADR 0056). On Linux, `make install` runs `make package-linux` and the package's own `install.sh`: the package to `~/.local/opt/nushi`, its `.desktop` file (its `Exec` naming the package there) to `$XDG_DATA_HOME/applications` and its icons (`app/linux/packaging/icons`, drawn by `make icons`) to `$XDG_DATA_HOME/icons/hicolor`, as the release's tarball installs.
-- **Releases** (ADR 0055): publishing a GitHub release (tag `vX.Y.Z` on `main`) runs `.github/workflows/release.yml` (about 5 minutes): the app (macOS), the Linux app (`nushi-X.Y.Z-linux-<arch>.tar.gz`, on Ubuntu 22.04 for amd64 and arm64: Flutter doesn't cross-build, and the oldest Ubuntu keeps the glibc it needs at 2.34), the relays with the web app built in (Linux, ADR 0113) in parallel jobs, each `tools/release.sh X.Y.Z <part>` (try it here: with no part it writes what this machine builds into `dist/`; CI builds and starts the Linux part, and builds the relay part, on every push, since the release can't run before one), and the commit checked (a passing CI run on it that skipped no job, else CI's own workflow, called, which runs every job); then the files attached to the release, and the cask (`packaging/homebrew/nushi.rb`) pushed to `afrase/homebrew-tap` with the `HOMEBREW_TAP_TOKEN` secret, for the latest release only. The run makes a published release a draft at once (the `draft` job) and publishes it again only once its files are attached and its casks written (`undraft`, before the tap is pushed; a pre-release stays one), so neither the update check nor the casks offer one without its files. A run that fails or is cancelled leaves a draft (`withdraw` makes sure): Actions › the run › Re-run failed jobs finishes it once what failed is fixed (a fix in the code needs a new tag; delete the draft first), and publishing the draft again builds it all again. A run by hand (Actions › Release › Run workflow) rebuilds a release's files and leaves it public or a draft as it was, as does a run on a release already public with its files (Re-run all jobs on a green run). The app is signed with Nushi's certificate in a job of its own once it is built (Signing, below). `make package` stamps `NUSHI_VERSION` (else the newest tag's) and the commit count into the app, the helper and the daemon (`api.Release`, Ping's `version`), and builds for macOS 13 (`MACOS_MIN`). The lead architect cuts a release once CI is green on `main`, without asking; an agent working on a brief never tags, publishes or pushes to the tap.
-- **Signing** (ADR 0055's 2026-12-02 amendment; the release signing entries in [security/updates-and-releases.md](security/updates-and-releases.md)): a release's Mac app is signed with one self-signed certificate, so macOS keeps its permissions across updates. The release's `app` job builds it ad hoc (`tools/release.sh X.Y.Z app`) and uploads the zip as `unsigned-app`; the `sign` job (`sign.yml`, a fresh runner with only the signing scripts checked out) imports the `NUSHI_SIGN_P12` secret into a keychain file of its own (`tools/sign-keychain.sh import`), signs the app in the zip and writes the zip and its `.sha256` again (`tools/sign-release.sh`, through `tools/sign-app.sh`), deletes the keychain, and uploads `release-app`, which the later jobs take. It fails unless every part is signed with the certificate and it is the one `packaging/signing-cert.sha256` names (when that file is there; with the file there and no secret, the release fails). CI runs the same signing scripts on the build runner with a disposable certificate. Here, `make package` signs through `make sign` (`tools/sign-app.sh` with `NUSHI_SIGN` and `NUSHI_SIGN_KEYCHAIN`; pass `NUSHI_SIGN`, or it looks up an Apple Development identity), and `NUSHI_SIGN_SHA256=<hex> tools/check-bundle.sh <Nushi.app>` checks an app's parts against a certificate.
-  - **With 1Password's CLI, one command does the next two steps**: `tools/setup-signing.sh` (with `op` and `gh` signed in) makes the item with a generated password, makes the certificate, attaches the `.p12` to the item and sets both secrets, passing the password only through pipes and keeping the `.p12` in a private temporary folder it removes. `NUSHI_OP_VAULT` names the vault (default `Private`). Then commit `packaging/signing-cert.sha256`.
-  - **Making the certificate**, once, on a Mac with the repository (any shell; nothing secret goes on a command line, into the history or on disk unencrypted): in the password manager, make an item "Nushi release signing" with a generated password of 32 characters or more; then `mkdir -m 700 ~/nushi-signing` and `tools/make-signing-cert.sh ~/nushi-signing/nushi-signing.p12`, pasting that password at its two prompts. It prints the certificate's subject and SHA-256 and writes that SHA-256 to `packaging/signing-cert.sha256`. Attach the `.p12` to the item.
-  - **Setting the secrets**: `base64 -i ~/nushi-signing/nushi-signing.p12 | gh secret set NUSHI_SIGN_P12`, then `gh secret set NUSHI_SIGN_P12_PASSWORD`, pasting the password at gh's prompt; `rm -r ~/nushi-signing`. Commit `packaging/signing-cert.sha256` (`packaging: the release certificate's fingerprint`) before the next release. That release's run says "the certificate is the one packaging/signing-cert.sha256 names", and `codesign -d -r- /Applications/Nushi.app` after the update shows `certificate leaf = H"…"`.
-  - **Replacing it** (lost, leaked, or near its ten years): the same three steps with a new certificate; the new fingerprint replaces the old in its commit. The next release asks every user once more for each permission; after a leak, say so in the release notes ([security/updates-and-releases.md](security/updates-and-releases.md)'s A lost or leaked signing key has what users do).
-- **The API floor** (ADR 0004): the commit that cuts a stable release raises `apiFloor` (`app/lib/daemon/daemon.dart`) to the API of the newest stable release at least 7 days old. List the stable releases with their dates (`git for-each-ref --sort=-creatordate --format='%(refname:short) %(creatordate:iso)' 'refs/tags/v*' | grep -v -- -beta`), take the newest tagged at least 7 days before, and read its API (`git show vX.Y.Z:internal/api/api.go | grep '^const Version'`). A Mac daemon below it gets only the Restart screen until it restarts once idle (0056); the phone shows its bar and assumes the floor too, so no code of the app's checks for a daemon below it. Then delete each gate at or below it with its old-daemon branch and test: `app/test/api_floor_test.dart` names them. In the same step, find compat code kept until a release (`git grep -n -e 'after the v0\.' -e 'after 0\.' -- ':!docs/history'`) and remove what the release has passed, each in its own commit, or say in the release's commit why it stays.
-- **Beta versions** (ADR 0108, amended 2026-12-08): a change merges into `main` and is tried from there. A beta is a pre-release tagged on `main`, `gh release create vX.Y.Z-beta.N --prerelease --target <main's commit> --notes-file <notes>` (X.Y.Z the release it would be), which runs the same workflow; `gh release create` without `--prerelease` would make it the latest release. The workflow updates the tap's `nushi@beta` cask for the newest beta, and both casks for the latest release (`tools/cask.sh which <tag> <latest> [<newest beta>]` says which, `write` writes one from `packaging/homebrew/nushi.rb`); a Nushi that cask installed, or one that is a beta, is told of it. Accepted, `vX.Y.Z` is released from `main`; a change that's dropped is reverted there. While `main` is ahead of the latest release, a fix for that release is made on a branch from its tag and released from the branch. A beta never writes stored data the latest release can't read, and the relay and the phone's web app are deployed from releases only.
-- **Debugging from the logs**: `nushid.log` in the data folder (Settings › Logs; `.1` and `.2` are older, 10 MB each), `app.log` beside it for what the app wrote while the daemon didn't answer; `NUSHI_LOG=debug` or the Settings switch for debug lines. One chat: `grep 'chat=<id>' nushid.log` (side chats name theirs); an agent's processes: `grep 'pid=<pid>'`; a recovered panic's stack: `printf '%b\n' "$(grep panicked nushid.log)"`. What each failure looks like: `docs/history/debugging-from-the-logs.md`. The code editor's lines are `grep 'editor' nushid.log`: `editor slow` says what was slow (`what=layout`, `paint`, `edit`, `open`, `worker highlight all` and so on), for how long (`ms`) and on how large a file (`lines`, `chars`, `lang`), never which file (ADR 0156).
+### Install locally
+
+On Mac, `make install` copies the release build to `~/Applications`. `make package` embeds the daemon in `Contents/Helpers/Nushi Daemon.app` and checks the bundle with `tools/check-bundle.sh`. It uses `NUSHI_SIGN` or the first "Apple Development" identity. Without either, ad hoc signing causes new permission prompts after each install.
+
+The installed daemon keeps its old build until restart. From API 77, the app requests a restart when idle (ADR 0056). Only restart manually when no agent is running. Stop the installed daemon by PID. Run `open -n -g "$HOME/Applications/Nushi.app/Contents/Helpers/Nushi Daemon.app" --args -login`. Check `nushid.log` for `nushid started … api=<n>`.
+
+On Linux, `make install` runs `make package-linux` and `install.sh`. The package goes to `~/.local/opt/nushi`. The `.desktop` file in `$XDG_DATA_HOME/applications` uses `Exec` to name that installation. `make icons` draws icons in `app/linux/packaging/icons` for installation under `$XDG_DATA_HOME/icons/hicolor`.
+
+### Releases
+
+The lead architect releases from `main` after CI passes. Agents working on a brief must never tag, publish or push to the tap.
+
+Publishing `vX.Y.Z` runs `.github/workflows/release.yml` (ADR 0055, about five minutes).
+
+1. `draft` hides the release until its files and casks are ready.
+2. Parallel jobs build the Mac app, Linux packages (`nushi-X.Y.Z-linux-<arch>.tar.gz`) and relays with the web app (ADR 0113). Ubuntu 22.04 builds each architecture natively since Flutter cannot cross-build. Run `tools/release.sh X.Y.Z <part>` for one part. Without a part, the script writes local builds to `dist/`.
+3. The workflow requires successful CI for the commit. Only the Mac package job may be absent because the release builds it again. A pull request run qualifies if it targets `main` and the commit contains the current base. Otherwise the workflow runs full CI.
+4. A separate job signs the app. The workflow attaches files and writes casks before `undraft` restores publication. Prereleases retain their status. The tap update uses `packaging/homebrew/nushi.rb`, `afrase/homebrew-tap` and `HOMEBREW_TAP_TOKEN`.
+
+On failure or cancellation, `withdraw` leaves a draft. Fix the failure before **Re-run failed jobs**. A code fix requires deleting the draft and using a new tag. Republishing a draft rebuilds everything. Manual builds and reruns of complete releases preserve publication state.
+
+`make package` stamps `NUSHI_VERSION` or the newest tag and the commit count into the app, helper and daemon (`api.Release` and Ping’s `version`). The Mac minimum is macOS 13 (`MACOS_MIN`).
+
+### Signing
+
+The Mac release uses one self-signed certificate to retain permissions across upgrades. See ADR 0055 (2026-12-02 amendment) and [release security](security/updates-and-releases.md).
+
+1. The `app` job runs `tools/release.sh X.Y.Z app` with ad hoc signing and uploads `unsigned-app`.
+2. The `sign` job (`sign.yml`) uses a fresh runner with only signing scripts. `tools/sign-keychain.sh import` imports `NUSHI_SIGN_P12` into a temporary keychain.
+3. `tools/sign-release.sh` uses `tools/sign-app.sh` to sign each component and regenerate the zip and `.sha256`. If `packaging/signing-cert.sha256` exists, a missing secret or fingerprint mismatch fails the release.
+4. The job deletes the temporary keychain and uploads `release-app`.
+
+CI uses a disposable certificate. Locally, `make package` calls `make sign` with `NUSHI_SIGN` and `NUSHI_SIGN_KEYCHAIN`. Check all components with `NUSHI_SIGN_SHA256=<hex> tools/check-bundle.sh <Nushi.app>`.
+
+#### Set up the signing certificate
+
+With 1Password, sign in to `op` and `gh`. Run `tools/setup-signing.sh`. It generates the password and certificate, attaches the `.p12` and sets both secrets. Passwords pass through pipes. The script removes its private temporary directory. `NUSHI_OP_VAULT` defaults to `Private`. Commit `packaging/signing-cert.sha256`.
+
+For manual setup on Mac, keep secrets out of arguments, history and unencrypted files.
+
+1. Create "Nushi release signing" in the password manager. Generate a password of at least 32 characters.
+2. Run `mkdir -m 700 ~/nushi-signing`.
+3. Run `tools/make-signing-cert.sh ~/nushi-signing/nushi-signing.p12`. Paste the password at both prompts. The script prints the subject and SHA-256 and writes `packaging/signing-cert.sha256`.
+4. Attach the `.p12` to the password manager item.
+5. Run `base64 -i ~/nushi-signing/nushi-signing.p12 | gh secret set NUSHI_SIGN_P12`.
+6. Run `gh secret set NUSHI_SIGN_P12_PASSWORD`. Paste the password at the prompt.
+7. After checking the attachment, remove the temporary signing folder with `rm -r ~/nushi-signing`.
+8. Commit `packaging/signing-cert.sha256` before release (`packaging: the release certificate's fingerprint`).
+
+The next run reports "the certificate is the one packaging/signing-cert.sha256 names". After updating, check `codesign -d -r- /Applications/Nushi.app` for `certificate leaf = H"…"`.
+
+Replace lost or leaked certificates immediately. For routine renewal, repeat the setup before the certificate expires after ten years. Commit the new fingerprint. Users must grant permissions again. Disclose leaks in the release notes. See [A lost or leaked signing key](security/updates-and-releases.md).
+
+### API floor
+
+For each stable release, set `apiFloor` in `app/lib/daemon/daemon.dart` to the newest stable API at least seven days old (ADR 0004).
+
+1. List tags with `git for-each-ref --sort=-creatordate --format='%(refname:short) %(creatordate:iso)' 'refs/tags/v*' | grep -v -- -beta`.
+2. Select the latest qualifying stable tag. Read its API with `git show vX.Y.Z:internal/api/api.go | grep '^const Version'`.
+3. Remove gates at or below the floor, including their fallback branches and tests. Check `app/test/api_floor_test.dart`.
+4. Find expired compatibility code with `git grep -n -e 'after the v0\.' -e 'after 0\.' -- ':!docs/history'`. Remove each case separately or explain the exception in the release commit.
+
+Older Mac daemons show only Restart until idle (ADR 0056). The phone shows a bar. Both clients assume the floor.
+
+### Beta versions
+
+Release a beta from `main` with `gh release create vX.Y.Z-beta.N --prerelease --target <main's commit> --notes-file <notes>` (ADR 0108, amended 2026-12-08). Omitting `--prerelease` from `gh release create` would make it the latest release.
+
+The newest beta updates `nushi@beta`. The latest stable release updates both casks. `tools/cask.sh which <tag> <latest> [<newest beta>]` selects casks and `write` generates each from `packaging/homebrew/nushi.rb`. Beta installations and beta cask users receive beta updates.
+
+Release `vX.Y.Z` from `main` after acceptance. Revert rejected changes there. If `main` is ahead, branch stable fixes from the release tag. Beta data must remain readable by the latest stable release. Deploy the relay and phone app only from releases.
+
+### Debugging from the logs
+
+Settings › Logs opens `nushid.log` in the data folder. Older logs `.1` and `.2` hold 10 MB each. `app.log` covers periods when the daemon did not answer. Use `NUSHI_LOG=debug` or the Settings switch for debug messages.
+
+- Chat (including a side chat’s own ID) — `grep 'chat=<id>' nushid.log`
+- Agent process — `grep 'pid=<pid>'`
+- Recovered panic — `printf '%b\n' "$(grep panicked nushid.log)"`
+- Editor — `grep 'editor' nushid.log`
+
+`editor slow` reports the operation (`what=layout`, `paint`, `edit`, `open` or `worker highlight all`), duration (`ms`) and size (`lines`, `chars`, `lang`). It omits the filename (ADR 0156). See `docs/history/debugging-from-the-logs.md` for examples.
 
 ## Goldens and renders
 
-- **Goldens** (`app/test/goldens`) compare the main paths and shared controls in light and dark. `main_views_test.dart` covers the chat at 1700 and 720, sidebar, Changes, Pull request, General settings, the assistant's Today and Memory, GitHub, Jira and the phone's chat list and question. `controls_golden_test.dart` covers shared controls in their different states and `gallery_test.dart` compares the gallery sheets. Keep the comparisons in these files so the views' interaction tests run on Linux. For other states, check behavior and layout in the view's tests. `checkView` checks that a single widget has a finite, nonempty size and writes its picture during `make renders`.
-- **Renders** are for looking at a view at full size while building it: `render(tester, find.byType(NushiApp), name)` in a test writes a PNG when `NUSHI_RENDERS` names a folder (`make renders TEST=…`), and nothing otherwise. They're never compared or committed, and a render is not a test: a test's checks run once, in the dark theme, and its light copy and any test that only draws a picture run only while rendering (`renders.dart`'s `renderThemes` and `lightCopy` for a theme loop, `renderTest` for a picture-only test, so none shows as skipped in CI, and `rendersOnly()` in a file of nothing else, whose one skipped test says to run `make renders` rather than `flutter test` on it ending in "No tests ran"; a test of a theme's colours, or a golden in each theme, keeps both). A render draws shadows as the app does; a golden doesn't (a test paints each shadow as a solid block, `debugDisableShadows`, so goldens are the same from machine to machine), so judge a shadow, and what floats on one, from a render. The tests of the window at 1700 and 720 (`frame_test.dart`, the shell with the sidebar shown and hidden, the details and a terminal; `jira_view_test.dart` and `github_view_test.dart`, their lists and an issue's and a pull request's pages; `settings_view_test.dart`, every page of Settings; `fork_chat_test.dart`, `related_worktrees_golden_test.dart`, `preview_tabs_test.dart`, `pull_merge_window_test.dart`, `project_rail_window_test.dart`, the sidebar's project tiles and Change tile…, and the project rail turned on, and others) render it.
+Keep light and dark comparisons in `app/test/goldens`. This lets interaction tests run on Linux.
+
+- `main_views_test.dart` covers chat at 1700 and 720, sidebar, Changes, Pull request, General settings, Today, Memory, GitHub, Jira and phone chats and questions.
+- `controls_golden_test.dart` checks shared control states. `gallery_test.dart` compares the gallery sheets.
+- For other states, test behaviour and layout. `checkView` verifies a finite, nonempty widget size and saves an image during `make renders`.
+
+Use renders for full-size inspection. Do not commit or compare them as goldens. Inspect shadows in renders because `debugDisableShadows` replaces them with solid blocks in goldens.
+
+`render(tester, find.byType(NushiApp), name)` writes a PNG only when `NUSHI_RENDERS` names a folder (`make renders TEST=…`). Keep ordinary assertions in the dark run. In `renders.dart`, use `renderThemes` and `lightCopy` for light copies, `renderTest` for pictures and `rendersOnly()` for a file of pictures. Keep both themes for colour tests and goldens.
+
+Window examples include `frame_test.dart`, `jira_view_test.dart`, `github_view_test.dart`, `settings_view_test.dart`, `fork_chat_test.dart`, `related_worktrees_golden_test.dart`, `preview_tabs_test.dart`, `pull_merge_window_test.dart` and `project_rail_window_test.dart`.
 
 ## Screenshots
 
-`make screenshots` draws the README's images (`docs/images/`) from the real app: `app/test/screenshots/readme_shots.dart` renders it on a fake daemon with made-up data (`demo.dart`), with the bundled fonts, at real window sizes, its shadows drawn as the app draws them (`withRealShadows`, as a render's). It isn't part of `make check`. Change the demo data there, never use real chats.
+`make screenshots` writes README images to `docs/images/`. `app/test/screenshots/readme_shots.dart` uses the app with a fake daemon, bundled fonts and `withRealShadows`. Edit invented data in `demo.dart`. Never use real chats. `make check` excludes screenshots.
 
 ## Dependencies
 
-Added on purpose, each for real work (`.golangci.yml` leaves gomodguard off for this list, and its depguard checks only the layering; `tools/check`'s `TestDependenciesAreNamed` fails on a direct require in `go.mod` or a package in the app's pubspec it doesn't name).
+List direct dependencies here with their purpose and licence. `TestDependenciesAreNamed` in `tools/check` checks `go.mod` and the app’s pubspec. `.golangci.yml` disables gomodguard and uses depguard for layering.
 
-- **Go**: `github.com/andybalholm/brotli` (`tools/webbuild` only: the web build's Brotli copies; MIT, no dependencies), `github.com/afrase/acp-go` (ACP, ADR 0041; a sibling project, MIT), `connectrpc.com/connect`, `google.golang.org/protobuf`, `github.com/creack/pty`, `golang.org/x/sys/unix`, `github.com/flynn/noise`, `github.com/gorilla/websocket` (at an untagged commit of its main branch, the first with the fix for GO-2026-6278, a client's mask key from a weak random source: v1.5.3 is its last tag; move to the next tag when there is one), `golang.org/x/crypto` (autocert), `go.yaml.in/yaml/v3` (skills' front matter; gh's `hosts.yml`; the YAML organization's, MIT and Apache-2.0, the same code as `gopkg.in/yaml.v3`, whose repository is archived), `github.com/BurntSushi/toml` (Codex's config), `github.com/yuin/goldmark` (Markdown to ADF and GitHub's rendering; MIT, no dependencies), `golang.org/x/net` (`html`; `http/httpproxy`, the environment's proxies read afresh, with Linux's ALL_PROXY), `github.com/tailscale/hujson` (JSON with comments: launch files, ADR 0095, and opencode's config files, read for the trust card and changed in place by its skills switch; BSD-3, standard library only outside its tests), `golang.org/x/image` (`draw`'s Catmull-Rom scaling and the `webp` decoder, for Ante's prompt images in `internal/imagefit`; BSD-3, the Go team's). `github.com/godbus/dbus/v5` (`internal/keychain` on Linux only: the Secret Service over D-Bus in pure Go, so the Linux daemon builds without cgo; BSD-2, only `golang.org/x/sys`). `modernc.org/sqlite` (`internal/database`, the daemon's SQLite database, ADR 0136: SQLite translated to Go, so no build needs cgo; BSD-3; brings `modernc.org/libc`, `mathutil` and `memory`, `github.com/dustin/go-humanize`, `google/uuid`, `mattn/go-isatty`, `ncruces/go-strftime` and `remyoudompheng/bigfft`, BSD or MIT). cgo for `internal/keychain` on the Mac (Security, CoreFoundation).
-- **Dev tools**, none on `PATH`: golangci-lint 2.15.0 and govulncheck 1.10.0 through `tools/lint/go.mod` (built into `bin/`), buf 1.75.0 through `go run`, `very_good_analysis` 11.0.0 for the app and every package; HarfBuzz's `hb-subset` (Homebrew) only for `make web-cut`. CI's actions are pinned by commit.
-- **WebView2's SDK** (`Microsoft.Web.WebView2` 1.0.4258.31, Microsoft's, BSD-3-Clause; ADR 0134): the Windows runner's headers and static loader, downloaded from NuGet by `app/windows/runner/CMakeLists.txt` at the version and SHA-256 pinned there, unpacked into the build folder, never committed; the runtime is Windows's own. A newer one: its version and the `.nupkg`'s SHA-256 there.
-- **Agents**: no Node or npm: Claude and Codex run through Nushi's Go agents (ADR 0066, 0142), which replaced the Node adapters Set up installed (Claude's until 2026-11-04, Codex's codex-acp until 2026-12-07, with its lockfile and `make adapters`).
-- **Claude's Go agent** (`github.com/afrase/claude-acp-go`, ADR 0066): a sibling module (MIT; its own repository, CI and changelog), Nushi's in-tree `claudeagent` and `claudeacp` until v0.2.0. `claudeagent` (claude's stream-JSON protocol) and its `sessions` and `claudetest` use the standard library only, `claudeacp` (the ACP agent, run here as `nushid claude-acp`) adds acp-go; its `cmd/claude-acp` is the same agent for other ACP clients. Its releases are tagged and published there (the Go proxy serves them). A fix to it is made in the library's repository, not here: change and test it there, a tag is released, then `go get github.com/afrase/claude-acp-go@<tag>` and `go mod tidy` here, with Nushi's checks. Nushi carries no patched copy and no `replace` in `go.mod`; to try a change before its release, an uncommitted `go.work` naming both folders. The recording tools (`claudetest/fakeapi`, `claudetest/cmd/claude-tee`, `claudetest/cmd/fakeapi`, `claudetest/cmd/mcp-echo`) are the module's too, standard library only; `make claude-record` builds them from it, and `tools/claude-record` uses acp-go's types and Nushi's `internal/claude`, `internal/proctree` and `features/chats` (its `InitializeRequest`).
-- **Codex's Go agent** (`github.com/afrase/codex-acp-go`, ADR 0142): a sibling module (MIT, with codex-acp's and Codex's Apache-2.0 notices in its `NOTICE`; its own repository, CI and changelog), Nushi's in-tree `codexacp` before its first release. `codexacp` (the ACP agent, run here as `nushid codex-acp` for every Codex chat) and `appserver` (a client for Codex's app-server) use the standard library and acp-go only, `appserver/appservertest` (a scripted fake app-server) the standard library; its `cmd/codex-acp` is the same agent for other ACP clients, and its live tests on a real Codex are there too. A fix to it is made in the library's repository, as for Claude's: a tag is released, then `go get github.com/afrase/codex-acp-go@<tag>` here; no patched copy and no `replace`.
-- **deshi** (`github.com/afrase/deshi`, ADR 0173): a sibling module (MIT; its own repository and CI), at an untagged commit until its first release. It runs in the daemon's process on macOS and Linux and doesn't build for Windows, so only `_unix.go` files import it. It needs `godbus/dbus/v5` (Linux's key store) and `golang.org/x/sys`, which Nushi has already. Its `fake` package, a model server for tests, is used by tests alone. A dev daemon (`make run`, or any with `NUSHI_DATA`) has `DESHI_HOME` in its data folder (`<data>/deshi`) unless it is set, so it sees none of your own chats and connections.
-- **Dart**: the app and the Dart packages are one pub workspace (the root's `pubspec.yaml`), so one `pubspec.lock`, at the root, holds every version they build and test with, and `flutter pub get` in any of them resolves all; the packages' tests take the `test` that Flutter's `flutter_test` pins allow. The app's licence file (`NOTICES`) is built from that shared resolution, so it also credits the packages' test-only dependencies (`test`, `analyzer`, `shelf` and the like, 26 more blocks, about 0.1 MB) and the workspace root, though the app holds none of them: a known cost of the one lock. In a fresh clone run `flutter pub get` at the root (or `make test-packages`) before a package's own `dart test`: its implicit resolution of the whole workspace there fails with pub's `Bad state: Attempting to send request on closed client`. `diff_view` (a sibling package), `connectrpc` (with `http2` 2.x: 2.0.1 doesn't resolve with 3.x), `protobuf`, `fixnum` (the API's int64s), `cryptography`, `qr`, `flutter_markdown_plus`, `markdown`, `re_highlight`, `url_launcher`, `dbus` (Canonical's, MPL-2.0, pure Dart; the Linux app's D-Bus calls, ADR 0104; already brought by `desktop_drop`), `web` (the browser's APIs, for the phone's web app and the relay socket on the web), `flutter_web_plugins` (Flutter's own: no URL routing in the phone's app), `crypto` (the key fingerprint's SHA-256; tests: `async` and Flutter's own `integration_test` for the Linux runner's channels), `file_selector`, `desktop_drop`, `webview_flutter_wkwebview` and `webview_flutter_platform_interface` (BSD-3, the Flutter team's; the Mac's web view for previews, without the umbrella package's Android part), `xterm2` (MIT; brings `xterm2_core`, `zmodem`, `quiver`, `equatable`, `convert`; its clear keeps the line being typed on but at the bottom of the screen, and ⌘K's `clearTerminal` moves it to the top; its drag keeps its start as a point on the screen, so the start slid onto other text as the view scrolled, and `terminal_select.dart` pins it to its text; its edge scroll steps only on a pointer move, so a drag held still past the edge stopped, and `terminal_held_scroll.dart` scrolls it by frame; on a resize it keeps the view's pixel offset, not its text, so a view in a full scrollback jumps when lines reflow, with or without a drag; it moves the view and the selection for its own reasons, so a held press lets go, its pin released and its scroll stopped, when the buffer under it changes (a full-screen program) or is cleared), `re_editor` 0.10.0 (MIT, Reqable; the preview's editor, ADR 0096; brings `isolate_manager` and `isolate_contactor`, MIT, which start an isolate only for its own highlighting, unused: Nushi highlights the editor’s lines itself), `flutter_svg` 2.5 (MIT, the Flutter team's; SVG images in Markdown, pure Dart, run no script; brings `vector_graphics`, `vector_graphics_codec`, `vector_graphics_compiler` and `path_parsing`), `path_parsing` (MIT, the Flutter team's; named for the agents' marks, `agent_mark.dart`, in place of a parser of Nushi's own; already brought by `flutter_svg`) and `xml` (MIT; already brought, now named for `svg_image.dart`'s checks, issue #69). Fonts bundled: IBM Plex Sans and JetBrains Mono (OFL), Symbols Nerd Font Mono 3.5.1 (MIT; its icons under their projects' licenses). Vendored: jsQR 1.4.0 (Apache-2.0) in `app/web/qr_worker.js`, for Scan. Color palettes adapted as built-in themes (ADR 0086), their values only, no code: Solarized (Ethan Schoonover, MIT; the sixteen of `altercation/solarized`'s table), Nord (Arctic Ice Studio and Sven Greb, MIT: `nordtheme/nord`'s nord0 to nord15, commit 1cef7160, and the comment color of `nordtheme/visual-studio-code` 0.19.0; its light set Nushi's own), Catppuccin (Mocha and Latte, MIT: `catppuccin/palette` 1.8.0, the terminals' sixteen as `catppuccin/kitty` has them) and Tokyo Night (Night and Day from folke's `tokyonight.nvim`, commit cdc07ac, after v4.14.1, Apache-2.0: `extras/lua/tokyonight_night.lua` and `tokyonight_day.lua`; Night's cards, field and muted text from enkia's `tokyo-night-vscode-theme` 1.1.2, commit 7c0f11e, MIT), Gruvbox (Pavel Pertsev, MIT/X11: `morhetz/gruvbox`'s `colors/gruvbox.vim`, commit ef8864bb, medium contrast; a diff's fills from `jdinhify/vscode-theme-gruvbox`, commit 5538f16b, MIT), Dracula (Dracula Theme, MIT: Classic and Alucard of draculatheme.com/spec as read 2026-12-22, code's groups from `dracula/spec`, commit ccf5974d, the surfaces and a diff's fills from `dracula/cursor`, commit 21e4edd6) and One Dark (GitHub Inc., MIT: `atom/one-dark-syntax`, commit 9c96f445, and `atom/one-light-syntax`, commit d8457902; the side bars and the dark set's highlighted text from `atom/one-dark-ui`, commit 18c2143d, and `atom/one-light-ui`, commit a27bce35; a diff's fills from `atom/github`, commit 5e72f801), in `app/lib/theme/solarized.dart`, `nord.dart`, `catppuccin.dart`, `tokyo_night.dart`, `gruvbox.dart`, `dracula.dart` and `one_dark.dart`. Fetched at build time, pinned: mermaid.js 12.4.0 (MIT; `dist/mermaid.min.js`, 5.7 MB, `tools/mermaid/mermaid.lock`; its licence beside it in `app/assets/mermaid/`), for diagrams (ADR 0057).
+### Go
+
+| Module | Purpose and constraints |
+|---|---|
+| `github.com/andybalholm/brotli` | Brotli output for `tools/webbuild` only. MIT, no dependencies. |
+| `github.com/afrase/acp-go` | ACP (MIT, ADR 0041) |
+| `connectrpc.com/connect`, `google.golang.org/protobuf` | RPC and protocol buffers |
+| `github.com/creack/pty`, `golang.org/x/sys/unix` | Terminals and system calls |
+| `github.com/flynn/noise`, `github.com/gorilla/websocket`, `golang.org/x/crypto` | Noise, WebSocket and autocert. The WebSocket pin includes the GO-2026-6278 mask-key fix after v1.5.3. Move to the next fixed tag when available. |
+| `go.yaml.in/yaml/v3` | Skill metadata and gh’s `hosts.yml`. MIT and Apache-2.0. Replaces archived `gopkg.in/yaml.v3`. |
+| `github.com/BurntSushi/toml` | Codex configuration |
+| `github.com/yuin/goldmark` | Markdown for ADF and GitHub. MIT, no dependencies. |
+| `golang.org/x/net` | `html` and `http/httpproxy`. Read proxy settings afresh, including Linux ALL_PROXY. |
+| `github.com/tailscale/hujson` | Launch files and OpenCode config for trust checks and skill changes (BSD-3, ADR 0095). |
+| `golang.org/x/image` | Ante image scaling (`draw`, Catmull-Rom) and `webp` decoding in `internal/imagefit`. BSD-3. |
+| `github.com/godbus/dbus/v5` | Linux Secret Service in `internal/keychain`. Pure Go, BSD-2, depends on `golang.org/x/sys`. Mac uses cgo with Security and CoreFoundation. |
+| `modernc.org/sqlite` | SQLite without cgo for `internal/database` (BSD-3, ADR 0136). |
+
+SQLite brings `modernc.org/libc`, `mathutil`, `memory`, `github.com/dustin/go-humanize`, `google/uuid`, `mattn/go-isatty`, `ncruces/go-strftime` and `remyoudompheng/bigfft` (BSD or MIT).
+
+### Build tools
+
+`tools/lint/go.mod` pins golangci-lint 2.15.0 and govulncheck 1.10.0 for `bin/`. The build runs buf 1.75.0 through `go run`. All Dart packages use `very_good_analysis` 11.0.0. Only `make web-cut` needs HarfBuzz’s `hb-subset` on `PATH`. CI pins actions by commit.
+
+Windows uses `Microsoft.Web.WebView2` 1.0.4258.31 (Microsoft, BSD-3-Clause, ADR 0134). `app/windows/runner/CMakeLists.txt` downloads the SDK headers and static loader from NuGet into the build folder. Update the version and `.nupkg` SHA-256 together. Keep the SDK out of Git. Windows supplies the runtime.
+
+### Agent libraries
+
+Claude and Codex use Go libraries in separate MIT repositories (ADRs 0066 and 0142). They replaced Node adapters on 2026-11-04 and 2026-12-07 respectively. The old `make adapters` setup no longer applies. Use the [ACP workflow](#acp). Keep local changes in `go.work` without a patched copy or `replace` in `go.mod`.
+
+**Claude.** Update `github.com/afrase/claude-acp-go` with `go get github.com/afrase/claude-acp-go@<tag>` and `go mod tidy`. Before v0.2.0 Nushi contained `claudeagent` and `claudeacp`. The stream-JSON client, `sessions` and `claudetest` use only the standard library. The ACP layer adds acp-go for `nushid claude-acp` and `cmd/claude-acp`.
+
+`make claude-record` builds `claudetest/fakeapi`, `claudetest/cmd/claude-tee`, `claudetest/cmd/fakeapi` and `claudetest/cmd/mcp-echo`. `tools/claude-record` uses acp-go types, `internal/claude`, `internal/proctree` and `InitializeRequest` from `features/chats`.
+
+**Codex.** Update `github.com/afrase/codex-acp-go` with `go get github.com/afrase/codex-acp-go@<tag>`. Its `NOTICE` includes Apache-2.0 notices for Codex and codex-acp. `codexacp` and `appserver` use acp-go and the standard library. `appserver/appservertest` uses only the standard library. Nushi runs `nushid codex-acp`. Other clients use `cmd/codex-acp`. The library owns live tests.
+
+**Deshi.** `github.com/afrase/deshi` (MIT, ADR 0173) runs inside the daemon on macOS and Linux. Only `_unix.go` files import it. The current pin predates the first release. It shares `godbus/dbus/v5` and `golang.org/x/sys` with Nushi. Tests alone use `fake`. With `make run` or `NUSHI_DATA`, `DESHI_HOME` defaults to `<data>/deshi`.
+
+### Dart
+
+The root `pubspec.yaml` and `pubspec.lock` cover the entire workspace. In a fresh clone, run `flutter pub get` at the root or use `make test-packages` before `dart test`. Otherwise pub can fail with `Bad state: Attempting to send request on closed client`. `flutter_test` constrains `test`. The shared resolution adds test dependencies such as `analyzer` and `shelf` to `NOTICES` (26 extra blocks, about 0.1 MB).
+
+| Package | Use |
+|---|---|
+| `diff_view`, `connectrpc`, `http2`, `protobuf`, `fixnum` | Diffs, RPC, HTTP/2, messages and 64-bit integers. `connectrpc` 2.0.1 requires `http2` 2.x. |
+| `cryptography`, `qr`, `crypto` | Encryption, pairing codes and SHA-256 fingerprints |
+| `flutter_markdown_plus`, `markdown`, `re_highlight` | Markdown and highlighting |
+| `url_launcher`, `dbus`, `file_selector`, `desktop_drop` | URLs, Linux D-Bus (Canonical, MPL-2.0, ADR 0104), file selection and drops |
+| `web`, `flutter_web_plugins` | Browser APIs and relay sockets for the phone without URL routing |
+| `async`, `integration_test` | Tests, including Linux runner channels |
+| `webview_flutter_wkwebview`, `webview_flutter_platform_interface` | Mac previews without Android support (Flutter, BSD-3) |
+| `xterm2` | Terminal (MIT). Includes `xterm2_core`, `zmodem`, `quiver`, `equatable` and `convert`. |
+| `re_editor` 0.10.0 | Editor (Reqable, MIT, ADR 0096). Nushi handles highlighting without the isolates in `isolate_manager` and `isolate_contactor` (MIT). |
+| `flutter_svg` 2.5 | Script-free SVG in Markdown (Flutter, MIT). Includes `vector_graphics`, `vector_graphics_codec`, `vector_graphics_compiler` and `path_parsing`. |
+| `path_parsing`, `xml` | Agent marks (`agent_mark.dart`) and SVG checks (`svg_image.dart`, issue #69). Both MIT. |
+
+`clearTerminal` moves the input line to the top. `terminal_select.dart` anchors a selection to text. `terminal_held_scroll.dart` scrolls during a stationary drag past the edge. Buffer changes or clears release the pin. Resizing can still shift text because the terminal keeps the pixel offset.
+
+### Assets and licences
+
+- Bundle IBM Plex Sans and JetBrains Mono (OFL), plus Symbols Nerd Font Mono 3.5.1 (MIT, individual icon licences apply).
+- Scan uses jsQR 1.4.0 (Apache-2.0) in `app/web/qr_worker.js`.
+- The build fetches mermaid.js 12.4.0 (MIT, ADR 0057). `tools/mermaid/mermaid.lock` pins `dist/mermaid.min.js` (5.7 MB). Keep its licence in `app/assets/mermaid/`.
+
+Built-in themes adapt palette values only (ADR 0086).
+
+| Theme | Source |
+|---|---|
+| Solarized (`app/lib/theme/solarized.dart`) | Ethan Schoonover, MIT. Sixteen colours from `altercation/solarized`. |
+| Nord (`nord.dart`) | Arctic Ice Studio and Sven Greb, MIT. `nordtheme/nord` nord0 to nord15 at 1cef7160 and the comment colour from `nordtheme/visual-studio-code` 0.19.0. Nushi supplies the light set. |
+| Catppuccin (`catppuccin.dart`) | Mocha and Latte from `catppuccin/palette` 1.8.0 and sixteen terminal colours from `catppuccin/kitty` (MIT). |
+| Tokyo Night (`tokyo_night.dart`) | Night and Day from folke’s `tokyonight.nvim` cdc07ac after v4.14.1 (`extras/lua/tokyonight_night.lua` and `tokyonight_day.lua`, Apache-2.0). Night cards, fields and muted text use enkia’s `tokyo-night-vscode-theme` 1.1.2 at 7c0f11e (MIT). |
+| Gruvbox (`gruvbox.dart`) | Pavel Pertsev, MIT/X11. Medium contrast from `morhetz/gruvbox`, `colors/gruvbox.vim` at ef8864bb. Diff fills from `jdinhify/vscode-theme-gruvbox` at 5538f16b (MIT). |
+| Dracula (`dracula.dart`) | Dracula Theme, MIT. Classic and Alucard from draculatheme.com/spec on 2026-12-22. Code groups from `dracula/spec` ccf5974d, surfaces and diff fills from `dracula/cursor` 21e4edd6. |
+| One Dark (`one_dark.dart`) | GitHub Inc., MIT. `atom/one-dark-syntax` 9c96f445 and `atom/one-light-syntax` d8457902. Sidebars and dark highlights from `atom/one-dark-ui` 18c2143d and `atom/one-light-ui` a27bce35. Diff fills from `atom/github` 5e72f801. |
 
 ## Working notes
 
-- **Claude's Go agent**: every Claude chat runs it (`nushid claude-acp`). Its parity tests replay scenarios in `internal/features/chats/testdata/claude-parity` (`go test ./internal/features/chats -run ClaudeParity`); `make claude-record` records them again through it.
-- **Recording ACP by hand**: `testdata/subagents` in `internal/features/chats` were recorded through a `node` that teed claude-agent-acp's stdin and stdout, while Claude ran through it. For the Go agent, a dev daemon with `NUSHI_SHELL_ENV=off` and `PATH` starting with a `claude` script that runs `tee -a in.jsonl | <the real claude> "$@" | tee -a out.jsonl` records claude's side; `claude-tee` (the library's `claudetest/cmd/claude-tee`) does it as a cassette.
-- **The fake agent in the app**: build `internal/acptest/fakeagent` as `omp` into a folder first on `PATH` (oh-my-pi is a plain program Nushi runs as it is, with nothing to set up; `app/test/e2e_rig.dart` does the same), and start a daemon with that `PATH` and a short `NUSHI_DATA`; its chats are oh-my-pi chats. Prompt words: `permission`, `question`, `think`, `pwd`, `many`, `plan`, `tool`, `run`, `stderr`, `garbage`, `safeguards` (a response stopped by Claude's safeguards), `usage` (a cost a quarter dollar more each turn, with tokens, a model and a rate limit), `wait` (until stopped); `FAKEAGENT_LOAD_DELAY` slows `session/load`.
-- **Codex, Ante and omp by hand**: a dev daemon with `CODEX_HOME` (holding `docs/user/codex-config.md`'s config) or `ANTE_HOME` at a temp folder, `HOME` at one for omp (`~/.omp`), and `FIREWORKS_API_KEY` read from `fish -l -c` (real `HOME`) inside the launching script, never on a command line or in a file. Quit the dev app before stopping the dev daemon (an app that finds none starts its bundled one with the real `HOME`).
-- **The harness update check**: after an agent's CLI releases, run the new CLI and the old one side by side through Nushi's own path, on a fake model, and say per path what is the same and what differs; the e2e tests run fakes of the CLIs and can't see a change of the real one. `go run ./tools/fakemodel` serves OpenAI's chat completions and Responses APIs on loopback and prints the base URL; every answer is text, but a prompt holding `CALL <tool> {<arguments>}` calls that tool when the request offers it (Codex's MCP tools come in a namespace each and are named `mcp__<server>__<tool>`). Each CLI runs under `env -i` with `HOME` and its own folder in throwaway folders, a dummy key, a `PATH` with the CLI to check first, and no access past loopback where the CLI has free models of its own. Ask each run whether it loads anything from a project the trust card doesn't list. What each CLI needs, as recorded when it was last checked; none of these was run again on `tools/fakemodel`, which replaced the earlier scripts, so check the first run of each:
-  - Ante (checked 2026-12-01, Ante 0.4.1 beside 0.3.2): `ANTE_HOME=$HOME/.ante`, `ANTE_TELEMETRY=off`; `$ANTE_HOME/catalog.json` keyed by provider id, `{"providers": {"mock": {"display_name": "Mock", "base_url": "<base URL>", "credential": null, "wire_style": "OpenAiCompatible", "thinking_display": "detailed", "preferred_models": [{"id": "fake-1"}]}}}` (a list there is skipped with a warning), and `$ANTE_HOME/settings.json` `{"provider": "mock", "model": "fake-1", "permission_mode": "yolo"}`. Through `nushid ante-acp` over ACP on its stdio; the host alone is `ante serve --stdio`, one JSON op a line, each id `op_` and a 26-character ULID. `ante update --version <v>` puts an older one back.
-  - Pi and PiG (Pi 1.7.0 and PiG 0.9.0, 2026-12-02; the setup as PiG's facts record it for 0.8.0): `<agent dir>/models.json` with a provider `mock`, `"api": "openai-completions"` and `"baseUrl": "<base URL>"`, and `defaultProvider`/`defaultModel` in the agent folder's `settings.json`; the agent folder is `PI_CODING_AGENT_DIR` or `PIG_CODING_AGENT_DIR` (with `PIG_HOME`) in the throwaway folder. Through `nushid pi-acp` or `nushid pig-acp`; the CLI alone is `pi --mode rpc` or `pig --mode rpc`. Neither is installed here: a throwaway npm prefix with `--ignore-scripts`, or a release binary checked against its `SHA256SUMS`.
-  - oh-my-pi (19.4.1 beside 18.20.0, 2026-12-02): `omp --mode acp` with a throwaway `HOME` (its folder is `~/.omp`, `PI_CODING_AGENT_DIR` moves `agent/`) and a dummy key. How its fake provider was named wasn't recorded; Pi's `models.json` shape in its agent folder is the place to start.
-  - OpenCode (2.4.3 beside 2.2.6, 2026-12-02): as opencode by hand below, under a sandbox that lets it reach only loopback, the fake model named as a provider in the scratch config and chosen as its model; `opencode acp`, raw and through a dev daemon.
-  - Freehand (0.1.3, 2026-12-08): a throwaway venv, `HOME` and `FREEHAND_HOME`, through a dev daemon. How its fake provider was configured wasn't recorded; Freehand's `docs/config.md` names its providers.
-  - Codex (0.172.0, 2026-12-01 and 2026-12-07): a dev daemon with `NUSHI_SHELL_ENV=off` and a throwaway `HOME` and `CODEX_HOME`, whose `config.toml` is [`docs/user/codex-config.md`](user/codex-config.md)'s with `base_url` the base URL, `wire_api = "responses"`, a dummy key in its `env_key` and the catalog's model `fake-1`; `check_for_update_on_startup = false`. Its own live tests are in `codex-acp-go`.
-  - Claude: not on `tools/fakemodel`. `make claude-record` records the parity scenarios again through `nushid claude-acp` on claude-acp-go's `fakeapi` (a fake Messages API, `ANTHROPIC_BASE_URL`, a dummy key, a throwaway `HOME` and `CLAUDE_CONFIG_DIR`); see Claude's Go agent above. `subagent-background-takeback` holds `rewind_conversation`, which no published schema has: record it again after a claude release, and if `_session/takeBack` answers `kept` there, the Stop falls back to a fork or a notice (`docs/facts/claude.md`'s Taking a message back). `kept` with `unknownReply` means claude answered the rewind in a new shape, maybe having cut the message anyway: its keys are in the reason, and claude-acp-go needs the new shape.
-- **opencode by hand**: never with your own `HOME`. `env -i HOME=<scratch> PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin TERM=xterm-256color TMPDIR=<scratch> opencode …` keeps its config, data (the sessions and sign-ins), cache, state and tmp under the scratch folder; `TMPDIR` is there because `HOME` alone doesn't move its tmp. Run `opencode debug paths` that way first and check every path it prints. It has free models of its own, so a prompt there leaves this Mac; the facts were taken against a fake model on localhost, named as a provider in the scratch config ([OpenCode facts](facts/opencode.md)).
-- **TUIs by hand**: a pty driver (Python's `pty`) answering the terminal's queries (cursor, device attributes, colours) and typing what's written to a FIFO runs Codex's and Ante's (`codex resume` too); a FIFO write blocks once the driver is gone. Set Codex's `check_for_update_on_startup = false` first (its prompt takes Enter and updates the global Codex). Claude's TUI stops at its trust prompt, and answering writes `~/.claude.json`: use `claude -p` (`--resume`). Headless: `codex exec`, `ante -p --permission-mode strict --session-save`, `omp -p`.
-- **Terminals**: the shell is the login shell from `id -P`, never the daemon's `$SHELL`. fish 4 asks Primary Device Attributes at start and waits 10 s; the app answers queries in a replay only for a terminal it opened.
-- **The window**: no agent clicks or types into it (AGENTS.md: no synthetic input). Screenshots are 2× points, current only while the window is in front. A phone by hand: decode the QR code from a screenshot (Vision's `VNDetectBarcodesRequest`) and pair from a Dart script on `packages/daemon_transport`; a raw Connect call is a POST of `{}` (`content-type: application/json`) on its `makeRequest`.
-- **The Dock and launchd**: `osascript -e 'tell application "System Events" to get name of every UI element of list 1 of application process "Dock"'` lists Dock items; `lsappinfo list` says why a quit app keeps one; `launchctl print gui/$(id -u)/com.nushihq.Nushi.daemon` shows the login item; `/usr/bin/log` (not fish's `log`) shows launchd's reasons.
-- **The icon** ("the still lake"): `make icons` writes `app/macos/Runner/AppIcon.icon` (Icon Composer, Liquid Glass on macOS 26+), PNGs for older macOS and `docs/brand/`; `app/lib/window/logo.dart` draws the mark. `NSWorkspace.shared.icon(forFile:)` shows what macOS made of it; a deleted working folder fails actool until `pkill ibtoold`.
-- **Slow diffs**: git runs with `GIT_OPTIONAL_LOCKS=0`, so a stale index stays stale (`git diff` ~0.16 s instead of ~0.02 s until a `git status`).
-- **The web app's fonts** (`make web-cut`, `tools/webbuild/cut`): JetBrains Mono went from 79 to 54 KB with Brotli (2026-10-31) by losing its hinting and the `calt` ligatures `theme.code` turns off. Every character stays, as a fallback font would leave code's grid: Latin, Greek and the symbols alone would save only 9 KB more. The `wght` axis stays too: CanvasKit draws w600 and w700 through it, and a cut pinned to 400 (29 KB) came out far heavier, in fake bold. On CanvasKit the cut draws the same pixels as the whole font at w400, w600 and w700, and for all its 972 printing characters at w400 (run with `ui_web.TestEnvironment` not forcing the test font); on the VM the phone's goldens differ only by a fraction of a pixel on one `i`.
-- **The phone in the iOS Simulator**: a simulator of your own (`xcrun simctl create`, deleted after), the relay and a dev daemon on localhost. Real touches and typing come from an XCUITest bundle whose test loops over commands in a file (`XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")`, coordinates from SpringBoard; a hand-written `project.pbxproj` with one UI-testing target, `xcodebuild test-without-building`). The software keyboard needs the simulated hardware keyboard off (CoreSimulator's `-[SimDevice setHardwareKeyboardEnabled:keyboardType:error:]`; a safaridriver session turns it back on, and its synthetic taps don't count as a user's, so no keyboard). JavaScript in the page through the Web Inspector protocol on the `webinspectord_sim.socket` launchd_sim holds (binary plists: `_rpc_reportIdentifier:`, `_rpc_forwardGetListing:`, `_rpc_forwardSocketSetup:`, then `Target.sendMessageToTarget`; `launchctl kickstart user/foreground/com.apple.webinspectord` in the simulator after a boot): pair from a Dart script on `daemon_transport` and put the record in IndexedDB. The 18.3 simulator opens Home Screen web apps in Safari ("In your region…"), so only a Safari tab is testable there. Another agent may have a simulator booted too: take the inspector socket your own `launchd_sim` holds (`lsof -U -a -p <its pid>`; its command line names the device's UDID), give the driver a command file of its own, and after a new build activate the waiting service worker (`postMessage('skipWaiting')`) before reloading, or the page stays on the old build. iOS 26.5's runtime (installed with `xcodebuild -downloadPlatform iOS -buildVersion 26.5`) runs Home Screen web apps as apps (Safari's ⋯ › Share › View More › Add to Home Screen; its own storage, so put the record in again); there XCUITest's drags never start Safari's edge swipe, but a path of XCTest's own does (`XCPointerEventPath` `initForTouchAtPoint:offset:`, `moveToPoint:atOffset:`, `liftUpAtOffset:` in an `XCSynthesizedEventRecord`, `synthesizeWithError:`; 0.4 s from x = 1). On a Flutter page a slower one (0.5 s to 330 points) is taken back by iOS about three times in eight, the same at 56c9bb4's build, and never on a plain page. A new tab per run: `simctl openurl` with a query of its own.
+### Claude recordings
+
+Run `go test ./internal/features/chats -run ClaudeParity` to replay `internal/features/chats/testdata/claude-parity`. `make claude-record` records scenarios through `nushid claude-acp` against claude-acp-go’s `fakeapi`. Use `ANTHROPIC_BASE_URL`, a dummy key and temporary `HOME` and `CLAUDE_CONFIG_DIR`. Claude uses the Messages API instead of `tools/fakemodel`.
+
+The older `testdata/subagents` recordings in `internal/features/chats` came from a `node` wrapper around claude-agent-acp. For the Go agent, use `claude-tee` (`claudetest/cmd/claude-tee`) with invented data. For manual protocol capture, set `NUSHI_SHELL_ENV=off`. Put a `claude` wrapper first on `PATH` with `tee -a in.jsonl | <the real claude> "$@" | tee -a out.jsonl`.
+
+After a Claude release, record `subagent-background-takeback` again. It exercises `rewind_conversation`, which published schemas omit. If `_session/takeBack` returns `kept`, Stop falls back to a fork or notice (`docs/facts/claude.md`). With `unknownReply`, Claude may have removed the message despite the unfamiliar reply. Use the keys in the reason to update claude-acp-go.
+
+### Fake agent
+
+Build `internal/acptest/fakeagent` as `omp` in a directory first on `PATH`. Start a dev daemon with that path and a fresh, short `NUSHI_DATA`. Open an oh-my-pi chat. See `app/test/e2e_rig.dart`.
+
+- Prompt words include `permission`, `question`, `think`, `pwd`, `many`, `plan`, `tool`, `run`, `stderr` and `garbage`.
+- `safeguards` simulates a stopped response. `usage` increases cost by 25 cents per turn and reports tokens, model and rate limit. `wait` runs until stopped.
+- `FAKEAGENT_LOAD_DELAY` slows `session/load`.
+
+### Check a CLI update
+
+Compare both versions through Nushi. End-to-end tests with fake CLIs cannot detect changes in the real programs. Record differences for each path. Check whether either version loads project code missing from the trust card.
+
+1. Start `go run ./tools/fakemodel`. It prints a loopback URL for Chat Completions and Responses.
+2. Use `env -i`, temporary home and agent directories, a dummy key and the target CLI first on `PATH`. Restrict network access to loopback for CLIs with built-in free models.
+3. Use `CALL <tool> {<arguments>}` to request an available tool. Otherwise the server replies with text. Codex names MCP tools `mcp__<server>__<tool>`.
+4. Quit the dev app before stopping the daemon. Otherwise it can start the bundled daemon with the real `HOME`.
+
+These observations predate `tools/fakemodel`. Verify each configuration on first use.
+
+#### Ante
+
+Ante 0.4.1 and 0.3.2 (2026-12-01) used `ANTE_HOME=$HOME/.ante` and `ANTE_TELEMETRY=off`.
+
+- `$ANTE_HOME/catalog.json` needs a provider map. Ante skips a list with a warning. Use `{"providers": {"mock": {"display_name": "Mock", "base_url": "<base URL>", "credential": null, "wire_style": "OpenAiCompatible", "thinking_display": "detailed", "preferred_models": [{"id": "fake-1"}]}}}`.
+- For the isolated test, `$ANTE_HOME/settings.json` contained `{"provider": "mock", "model": "fake-1", "permission_mode": "yolo"}`.
+- Use `nushid ante-acp` for ACP. The host alone uses `ante serve --stdio` with one JSON operation per line. IDs start with `op_` followed by a 26-character ULID. `ante update --version <v>` restores an earlier version.
+
+#### Pi and PiG
+
+Pi 1.7.0 and PiG 0.9.0 (2026-12-02) used the PiG 0.8.0 configuration. Set `PI_CODING_AGENT_DIR` or `PIG_CODING_AGENT_DIR` with `PIG_HOME` under the temporary folder. Define `mock` in `<agent dir>/models.json` with `"api": "openai-completions"` and `"baseUrl": "<base URL>"`. Set `defaultProvider` and `defaultModel` in `settings.json`.
+
+Use `nushid pi-acp` or `nushid pig-acp`. Standalone commands are `pi --mode rpc` and `pig --mode rpc`. Use a temporary npm prefix with `--ignore-scripts` or check the release binary against `SHA256SUMS`.
+
+#### oh-my-pi
+
+oh-my-pi 19.4.1 and 18.20.0 (2026-12-02) used `omp --mode acp` with a temporary `HOME` and dummy key. `PI_CODING_AGENT_DIR` moves `agent/` from `~/.omp`. The provider name is unknown. Pi’s `models.json` format is a starting point.
+
+#### OpenCode
+
+OpenCode 2.4.3 and 2.2.6 (2026-12-02) used `opencode acp` directly and through a dev daemon. Restrict access to loopback. Free models can send prompts off the machine. Choose a local fake provider in the scratch config ([OpenCode facts](facts/opencode.md)).
+
+Run `env -i HOME=<scratch> PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin TERM=xterm-256color TMPDIR=<scratch> opencode …` with fresh paths. `HOME` alone does not move temporary files, so include `TMPDIR`. Run `opencode debug paths` first and check every path.
+
+#### Freehand
+
+Freehand 0.1.3 (2026-12-08) used a temporary virtual environment, `HOME` and `FREEHAND_HOME` with a dev daemon. The previous check did not record the provider configuration. See Freehand’s `docs/config.md`.
+
+#### Codex
+
+Codex 0.172.0 (2026-12-01 and 2026-12-07) used `NUSHI_SHELL_ENV=off` with temporary `HOME` and `CODEX_HOME`. Adapt [`docs/user/codex-config.md`](user/codex-config.md) in `config.toml`. Point `base_url` to the local server. Use `wire_api = "responses"`, a dummy key for `env_key` and `fake-1` in the catalog. Set `check_for_update_on_startup = false`. The `codex-acp-go` repository holds live tests.
+
+### Terminal and phone checks
+
+Disable Codex updates before `codex resume`. Enter at its update prompt can change the global install. Claude’s trust prompt writes `~/.claude.json`. For headless checks use `claude -p` with `--resume`, `codex exec`, `ante -p --permission-mode strict --session-save` or `omp -p`.
+
+On Mac, `id -P` identifies the login shell. The daemon’s `$SHELL` can differ. Fish 4 waits 10 seconds for Primary Device Attributes. During replay, the app answers only for terminals it opened.
+
+Never send synthetic input to a running app. Use the daemon API, widget tests, goldens or renders. Mac screenshots use 2× points and stay current only in front. For phone pairing tests, decode a test QR screenshot with `VNDetectBarcodesRequest` and use `packages/daemon_transport`. A raw Connect request posts `{}` with `content-type: application/json` through `makeRequest`.
+
+### Mac diagnostics
+
+- List Dock items with `osascript -e 'tell application "System Events" to get name of every UI element of list 1 of application process "Dock"'`. Use `lsappinfo list` to investigate a lingering item.
+- Inspect the login item with `launchctl print gui/$(id -u)/com.nushihq.Nushi.daemon`. Read launchd diagnostics with `/usr/bin/log` instead of fish’s `log`.
+- `make icons` generates `app/macos/Runner/AppIcon.icon` for Liquid Glass on macOS 26+, older PNGs and `docs/brand/`. `app/lib/window/logo.dart` draws the mark ("the still lake"). Check the system result with `NSWorkspace.shared.icon(forFile:)`.
+- Git uses `GIT_OPTIONAL_LOCKS=0`. A stale index can slow `git diff` from about 0.02 to 0.16 seconds until `git status` refreshes it.
+
+### Phone fonts and simulator
+
+`make web-cut` (`tools/webbuild/cut`) removes hinting and the `calt` ligatures that `theme.code` disables. On 2026-10-31 this reduced JetBrains Mono from 79 to 54 KB with Brotli. Keep all characters to preserve the grid. A Latin, Greek and symbols subset saved only another 9 KB. Keep the `wght` axis for w600 and w700. Pinning to 400 produced a 29 KB file with heavy synthetic bold.
+
+CanvasKit matched the original at w400, w600 and w700, including all 972 printing characters at w400. `ui_web.TestEnvironment` did not force the test font. The VM goldens differed by a fraction of a pixel on one `i`.
+
+Use a separate simulator (`xcrun simctl create`), local relay and dev daemon. Remove your simulator afterward. The iOS 18.3 simulator opened Home Screen apps in Safari. iOS 26.5 (`xcodebuild -downloadPlatform iOS -buildVersion 26.5`) supports separate Home Screen apps with their own storage. Pair each client separately. After a rebuild, activate the waiting service worker with `postMessage('skipWaiting')` before reloading. Use a unique query with `simctl openurl` for a new tab.
