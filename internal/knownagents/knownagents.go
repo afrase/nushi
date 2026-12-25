@@ -170,7 +170,7 @@ func All(projects string) []Agent {
 			// harness of the library's (ADR 0173).
 			Harness: deshi.Harness{}, Local: deshi.Harness{}, Open: openDeshi(host), Connections: host,
 			Agent:  agents.Agent{BuiltIn: host.Ready},
-			Skills: deshi.Skills{}, Trust: deshi.Trust{},
+			Skills: deshi.Skills{}, Trust: deshi.Trust{Host: host},
 		},
 	}
 	for i := range all {

@@ -16,6 +16,19 @@ func (*Host) Ready() error { return errors.New("Runs on macOS and Linux only so 
 // UseNushi does nothing, as no chat starts.
 func (*Host) UseNushi(Tools, Wishes) {}
 
+// Close has nothing to end.
+func (*Host) Close() {}
+
+// UseTrust and TrustsFolder have nothing to ask or to allow.
+func (*Host) UseTrust(Truster) {}
+
+func (*Host) TrustsFolder(string) bool { return true }
+
+// Runs is nothing, as no server is started.
+func (Trust) Runs(string) ([]model.FolderRun, string, error) { return nil, "", nil }
+
+func (Trust) Key(string) string { return "" }
+
 // LookUp does nothing for the same reason.
 func (*Host) LookUp() {}
 

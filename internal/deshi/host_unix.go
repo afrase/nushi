@@ -31,6 +31,7 @@ type Host struct {
 	// (UseNushi).
 	nushi  Tools
 	wishes Wishes
+	trust  Truster // asked about a project's servers, nil for none allowed (UseTrust)
 	// open are the open chats with their ids: a fork is made from one of
 	// another Agent, and each hears when what a chat can pick
 	// changes.
@@ -150,6 +151,25 @@ func (h *Host) LookUp() {
 	}()
 }
 
+// closeTime is how long Close waits for what still runs.
+const closeTime = 5 * time.Second
+
+// Close ends what may run beside the chats, which are closed before: a check of
+// MCP servers, with the programs it started, or a sign-in. Nothing starts after it.
+func (h *Host) Close() {
+	h.mu.Lock()
+	lib := h.lib
+	h.mu.Unlock()
+	if lib == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), closeTime)
+	defer cancel()
+	if err := lib.Close(ctx); err != nil {
+		slog.Warn("closing deshi", "agent", "deshi", "err", err)
+	}
+}
+
 func (h *Host) wished() Wishes {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -182,7 +202,7 @@ func (h *Host) harness() (*harness.Harness, error) {
 		return h.lib, nil
 	}
 	lib, err := harness.New(harness.Config{Home: home, Env: h.environ, Log: slog.With("agent", "deshi"), Program: program,
-		Prompt: h.prompt, System: h.system, Fit: fit, Catalog: h.wishes.Catalog, UseCatalog: h.modelsDev})
+		Prompt: h.prompt, System: h.system, Fit: fit, ServerNames: []string{ToolsServer}, ProjectServers: h.projectServers, Catalog: h.wishes.Catalog, UseCatalog: h.modelsDev})
 	if err != nil {
 		return nil, err
 	}

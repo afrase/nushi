@@ -32,6 +32,17 @@ type Agent interface {
 	Trusted(folder string, also []string) (bool, error)
 }
 
+// holder is an Agent that starts in a folder nobody trusted without what the
+// card shows (deshi, which leaves a project's MCP servers out until then).
+type holder interface{ HoldsBack() bool }
+
+// HoldsBack says that agent runs nothing of an untrusted folder's by itself, so
+// a chat that nobody is there to answer the card for can start there.
+func (s *Service) HoldsBack(agent string) bool {
+	h, ok := s.agents[agent].(holder)
+	return ok && h.HoldsBack()
+}
+
 // ErrChanged says the folder isn't as its card showed it.
 var ErrChanged = errors.New("the folder changed since you looked at it; look again")
 

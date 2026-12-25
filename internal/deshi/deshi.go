@@ -39,6 +39,10 @@ const questionTool = "ask"
 // otherSuffix names the box for the user's own words in a question's form.
 const otherSuffix = "_custom"
 
+// ToolsServer is the name of the server that Nushi's own tools are in, which no
+// server of the user's or a project's can have.
+const ToolsServer = "nushi"
+
 // Tools are Nushi's own, which a chat's sessions get by a key (tools.Service).
 type Tools interface {
 	List(key string) (granted []tools.Tool, about string, err error)
@@ -101,17 +105,6 @@ func Home() string {
 	}
 	return filepath.Join(home, ".deshi")
 }
-
-// Trust is deshi's side of the trust card (ADR 0023): it shows nothing. A
-// folder can't have deshi run anything by being opened. Its AGENTS.md goes
-// to the model, as every agent's does.
-type Trust struct{}
-
-func (Trust) Runs(string) ([]model.FolderRun, string, error) { return nil, "", nil }
-
-func (Trust) Key(string) string { return "" }
-
-func (Trust) Trusted(string, []string) (bool, error) { return true, nil }
 
 // Skills says deshi has none: it loads no skills, Nushi's shared ones
 // neither.

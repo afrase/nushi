@@ -387,13 +387,15 @@ Nushi finds `agy acp` 1.5.25 or newer through normal discovery or the installer'
 On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md)). A library failure can affect the daemon itself.
 
 - **Runs:** Every model-requested command runs as you without a prompt, mode or sandbox.
-  - Each starts a process group in the chat folder with your login environment, including secrets. The trust card shows nothing for [Deshi](trust.md#deshi).
+  - Each starts a process group in the chat folder with your login environment, including secrets. The [trust card](trust.md#deshi) shows only a project's MCP servers.
   - On Mac the library reads a connection key through `/usr/bin/security` unless the connection specifies an environment variable.
   - Deshi can open pages, start development servers, message chats and comment on Jira issues without asking.
+  - It starts your MCP servers, and a trusted project's, when the model first calls them. They get the same environment and end with the chat ([Deshi's MCP servers](mcp-and-skills.md#deshis-mcp-servers)).
   - It calls Nushi tools directly in Go with the chat's key ([ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)). No separate tools process or environment variable carries that key.
 - **Reads:** Connections, models and chats under `$DESHI_HOME` or `~/.deshi`. History images must be regular files within the chat folder's `os.Root`, up to 8 MiB each and 32 per message.
 - **Writes:** The same folder (0700, files 0600). Chat logs include all messages and output, even secrets. Development daemons (`NUSHI_DATA`, `make run`) use `deshi` inside the data folder unless `DESHI_HOME` overrides it.
 - **Sends:** The selected server receives messages, attached images, file paths for attachments, commands, output, repository `AGENTS.md`, the tools list, `deshi.prompt` and `deshi.instructions`.
+  - MCP servers' names, instructions, tools and results go to the model's server too.
   - Tool results can include other transcripts, server output and issue text. Nushi decodes and shrinks tool images like attachments or omits them.
   - Compaction and commit drafting resend the whole chat. Draft with the agent also sends the diff you see.
   - Local and network servers can use plain `http`. That sends both key and chat without encryption.
