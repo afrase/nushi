@@ -245,34 +245,37 @@ class _QuestionCardState extends State<QuestionCard> {
                 runSpacing: 4,
                 children: [
                   for (final (i, q) in [..._qs, null].indexed)
-                    Tap(
-                      onTap: () {
-                        _go(i);
-                        _focus.requestFocus();
-                      },
-                      selected: i == _tab,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 4,
-                        children: [
-                          if (q != null && _form.said(q).isNotEmpty)
-                            Icon(Icons.check, size: 13, color: t.done),
-                          Flexible(
-                            child: Text(
-                              q == null ? 'Submit' : q.field.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.ui(
-                                i == _tab ? t.text : t.textSecondary,
-                                size: 12,
+                    // A finger's target would take the whole row.
+                    IntrinsicWidth(
+                      child: Tap(
+                        onTap: () {
+                          _go(i);
+                          _focus.requestFocus();
+                        },
+                        selected: i == _tab,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            if (q != null && _form.said(q).isNotEmpty)
+                              Icon(Icons.check, size: 13, color: t.done),
+                            Flexible(
+                              child: Text(
+                                q == null ? 'Submit' : q.field.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.ui(
+                                  i == _tab ? t.text : t.textSecondary,
+                                  size: 12,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                 ],
