@@ -399,8 +399,8 @@ class _Row extends StatelessWidget {
 
 /// What an empty side chat says it's for (issue 61).
 const sideChatEmpty =
-    'Ask about this chat here: the side chat knows the conversation so far, '
-    'and nothing you say here is added to it.';
+    'The side chat knows the conversation so far. Messages here stay out of '
+    'the original chat.';
 
 /// [sideChatEmpty] where the side chat's messages will be, until the first
 /// is in.

@@ -196,8 +196,8 @@ class CleanUpJob extends ChangeNotifier {
         !(picks.branch && now.lostCommits > seen.lostCommits)) {
       return null;
     }
-    return 'What would be lost has changed, so nothing was cleaned up. '
-        'Clean up… in the chat menu shows what it is now.';
+    return 'Nothing was removed. What you’d lose has changed. Choose Clean '
+        'up… in the chat menu to review the changes.';
   }
 
   Future<void> _do(

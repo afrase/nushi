@@ -17,19 +17,19 @@ const scheduleSheetWidth = 420.0;
 
 /// The words under Run late if missed.
 const lateNote =
-    'Runs once at the first chance if the computer was asleep or Nushi '
-    'was closed';
+    'Runs once when possible if the computer was asleep or Nushi was closed';
 
 /// The words under Once a day.
-const onceNote = 'Skips its time when it already ran that day';
+const onceNote = 'Skips the scheduled run if it already ran today';
 
 /// What closing a sheet with typed edits asks, and the line under it.
 String discardQuestion(String name) => 'Discard your changes to $name?';
-const discardNote = 'What you typed goes. Its file stays as it is.';
+const discardNote = 'You’ll lose your edits. The saved schedule won’t change.';
 
 /// What Delete… asks, and the line under it.
 String deleteQuestion(String name) => 'Delete $name?';
-const deleteNote = 'Its file goes; the history keeps it.';
+const deleteNote =
+    'Nushi deletes the schedule file. A copy stays in the assistant’s history.';
 
 /// A schedule's sheet on the Schedules page (spec 10.4, ADR 0168): its
 /// file's header and task as fields ([ScheduleForm]), saved whole by Save

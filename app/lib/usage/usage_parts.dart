@@ -238,9 +238,9 @@ class UsageFootnote extends StatelessWidget {
                   'is what the API would charge. ' : ''}'
         '${cached ? 'Cached is what the agent read back from its cache, '
                   'apart from the tokens. ' : ''}'
-        'Usage is counted from $since, the first turn this version kept; '
-        'turns Nushi runs out of sight (a context check, a workflow’s '
-        'agents) aren’t counted.',
+        'Usage starts with the first turn this version recorded ($since). It '
+        'excludes background turns such as context checks and workflow '
+        'agents’ turns.',
         key: const ValueKey('usage-footnote'),
         style: theme.ui(theme.t.textMuted, size: 12),
       ),

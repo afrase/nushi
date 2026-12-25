@@ -138,8 +138,8 @@ class _ConnectionFormState extends State<ConnectionForm> {
     }
     if (!_models.every((m) => m.readable)) {
       _more = true; // where they are
-      return 'A window and a longest reply are numbers of tokens, '
-          'such as 200000';
+      return 'Use token counts such as 200000 for Window and Longest reply, '
+          'or leave them blank.';
     }
     return null;
   }
@@ -265,8 +265,8 @@ class _ConnectionFormState extends State<ConnectionForm> {
       under('The base URL the gateway gave you.'),
       if (Uri.tryParse(_address.text.trim())?.scheme == 'http')
         under(
-          'Plain http: your key and your chats go to this server '
-          'unencrypted.',
+          'HTTP sends your chats and any key to this server without '
+          'encryption.',
           warns: true,
         ),
       if (_moved && from!.headers)
@@ -286,9 +286,8 @@ class _ConnectionFormState extends State<ConnectionForm> {
         ),
       ),
       under(
-        'The name of an environment variable that has the key. It is read '
-        'from your login shell’s environment. The commands Deshi runs have '
-        'it too.',
+        'Enter the variable name. Deshi reads the key from your login '
+        'shell’s environment. Commands Deshi runs can access it too.',
       ),
       if (from == null)
         row('Name', field(_name, nameFor(_address.text, widget.taken))),

@@ -117,9 +117,8 @@ Future<void> rewind(
   if (!await confirm(
         context,
         'Rewind to here?',
-        '${chat.agentName} forgets everything from this message on; the '
-            'message goes back in the box.\n\nFiles aren’t rewound: '
-            '${chat.agentName}’s changes since then stay.',
+        '${chat.agentName} forgets this message and everything after it. The '
+            'message returns to the composer.\n\nAll file changes stay.',
         'Rewind',
       ) ||
       !context.mounted) {

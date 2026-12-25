@@ -90,10 +90,9 @@ void main() {
     expect(find.text('Move to the worktree of feed-pagination?'), findsOne);
     expect(
       find.textContaining(
-        'The chat goes on in ${tildePath(followAgentFolder)}, on '
-        'feed-pagination, in a '
-        'new session; the current one stays as it was. The agent is told '
-        'with the next message.',
+        'Continue in a new session at ${tildePath(followAgentFolder)} on '
+        'feed-pagination. The current session stays intact. Nushi tells '
+        'the agent about the move with your next message.',
       ),
       findsOne,
     );

@@ -15,15 +15,15 @@ import 'package:nushi/theme/theme.dart';
 /// app's own word for this machine ("this Mac", "this computer").
 String assistantReachNote(String agent) {
   final mail = agentHasModesAndMcp(agent) ? ', mail and calendar included' : '';
-  return "The assistant can use everything its agent's tools reach$mail, "
-      'and runs at set times with nobody pressing anything. It runs only '
-      'while this ${conventions.machine} is awake and Nushi is running.';
+  return 'The assistant has the same access as its agent’s tools$mail. '
+      'Schedules run automatically only while this ${conventions.machine} is '
+      'awake and Nushi is running.';
 }
 
 /// What Settings › Assistant and the sheet say while Start at login is
 /// off (ADR 0036): no run happens while Nushi isn't running.
 const loginOffNote =
-    'Start at login is off, so no runs happen until Nushi starts.';
+    'Start at login is off. Schedules wait until Nushi starts.';
 
 /// Opens the Turn on sheet (spec 2.1) over Settings. Its own Turn on
 /// runs the call; once on, the sheet and Settings close and the

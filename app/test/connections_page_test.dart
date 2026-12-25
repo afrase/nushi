@@ -80,7 +80,7 @@ void main() {
     );
     await tester.enterText(_address, 'http://gate.example:8080/v1');
     await tester.pump();
-    expect(find.textContaining('unencrypted'), findsOne);
+    expect(find.textContaining('without encryption'), findsOne);
     await tapInSight(tester, find.text('More options'));
     expect(fieldHinted('gate.example'), findsOne);
     await tapInSight(tester, buttonLabeled('Add'));
@@ -162,7 +162,7 @@ void main() {
     await tapInSight(tester, find.text('More options'));
     expect(fieldHinted('Window'), findsNothing);
     await tapInSight(tester, buttonLabeled('Add'));
-    expect(find.textContaining('are numbers of tokens'), findsOne);
+    expect(find.textContaining('Use token counts'), findsOne);
     expect(c.asked.whereType<SaveConnectionRequest>(), isEmpty);
     await tester.enterText(fieldHinted('Window'), '200,000');
     c.says['anthropic'] = TestConnectionResponse(

@@ -243,7 +243,7 @@ Future<void> archiveChat(
             !await confirm(
               context,
               'Archive the chat?',
-              'Archiving ends its terminals, and what still runs in them: '
+              'Archiving closes this chat’s terminals and stops '
                   '${running.join(', ')}.',
               'Archive',
             ))) {

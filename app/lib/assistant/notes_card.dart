@@ -14,9 +14,7 @@ import 'package:nushi/theme/theme.dart';
 
 /// What Notes says while the assistant has written none.
 const noNotesYet =
-    'Notes the assistant writes for you show here, '
-    'such as notes for a meeting or a page that tracks something. '
-    'Ask it for one.';
+    'Ask the assistant to write meeting notes or track something here.';
 
 /// Today's Notes (ADR 0168's amendment of 2026-12-14): the documents the
 /// assistant wrote for the user in its home's `notes/`, newest change

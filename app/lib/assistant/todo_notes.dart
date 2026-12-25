@@ -191,8 +191,9 @@ class _NotesBox extends StatelessWidget {
                     ),
                   ),
                 Text(
-                  'These notes changed since you opened them. Save again '
-                  'to replace them, or Cancel to keep theirs.',
+                  'These notes changed while you were editing. Save replaces '
+                  'the version shown above with your edits. Cancel keeps the '
+                  'saved version.',
                   style: theme.ui(t.textMuted, size: 12),
                 ),
               ],

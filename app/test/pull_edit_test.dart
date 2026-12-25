@@ -207,10 +207,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(description).controller!.text, 'Mine.');
-    expect(
-      find.textContaining('it changed on GitHub since you opened it'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('The text changed on GitHub'), findsOneWidget);
     await tester.tap(find.text("Show GitHub's version"));
     await tester.pumpAndSettle();
     await render(tester, find.byType(NushiApp), 'pull_edit_changed_since');

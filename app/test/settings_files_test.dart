@@ -203,7 +203,7 @@ void main() {
         // words: narrow, its segments go under them.
         final label = tester.getRect(find.text(treeSideChoice.label));
         final words = tester.getRect(
-          find.text('Automatic keeps it away from the chat.'),
+          find.text('Automatic puts the tree opposite the chat.'),
         );
         expect(words.top - label.bottom, lessThan(4));
         await render(

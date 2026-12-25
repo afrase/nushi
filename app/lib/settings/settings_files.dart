@@ -28,8 +28,7 @@ class FilesGroup extends StatelessWidget {
           'New code editor',
           setting: 'files.newCodeEditor',
           description:
-              'Edit files in Nushi’s own editor. Turned off, files opened '
-              'after that use the old editor.',
+              'Turn off to use the old editor for files you open next.',
           control: SettingsSwitch(
             key: const ValueKey('new-code-editor'),
             value: on ?? newEditorDefault,
@@ -40,7 +39,7 @@ class FilesGroup extends StatelessWidget {
       _ChoiceRow(
         treeSideChoice,
         setting: 'files.treePosition',
-        description: 'Automatic keeps it away from the chat.',
+        description: 'Automatic puts the tree opposite the chat.',
         // Narrow, its three segments go under the label, which then
         // keeps its Changed beside it rather than on a line of its own.
         stackBelow: 440,
@@ -50,8 +49,8 @@ class FilesGroup extends StatelessWidget {
         previewTabs,
         setting: 'files.previewTabs',
         description:
-            'A file opened from the tree takes the last one’s tab '
-            'until you keep it.',
+            'Single-click to reuse a tab. Double-click, edit or pin to keep '
+            'it.',
       ),
       _ChoiceRow(
         tabSizeChoice,

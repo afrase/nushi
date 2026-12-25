@@ -81,7 +81,7 @@ class _AllowedSitesState extends State<AllowedSites> {
     final sure = await confirm(
       context,
       'Clear all allowed sites?',
-      'Their pages lose their reach to your ${conventions.machine} and local '
+      'These sites lose access to your ${conventions.machine} and local '
           'network until you allow them again.',
       'Clear all',
       destructive: true,
@@ -104,9 +104,9 @@ class _AllowedSitesState extends State<AllowedSites> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Pages from these sites can reach your ${conventions.machine} '
-                'and local network (a dev server, a router) from a browser '
-                'tab, as local pages can. Other sites’ pages can’t.',
+                'In Nushi’s browser, local pages and the sites below can '
+                'access your ${conventions.machine} and local network, '
+                'including dev servers and routers. Other sites can’t.',
                 style: theme.ui(t.textSecondary),
               ),
               const SizedBox(height: 18),

@@ -164,7 +164,10 @@ void main() {
     final start = d.startChat('/src/app', 'claude', issue: pull);
     await tester.pumpAndSettle();
     expect(find.byType(TrustCard), findsOne);
-    expect(find.text('Pull request #9 brings its own code to run'), findsOne);
+    expect(
+      find.text('Pull request #9 includes commands that run automatically'),
+      findsOne,
+    );
     expect(find.text('.claude/settings.json'), findsOne);
     await render(tester, find.byType(NushiApp), 'trust_pull_head_dark');
     viewport(tester, const Size(720, 700), brightness: Brightness.dark);

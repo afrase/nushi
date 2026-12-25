@@ -23,7 +23,7 @@ Widget _app(Daemon d, {bool still = false, Tokens tokens = Tokens.dark}) =>
       still: still,
     );
 
-const _lost = 'Lost the connection to the daemon; reconnecting…';
+const _lost = 'Disconnected from the daemon. Reconnecting…';
 
 void main() {
   setUpAll(loadFonts);

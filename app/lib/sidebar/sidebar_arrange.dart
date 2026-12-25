@@ -96,7 +96,9 @@ List<MenuEntry> arrangeEntries(BuildContext context, Daemon daemon) {
         ),
         // Each project may sort its own way, from its header (ADR 0120).
         if (group == GroupBy.project)
-          const MenuEntry.note('A project’s ⇅ sorts it its own way'),
+          const MenuEntry.note(
+            'Use ⇅ beside a project to sort just that project',
+          ),
       ],
     ),
     MenuEntry(
@@ -191,7 +193,7 @@ class _ArrangeButtonState extends State<ArrangeButton> {
                   IconTap.line(
                     LineIcon.arrange,
                     tooltip: marked
-                        ? 'Arrange the sidebar (arranged your way)'
+                        ? 'Arrange the sidebar (customized)'
                         : 'Arrange the sidebar',
                     // As the button beside it, and a header's.
                     padding: IconTap.header,

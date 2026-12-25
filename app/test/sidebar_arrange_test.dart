@@ -299,7 +299,7 @@ void main() {
     await _pick(tester, ['Show', 'Time']);
     expect(find.text('10m'), findsOne); // Wire the parcel's age
     expect(arrangedAsDefault, isFalse);
-    expect(find.byTooltip('Arrange the sidebar (arranged your way)'), findsOne);
+    expect(find.byTooltip('Arrange the sidebar (customized)'), findsOne);
     await _pick(tester, ['Reset to defaults']);
     expect(arrangedAsDefault, isTrue);
     expect(sidebarShows.value, defaultRowParts);

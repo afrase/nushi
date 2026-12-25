@@ -318,7 +318,10 @@ void main() {
         ],
       );
       expect(find.text('Start nope'), findsOneWidget);
-      expect(find.textContaining('the start will be refused'), findsOneWidget);
+      expect(
+        find.textContaining('Nushi will refuse to start the server'),
+        findsOneWidget,
+      );
       expect(find.text('It runs:'), findsNothing);
       await closeView(tester, d);
       final (_, d2) = await _app(

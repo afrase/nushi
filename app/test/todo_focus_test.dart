@@ -183,8 +183,8 @@ void main() {
     expect(find.text('Close the focus chat on “$_rosa”?'), findsOne);
     expect(
       find.text(
-        'It has nothing in it yet, so nothing is kept. Then the focus chat '
-        'on “Book the oven service for next week” opens.',
+        'You haven’t sent a message, so this chat won’t be saved. Then the '
+        'focus chat on “Book the oven service for next week” opens.',
       ),
       findsOne,
     );
@@ -281,8 +281,8 @@ void main() {
     ));
     expect(
       closeSideWords(side(), '', opening: _rosa).body,
-      'It has nothing in it yet, so nothing is kept. Then the focus chat '
-      'on “$_rosa” opens.',
+      'You haven’t sent a message, so this chat won’t be saved. Then the '
+      'focus chat on “$_rosa” opens.',
     );
     expect(
       closeSideWords(side(said: true, busy: true), '', opening: _rosa).body,

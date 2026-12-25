@@ -165,7 +165,7 @@ class _DaemonBannerState extends State<DaemonBanner> {
                 ? 'Restarting the daemon…'
                 : widget.daemon.updating
                 ? 'Starting the new daemon…'
-                : 'Lost the connection to the daemon; reconnecting…',
+                : 'Disconnected from the daemon. Reconnecting…',
             style: theme.ui(color, size: 12),
           ),
         ),

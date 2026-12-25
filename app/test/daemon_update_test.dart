@@ -222,7 +222,7 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     expect(find.byType(OutdatedScreen), findsOne);
-    expect(find.textContaining('by itself once the chats are idle'), findsOne);
+    expect(find.textContaining('automatically when chats are idle'), findsOne);
     expect(
       find.text(
         'Waiting for: Fix the login redirect (working), a terminal running '
@@ -318,11 +318,14 @@ void main() {
     });
     final d = await _open(tester, fake);
     await tester.pump(const Duration(seconds: 4));
-    expect(find.textContaining('The daemon is older than this app'), findsOne);
+    expect(find.textContaining('The daemon is older than the app'), findsOne);
     expect(find.text('Restart daemon'), findsOneWidget);
     expect(find.text(_bar), findsNothing);
     // It won't restart by itself, so the screen doesn't say it will.
-    expect(find.textContaining('by itself'), findsNothing);
+    expect(
+      find.textContaining('automatically when chats are idle'),
+      findsNothing,
+    );
     expect(find.textContaining('Waiting for'), findsNothing);
     expect(refused, greaterThan(0));
     expect(tester.takeException(), isNull);

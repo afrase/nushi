@@ -116,13 +116,12 @@ class OutdatedScreen extends StatelessWidget {
           children: [
             Text(
               waits
-                  ? 'The daemon is older than this app. It restarts into the '
-                        'new one by itself once the chats are idle; '
-                        'restarting now stops running turns and restarts '
-                        'terminals.'
-                  : 'The daemon is older than this app. Restarting it stops '
-                        'running turns and restarts terminals; chats reopen as '
-                        'you open them.',
+                  ? 'The daemon is older than the app. It updates '
+                        'automatically when chats are idle. Restarting now '
+                        'stops active turns and restarts terminals.'
+                  : 'The daemon is older than the app. Restarting stops '
+                        'active turns and restarts terminals. Chats reopen '
+                        'when you use them.',
               textAlign: TextAlign.center,
               style: theme.ui(t.textSecondary),
             ),
