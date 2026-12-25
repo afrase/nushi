@@ -25,9 +25,9 @@ const (
 )
 
 // options are the chat's: the models of every connection as its server last
-// listed them, those the user typed and the chat's own, and the efforts of
-// the picked one: those its server lists or, when it doesn't say, all that the
-// API has but for those it has refused. No server is asked.
+// listed them, those the user typed and the chat's own, and the efforts that are
+// known of the picked one. If it takes none or nobody knows any, there is no such
+// option. No server is asked.
 func (s *session) options() []model.ConfigOption {
 	now := s.chat.Options()
 	models := model.ConfigOption{ID: modelOption, Name: "Model", Category: "model", Type: "select"}

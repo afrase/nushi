@@ -9,6 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/afrase/deshi"
 	"github.com/afrase/deshi/fake"
 
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
@@ -37,8 +38,8 @@ func (b *bakery) wantEffort(want string) {
 	}
 }
 
-// Of a model that the server's list only names every effort is offered, and a
-// pick reaches the model. One that it refuses goes back to the server's
+// Of a model that the server's list only names the efforts are offered that the
+// user says it takes, and a pick reaches the model. One that it refuses goes back to the server's
 // default, with a line that says so and stays after a restart. What is picked
 // meanwhile counts afterwards. A model that the list gives no efforts has no
 // such option.
@@ -50,6 +51,9 @@ func TestDeshiEffortsTheServerDoesNotList(t *testing.T) {
 		fake.Reply{fake.Text("Baked."), fake.Silence(hold)},
 		fake.Reply{fake.Text("Sold.")})
 	b.server.SetModels(fake.Model{ID: "oat-1", Adaptive: true, Efforts: []string{"low", "high"}, Silent: true}, fake.Model{ID: "bran-1"})
+	saysOfOven(t, func(c *deshi.Connection) {
+		c.Models = map[string]deshi.Said{"oat-1": {Efforts: []string{"low", "medium", "high", "xhigh", "max"}}}
+	})
 	if r := must(b.c.TestConnection(t.Context(), connect.NewRequest(&nushiv1.TestConnectionRequest{Name: "oven"}))); r.Models != 2 || r.Problem != "" {
 		t.Fatalf("the test says %v", r)
 	}
@@ -75,15 +79,15 @@ func TestDeshiEffortsTheServerDoesNotList(t *testing.T) {
 	shown := []string{"USER_MESSAGE:Knead it:", "AGENT_MESSAGE:Kneaded.:", "USER_MESSAGE:Shape it:", "NOTICE:Retried:retried", "AGENT_MESSAGE:Shaped.:",
 		"NOTICE:This model doesn't take the effort Xhigh. It goes on with the server's default.:agent_notice"}
 	b.shows(b.id, shown...)
-	b.wantEffort("default>: default low medium high xhigh max") // a new daemon knows of no refusal
+	b.wantEffort("default>: default low medium high max") // a new daemon knows of the refusal too
 
 	b.pick(b.id, "effort", "max")
 	b.send(b.id, "Bake it")
 	b.sees("Baked.")
 	must(b.c.SetConfigOption(t.Context(), connect.NewRequest(&nushiv1.SetConfigOptionRequest{ChatId: b.id, ConfigId: "effort", Value: "low"})))
-	b.wantEffort("max>low: default low medium high xhigh max")
+	b.wantEffort("max>low: default low medium high max")
 	close(hold)
-	until(t, "the effort that was picked meanwhile", func() bool { return b.effort() == "low>: default low medium high xhigh" })
+	until(t, "the effort that was picked meanwhile", func() bool { return b.effort() == "low>: default low medium high" })
 	b.say(b.id, "Sell it")
 	sent(`"effort":"low"`)
 	b.shows(b.id, append(shown, "USER_MESSAGE:Bake it:", "NOTICE:Retried:retried", "AGENT_MESSAGE:Baked.:",

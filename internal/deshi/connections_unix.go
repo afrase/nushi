@@ -42,7 +42,7 @@ func (h *Host) Connections() ([]model.Connection, error) {
 func shown(lib *harness.Harness, c harness.Connection) model.Connection {
 	models, _ := lib.Models(c.Name) // a list that can't be read is none, until the next test
 	out := model.Connection{Name: c.Name, API: string(c.API), BaseURL: c.BaseURL, KeyEnv: c.KeyEnv, HasKey: c.HasKey,
-		Headers: len(c.Headers) > 0, Models: len(models), ModelsURL: c.Address() + "/v1/models"}
+		Headers: len(c.Headers) > 0, Models: len(models), ModelsURL: modelsURL(c.Address())}
 	for _, id := range slices.Sorted(maps.Keys(c.Limits)) {
 		out.Typed = append(out.Typed, model.TypedModel{ID: id, Window: c.Limits[id].Window, Output: c.Limits[id].Output})
 	}
@@ -65,7 +65,7 @@ func (h *Host) SaveConnection(c model.Connection, key []byte, add bool) (model.C
 	end := h.change(c.Name)
 	defer end()
 	all, listErr := lib.Connections()
-	to := harness.Connection{Name: c.Name, API: harness.API(c.API)}
+	to := harness.Connection{Name: c.Name}
 	i := slices.IndexFunc(all, func(o harness.Connection) bool { return o.Name == c.Name })
 	switch {
 	case add && i >= 0:
@@ -76,11 +76,7 @@ func (h *Host) SaveConnection(c model.Connection, key []byte, add bool) (model.C
 		to = all[i]
 	}
 	before := server(to)
-	if c.BaseURL != (harness.Connection{API: to.API}).Address() { // the vendor's own is told apart: it wants a key
-		to.BaseURL = c.BaseURL
-	} else {
-		to.BaseURL = ""
-	}
+	to.BaseURL = c.BaseURL
 	if server(to) != before {
 		to.Headers = nil
 	}
@@ -266,8 +262,8 @@ func usable(c model.Connection, key []byte) error {
 	switch {
 	case !nameForm.MatchString(c.Name):
 		return errors.New("A name has up to 64 letters, digits, dots, dashes and underscores, and begins with a letter or a digit")
-	case c.API != "messages":
-		return errors.New("This version of Nushi can't speak that API")
+	case c.BaseURL == "":
+		return errors.New("It needs the address of a server")
 	case len(c.BaseURL) > maxAddress, len(c.KeyEnv) > maxAddress:
 		return errors.New("The address or the variable is too long")
 	case len(key) > maxKey:
@@ -290,17 +286,27 @@ func usable(c model.Connection, key []byte) error {
 	return nil
 }
 
-// base is an address as the library wants it, where the API's paths begin.
-// People paste what a server's page shows, which often has /v1, or a path
-// after it, at its end.
+// The ends of an address that are left out as it is kept: the version that the
+// library looks for by itself, and the path of an API, behind any version. Without
+// one only that of Chat Completions can't be anything else.
+var (
+	pathEnd    = regexp.MustCompile(`(/v\d+[a-z0-9]*)/(responses|messages|models)$|/chat/completions$`)
+	versionEnd = regexp.MustCompile(`/v\d+[a-z0-9]*$`)
+)
+
+// base is an address as it is kept, where the APIs' paths begin. People paste
+// what a server's page shows, which often has /v1, or a path after it, at its end.
 func base(address string) string {
-	address = strings.TrimRight(strings.TrimSpace(address), "/")
-	for _, end := range []string{"/v1/messages", "/v1/models", "/v1"} {
-		if cut, ok := strings.CutSuffix(address, end); ok {
-			return strings.TrimRight(cut, "/")
-		}
+	address = pathEnd.ReplaceAllString(strings.TrimRight(strings.TrimSpace(address), "/"), "$1")
+	return strings.TrimRight(strings.TrimSuffix(address, "/v1"), "/")
+}
+
+// modelsURL is where a server at that address is asked for its models first.
+func modelsURL(address string) string {
+	if versionEnd.MatchString(address) {
+		return address + "/models"
 	}
-	return address
+	return address + "/v1/models"
 }
 
 // blank says that key is none.

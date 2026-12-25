@@ -309,7 +309,7 @@ func TestARetryTellsItsWait(t *testing.T) {
 // on after it with no new message.
 func TestAFailedTurnGoesOn(t *testing.T) {
 	refusal := fake.HTTPError{Status: 401, Body: `{"type":"error","error":{"type":"authentication_error","message":"no such key: ` + madeUp + `"}}`}
-	g := newGarden(t, refusal, refusal, // the key goes as a bearer token too (bearer)
+	g := newGarden(t, refusal, refusal, // the key goes in the other header too
 		fake.Reply{fake.Text("Good morning.")})
 	sid := g.chat()
 	_, err := g.ask(sid, "m-1", "Hello")
@@ -409,6 +409,7 @@ func TestSteer(t *testing.T) {
 	hold := make(chan struct{})
 	g := newGarden(t, fake.Reply{fake.Text("I start"), fake.Silence(hold)}, fake.Reply{fake.Text("Roses, then.")})
 	sid := g.chat()
+	asked := len(g.server.Requests()) // for the list of models
 	wait, err := g.StartPrompt(t.Context(), &acp.PromptRequest{SessionID: sid, Prompt: words("m-1", "Plant something")})
 	testcheck.NoErr(t, err)
 	g.until("the reply", func(e model.AgentEvent) bool { p, ok := e.(model.MessagePiece); return ok && p.Text != "" })
@@ -427,7 +428,7 @@ func TestSteer(t *testing.T) {
 	if ok, err := g.Steer(t.Context(), sid, words("m-3", "Tulips")); ok || err != nil {
 		t.Errorf("a message after the turn: %v, %v", ok, err)
 	}
-	if n := len(g.server.Requests()); n != 3 { // the list of models is one
+	if n := len(g.server.Requests()) - asked; n != 2 {
 		t.Errorf("%d requests", n)
 	}
 }

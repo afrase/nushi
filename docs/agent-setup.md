@@ -156,7 +156,7 @@ Under **More options**, use **Add an id** for an unlisted model. Context and rep
 
 #### Gateway headers
 
-If the gateway rejects `X-Api-Key`, Nushi tries `Authorization: Bearer`. For the Deshi CLI, set the key variable and add `"headers": {"Authorization": "Bearer ${WORK_KEY}"}` in `connections.json`.
+Deshi sends the key as `Authorization: Bearer` or `X-Api-Key`, whichever the gateway takes.
 
 Gateways can group requests by the chat ID in `X-Session-Id`. To use another header, edit the entry's `headers` in `~/.deshi/connections.json`. For example, use `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
 
@@ -166,7 +166,7 @@ Add up to 8,000 characters under **Settings › Model providers › Instructions
 
 #### During a chat
 
-- If the server goes offline, your model stays selected and its models remain available in the menu. If effort levels are unknown, Nushi offers all API levels and reports any rejection.
+- If the server goes offline, your model stays selected and its models remain available in the menu. The effort menu shows only levels that the server or you named. A rejected level is reported and removed.
 - For key or address errors, choose **Model providers…** beside the message. Deshi retries busy servers and broken connections with a countdown. Use **Continue** or **Try again** after a failure or interruption, including a restart.
 - Messages sent during a turn join the next request. Long commands continue in the background with a **Stop** button.
 - Use `/compact` with optional instructions or **Compact** on the Context card to summarize the chat. Deshi also does this automatically when context runs low.

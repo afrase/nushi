@@ -9,23 +9,39 @@ import (
 	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
+	harness "github.com/afrase/deshi"
 	"github.com/afrase/deshi/fake"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
-// quiet has the server list three models: rose-1 with two efforts, fern-1
-// with none, and moss-1 of which it gives only the id.
+// quiet has the server list four models: rose-1 with two efforts, fern-1
+// with none, and moss-1 and ivy-1 of which it gives only the id. The user says of moss-1
+// which efforts it takes, and is right about two of them.
 func (g *garden) quiet() {
 	g.t.Helper()
 	g.server.SetModels(fake.Model{ID: "rose-1", Adaptive: true, Efforts: []string{"low", "high"}}, fake.Model{ID: "fern-1"},
-		fake.Model{ID: "moss-1", Adaptive: true, Efforts: []string{"low", "high"}, Silent: true})
+		fake.Model{ID: "moss-1", Adaptive: true, Efforts: []string{"low", "high"}, Silent: true}, fake.Model{ID: "ivy-1", Silent: true})
+	g.change(func(c *harness.Connection) {
+		c.Models = map[string]harness.Said{"moss-1": {Efforts: []string{"low", "high", "xhigh", "max"}}}
+	})
 	r, err := g.host.TestConnection(g.t.Context(), "shed")
 	testcheck.NoErr(g.t, err)
-	if r.Models != 3 || r.Problem != "" {
+	if r.Models != 4 || r.Problem != "" {
 		g.t.Fatalf("the test says %+v", r)
 	}
+}
+
+// change changes the shed's entry in the library's own file.
+func (g *garden) change(do func(*harness.Connection)) {
+	g.t.Helper()
+	lib, err := g.host.harness()
+	testcheck.NoErr(g.t, err)
+	all, err := lib.Connections()
+	testcheck.NoErr(g.t, err)
+	do(&all[0])
+	testcheck.NoErr(g.t, lib.SaveConnection(all[0]))
 }
 
 // efforts is the effort that is picked and those that are offered; "" when
@@ -43,14 +59,14 @@ func efforts(options []acp.SessionConfigOption) string {
 }
 
 const (
-	allEfforts  = " Server’s default Low Medium High Xhigh Max"
+	allEfforts  = " Server’s default Low High Xhigh Max"
 	withoutLine = "N This model doesn't take the effort Xhigh. It goes on with the server's default."
 )
 
-// A model whose server says nothing of efforts is offered with all that the
-// API has, one that has none with no such option. A pick stays with the next
-// model that is offered with it.
-func TestEffortsOfAModelTheServerDoesNotDescribe(t *testing.T) {
+// A model is offered with the efforts that its server or the user names. One of
+// which nobody names any has no such option, as one that takes none. A pick stays
+// with the next model that is offered with it.
+func TestEffortsThatAreKnown(t *testing.T) {
 	g := newGarden(t)
 	sid := g.chat()
 	g.quiet()
@@ -63,6 +79,10 @@ func TestEffortsOfAModelTheServerDoesNotDescribe(t *testing.T) {
 		{modelOption, "shed/rose-1", "default: Server’s default Low High"},
 		{effortOption, "low", "low: Server’s default Low High"},
 		{modelOption, "shed/fern-1", ""},
+		{modelOption, "shed/rose-1", "default: Server’s default Low High"},
+		{effortOption, "low", "low: Server’s default Low High"},
+		{modelOption, "shed/ivy-1", ""},
+		{modelOption, "shed/rose-1", "default: Server’s default Low High"},
 	} {
 		if got := efforts(g.pick(sid, step.option, step.value)); got != step.want {
 			t.Errorf("on %s the effort is %q, want %q", step.value, got, step.want)
@@ -85,7 +105,7 @@ func TestARefusedEffortGoesFromEveryChat(t *testing.T) {
 	}
 	g.until("the other chat's efforts", func(e model.AgentEvent) bool {
 		o, ok := e.(model.OptionsListed)
-		return ok && efforts(asACP(o.Options)) == "default: Server’s default Low Medium High Max"
+		return ok && efforts(asACP(o.Options)) == "default: Server’s default Low High Max"
 	})
 }
 
@@ -119,7 +139,7 @@ func TestARefusedEffort(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.want("A Moss.|" + withoutLine)
-	const left = "default: Server’s default Low Medium High Max"
+	const left = "default: Server’s default Low High Max"
 	g.until("the effort's end", func(e model.AgentEvent) bool {
 		o, ok := e.(model.OptionsListed)
 		return ok && efforts(asACP(o.Options)) == left

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"time"
@@ -22,6 +23,9 @@ type Connections interface {
 	// Prompt is what Nushi adds to every new chat's system prompt.
 	Prompt() string
 }
+
+// vendor is what an app before API 190 means by no address.
+const vendor = "https://api.anthropic.com"
 
 var errNoConnections = connect.NewError(connect.CodeUnimplemented, errors.New("this Nushi has no connections"))
 
@@ -48,7 +52,7 @@ func (s *server) SaveConnection(_ context.Context, req *connect.Request[nushiv1.
 		return nil, errNoConnections
 	}
 	in := req.Msg.GetConnection()
-	c := model.Connection{Name: in.GetName(), API: in.GetApi(), BaseURL: in.GetBaseUrl(), KeyEnv: in.GetKeyEnv()}
+	c := model.Connection{Name: in.GetName(), BaseURL: cmp.Or(in.GetBaseUrl(), vendor), KeyEnv: in.GetKeyEnv()}
 	for _, m := range in.GetTyped() {
 		c.Typed = append(c.Typed, model.TypedModel{ID: m.Id, Window: m.Window, Output: m.Output})
 	}

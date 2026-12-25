@@ -45,6 +45,18 @@ func deshiHome(t *testing.T, script ...fake.Step) *fake.Server {
 	return server
 }
 
+// saysOfOven changes deshiHome's connection in the library's own file, as the user
+// may.
+func saysOfOven(t *testing.T, change func(*deshi.Connection)) {
+	t.Helper()
+	lib, err := deshi.New(deshi.Config{Home: os.Getenv("DESHI_HOME"), Program: "tests"})
+	testcheck.NoErr(t, err)
+	all, err := lib.Connections()
+	testcheck.NoErr(t, err)
+	change(&all[0])
+	testcheck.NoErr(t, lib.SaveConnection(all[0]))
+}
+
 // modelRequests is what the model was sent so far, without the requests for
 // the list of models, of which deshiHome makes one.
 func modelRequests(s *fake.Server) []fake.Request {

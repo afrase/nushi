@@ -48,7 +48,7 @@ func TestAConnectionIsAddedAndTested(t *testing.T) {
 	g := newGarden(t)
 	g.chat()
 	web := greenhouse(t)
-	c, err := g.host.SaveConnection(model.Connection{Name: "greenhouse", API: "messages", BaseURL: " " + web.URL + "/v1/ ", KeyEnv: "GARDEN_KEY",
+	c, err := g.host.SaveConnection(model.Connection{Name: "greenhouse", BaseURL: " " + web.URL + "/v1/ ", KeyEnv: "GARDEN_KEY",
 		Typed: []model.TypedModel{{ID: "fern-9", Window: 5000, Output: 400}}}, nil, true)
 	testcheck.NoErr(t, err)
 	if c.BaseURL != web.URL || c.ModelsURL != web.URL+"/v1/models" || c.Models != 1 || c.HasKey || len(c.Typed) != 1 || c.Typed[0].Window != 5000 {
@@ -68,7 +68,7 @@ func TestAConnectionIsAddedAndTested(t *testing.T) {
 	if len(all) != 2 || all[0].Name != "shed" || all[1].Models != 2 {
 		t.Errorf("listed are %+v", all)
 	}
-	if _, err := g.host.SaveConnection(model.Connection{Name: "greenhouse", API: "messages"}, nil, true); err == nil || !strings.Contains(err.Error(), "already") {
+	if _, err := g.host.SaveConnection(model.Connection{Name: "greenhouse", BaseURL: web.URL}, nil, true); err == nil || !strings.Contains(err.Error(), "already") {
 		t.Errorf("a name that is taken: %v", err)
 	}
 }
@@ -84,7 +84,7 @@ func TestAConnectionIsChanged(t *testing.T) {
 	all[0].Headers, all[0].Reasoning = map[string]string{"X-Bed": "3"}, "thoughts"
 	testcheck.NoErr(t, lib.SaveConnection(all[0]))
 
-	c := model.Connection{Name: "shed", API: "messages", BaseURL: all[0].BaseURL, KeyEnv: "OTHER_KEY"}
+	c := model.Connection{Name: "shed", BaseURL: all[0].BaseURL, KeyEnv: "OTHER_KEY"}
 	saved, err := g.host.SaveConnection(c, nil, false)
 	testcheck.NoErr(t, err)
 	if !saved.Headers || saved.KeyEnv != "OTHER_KEY" || saved.Models != 2 {
@@ -112,10 +112,6 @@ func TestAConnectionIsChanged(t *testing.T) {
 	if all, err = lib.Connections(); err != nil || all[0].Reasoning != "thoughts" {
 		t.Errorf("the file lost what Nushi doesn't show: %+v, %v", all, err)
 	}
-	c.BaseURL = "https://api.anthropic.com/v1/"
-	if saved, err = g.host.SaveConnection(c, nil, false); err != nil || saved.BaseURL != "" {
-		t.Errorf("the vendor's own address: %+v, %v", saved, err)
-	}
 	c.Name = "attic"
 	if _, err := g.host.SaveConnection(c, nil, false); err == nil {
 		t.Error("a connection that isn't there was changed")
@@ -132,7 +128,6 @@ func TestAConnectionIsRefused(t *testing.T) {
 		key string
 	}{
 		"a name":       {Connection: model.Connection{Name: madeUp + " "}},
-		"an API":       {Connection: model.Connection{API: madeUp}},
 		"an address":   {Connection: model.Connection{BaseURL: "https://me:" + madeUp + "@pond.example"}},
 		"a variable":   {Connection: model.Connection{KeyEnv: madeUp}},
 		"a model":      {Connection: model.Connection{Typed: []model.TypedModel{{ID: madeUp, Window: -1}}}},
@@ -141,7 +136,7 @@ func TestAConnectionIsRefused(t *testing.T) {
 		"a long key":   {key: strings.Repeat(madeUp, 1000)},
 	} {
 		c := bad.Connection
-		c.Name, c.API = cmp.Or(c.Name, "pond"), cmp.Or(c.API, "messages")
+		c.Name, c.BaseURL = cmp.Or(c.Name, "pond"), cmp.Or(c.BaseURL, "https://pond.example")
 		if _, err := g.host.SaveConnection(c, []byte(bad.key), true); err == nil || strings.Contains(err.Error(), madeUp) {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -154,7 +149,7 @@ func TestAConnectionIsRefused(t *testing.T) {
 // stored is a connection to garden's server with madeUp in the key store.
 func (g *garden) stored() model.Connection {
 	g.t.Helper()
-	c := model.Connection{Name: "bed", API: "messages", BaseURL: g.address()}
+	c := model.Connection{Name: "bed", BaseURL: g.address()}
 	saved, err := g.host.SaveConnection(c, []byte(madeUp), true)
 	testcheck.NoErr(g.t, err)
 	if r, err := g.host.TestConnection(g.t.Context(), "bed"); err != nil || r.Models != 2 || !saved.HasKey {
@@ -247,7 +242,7 @@ func TestAChangeEndsTheTest(t *testing.T) {
 	}))
 	t.Cleanup(slow.Close)
 	t.Cleanup(sync.OnceFunc(func() { close(answer) })) // first: Close waits for the answers
-	c := model.Connection{Name: "gate", API: "messages", BaseURL: slow.URL, KeyEnv: "GARDEN_KEY"}
+	c := model.Connection{Name: "gate", BaseURL: slow.URL, KeyEnv: "GARDEN_KEY"}
 	test := func() chan error {
 		said := make(chan error, 1)
 		go func() {
@@ -293,7 +288,7 @@ func TestAConnectionThatDoesNotWork(t *testing.T) {
 		_, _ = w.Write([]byte(`{"type":"error","error":{"type":"x","message":"The gate is shut for ` + madeUp + `"}}`))
 	}))
 	t.Cleanup(web.Close)
-	c := model.Connection{Name: "gate", API: "messages", BaseURL: web.URL, KeyEnv: "GARDEN_KEY", Typed: []model.TypedModel{{ID: "ivy-1"}}}
+	c := model.Connection{Name: "gate", BaseURL: web.URL, KeyEnv: "GARDEN_KEY", Typed: []model.TypedModel{{ID: "ivy-1"}}}
 	_, err := g.host.SaveConnection(c, nil, true)
 	testcheck.NoErr(t, err)
 	tested := func() model.ConnectionTest {
@@ -305,7 +300,7 @@ func TestAConnectionThatDoesNotWork(t *testing.T) {
 		}
 		return r
 	}
-	if r := tested(); !r.NoList || r.Failure != model.FailedOtherwise || r.Models != 1 || r.Problem != "The server has no such model or address: "+web.URL+"/v1/models: The gate is shut for [key]" {
+	if r := tested(); !r.NoList || r.Failure != model.FailedOtherwise || r.Models != 1 || r.Problem != "The server has no such model or address: "+web.URL+"/models: The gate is shut for [key]" {
 		t.Errorf("with no list: %+v", r)
 	}
 	answer = http.StatusUnauthorized
@@ -331,14 +326,8 @@ func TestAConnectionThatDoesNotWork(t *testing.T) {
 	if r := tested(); r.Problem != "The variable NO_SUCH_KEY is not set" || r.Failure != model.FailedNoKey {
 		t.Errorf("without the variable: %+v", r)
 	}
-	c.KeyEnv, c.BaseURL = "", ""
-	_, err = g.host.SaveConnection(c, nil, false)
-	testcheck.NoErr(t, err)
-	if r := tested(); r.Problem != `The connection "gate" has no key` || r.Failure != model.FailedNoKey {
-		t.Errorf("without a key: %+v", r)
-	}
 	web.Close()
-	c.BaseURL = web.URL
+	c.KeyEnv = ""
 	_, err = g.host.SaveConnection(c, nil, false)
 	testcheck.NoErr(t, err)
 	if r := tested(); r.Problem == "" || r.Failure != model.FailedUnreachable {
@@ -346,6 +335,41 @@ func TestAConnectionThatDoesNotWork(t *testing.T) {
 	}
 	if _, err := g.host.TestConnection(t.Context(), "attic"); err == nil {
 		t.Error("a connection that isn't there was tested")
+	}
+}
+
+// An address is kept as it was before the library looked for the version by
+// itself, whatever part of a page it was copied with.
+func TestBase(t *testing.T) {
+	for address, want := range map[string][2]string{
+		" https://garden.example.com/ ":                       {"https://garden.example.com", "/v1/models"},
+		"https://garden.example.com/v1/":                      {"https://garden.example.com", "/v1/models"},
+		"https://garden.example.com/v1/chat/completions":      {"https://garden.example.com", "/v1/models"},
+		"https://garden.example.com/v1/messages":              {"https://garden.example.com", "/v1/models"},
+		"https://garden.example.com/v1/responses":             {"https://garden.example.com", "/v1/models"},
+		"https://garden.example.com/api/v1/models":            {"https://garden.example.com/api", "/v1/models"},
+		"https://garden.example.com/v2/chat/completions":      {"https://garden.example.com/v2", "/models"},
+		"https://garden.example.com/models/chat/completions/": {"https://garden.example.com/models", "/v1/models"},
+		"https://garden.example.com/responses":                {"https://garden.example.com/responses", "/v1/models"},
+	} {
+		if got := base(address); got != want[0] || modelsURL(got) != want[0]+want[1] {
+			t.Errorf("%s is kept as %s and asked at %s", address, got, modelsURL(got))
+		}
+	}
+}
+
+// A gateway that takes the key in one of the two headers alone works with an
+// address and a key, in a test and in a chat, whose message goes whole.
+func TestAGatewayWithItsOwnHeaderForTheKey(t *testing.T) {
+	for _, name := range []string{"Authorization", "X-Api-Key"} {
+		g := newGarden(t, fake.Reply{fake.Text("Watered.")})
+		g.server.SetKeyHeader(name)
+		g.stored()
+		sid := g.chat()
+		g.pick(sid, modelOption, "bed/rose-1")
+		if _, err := g.ask(sid, "m1", "Water"); err != nil {
+			t.Errorf("a turn with the key in %s: %v", name, err)
+		}
 	}
 }
 
@@ -360,7 +384,7 @@ func TestAFailureOverTheConnection(t *testing.T) {
 		return ok
 	}
 	refusal := fake.HTTPError{Status: http.StatusUnauthorized, Body: `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`}
-	g := newGarden(t, refusal, refusal, // the key goes as a bearer token too (bearer)
+	g := newGarden(t, refusal, refusal, // the key goes in the other header too
 		fake.HTTPError{Status: http.StatusBadRequest, Body: `{"type":"error","error":{"type":"invalid_request_error","message":"no soil"}}`})
 	sid := g.chat()
 	if _, err := g.ask(sid, "m1", "Water"); err == nil || !over(err) {
