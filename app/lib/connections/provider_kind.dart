@@ -6,23 +6,17 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 enum ProviderKind {
   openai(
     'OpenAI',
-    'An API key is all it takes.',
     address: 'https://api.openai.com',
     variable: 'OPENAI_API_KEY',
   ),
   anthropic(
     'Anthropic',
-    'An API key is all it takes.',
     address: 'https://api.anthropic.com',
     variable: 'ANTHROPIC_API_KEY',
   ),
-  gateway(
-    'Gateway or other server',
-    'Works with OpenAI’s and Anthropic’s APIs, local servers too.',
-    variable: 'GATEWAY_API_KEY',
-  );
+  gateway('Gateway or other server', variable: 'GATEWAY_API_KEY');
 
-  new(this.title, this.takes, {required this.variable, this.address = ''});
+  new(this.title, {required this.variable, this.address = ''});
 
   /// What [c] is, by its address.
   factory of(Connection c) => at(c.baseUrl);
@@ -41,14 +35,20 @@ enum ProviderKind {
 
   final String title;
 
-  /// What it takes to add one.
-  final String takes;
-
   /// Its server, where every one of the kind has the same; else empty.
   final String address;
 
   /// An example of a variable that has its key.
   final String variable;
+
+  /// What it takes to add one, with a daemon that speaks all [apis] or only
+  /// Anthropic's.
+  String takes({required bool apis}) => switch (this) {
+    openai || anthropic => 'An API key is all it takes.',
+    gateway when apis =>
+      'Works with OpenAI’s and Anthropic’s APIs, local servers too.',
+    gateway => 'Works with Anthropic’s API, local servers too.',
+  };
 }
 
 /// The address of [c]'s server, in full where an older daemon left it out.

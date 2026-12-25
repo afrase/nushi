@@ -89,6 +89,12 @@ class _ProvidersState extends State<_Providers> {
   /// The address each provider was asked at during this visit.
   final _asked = <String, String>{};
 
+  /// The daemon that was last asked for the list, by its API and its build.
+  late (int, String) _of = _daemonNow;
+
+  (int, String) get _daemonNow =>
+      (widget.daemon.daemonApi, widget.daemon.daemonBuild);
+
   late final _again = LoadAgain(widget.daemon, () {
     if (mounted) unawaited(_load());
   });
@@ -97,22 +103,31 @@ class _ProvidersState extends State<_Providers> {
   void initState() {
     super.initState();
     _checks.addListener(_heard);
+    widget.daemon.addListener(_restarted);
     unawaited(_load(refresh: true));
   }
 
   @override
   void dispose() {
     _checks.removeListener(_heard);
+    widget.daemon.removeListener(_restarted);
     _again.cancel();
     super.dispose();
   }
 
   void _heard() => setState(() {});
 
-  /// Whether the daemon knows every API and what came with them; one not
-  /// asked yet is taken for this app's own.
-  bool get _apis =>
-      widget.daemon.daemonApi == 0 || widget.daemon.daemonApi >= deshiApisApi;
+  /// Another daemon answers now, which may say more of the providers, and has
+  /// prompts of its own.
+  void _restarted() {
+    if (_of != _daemonNow) unawaited(_load(refresh: true));
+  }
+
+  /// Whether a daemon of [api] knows every API and what came with them; one
+  /// not asked yet is taken for this app's own.
+  static bool _knowsApis(int api) => api == 0 || api >= deshiApisApi;
+
+  bool get _apis => _knowsApis(widget.daemon.daemonApi);
 
   void _open({bool choosing = false, ProviderKind? adding, String? changing}) {
     setState(() {
@@ -132,14 +147,16 @@ class _ProvidersState extends State<_Providers> {
   /// asked where they are now.
   Future<void> _load({bool refresh = false}) async {
     _again.cancel();
+    final of = _of = _daemonNow;
     try {
       final r = await widget.daemon.client.listConnections(
         ListConnectionsRequest(refreshEnvironment: refresh),
       );
-      if (!mounted) return;
+      if (!mounted || of != _of) return; // the newer one is asked too
       setState(() {
         _checks
           ..listed = r.connections
+          ..listedApi = of.$1
           ..prompt = r.prompt
           ..deshisPrompt = r.deshisPrompt;
         _listed = true;
@@ -150,7 +167,7 @@ class _ProvidersState extends State<_Providers> {
         if (_asked[c.name] != c.modelsUrl) unawaited(_check(c, all: true));
       }
     } on Object catch (e) {
-      if (!mounted) return;
+      if (!mounted || of != _of) return;
       setState(() {
         _error = errorText(e);
         _listed = true;
@@ -315,7 +332,11 @@ class _ProvidersState extends State<_Providers> {
               else
                 for (final k in ProviderKind.values)
                   if (_apis || k != .openai)
-                    ProviderChoice(k, onPick: () => _open(adding: k)),
+                    ProviderChoice(
+                      k,
+                      apis: _apis,
+                      onPick: () => _open(adding: k),
+                    ),
             ],
           ),
         SettingsGroup(
@@ -350,7 +371,9 @@ class _ProvidersState extends State<_Providers> {
       key: ValueKey('connection-form-${from?.name ?? kind}'),
       kind: kind,
       client: widget.daemon.client,
-      apis: _apis,
+      // A list of the daemon before says of each that it has Messages, which
+      // nobody chose: the form goes by it until the new one's is here.
+      apis: _apis && (from == null || _knowsApis(_checks.listedApi)),
       listing: from != null && _checks.checking(from),
       from: from,
       taken: {for (final c in all) c.name},

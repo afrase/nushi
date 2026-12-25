@@ -14,6 +14,7 @@ import 'package:nushi/connections/connections_page.dart';
 import 'package:nushi/connections/provider_choices.dart';
 import 'package:nushi/connections/provider_kind.dart';
 import 'package:nushi/controls/skeleton.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -383,6 +384,9 @@ void main() {
     expect(find.text('System prompt'), findsNothing);
     await tapInSight(tester, buttonLabeled('Add'));
     expect(find.byType(ProviderChoice), findsNWidgets(2));
+    expect(find.textContaining('OpenAI’s'), findsNothing);
+    await tapInSight(tester, find.text('Gateway or other server'));
+    expect(find.textContaining('OpenAI’s'), findsNothing);
     await pickMore(tester, 'bakery', 'Change…');
     // Nobody chose it, so nothing of it is shown.
     expect(find.byType(ApiField), findsNothing);
@@ -390,6 +394,86 @@ void main() {
     final saved = c.asked.whereType<SaveConnectionRequest>().single;
     expect(saved.connection.api, 'messages');
     expect(saved.choosesApis, isFalse);
+    d.dispose();
+  });
+
+  testWidgets('a daemon restarted into a newer one is asked anew, and what it '
+      'says of a provider reaches the form that is open', (tester) async {
+    final bakery = bakeryAndGarden().first;
+    final c = FakeConnections([
+      bakery.deepCopy()
+        ..api = 'messages'
+        ..listed.clear(),
+    ])..deshisPrompt = '';
+    final fake = FakeDaemon([])
+      ..answer = c.answer
+      ..api = deshiApisApi - 1;
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    await pickMore(tester, 'bakery', 'Change…');
+    await tapInSight(tester, find.text('More options'));
+    await tester.enterText(
+      fieldHinted('Stored, paste another to replace it'),
+      _key,
+    );
+    // The new one has no list yet, as it waits for the login shell.
+    final list = Completer<Object?>();
+    fake
+      ..api = deshiApisApi
+      ..answer = (input) =>
+          input is ListConnectionsRequest ? list.future : c.answer(input);
+    c
+      ..deshisPrompt = 'You are a coding agent.'
+      ..all = [
+        bakery
+          ..api = 'chat'
+          ..typed.add(TypedModel(id: 'spelt', api: 'responses')),
+      ];
+    await d.ping();
+    await tester.pumpAndSettle();
+    expect(find.byType(ApiField), findsNothing); // the old one's are nobody's
+    list.complete(c.answer(ListConnectionsRequest()));
+    await tester.pumpAndSettle();
+    expect(find.byType(ApiField), findsNWidgets(2));
+    expect(tester.widget<Button>(buttonLabeled('Edit')).onPressed, isNotNull);
+    await tapInSight(tester, inForm(buttonLabeled('Save')));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect(saved.choosesApis, isTrue);
+    expect(utf8.decode(saved.key), _key);
+    expect(saved.connection.api, 'chat');
+    expect(saved.connection.typed.single.api, 'responses');
+    d.dispose();
+  });
+
+  testWidgets('the page opened again while a newer daemon has no list yet '
+      'takes no API from the older one’s', (tester) async {
+    final bakery = bakeryAndGarden().first;
+    final c = FakeConnections([bakery.deepCopy()..api = 'messages']);
+    final fake = FakeDaemon([])
+      ..answer = c.answer
+      ..api = deshiApisApi - 1;
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    await tester.pumpWidget(const SizedBox());
+    final list = Completer<Object?>();
+    fake
+      ..api = deshiApisApi
+      ..answer = (input) =>
+          input is ListConnectionsRequest ? list.future : c.answer(input);
+    await d.ping();
+    c.all = [bakery];
+    await tester.pumpWidget(
+      themed(SingleChildScrollView(child: ConnectionsPage(d))),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await pickMore(tester, 'bakery', 'Change…');
+    await tapInSight(tester, find.text('More options'));
+    expect(find.byType(ApiField), findsNothing);
+    list.complete(c.answer(ListConnectionsRequest()));
+    await tester.pumpAndSettle();
+    await tapInSight(tester, inForm(buttonLabeled('Save')));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect((saved.choosesApis, saved.connection.api), (true, ''));
     d.dispose();
   });
 

@@ -6,9 +6,12 @@ import 'package:nushi/theme/theme.dart';
 
 /// One of the choices of what to add: a row that opens its form.
 class ProviderChoice extends StatelessWidget {
-  const new(this.kind, {required this.onPick, super.key});
+  const new(this.kind, {required this.onPick, super.key, this.apis = true});
 
   final ProviderKind kind;
+
+  /// Whether the daemon speaks every API (`deshiApisApi`).
+  final bool apis;
   final VoidCallback onPick;
 
   @override
@@ -24,7 +27,10 @@ class ProviderChoice extends StatelessWidget {
           kind.title,
           style: theme.ui(t.text, weight: FontWeight.w500),
         ),
-        under: Text(kind.takes, style: theme.ui(t.textMuted, size: 12)),
+        under: Text(
+          kind.takes(apis: apis),
+          style: theme.ui(t.textMuted, size: 12),
+        ),
         end: Icon(Icons.chevron_right, size: 18, color: t.textSecondary),
       ),
     );

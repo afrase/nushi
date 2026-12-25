@@ -2,6 +2,7 @@
 // over, and what is set for single models: chosen from those it lists, or an
 // id typed by hand.
 
+import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -181,6 +182,42 @@ void main() {
     expect(find.byType(ModelRow), findsOne);
     await tapInSight(tester, buttonLabeled('Add'));
     expect(_saved(c).connection.typed.single.id, 'oat');
+    d.dispose();
+  });
+
+  testWidgets('a model that comes to have a row while the form is open gets '
+      'it there, so a second save keeps it', (tester) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (fake, d) = await providersPage(tester, c);
+    await pickMore(tester, 'bakery', 'Change…');
+    await tapInSight(tester, find.text('More options'));
+    await tapInSight(tester, buttonLabeled('Add an id'));
+    await tester.enterText(fieldHinted('Model id'), 'oat');
+    // As the daemon does: another server, whose list isn't here yet, so a
+    // model that only its file says more of has no list to stand in.
+    fake.answer = (input) {
+      if (input is! SaveConnectionRequest) return c.answer(input);
+      c.all.first
+        ..baseUrl = input.connection.baseUrl
+        ..modelsUrl = '${input.connection.baseUrl}/v1/models'
+        ..listed.clear()
+        ..typed.clear()
+        ..typed.addAll([TypedModel(id: 'oat'), TypedModel(id: 'rye-large-2')]);
+      throw ConnectException(Code.failedPrecondition, 'keychain locked');
+    };
+    await tester.enterText(
+      fieldHinted('https://gateway.example.com'),
+      'https://ovens.example',
+    );
+    await _save(tester);
+    expect(find.text('keychain locked'), findsOne);
+    expect(find.byType(ModelRow), findsNWidgets(2));
+    fake.answer = c.answer;
+    await _save(tester);
+    expect(
+      [for (final m in _saved(c).connection.typed) m.id],
+      ['oat', 'rye-large-2'],
+    );
     d.dispose();
   });
 

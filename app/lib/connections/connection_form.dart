@@ -40,7 +40,8 @@ class ConnectionForm extends StatefulWidget {
   /// As last listed; its models may come while the form is open.
   final Connection? from;
 
-  /// Whether the daemon lets the user choose APIs (`deshiApisApi`).
+  /// Whether the daemon lets the user choose APIs (`deshiApisApi`), and
+  /// [from] says what was chosen.
   final bool apis;
 
   /// Whether [from] is being asked for its models.
@@ -87,6 +88,25 @@ class _ConnectionFormState extends State<ConnectionForm> {
   /// The address and the variable as last drawn: the name's hint, the key's
   /// field and the warnings go by them.
   void _typed() => setState(() {});
+
+  /// What the list says anew of the provider while the form is open. A
+  /// restarted daemon may say which APIs were chosen, and a server's list that
+  /// is gone leaves models that only the user has said something of: with no
+  /// row they would be deleted by the next save.
+  @override
+  void didUpdateWidget(ConnectionForm old) {
+    super.didUpdateWidget(old);
+    final from = widget.from;
+    if (from == null || identical(from, old.from)) return;
+    final chosen = widget.apis && !old.apis;
+    if (chosen) _api = from.api;
+    final had = {for (final m in old.from?.typed ?? const <TypedModel>[]) m.id};
+    for (final m in from.typed) {
+      final row = _models.where((r) => r.id.text.trim() == m.id).firstOrNull;
+      if (row == null && !had.contains(m.id)) _models.add(ModelFields(m));
+      if (chosen) row?.api = m.api;
+    }
+  }
 
   @override
   void dispose() {
@@ -295,7 +315,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
           ),
           Text(
             _gateway
-                ? widget.kind.takes
+                ? widget.kind.takes(apis: widget.apis)
                 : 'Your key goes to ${widget.kind.address}.',
             style: muted,
           ),

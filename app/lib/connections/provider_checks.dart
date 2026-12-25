@@ -114,6 +114,9 @@ class ProviderChecks extends ChangeNotifier {
   /// since.
   List<Connection>? listed;
 
+  /// The API of the daemon that [listed] them; 0 when it wasn't known.
+  int listedApi = 0;
+
   /// What Nushi adds to the system prompt of new Deshi chats, and Deshi's own
   /// text before it, as they came with them; empty before.
   String prompt = '';
