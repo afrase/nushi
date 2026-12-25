@@ -73,6 +73,7 @@ Read at commit `cfd5538`.
 - `SignInError.Keyed` says that a server may have refused a key rather than want a sign-in. The page then says to check the key first (seen).
 - `SignIn` gives an address to open and waits up to five minutes for the browser at a local port. The tokens go in the key store. With `ErrNotKept` the user is signed in until the program ends (seen).
 - An entry is saved whole, with fields the library doesn't know. A project's gets `"type": "http"` when it has a url and no type.
+- `DeleteMCPServer` forgets the sign-in, which is for a name and an address in any file. It keeps it if the user's file still has the two, or the counted project of a folder that the call names (seen).
 - `TurnProjectMCPServer` never writes the project's file. The choice holds in all worktrees of the repository (read).
 
 ## Compact, rewind, fork, ask (read, seen)
