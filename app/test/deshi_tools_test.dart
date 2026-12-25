@@ -6,6 +6,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/transcript/questions/question_card.dart';
 import 'package:nushi/transcript/tool_calls.dart';
 import 'package:nushi/transcript/transcript_entries.dart';
@@ -149,5 +150,17 @@ void main() {
         await closeView(tester, d);
       }, variant: onMac);
     }
+
+    renderTest('the rows on the phone (${b.name})', (tester) async {
+      final fake = FakeDaemon([
+        chat('c', 'deshi', 'The front page', folder: _bakery),
+        chat('p', 'deshi', 'Price labels', folder: _bakery, age: 5),
+      ])..chatItems['c'] = toolRows();
+      final phone = await startPhone(tester, fake, brightness: b, still: true);
+      await tester.tap(find.text('The front page'));
+      await tester.pumpAndSettle();
+      await render(tester, find.byType(PhoneApp), 'deshi_rows_phone_${b.name}');
+      await endPhone(tester, phone);
+    });
   }
 }
