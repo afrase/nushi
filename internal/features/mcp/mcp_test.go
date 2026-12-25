@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,7 +22,9 @@ type fakeConfig struct {
 	calls          []string        // "add <name> <config>", "remove <name>"
 }
 
-func (f *fakeConfig) Servers(string) ([]model.MCPServer, error) { return f.files, f.listErr }
+func (f *fakeConfig) Servers(string) ([]model.MCPServer, error) {
+	return slices.Clone(f.files), f.listErr // each call reads the files anew
+}
 func (f *fakeConfig) Check(context.Context, string) ([]model.MCPServer, error) {
 	return f.checked, f.checkErr
 }

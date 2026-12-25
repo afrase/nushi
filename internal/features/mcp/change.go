@@ -110,11 +110,15 @@ func (s *Service) check(folder, scope, name, config string) error {
 // (its secrets the app never had).
 
 // Add adds a server to a scope; folder names the project for project and
-// local scope.
+// local scope. A config copied from the page has Mask for its secrets, and is
+// refused until they are typed.
 func (s *Service) Add(ctx context.Context, folder, scope, name, config string) error {
 	ctx = context.WithoutCancel(ctx)
 	if err := s.check(folder, scope, name, config); err != nil {
 		return err
+	}
+	if cfg, _ := decode(config); hiddenIn(cfg) != "" {
+		return stillHidden(hiddenIn(cfg))
 	}
 	if err := s.config.Add(ctx, folder, scope, name, config); err != nil {
 		return err

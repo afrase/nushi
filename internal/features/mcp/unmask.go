@@ -67,8 +67,27 @@ func unmasked(config, old string) (string, error) {
 	if len(kept) > 0 && !reflect.DeepEqual(cfg, was) {
 		return "", typeAgain(kept)
 	}
+	if key := hiddenIn(cfg); key != "" { // "Bearer ••••", or dots where nothing was
+		return "", stillHidden(key)
+	}
 	b, err := json.Marshal(cfg)
 	return string(b), err
+}
+
+// hiddenIn is the key of a value of cfg that has Mask in it, as
+// "headers.Authorization", or "" for none. Saved, the dots would take a
+// secret's place, and look like one.
+func hiddenIn(cfg serverConfig) string {
+	for _, key := range slices.Sorted(maps.Keys(cfg)) {
+		if in := cfg.object(key); in != nil {
+			if k := hiddenIn(in); k != "" {
+				return key + "." + k
+			}
+		} else if b, _ := json.Marshal(cfg[key]); strings.Contains(string(b), Mask) { //nolint:errchkjson // decoded from JSON, so it encodes
+			return key
+		}
+	}
+	return ""
 }
 
 func stillHidden(key string) error { return fmt.Errorf("type the hidden parts of %s again", key) }

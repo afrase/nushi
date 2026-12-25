@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
@@ -55,5 +56,34 @@ func TestAValueOfTheWrongKindIsHidden(t *testing.T) {
 		if got := masked(plain); strings.Contains(got, Mask) {
 			t.Errorf("%s: the page sees %s", plain, got)
 		}
+	}
+}
+
+// The dots that stand for a secret are never saved in its place.
+func TestTheMaskIsNeverSaved(t *testing.T) {
+	old := `{"url":"https://rain.test/mcp","headers":{"Authorization":"Bearer sunflower"},"oauth":{"clientId":"me"}}`
+	cfg := &replacingConfig{fakeConfig{files: []model.MCPServer{{Name: "rain", Scope: "user", Config: old}}}}
+	svc := New("deshi", cfg, nil)
+	for config, want := range map[string]string{
+		`{"url":"https://rain.test/mcp","headers":{"X-Api-Key":"••••"}}`:                  "headers.X-Api-Key",
+		`{"url":"https://rain.test/mcp?key=••••"}`:                                        "url",
+		`{"command":"rain","args":["--key","••••"]}`:                                      "args",
+		`{"url":"https://rain.test/mcp","oauth":{"clientId":"me","clientSecret":"••••"}}`: "oauth.clientSecret",
+		`{"command":"rain","env":"••••"}`:                                                 "env",
+	} {
+		if err := svc.Add(t.Context(), "/bakery", "user", "hail", config); err == nil || err.Error() != "type the hidden parts of "+want+" again" {
+			t.Errorf("added %s: %v", config, err)
+		}
+	}
+	for _, edit := range []string{
+		`{"url":"https://rain.test/mcp","headers":{"Authorization":"Bearer ••••"},"oauth":{"clientId":"me"}}`,
+		`{"url":"https://rain.test/mcp","headers":{"Authorization":"new"},"oauth":{"clientId":"me","clientSecret":"x••••"}}`,
+	} {
+		if err := svc.Edit(t.Context(), "/bakery", "user", "rain", edit); err == nil || !strings.HasPrefix(err.Error(), "type the hidden parts of ") {
+			t.Errorf("edited to %s: %v", edit, err)
+		}
+	}
+	if len(cfg.calls) != 0 {
+		t.Errorf("saved: %q", cfg.calls)
 	}
 }

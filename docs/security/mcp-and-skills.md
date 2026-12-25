@@ -15,7 +15,7 @@ Agent configs can store secrets in plain text.
   - For PiG OAuth, it hides `clientSecret` and applies URL rules to `callbackUrl` and `authServerMetadataUrl`.
   - It hides Claude's entire `headersHelper`, Codex's `http_headers_helper`, OAuth `client_secret` and any `bearer_token` in the file.
   - A value of the wrong kind, such as `env` as a list or `args` as one text, is hidden whole, because a key can be anywhere in it.
-  - Edit restores a masked value only to the same server.
+  - Edit restores a masked value only to the same server. An added or edited server that still has `••••` in a value is refused, so the dots never replace a key.
 - **Not covered:** Unrecognized secrets remain visible. In arguments, `secrets.NotSecret` exempts names that indicate only token counts, tokenizers or key paths, such as `--max-tokens`, `--token-limit` and `TOKENIZER`.
 - **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [ADR 0058](../adr/0058-antes-mcp-servers-in-its-settings.md), [`internal/secrets`](../../internal/secrets/), [`internal/pigmcp`](../../internal/pigmcp/).
 
