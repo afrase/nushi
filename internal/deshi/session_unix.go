@@ -100,6 +100,10 @@ func (s *session) history(ctx context.Context) error {
 func (s *session) read(ctx context.Context) (*collector, error) {
 	h := &collector{at: map[string]int{}, files: map[string][]harness.InputImage{}}
 	v := newView(h.take)
+	v.pictures = func(item string, files []harness.InputImage) []model.Image {
+		h.files[item] = files // read only when the chat hasn't them (HistoryTold.Images)
+		return nil
+	}
 	h.view = v
 	var from int64 // the last event of the chat that this one was forked from
 	for e, err := range s.chat.History(ctx) {
@@ -142,9 +146,14 @@ func (s *session) goOn(h *collector) {
 		s.view.quiet()
 	}
 	v := h.view
-	v.tell, v.later = s.tell, s.later
+	v.tell, v.later, v.pictures = s.tell, s.later, s.pictures
 	s.view, s.last = v, h.last
 	s.other = v.turn != 0 && !v.over && v.program != program
+}
+
+// pictures reads those that a call gave.
+func (s *session) pictures(_ string, files []harness.InputImage) []model.Image {
+	return images(s.dir, files)
 }
 
 // later runs a step of the view's after d, unless the chat was closed.

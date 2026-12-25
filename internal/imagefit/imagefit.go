@@ -72,6 +72,16 @@ func Fit(data []byte, mimeType string, maxBytes, maxEdge int) (out []byte, outTy
 	return out, outType, false
 }
 
+// Check says why data can't be read as an image of type mimeType, nil if it
+// can.
+func Check(data []byte, mimeType string) error {
+	if _, err := config(data, mimeType); err != nil {
+		return err
+	}
+	_, err := decode(data, mimeType)
+	return err
+}
+
 // step is one try: a long edge and, for a JPEG, its quality.
 type step struct{ edge, quality int }
 

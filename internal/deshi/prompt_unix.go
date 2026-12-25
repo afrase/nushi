@@ -71,9 +71,19 @@ func fitted(i *acp.ImageContent) (harness.Image, error) {
 	if err != nil {
 		return harness.Image{}, fmt.Errorf("an image can't be read: %w", err)
 	}
-	data, kind, ok := imagefit.Fit(data, i.MimeType, maxImage, maxEdge)
+	return fit(harness.Image{Type: i.MimeType, Data: data})
+}
+
+// fit makes an image small enough for a server, one of the user's or one that a
+// tool gave (harness.Config.Fit). One that can't be read is refused here: the
+// server would refuse it with every later message too.
+func fit(i harness.Image) (harness.Image, error) {
+	data, kind, ok := imagefit.Fit(i.Data, i.Type, maxImage, maxEdge)
 	if !ok {
 		return harness.Image{}, errors.New("an image is too large for the model, also when it is made smaller")
+	}
+	if err := imagefit.Check(data, kind); err != nil {
+		return harness.Image{}, fmt.Errorf("an image can't be read: %w", err)
 	}
 	return harness.Image{Type: kind, Data: data}, nil
 }

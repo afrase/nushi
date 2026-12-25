@@ -17,7 +17,7 @@ import (
 // so both show the same.
 //
 // Items go by the numbers in the log: r<n> is the reply of request n, t<n>
-// its thinking, c<n> a command and i<n> a message that came with no id of
+// its thinking, c<n> a call and i<n> a message that came with no id of
 // its own; each with the chat's mark, since the assistant's chat has several
 // sessions in one transcript. A fork has the mark of the chat it came from,
 // so what both have goes by the same ids.
@@ -25,6 +25,8 @@ type view struct {
 	tell  func(model.AgentEvent)
 	later func(time.Duration, func()) *time.Timer // runs one of its own steps then; nil: never
 	mark  string
+	// pictures reads those that a call gave, for its item; nil: they aren't read.
+	pictures func(item string, files []harness.InputImage) []model.Image
 
 	request  int64 // the one whose reply comes in
 	text     string

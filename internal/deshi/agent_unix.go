@@ -61,7 +61,7 @@ func (a *Agent) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*ac
 	}
 	s, err := a.adopt(chat, func(s *session) error {
 		s.view = newView(s.tell)
-		s.view.later = s.later
+		s.view.later, s.view.pictures = s.later, s.pictures
 		return nil
 	})
 	if err != nil {

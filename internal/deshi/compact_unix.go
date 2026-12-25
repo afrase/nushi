@@ -135,7 +135,9 @@ func grouped(n int64) string {
 // shrunk says what was taken out of what the model is sent.
 func shrunk(b harness.Shrunk) string {
 	var out []string
-	if b.Images > 0 {
+	if b.New { // what tools just gave
+		out = append(out, plural(b.Images, "new image"))
+	} else if b.Images > 0 {
 		out = append(out, plural(b.Images, "older image"))
 	}
 	if b.Outputs > 0 {
