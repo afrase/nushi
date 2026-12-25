@@ -277,7 +277,7 @@ class ChecksFailedBar extends StatelessWidget {
               Button(
                 label: 'Ask to fix',
                 kind: ButtonKind.primary,
-                tooltip: "Each failed check's log as a card in the chat's box",
+                tooltip: 'Add failed check logs to your draft as reply cards',
                 onPressed: () => askToFix(context, daemon, chat),
               ),
               const SizedBox(width: 2),

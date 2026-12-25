@@ -124,7 +124,7 @@ class _Rows extends StatelessWidget {
           LinkText(
             'Link…',
             size: 12,
-            tooltip: 'Link a pull request to this chat by hand',
+            tooltip: 'Link a pull request to this chat',
             onTap: () => linkPull(context, cp),
           ),
           if (error != null) Text(error, style: muted),

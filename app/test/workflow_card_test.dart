@@ -190,7 +190,7 @@ void main() {
     // at its start.
     final chevron = tester.getRect(find.byIcon(paneIcon));
     expect(chevron.right, greaterThan(card.right - 20));
-    final fold = tester.getRect(find.byTooltip('Show its phases'));
+    final fold = tester.getRect(find.byTooltip('Show workflow phases'));
     expect(fold.left, lessThan(card.left + 12));
     expect(tester.takeException(), isNull);
   });
@@ -273,7 +273,7 @@ void main() {
         ),
       ),
     );
-    final chevron = find.byTooltip('Show its phases');
+    final chevron = find.byTooltip('Show workflow phases');
     final at = tester.getRect(chevron);
     expect(
       find.text('Review the diff from five angles, then verify'),
@@ -287,7 +287,7 @@ void main() {
       findsOne,
     );
     expect(find.text('review:ui, review:perf, review:api'), findsOne);
-    expect(tester.getRect(find.byTooltip('Hide its phases')), at);
+    expect(tester.getRect(find.byTooltip('Hide workflow phases')), at);
     // Built again (the chat's next update), it stays open.
     await tester.pumpWidget(
       themed(
@@ -297,19 +297,19 @@ void main() {
         ),
       ),
     );
-    expect(find.byTooltip('Hide its phases'), findsOne);
+    expect(find.byTooltip('Hide workflow phases'), findsOne);
     // A click on the card opens and closes it in place too, never the pane.
     await tester.tap(find.textContaining('Review 4/7, 3 running'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Show its phases'), findsOne);
+    expect(find.byTooltip('Show workflow phases'), findsOne);
     expect(chat.pane.value, isNull);
     await tester.tap(find.textContaining('Review 4/7, 3 running'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Hide its phases'), findsOne);
+    expect(find.byTooltip('Hide workflow phases'), findsOne);
     // Its pane is the button's at its end.
     await tester.tap(find.byTooltip('Open its agents'));
     expect(chat.pane.value, 'wf');
-    await tester.tap(find.byTooltip('Hide its phases'));
+    await tester.tap(find.byTooltip('Hide workflow phases'));
     await tester.pumpAndSettle();
     expect(find.text('review:ui, review:perf, review:api'), findsNothing);
   });

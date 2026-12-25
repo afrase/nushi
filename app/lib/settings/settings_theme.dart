@@ -306,13 +306,13 @@ class _Actions extends StatelessWidget {
       children: [
         Button(
           label: 'New from ${picked.name}',
-          tooltip: 'Writes a theme file with every color of this one',
+          tooltip: 'Copy all colors to a new theme file',
           onPressed: () => themeFiles.make(picked),
         ),
         Button(label: 'Show folder', onPressed: themeFiles.reveal),
       ],
     );
-    const about = 'A JSON file each in the themes folder.';
+    const about = 'Each theme has a JSON file in the themes folder.';
     return LayoutBuilder(
       builder: (context, box) => box.maxWidth >= 520
           ? SettingsRow('Your themes', description: about, control: buttons)

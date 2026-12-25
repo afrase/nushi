@@ -110,7 +110,7 @@ void main() {
     var found = newerUpdate('0.1.17');
     final d = await openWithUpdate(tester, updateDaemon(() => found));
     expect(updateToast, findsOneWidget);
-    await tester.tap(find.byTooltip('Dismiss: not again until a newer one'));
+    await tester.tap(find.byTooltip('Dismiss until the next version'));
     await tester.pump();
     // It fades where it is, taking no clicks, then it's gone.
     expect(updateToast, findsOneWidget);
@@ -309,7 +309,7 @@ void main() {
     expect(fake.calls.whereType<CheckForUpdatesRequest>(), hasLength(1));
     expect(updateToast, findsOneWidget);
     expect(dismissedUpdate.value, isNull);
-    await tester.tap(find.byTooltip('Dismiss: not again until a newer one'));
+    await tester.tap(find.byTooltip('Dismiss until the next version'));
     checks = UpdateCheck(latest: '0.1.16', checkedMs: checks.checkedMs);
     await check();
     expect(updateToast, findsNothing);

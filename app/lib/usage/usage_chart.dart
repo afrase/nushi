@@ -275,7 +275,7 @@ class UsageDayCard extends StatelessWidget {
           if (none)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('Nothing used', style: label),
+              child: Text('No usage recorded', style: label),
             )
           else ...[
             if (spent.isNotEmpty) line('Spend', spent),

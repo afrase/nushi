@@ -161,10 +161,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Send (2)'), findsNothing);
     expect(
-      find.text(
-        "2 waiting in the chat's box. They go with your next message.",
-        findRichText: true,
-      ),
+      find.text('2 reply cards in your draft', findRichText: true),
       findsOne,
     );
     await render(tester, find.byType(NushiApp), 'review_changes_720_dark');

@@ -54,7 +54,7 @@ sage-review · 6.4k tokens · 2m 09s''';
 
 /// The bar at the tab's foot, saying [n] cards wait in the box.
 Finder _waiting(int n) => find.text(
-  "$n waiting in the chat's box. They go with your next message.",
+  n == 1 ? '1 reply card in your draft' : '$n reply cards in your draft',
   findRichText: true,
 );
 
@@ -300,7 +300,7 @@ void main() {
     // All of them there already: only a toast can say so.
     await tester.tap(find.text('Send 6 to agent'));
     await tester.pumpAndSettle();
-    expect(toast("All 6 are in the chat's box already"), findsOneWidget);
+    expect(toast('All 6 are already in your draft'), findsOneWidget);
     box.value = const [];
     await tester.pumpAndSettle();
     expect(bar, findsNothing);

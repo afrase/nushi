@@ -14,9 +14,8 @@ import 'harness.dart';
 
 const _repo = 'afrase/nushi-gh-test';
 
-Finder get _send => find.byTooltip(
-  "Send to the agent: a reply card in the chat's box, to send",
-);
+Finder get _send =>
+    find.byTooltip('Add a reply card to your draft. Send when ready.');
 
 /// Sends [author]'s comment from its card's ⋯: the ⋯ level with it.
 Future<void> _sendComment(WidgetTester tester, String author) async {
@@ -151,10 +150,7 @@ void main() {
       'A comment from @drive-by on PR $_repo#1 (GitHub), my pull request:',
     );
     expect(
-      find.text(
-        "1 waiting in the chat's box. They go with your next message.",
-        findRichText: true,
-      ),
+      find.text('1 reply card in your draft', findRichText: true),
       findsOneWidget,
     );
     // Sent again: still one.

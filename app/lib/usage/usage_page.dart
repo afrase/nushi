@@ -146,7 +146,7 @@ class _UsageSectionState extends State<UsageSection> {
       return [
         const UsageNote(
           key: ValueKey('usage-none'),
-          'Nothing yet: usage is counted from now, turn by turn',
+          'Usage will appear here after the first turn.',
         ),
         if (r.limits.isNotEmpty) UsageLimits(r.limits),
       ];
@@ -164,8 +164,8 @@ class _UsageSectionState extends State<UsageSection> {
         UsageNote(
           key: const ValueKey('usage-quiet'),
           range == UsageRange.all
-              ? 'Nothing used'
-              : 'Nothing used in the last ${range.label}',
+              ? 'No usage recorded'
+              : 'No usage recorded in the last ${range.label}',
         ),
       if (r.limits.isNotEmpty) UsageLimits(r.limits),
       if (used) ...[

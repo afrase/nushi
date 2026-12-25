@@ -240,7 +240,7 @@ class _Picker extends StatelessWidget {
   }
 }
 
-/// "2 waiting in the chat's box", and Go to chat: under the Pull request
+/// "2 reply cards in your draft", and Go to chat: under the Pull request
 /// tab and over the Changes view while cards they sent wait there.
 class RepliesWaiting extends StatelessWidget {
   const new(this.n, {required this.onChat, super.key});
@@ -273,10 +273,10 @@ class RepliesWaiting extends StatelessWidget {
                     text: '$n',
                     style: theme.ui(t.text, size: 12, weight: FontWeight.w600),
                   ),
-                  const TextSpan(
-                    text:
-                        " waiting in the chat's box. They go with your next "
-                        'message.',
+                  TextSpan(
+                    text: n == 1
+                        ? ' reply card in your draft'
+                        : ' reply cards in your draft',
                   ),
                 ],
               ),

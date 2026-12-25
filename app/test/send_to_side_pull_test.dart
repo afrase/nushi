@@ -84,7 +84,7 @@ void main() {
     expect(chat.draft.replies.value, isEmpty);
     expect(chat.sideHidden.value, isFalse);
     // The bar at the foot counts the chat's box only: a toast says it.
-    expect(_toast("Added 6 to the side chat's box"), findsOne);
+    expect(_toast('Added 6 to your side chat draft'), findsOne);
 
     // The button itself: the chat's box, the same cards allowed there too.
     await tester.tap(find.text('Send 6 to agent'));
@@ -100,7 +100,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Send to side chat'));
     await tester.pumpAndSettle();
-    expect(_toast("All 6 are in the side chat's box already"), findsOne);
+    expect(_toast('All 6 are already in your side chat draft'), findsOne);
     expect(side.draft.replies.value, hasLength(6));
 
     // Its Go to chat shows the transcript, the side chat beside it.

@@ -160,14 +160,14 @@ Future<void> _window(
   for (var i = 0; i < 3; i++) {
     final chevron = find.descendant(
       of: cards.at(i),
-      matching: find.byTooltip('Show its phases'),
+      matching: find.byTooltip('Show workflow phases'),
     );
     final at = tester.getRect(chevron).shift(-tester.getTopLeft(cards.at(i)));
     await tester.tap(chevron);
     await frames(tester, 5, const Duration(milliseconds: 100));
     final open = find.descendant(
       of: cards.at(i),
-      matching: find.byTooltip('Hide its phases'),
+      matching: find.byTooltip('Hide workflow phases'),
     );
     expect(tester.getRect(open).shift(-tester.getTopLeft(cards.at(i))), at);
   }

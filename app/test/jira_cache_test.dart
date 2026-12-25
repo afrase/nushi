@@ -83,7 +83,7 @@ void main() {
     expect(spun.value, isFalse);
     spun.dispose();
     expect(find.byType(RowsLoading), findsOneWidget);
-    expect(find.text('Nothing here'), findsNothing);
+    expect(find.text('No issues found'), findsNothing);
     // The rows' sweep is the wait's one moving cue: the bar's words stand
     // still beside it.
     expect(find.text('Loading…'), findsOneWidget);
@@ -111,16 +111,16 @@ void main() {
         _ => null,
       },
     );
-    expect(find.text('Nothing here'), findsOneWidget);
+    expect(find.text('No issues found'), findsOneWidget);
     again = Completer();
     await tester.tap(find.byTooltip(RegExp('^Refresh')).first);
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(RowsLoading), findsNothing);
-    expect(find.text('Nothing here'), findsOneWidget);
+    expect(find.text('No issues found'), findsOneWidget);
     expect(find.byType(Spinner), findsOneWidget);
     again.complete(ListJiraIssuesResponse());
     await tester.pumpAndSettle();
-    expect(find.text('Nothing here'), findsOneWidget);
+    expect(find.text('No issues found'), findsOneWidget);
     await closeView(tester, d);
   });
 

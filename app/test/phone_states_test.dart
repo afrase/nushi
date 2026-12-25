@@ -148,10 +148,9 @@ void main() {
         await tried;
         await tester.pump();
         expect(find.text("Still can't reach your Mac"), findsOneWidget);
-        // The reason has commas of its own, so when it was last seen is a
-        // line of its own, never joined on with another comma (issue 119).
+        // Last seen stays on its own line (issue 119).
         expect(
-          find.text("It's asleep or offline, or its remote access is off"),
+          find.text('Check that it’s awake, online and has Remote access on.'),
           findsOneWidget,
         );
         expect(find.text('Last seen 10:42'), findsOneWidget);

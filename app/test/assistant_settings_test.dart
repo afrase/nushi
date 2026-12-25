@@ -331,8 +331,8 @@ void main() {
     final d = await _settings(tester, fake);
     expect(
       find.text(
-        'Nushi keeps these. Your instructions come after them and win '
-        'where they differ.',
+        'The assistant reads your instructions last. They take priority '
+        'over Nushi’s instructions.',
       ),
       findsOneWidget,
     );

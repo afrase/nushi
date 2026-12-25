@@ -308,7 +308,7 @@ void main() {
     final (_, d) = await _open(tester);
     await _list(tester, 'Sprint');
     expect(_keys(), isEmpty);
-    expect(find.text('Nothing here for Cy Old'), findsOneWidget);
+    expect(find.text('No issues for Cy Old'), findsOneWidget);
     await _filter(tester, 'Cy Old', 'Everyone');
     expect(_keys(), hasLength(_sprint.length));
     await closeView(tester, d);

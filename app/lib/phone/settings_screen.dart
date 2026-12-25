@@ -48,8 +48,8 @@ class SettingsScreen extends StatelessWidget {
             'Notifications are off for Nushi in the phone’s Settings.',
           _ when !connected => 'Connect to the $machine to change this.',
           _ =>
-            'When a chat finishes or needs you. They say only what '
-                'happened, never what’s in the chat.',
+            'Get notified when a chat finishes or needs you. '
+                'Notifications never include chat content.',
         };
         // Whether notifications can be turned on or off now.
         final canFlip =

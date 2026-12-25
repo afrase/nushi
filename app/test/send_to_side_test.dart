@@ -105,16 +105,18 @@ void main() {
       expect(chat.sideHidden.value, isTrue);
     });
 
-    test('the toast names the box', () {
-      expect(sentWords(2, 2, '', to: .side), "Added 2 to the side chat's box");
+    test('the toast names the draft and counts duplicates', () {
+      expect(sentWords(3, 2, ''), 'Added 2 to your draft. Skipped 1 duplicate');
+      expect(
+        sentWords(4, 2, ''),
+        'Added 2 to your draft. Skipped 2 duplicates',
+      );
+      expect(sentWords(2, 2, '', to: .side), 'Added 2 to your side chat draft');
       expect(
         sentWords(1, 1, 'CI / bake', to: .side),
-        "Added to the side chat's box: CI / bake",
+        'Added to your side chat draft: CI / bake',
       );
-      expect(
-        sentWords(1, 0, 'CI / bake'),
-        "Already in the chat's box: CI / bake",
-      );
+      expect(sentWords(1, 0, 'CI / bake'), 'Already in your draft: CI / bake');
     });
   });
 
@@ -166,7 +168,7 @@ void main() {
     expect(chat.draft.replies.value, isEmpty);
     expect(chat.sideHidden.value, isFalse);
     expect(chat.tab.value, ChatTab.chat);
-    expect(find.text("Added 2 to the side chat's box"), findsOne);
+    expect(find.text('Added 2 to your side chat draft'), findsOne);
     expect(unsentComments('c'), isEmpty);
 
     // In the side chat's box they still wait: a read of the files while

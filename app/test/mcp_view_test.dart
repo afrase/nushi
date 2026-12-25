@@ -160,7 +160,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('No agent’s MCP servers are shown here'), findsOneWidget);
+    expect(
+      find.text('No installed agents support MCP setup in Nushi'),
+      findsOneWidget,
+    );
     expect(fake.calls.whereType<ListMcpServersRequest>(), isEmpty);
     agentList.value = agents;
     await tester.pumpAndSettle();

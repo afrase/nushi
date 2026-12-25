@@ -344,7 +344,7 @@ class _CommentCardState extends State<_CommentCard> {
           'Send to agent',
           icon: Icons.subdirectory_arrow_right,
           onPick: () => to.send(reply(), what),
-          running: 'Sending…',
+          running: 'Adding to draft…',
         ),
       // No ▾ in a menu: a row of its own, while the chat has a side chat.
       if (to != null && to.side && c.body.isNotEmpty)
@@ -352,7 +352,7 @@ class _CommentCardState extends State<_CommentCard> {
           'Send to side chat',
           icon: Icons.forum_outlined,
           onPick: () => to.send(reply(), what, to: .side),
-          running: 'Sending…',
+          running: 'Adding to draft…',
         ),
       if (c.url.isNotEmpty)
         MenuEntry(

@@ -69,7 +69,7 @@ class SettingsJsonToggle extends StatelessWidget {
               key: ghost ? null : const ValueKey('settings-json-kept'),
               tone: NoteTone.needs,
               icon: Icons.circle,
-              tip: 'settings.json has unsaved changes: JSON shows them',
+              tip: 'Select JSON to see unsaved changes in settings.json',
             ),
           Segmented<bool>(
             key: ghost ? null : const ValueKey('settings-json-toggle'),

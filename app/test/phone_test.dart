@@ -645,7 +645,9 @@ void main() {
     );
     await tester.pump();
     await tester.tap(find.text('Pair'));
-    final refused = find.textContaining("isn't a Nushi pairing link");
+    final refused = find.text(
+      'Invalid pairing link. Copy the link again from your computer.',
+    );
     await untilReal(tester, () => refused.evaluate().isNotEmpty);
     expect(phone.paired, isNull);
     await endPhone(tester, phone);

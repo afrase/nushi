@@ -90,8 +90,7 @@ class ConnectionBar extends StatelessWidget {
                                 ),
                               ),
                               Text(reason(link.why), style: muted),
-                              // A line of its own: the reason has commas,
-                              // a colon or a question mark of its own.
+                              // Keep the time separate from the reason.
                               if (link.seen case final s?)
                                 Text(seenAt(s), style: muted),
                             ],
@@ -130,9 +129,9 @@ class ConnectionBar extends StatelessWidget {
         'Connection',
         SelectableText(
           [
-            'Tries that failed: ${link.failures}',
+            'Failed attempts: ${link.failures}',
             if (link.next case final n?)
-              'Next try: in ${n.difference(DateTime.now()).inSeconds} s',
+              'Retrying in ${n.difference(DateTime.now()).inSeconds} s',
             if (link.error case final e?) '$e',
           ].join('\n\n'),
         ),
@@ -144,8 +143,8 @@ class ConnectionBar extends StatelessWidget {
 
 /// Why the Mac can't be reached, in a few words.
 String reason(Unreachable? why) => switch (why) {
-  Unreachable.mac => "It's asleep or offline, or its remote access is off",
-  Unreachable.relay => "The relay can't be reached: check this phone's network",
+  Unreachable.mac => 'Check that it’s awake, online and has Remote access on.',
+  Unreachable.relay => 'Can’t reach the relay. Check this phone’s connection.',
   Unreachable.answer =>
     'No response. Check whether Remote access on your '
         '${phoneHost.machine} still lists this phone.',

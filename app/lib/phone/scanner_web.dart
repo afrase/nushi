@@ -56,7 +56,7 @@ final class Scanner {
   Future<String?> start() async {
     final nav = web.window.navigator as JSObject;
     if (!nav.has('mediaDevices')) {
-      return "This browser can't use the camera here: paste the link instead.";
+      return 'Camera unavailable here. Go back and paste the pairing link.';
     }
     try {
       final stream = await web.window.navigator.mediaDevices
@@ -81,10 +81,10 @@ final class Scanner {
               'Safari › Camera or in this site’s settings. You can also paste '
               'the pairing link.',
         'NotFoundError' || 'OverconstrainedError' =>
-          'No camera was found: paste the link instead.',
+          'No camera found. Go back and paste the pairing link.',
         'NotReadableError' =>
-          'The camera is in use by another app: close it, then try again.',
-        _ => "The camera didn't start: paste the link instead.",
+          'The camera may be busy. Close any app using it and try again.',
+        _ => 'The camera didn’t start. Go back and paste the pairing link.',
       };
     }
     _show();
