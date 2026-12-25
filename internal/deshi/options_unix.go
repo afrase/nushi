@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	acp "github.com/afrase/acp-go/unstable"
+	harness "github.com/afrase/deshi"
 
 	"github.com/afrase/nushi/internal/model"
 )

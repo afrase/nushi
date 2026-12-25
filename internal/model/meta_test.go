@@ -56,7 +56,7 @@ func TestMetaKeys(t *testing.T) {
 
 	note := OptionNote{Text: "Not proved.", More: "It may not rise."}
 	b, wire = overWire(t, OptionNoteMeta(note))
-	if b != `{"nushi.note":{"more":"It may not rise.","text":"Not proved."}}` || NoteOfOption(wire) != note || NoteOfOption(OptionNoteMeta(note)) != note {
+	if b != `{"nushi.note":{"text":"Not proved.","more":"It may not rise."}}` || NoteOfOption(wire) != note || NoteOfOption(OptionNoteMeta(note)) != note {
 		t.Errorf("an option's note: %s", b)
 	}
 	if OptionNoteMeta(OptionNote{}) != nil || NoteOfOption(nil) != (OptionNote{}) {
