@@ -52,7 +52,7 @@ MACOS_CGO := -O2 -g -mmacosx-version-min=$(MACOS_MIN)
 # start the daemon and the app on the real data folder. make run does.
 .DEFAULT_GOAL := help
 
-.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go stress stress-all stress-timings twins test-packages test-app test-timings test-web lint lint-go lint-dart lint-linux lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
+.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go test-go-ci stress stress-all stress-timings twins test-packages test-app test-timings test-web lint lint-go lint-dart lint-linux lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
 
 help:
 	@echo "make run starts the daemon and the app; make check runs every check. Targets:"
@@ -307,6 +307,10 @@ GOTESTCONFIG := cfg="$${TMPDIR:-/tmp}/nushi-test-config" && mkdir -p -m 700 "$$c
 GOTESTENV := GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME="$$cfg"
 test-go:
 	$(GOTESTCONFIG) $(GOTESTENV) go test -race -timeout 5m $(GOTESTFLAGS) ./...
+
+# CI profiles one run per platform, with the full race suite on Linux.
+test-go-ci:
+	$(GOTESTCONFIG) $(GOTESTENV) tools/ci-go.sh
 
 # The Go tests a change touches, many times (tools/stress): the whole
 # suite of a package whose code, tests or fixtures it changes, and each
