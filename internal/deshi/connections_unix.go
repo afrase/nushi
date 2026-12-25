@@ -256,6 +256,7 @@ func (h *Host) TestConnection(ctx context.Context, name string) (model.Connectio
 	within, over := h.begin(ctx, name)
 	defer over()
 	models, err := lib.Refresh(within, name)
+	h.LookUp() //nolint:contextcheck // it may still be on its way, and is for every provider
 	if err == nil {
 		h.relist()
 		return model.ConnectionTest{Models: len(models)}, nil

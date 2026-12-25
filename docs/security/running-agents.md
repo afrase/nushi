@@ -580,12 +580,14 @@ Deshi is a Go library that runs in the daemon's own process, on macOS and Linux 
 Settings › Model providers sets up the model servers Deshi works with: an address and a key each. A wrong address would send the key and the chats to somebody else. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` are macOnly.
 
 - **Reads:** `connections.json` and `models.json` in Deshi's folder, through the library. The login shell's environment again, when the page opens and its last reading is older than a minute, and at each check of a provider that names a variable or has headers (the page's own checks take a reading less than a minute old).
-- **Writes:** the same two files. The pasted key to the login keychain on the Mac, the Secret Service on Linux, under `deshi`, never to a file.
+- **Writes:** the same two files, and `catalog-<hash>.json`, the copy of the public list. The pasted key to the login keychain on the Mac, the Secret Service on Linux, under `deshi`, never to a file.
 - **Runs:** `/usr/bin/security` on the Mac, to keep and to delete a key.
 - **Sends:** opening the page asks every provider's list of models once (`<address>/v1/models`, or `<address>/models`), with its key and its headers, and each Add, Save and Check again asks that one's. The key goes only where the chats on that provider go. Nothing asks while the page is closed, but for a check already on its way.
 - **Sends:** the key as `Authorization: Bearer` or as `X-Api-Key`. A server that refuses it gets the same request once more with the key in the other header. It is the same scheme, host and port. A header of the connection's own goes in place of one of that name.
 - **Sends:** each chat's id as `X-Session-Id` with its requests, by which a gateway can group what it records, and the key once more to `/v1/model/info` and `/model_group/info` of a server whose list leaves out a window or the efforts. The same scheme, host and port.
+- **Sends:** a request to `https://models.dev/api.json` for the public list of models, unless `deshi.modelsDev` is off. At most once a day, as a Deshi chat opens, a provider is checked or the setting is turned on. It says `deshi` as its User-Agent and the etag of the copy, with no key, cookie, provider, model or name. models.dev sees the computer's address.
 - **Limits:**
+  - The public list only fills in effort levels, sizes and which API to try first. It never names an address or a key's place. It is https with its redirects, 32 MiB and 50,000 models at most, and an effort is a short plain word. A wrong entry costs a refused request.
   - No answer has a key. The page only learns that one is stored.
   - A stored key belongs to its scheme, host and port. With another one the library deletes it, and Nushi removes the connection's headers, which may hold a secret too.
   - What is refused is refused without its words, as a key may be pasted into any field. The library takes the key out of a server's words.

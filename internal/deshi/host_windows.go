@@ -16,7 +16,10 @@ func (*Host) Ready() error { return errors.New("Runs on macOS and Linux only so 
 // UseNushi does nothing, as no chat starts.
 func (*Host) UseNushi(Tools, Wishes) {}
 
-// Prompts are nothing for the same reason.
+// LookUp does nothing for the same reason.
+func (*Host) LookUp() {}
+
+// Prompts are nothing, too.
 func (*Host) Prompts() (deshis, nushis string) { return "", "" }
 
 // Its connections can't be used either.

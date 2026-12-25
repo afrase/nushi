@@ -54,7 +54,11 @@ type Wishes struct {
 	Prompt       func() string // in place of Deshi's own text; blank is Deshi's
 	Instructions func() string // after it and Nushi's part
 	ModelsDev    func() bool   // whether models are looked up on models.dev
+	Catalog      string        // the address of that list (ModelsDev); "" for none
 }
+
+// ModelsDev is the address of the public list of models at models.dev.
+const ModelsDev = "https://models.dev/api.json"
 
 // Ask puts a form to the user and waits for the answer (chats.Ask).
 type Ask = func(context.Context, *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error)

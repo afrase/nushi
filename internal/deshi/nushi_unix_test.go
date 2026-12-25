@@ -6,9 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -312,6 +316,52 @@ func TestAReplacedPrompt(t *testing.T) {
 	}
 	if got := system(g.chat(), "m-4"); !strings.HasPrefix(got, "You are a coding agent working with a user in "+g.folder) {
 		t.Errorf("without one it is %q", got)
+	}
+}
+
+// A provider that was there before gets the efforts of the public list as a chat
+// opens, and loses them as the setting is turned off.
+func TestAPublicList(t *testing.T) {
+	g := newGarden(t)
+	var asked atomic.Int32
+	list := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		_, _ = io.WriteString(w, `{
+			"mill": {"models": {"ivy-1": {"reasoning": true, "reasoning_options": [{"type": "effort", "values": ["low", "max"]}]}}},
+			"meadow": {"models": {"mill/ivy-1": {"canonical_model_id": "mill/ivy-1"}}}
+		}`)
+	}))
+	t.Cleanup(list.Close)
+	g.server.SetModels(fake.Model{ID: "rose-1"}, fake.Model{ID: "ivy-1", Silent: true}, fake.Model{ID: "oak-1", Silent: true})
+	_, err := g.lib.Refresh(t.Context(), "shed")
+	testcheck.NoErr(t, err)
+	var off atomic.Bool
+	g.host.UseNushi(nil, Wishes{ModelsDev: func() bool { return !off.Load() }, Catalog: list.URL})
+	g.open()
+	sid := g.chat()
+	g.follow(sid)
+	g.pick(sid, modelOption, "shed/ivy-1")
+	says := func(want string, note bool) {
+		t.Helper()
+		g.until(want, func(e model.AgentEvent) bool {
+			o, ok := e.(model.OptionsListed)
+			if !ok || efforts(asACP(o.Options)) != want {
+				return false
+			}
+			i := slices.IndexFunc(o.Options, func(o model.ConfigOption) bool { return o.ID == effortOption })
+			return i < 0 && !note || i >= 0 && note == (o.Options[i].Note.Text != "")
+		})
+	}
+	g.host.LookUp()
+	says("default: Server’s default Low Max", false)
+	g.pick(sid, modelOption, "shed/oak-1")
+	g.host.LookUp()
+	says("default: Server’s default Low Max", true)
+	off.Store(true)
+	g.host.LookUp()
+	says("", false)
+	if n := asked.Load(); n != 1 {
+		t.Errorf("the list was fetched %d times", n)
 	}
 }
 

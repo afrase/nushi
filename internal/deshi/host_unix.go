@@ -3,11 +3,13 @@
 package deshi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
 	"sync"
+	"time"
 
 	harness "github.com/afrase/deshi"
 
@@ -100,6 +102,7 @@ func (h *Host) Open(env func() []string, tell func(session string, e model.Agent
 	if err != nil {
 		return nil, err
 	}
+	h.LookUp()
 	return &Agent{host: h, lib: lib, home: h.folder(), tell: tell, ask: ask, log: log, sessions: map[string]*session{}, done: make(chan struct{})}, nil
 }
 
@@ -116,7 +119,35 @@ func (h *Host) UseEnv(env func() []string) {
 func (h *Host) UseNushi(t Tools, w Wishes) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if w.Catalog != h.wishes.Catalog {
+		h.lib = nil // it takes the address as it is made; no chat is open yet
+	}
 	h.nushi, h.wishes = t, w
+}
+
+// catalogTime is how long the public list may take, a little more than the
+// library gives it.
+const catalogTime = 40 * time.Second
+
+// LookUp fetches the public list of models in the background, if the setting is on
+// and the copy is over a day old, and tells the open chats what comes of it, or of
+// the setting. Providers that were there before get it so without being checked again.
+func (h *Host) LookUp() {
+	if h.wished().Catalog == "" {
+		return
+	}
+	lib, err := h.harness()
+	if err != nil {
+		return // whoever opens a chat is told
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), catalogTime)
+		defer cancel()
+		if err := lib.RefreshCatalog(ctx); err != nil {
+			slog.Info("models.dev can't be read", "agent", "deshi", "err", err)
+		}
+		h.relist()
+	}()
 }
 
 func (h *Host) wished() Wishes {
@@ -151,7 +182,7 @@ func (h *Host) harness() (*harness.Harness, error) {
 		return h.lib, nil
 	}
 	lib, err := harness.New(harness.Config{Home: home, Env: h.environ, Log: slog.With("agent", "deshi"), Program: program,
-		Prompt: h.prompt, System: h.system, Fit: fit})
+		Prompt: h.prompt, System: h.system, Fit: fit, Catalog: h.wishes.Catalog, UseCatalog: h.modelsDev})
 	if err != nil {
 		return nil, err
 	}

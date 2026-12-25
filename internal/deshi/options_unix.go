@@ -74,13 +74,9 @@ func (s *session) options() []model.ConfigOption {
 	return out
 }
 
-// fromOthers is who names efforts that only most models take: nobody has said it of
-// this one. The library is to name them so in its next version.
-const fromOthers harness.Source = "others"
-
 // noteOn is what the menu says of efforts that this source named.
 func noteOn(from harness.Source) model.OptionNote {
-	if from == fromOthers {
+	if from == harness.FromOthers {
 		return model.OptionNote{Text: "Not confirmed for this model.", More: "If the server refuses one, the chat goes on without it."}
 	}
 	return model.OptionNote{}

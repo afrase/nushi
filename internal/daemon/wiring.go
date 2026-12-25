@@ -52,10 +52,11 @@ func MCPTools(t *tools.Service, exe, socket string) chats.Tools {
 // sets it at startup too, so the level is set in one place), the update
 // checks start or forget what they found, agents messaging chats turned
 // off drops the messages from chats still queued (chatsOff), and an
-// owned setting's service gets its new value. The rest are read where
+// owned setting's service gets its new value, and Deshi's models are looked
+// up or no longer (lookUp). The rest are read where
 // they're used. It runs under the file's lock: what it calls never edits
 // the file.
-func settingsChanged(debug func(on bool), up *updates.Service, chatsOff func(), settings []owned) func(was, now map[string]json.RawMessage) {
+func settingsChanged(debug func(on bool), up *updates.Service, chatsOff, lookUp func(), settings []owned) func(was, now map[string]json.RawMessage) {
 	return func(was, now map[string]json.RawMessage) {
 		for _, o := range settings {
 			if usersettings.Changed(was, now, o.id) {
@@ -75,6 +76,21 @@ func settingsChanged(debug func(on bool), up *updates.Service, chatsOff func(), 
 		if on := usersettings.Bool(now, usersettings.AgentsMessageChats); !on && usersettings.Bool(was, usersettings.AgentsMessageChats) {
 			slog.Info("agents messaging chats", "on", on)
 			chatsOff()
+		}
+		if usersettings.Changed(was, now, usersettings.DeshisModelsDev) {
+			go lookUp() // it reads the file
+		}
+	}
+}
+
+// lookUp has the agents with model servers of their own look their models up
+// as the setting now says.
+func lookUp(known []knownagents.Agent) func() {
+	return func() {
+		for _, a := range known {
+			if a.Connections != nil {
+				a.Connections.LookUp()
+			}
 		}
 	}
 }

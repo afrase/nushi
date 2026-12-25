@@ -40,9 +40,7 @@ func (h *Host) system() string {
 	return nushisPrompt
 }
 
-// modelsDev says whether the library may read the public list of models at
-// models.dev. The version that can is to come: its Config.Catalog takes the list's
-// address, and "" for none, and is to be set from this in Host.harness.
+// modelsDev says whether the library may use the public list of models now.
 func (h *Host) modelsDev() bool {
 	read := h.wished().ModelsDev
 	return read != nil && read()
