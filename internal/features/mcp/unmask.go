@@ -70,8 +70,17 @@ func unmasked(config, old string) (string, error) {
 	if key := hiddenIn(cfg); key != "" { // "Bearer ••••", or dots where nothing was
 		return "", stillHidden(key)
 	}
-	b, err := json.Marshal(cfg)
-	return string(b), err
+	return encoded(cfg)
+}
+
+// encoded is cfg as JSON with its &, < and > as they are: a project's file is
+// there for people to read, and shows a changed line for each that isn't.
+func encoded(cfg serverConfig) (string, error) {
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(cfg)
+	return strings.TrimSuffix(b.String(), "\n"), err
 }
 
 // hiddenIn is the key of a value of cfg that has Mask in it, as

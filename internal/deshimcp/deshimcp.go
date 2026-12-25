@@ -93,12 +93,20 @@ func inOrderOf(from, to json.RawMessage) json.RawMessage {
 		if b.Len() > 0 {
 			b.WriteByte(',')
 		}
-		name, _ := json.Marshal(key)
-		b.Write(name)
+		b.Write(asJSON(key))
 		b.WriteByte(':')
 		b.Write(inOrderOf(was[key], value))
 	}
 	return slices.Concat([]byte("{"), b.Bytes(), []byte("}"))
+}
+
+// asJSON writes v with its &, < and > as they are.
+func asJSON(v any) []byte {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v) //nolint:errchkjson // texts and what was read as JSON
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n"))
 }
 
 // object is a JSON object's values by key, and its keys in order; nil for what

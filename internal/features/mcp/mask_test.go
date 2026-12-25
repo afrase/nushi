@@ -87,3 +87,11 @@ func TestTheMaskIsNeverSaved(t *testing.T) {
 		t.Errorf("saved: %q", cfg.calls)
 	}
 }
+
+// An edit leaves the signs of a command as people write them.
+func TestAnEditKeepsSigns(t *testing.T) {
+	old := `{"args":["-c","cd beds && rake 2>&1 <in"],"command":"sh","env":{"A&B":"x&y<z>"}}`
+	if got, err := unmasked(masked(old), old); err != nil || got != old {
+		t.Errorf("%s, %v", got, err)
+	}
+}

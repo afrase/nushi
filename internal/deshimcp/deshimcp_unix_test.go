@@ -159,6 +159,20 @@ func TestTheStatesOfServers(t *testing.T) {
 	}
 }
 
+// What a person wrote in the project's file stays readable for the next one.
+func TestAnEditKeepsTheSignsOfACommand(t *testing.T) {
+	g := newGarden(t)
+	testcheck.Write(t, g.projects(), `{"mcpServers":{"pond":{"command":"sh","args":["-c","cd pond && fish <in 2>&1"],"env":{"A&B":"x<y"}}}}`)
+	all, _ := g.list(false)
+	edit := strings.Replace(all["project pond"].Config, `"command"`, `"timeout":5000,"command"`, 1)
+	if err := g.Edit(t.Context(), g.folder, "project", "pond", strings.Replace(edit, "••••", "x<y", 1)); err != nil {
+		t.Fatal(err)
+	}
+	if file := read(t, g.projects()); !strings.Contains(file, `"cd pond && fish <in 2>&1"`) || !strings.Contains(file, `"A&B": "x<y"`) || !strings.Contains(file, "5000") {
+		t.Errorf("the file has\n%s", file)
+	}
+}
+
 // A broken file is told beside the servers of the other one.
 func TestABrokenFileIsToldBesideTheRest(t *testing.T) {
 	g := newGarden(t)
