@@ -142,7 +142,7 @@ What each agent can do (fork, rewind, steering, questions, the context breakdown
   - **The page asks every provider once** as it opens: Connected, Key refused, Can't connect, Not working, Busy, No key or No models listed. It asks for the list of models, which costs nothing. **⋯** has Check again, Change… and Delete…. Another scheme, host or port in Address drops the stored key: paste the one for that server.
   - An Anthropic entry can't become a gateway: add the gateway, then delete the other.
   - Deshi's own command adds the same ones in a terminal (`deshi connect add`).
-- **Pick a model** in the chat before the first message. The menu groups the models by connection, and nothing is sent before one is picked. When a server is down, its models stay in the menu and a chat keeps its pick. The effort shows when the server lists efforts for the model.
+- **Pick a model** in the chat before the first message. The menu groups the models by connection, and nothing is sent before one is picked. When a server is down, its models stay in the menu and a chat keeps its pick. When the server doesn't say which efforts a model takes, all of the API's are offered, and the chat says so if one isn't taken.
 - When a turn fails over a key or an address, **Model providers…** beside the message opens the page.
 - **Deshi has no permission prompts and no sandbox**: every command runs with your permissions, without asking.
 - A message you send while it works goes in with its next request. A command that runs long goes on in the background, with a Stop.
