@@ -1,62 +1,47 @@
 # Files and folders
 
-How Nushi reads files someone else chose, project icons and tile images, editing in the preview, and scratch folders.
-
-Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
+[Security notes](../security.md)
 
 ### Files someone else chose
 
-The daemon reads files that a repository, a skill author, a model or a background shell put in place. A crafted file could be a link, a fifo, a device or huge, to hang the daemon or fill its memory.
+A repository, skill author, model or background shell can choose a file that stalls the daemon or exhausts memory.
 
-- **Reads:** these files, all through `internal/regularfile`:
-  - a repository's settings
-  - a skill
-  - a file a model names
-  - a background shell's output, only at the path below, its last 64 KiB
-  - a folder's `.git` file and the worktree record it names, read for the trust key at 64 KiB
-- **Reads:** the background shell's output path, as Claude names it:
+- **Reads:** `internal/regularfile` handles repository settings, skills, files named by models, trust records and Claude's background output.
+  - The daemon reads background output only at this path.
   ```
   <tmp>/claude-<uid>/<project>/<session>/tasks/<id>.output
   ```
-  `<tmp>` is `$CLAUDE_CODE_TMPDIR` as the daemon has it, or else `/tmp`.
+  - `<tmp>` uses the daemon's `$CLAUDE_CODE_TMPDIR` or defaults to `/tmp`.
 - **Limits:**
-  - Only a regular file.
-  - It is checked before the open, and again on the open file.
-  - A fifo isn't waited on. A device isn't opened.
-  - A link is followed only where the agent follows one.
-  - Each kind has a size cap:
+  - The daemon checks for a regular file before opening it and again on the open handle.
+  - It never waits on a FIFO or opens a device. It follows links only where the agent does.
+  - Full reads fail if the file grows beyond its limit. The daemon never decodes a truncated Codex `config.toml`.
 
-    | File | At most |
-    | --- | --- |
-    | Agents' settings | 64 MiB |
-    | A `SKILL.md` | 4 MiB |
-    | A write's old text | 1 MB |
-    | A preview | 5 MB |
-    | A background shell's output | its last 64 KiB |
-    | A `.git` file and its worktree record | 64 KiB |
+| File | Read limit |
+| --- | --- |
+| Agent settings, including Codex | 64 MiB |
+| `SKILL.md` | 4 MiB |
+| Previous text of a write | 1 MB |
+| Preview | 5 MB |
+| Background output | Last 64 KiB |
+| `.git` file and worktree record for the trust key | 64 KiB |
 
-  - A file that grows past its cap while read is refused, not cut.
-  - Codex's `config.toml` is refused past 64 MiB the same way. It is never cut and decoded.
 - **See:** [`internal/regularfile`](../../internal/regularfile/regularfile.go).
 
 ### A folder's files for the trust card
 
-What a folder brings Codex, Ante, omp and opencode is read for the trust card by one walk. A huge folder could make that walk slow or large, so it stops at fixed caps.
-
-- **Reads:** each file in the folder whole, for its hash.
+- **Reads:** For Codex, Ante, omp and OpenCode, one scan reads each file in full to calculate its hash.
 - **Limits:**
-  - At most 4,096 files, folders and links.
-  - At most 64 MiB in all.
-  - Past either cap the walk stops. The card's last row says the rest wasn't read.
-  - Such a folder can't be remembered. It asks every time.
-  - A file over 256 KiB is hashed and named. None of its text is kept.
+  - The scan stops at 4,096 entries (files, folders and links) or 64 MiB total.
+  - If either limit prevents a complete scan, the last row reports unread files. Nushi cannot remember the folder and asks every time.
+  - For files over 256 KiB, the card keeps the name and hash without the text.
 - **See:** [`internal/folderfiles`](../../internal/folderfiles/folderfiles.go).
 
 ### A project's icon
 
-For a project's tile in the Mac's sidebar, the daemon reads one small image out of the project's folder. That folder is a repository anyone may have written, so the file could be a link, a fifo, huge or not an image at all.
+The Mac sidebar can show an image from a repository. The repository controls the contents.
 
-- **Reads:** one file from a fixed list of paths in the folder. The client names only the folder, an absolute path.
+- **Reads:** The client supplies only an absolute folder path. The daemon tries `.png` then `.jpg` at each location in order.
   ```
   icon
   logo
@@ -74,144 +59,97 @@ For a project's tile in the Mac's sidebar, the daemon reads one small image out 
   web/favicon
   app/web/favicon
   ```
-  - Each path is tried as `.png`, then `.jpg`.
-  - Then the PNGs of `Assets.xcassets/AppIcon.appiconset`, alone or under `macos/Runner` or `app/macos/Runner`.
-  - At most 64 names of each icon set are looked at.
-- **Sends:** the image's bytes to the app. The type sent is the bytes' type, not the name's.
+  - Next it checks PNGs in `Assets.xcassets/AppIcon.appiconset` at the root, under `macos/Runner` or under `app/macos/Runner`.
+  - It examines at most 64 names per set.
+- **Sends:** The app receives image bytes and the type from the signature, regardless of extension.
 - **Limits:**
-  - Read through `os.Root` and `internal/regularfile`.
-  - Only a regular file inside the folder.
-  - No link is followed, not even one that stays inside the folder.
-  - A fifo or device is never opened.
-  - An icon set is used only when `Lstat` shows a folder, not a link.
-  - An icon set is opened as a folder that never waits.
-  - 256 KiB at most. A larger file is passed over, not cut.
-  - The first bytes must be a PNG's or a JPEG's.
-  - The header must say 32 to 1,024 pixels a side.
-  - It must be no more than half again as wide as high.
-  - The header is read by `internal/imagesize`. Nothing is decoded in the daemon.
-  - No SVG: it is a document, with its author's links and scripts.
-  - No ICO.
-  - The app draws the bytes with Flutter's own decoder, scaled into a tile.
-  - If the bytes don't decode, the app shows the project's initials.
-  - The app asks once per folder. It keeps the answer in memory until it quits, never on disk.
-  - Nothing of the image is logged.
-  - The folder isn't checked against a list of the sidebar's projects. The daemon doesn't know them; the app keeps them.
-  - So the call is in `macOnly`. One guard, `api.serve`, refuses it on any server but the local socket's.
-  - On the local socket, `ListFiles` and `GetFile` already read any folder.
+  - `os.Root` confines reads to the folder. `internal/regularfile` checks for a regular file and rejects a final symlink, FIFO or device.
+  - `Lstat` must identify each icon set as a directory. The daemon opens it without blocking.
+  - The daemon skips files over 256 KiB. It accepts only PNG or JPEG signatures. ICO and SVG fail this check. SVG can contain scripts and links.
+  - `internal/imagesize` reads the header without decoding the image. Each side must measure 32 to 1,024 pixels. The longer side cannot exceed 1.5 times the shorter side.
+  - Flutter decodes and scales the image for the tile. If decoding fails, the app shows the project initials.
+  - The app requests each folder once and caches the result only in memory until exit. Nushi logs no image data.
+  - Only the app knows the sidebar projects. The daemon accepts any folder, as `ListFiles` and `GetFile` already do locally.
+  - `api.serve` restricts this `macOnly` call to the local socket.
+- **Not covered:** Intermediate links and links substituted after the check can still resolve within the root.
 - **See:** [ADR 0112](../adr/0112-project-tiles.md), `GetProjectIcon`, [`internal/projecticon`](../../internal/projecticon/projecticon.go), [`internal/imagesize`](../../internal/imagesize/imagesize.go).
 
 ### Editing in the preview
 
-The Mac's app can write a file through the daemon. A save could overwrite a file that changed since it was read, a read-only file or another user's file.
+The Mac app saves through the daemon. A rename could otherwise bypass read-only permissions or replace another user's file.
 
-- **Writes:** a file, only through the daemon's `WriteChatFile`.
-- **Sends:**
-  - The watch sends each file's sha256, whether it may be edited, and whether it's read-only.
-  - After a save, the chats holding the file tell their agent its path with their next prompt. This is kept in memory only.
+- **Writes:** Only `WriteChatFile` writes the edited file. The app keeps unsaved text off disk.
+- **Sends:** The watch reports each file's SHA-256, editability and read-only status. After a save, each chat holding the file includes its path in the next agent prompt. Pending paths stay in memory.
 - **Limits:**
-  - Any file `WatchChatFile` reads, wherever it is (`filewatch.Place`, looked up at each save): the one you have open and typed in.
-  - A link is followed to its target, which is what's written. This is `filesave.resolve`; then everything goes through `os.Root` in the target's folder.
-  - Only a regular file with one hard link.
-  - The daemon's user must own the file and have the write bit on it.
-  - On Windows the links are `GetFileInformationByHandle`'s, the owner is the open file's security descriptor's (you, or an elevated administrator's Administrators), and the write bit is the read-only attribute.
-  - Why: otherwise the rename would get past a read-only file's permissions, or swap another user's file for one of yours.
-  - 1 MiB at most, before and after.
-  - Only while its sha256 is the one the app last read.
-  - Or the file is absent, with `must_not_exist`. No folder is made.
-  - Anything else is refused, or comes back Stale with the file's bytes, unwritten.
-  - It writes a new file beside the old one and renames it over: `atomicfile.ReplaceIn`.
-  - The permission bits are kept. A new file gets 0644.
-  - On Windows, which has no mode bits, the access list is kept. When a new file there wouldn't get the old one's list (a list of its own, or a file moved in), the new file is made with that list in its create, through the folder's handle, so it never holds another.
-  - Where that list can't be given, the save is refused, never made more open. An agent's settings that Nushi saves keep theirs the same way.
-  - Extended attributes and the inode aren't kept. On Windows neither are alternate data streams (a download's zone mark), the hidden and system attributes, or a mandatory integrity label: only the access list is copied.
-  - Saves take turns under one lock for all. A path's spelling doesn't name one file on APFS.
-  - A paired device can't make the call. It's in `macOnly`.
-  - One guard in `api.serve` refuses `macOnly` calls on every server but the local socket's.
-  - That guard is decided by how the server was built, so a new way in fails closed.
-  - The app never writes a file itself.
-  - The app keeps no copy of unsaved text on disk.
+  - The preview can edit any file `WatchChatFile` can read if it passes the checks below. Each save locates the open file again with `filewatch.Place`.
+  - `filesave.resolve` follows links to the target. Subsequent operations use `os.Root` in the target folder.
+  - An existing file must be regular, have one hard link and match the SHA-256 the app last read.
+  - The daemon user must own the file and have the write bit.
+  - On Windows, `GetFileInformationByHandle` supplies the link count. The open handle's security descriptor must name the user or, for an elevated administrator, Administrators. The read-only attribute must be clear.
+  - The size limit is 1 MiB before and after the save.
+  - `must_not_exist` requires an absent file. The daemon creates no folders.
+  - If a check fails, the daemon refuses the save or returns Stale with the current bytes. Neither outcome changes the file.
+  - `atomicfile.ReplaceIn` writes a sibling file and renames it over the target. It preserves permission bits. New files get 0644.
+  - Windows preserves the access list. If inheritance would change it, creation uses the original list through the folder handle. This covers explicit lists and files moved into the folder.
+  - If Windows cannot apply that list at creation, the save fails. The same rule protects agent settings.
+  - Replacement loses the inode and extended attributes. Windows copies only the access list. It drops alternate streams (including download zone marks), hidden and system attributes, and mandatory integrity labels.
+  - One lock serializes saves because several APFS paths can name the same file.
+  - `api.serve` permits `macOnly` calls only on the local socket. Server construction determines access, so new transports deny access by default.
 - **Not covered:**
-  - A paired device can still run anything as the user through a terminal or an agent. See ADR 0034.
-  - On Windows the owner and links are checked on one open of the file, and the access list to keep is read from a second open of its name (`atomicfile.accessOf`). An account that can delete and add files in that folder could swap the file in between: its own file with an open list would give the saved text that list, and a link would leave it the folder's. On Unix the mode kept comes from the checked open.
+  - Paired devices cannot call this API directly. They can still run commands as you through agents or terminals (ADR 0034).
+  - Windows checks ownership and links on one handle. `atomicfile.accessOf` opens the path again for the access list. Unix reads the mode from the checked handle.
+  - An account with permission to remove and add files can substitute a file between opens. Its permissive list could apply to saved text. A substituted link could leave inherited permissions.
 - **See:** [ADR 0096](../adr/0096-editing-in-the-preview.md), [ADR 0162](../adr/0162-the-daemons-small-capabilities-on-windows.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), [`internal/filewatch`](../../internal/filewatch/filewatch.go), [`internal/filesave`](../../internal/filesave/filesave.go), [`internal/atomicfile`](../../internal/atomicfile/atomicfile.go).
 
 ### Empty scratch folders
 
-The daemon removes an empty scratch folder by itself. A wrong check here could delete the user's files or follow a link out of Nushi's data.
-
-- **Writes:** removes an empty scratch folder.
+- **Writes:** The daemon removes only empty scratch folders it created. It recreates them with mode 0700 before an agent or shell starts there.
 - **Limits:**
-  - Only a real folder, not a link, checked with `lstat`.
-  - Only a folder directly in `<data>/scratch`.
-  - Only with `os.Remove`. It removes an empty folder and refuses one with anything in it, a `.DS_Store` too.
-  - Never `RemoveAll`, never recursion, never a link's target.
-  - A chat's folder is `<scratch>/<chat id>`, found by the chat's id, never by its record's folder.
-  - It is removed when its chat is archived, its agent stopped, and no other chat's folder is in it.
-  - As the daemon starts, it removes a folder no stored chat has, by id or folder, or an archived chat's own.
-  - At the start the same terms hold: no other chat's folder may be in it.
-  - Nothing is removed when the chats can't be read.
-  - A folder the user picked is never in `<scratch>`.
-  - A link there is skipped. So this can't reach the user's files.
-  - At worst an empty folder Nushi made goes. Nushi makes it again (0700) before an agent or a shell starts in it.
-  - The start's count of the folders kept is logged, with no names.
-- **See:** [ADR 0067](../adr/0067-forking-a-chat-makes-a-new-chat.md), its 2026-12-03 amendment; [`internal/features/chats/scratch.go`](../../internal/features/chats/scratch.go).
+  - The daemon derives `<scratch>/<chat id>` from the chat ID, never the recorded folder. User-selected folders stay outside `<scratch>`.
+  - `lstat` must identify a real directory directly under `<data>/scratch`. The daemon skips links.
+  - `os.Remove` refuses even a single `.DS_Store`. Cleanup never uses `RemoveAll`, recurses or removes a link target.
+  - Archiving permits removal only after the agent stops and while the chat stays idle. Another chat using the folder prevents removal.
+  - At startup the daemon checks stored chat IDs and folders. It removes orphaned folders and archived chats' own folders only if no other chat uses them.
+  - If the daemon cannot read chats, it removes nothing. The startup summary logs the count of retained orphan folders without names.
+- **See:** [ADR 0067](../adr/0067-forking-a-chat-makes-a-new-chat.md), its 2026-12-03 amendment, [`internal/features/chats/scratch.go`](../../internal/features/chats/scratch.go).
 
 ### A tile's own image
 
-This is the one file the app itself reads from a place the user picks. It comes through Change tile…'s Choose image…, in the system's file panel. A picked file could be huge or not an image.
+Change tile… › Choose image… opens the system file panel. This is the only user-selected file the app reads directly.
 
-- **Reads:** the picked file, once. The path picked isn't read again.
-- **Writes:**
-  - Nothing is kept until Save.
-  - On Save, a copy goes to `tiles/` in Nushi's data folder, written whole.
-  - The copy's name is 32 random hex digits and the kind's ending.
-  - The file is 0600 and the folder 0700.
-  - `app.json`'s `projectTiles` names the copy, never the path picked.
-  - The copy is deleted when it's replaced or removed, on Reset and on Remove from sidebar.
-- **Sends:** nothing. Nothing of it reaches the daemon, an agent or the network.
+- **Reads:** The app reads the selected file once. It never reuses the original path.
+- **Writes:** Only Save writes a complete copy to `tiles/` in the data folder.
+  - The name uses 32 random hex digits and the format extension. File mode is 0600 and folder mode is 0700.
+  - `projectTiles` in `app.json` stores only the copy's name. Replacement, removal, Reset and Remove from sidebar remove the copy.
+- **Sends:** Nothing reaches the daemon, agents or network.
 - **Limits:**
-  - Only a regular file.
-  - 16 MB at most. This is asked before it's read, and checked again on what was read.
-  - Its first bytes must be a PNG's (its whole signature), a JPEG's, a GIF's (87a or 89a) or a WebP's, whatever its name.
-  - The check is `images.dart`'s `imageKind`. It also says which prompt images go as they are.
-  - Flutter's decoder must decode it.
-  - Anything else is refused with a line in the dialog.
-  - No SVG is taken.
-  - A name of any other shape in `app.json`, say hand-edited, is no image.
-  - Nothing outside `tiles/` is read or deleted by name.
+  - The app requires a regular file. It checks the 16 MB limit before and after reading.
+  - `imageKind` in `images.dart` checks bytes regardless of name. It accepts the full PNG signature, JPEG, GIF (87a or 89a) and WebP. It excludes SVG.
+  - The same check determines which prompt images pass unchanged.
+  - Flutter must decode the image. The dialog explains refusals.
+  - The app ignores malformed names in `app.json`. Stored names cannot cause reads or removals outside `tiles/`.
 - **See:** [ADR 0112](../adr/0112-project-tiles.md), [`tile_images.dart`](../../app/lib/projects/tile_images.dart), [`images.dart`](../../app/lib/images/images.dart).
 
 ### A tile image's memory
 
-A huge picture could fill memory with its bitmap. So a tile's image is only ever kept at a tile's size.
+A compressed image can expand into a large bitmap.
 
 - **Limits:**
-  - Kept size: its shorter side to the tile's, in the screen's pixels.
-  - A still is decoded at that size.
-  - The engine decodes an animated image's frames whole, one at a time while it's decoded or plays.
-  - Each frame is scaled down and let go.
-  - So an animated image of more pixels than 4K (3840 × 2160) is refused.
-  - That size is read from its header before a frame is decoded.
-  - The file's bytes are in memory while it's decoded, and while an animated one plays under the pointer.
-  - They are not in memory at rest.
+  - The app sizes the shorter side to the tile in screen pixels. It decodes stills at that size.
+  - The engine decodes animated frames at full size, one at a time. It scales each frame and releases the original.
+  - Before decoding any frame, the app rejects animations whose header exceeds the 4K pixel count (3840 × 2160).
+  - The app holds file bytes only during decoding and playback under the pointer.
 - **See:** [ADR 0112](../adr/0112-project-tiles.md), [`tile_images.dart`](../../app/lib/projects/tile_images.dart).
 
 ### A tile image's framing and trim
 
-A framing or a trim changes which part of the image shows. Neither changes the limits in the section above.
+Framing and trimming retain the same file and pixel limits.
 
 - **Limits:**
-  - A framing is `TileCrop`: a zoom of at most 8 and a centre, kept in `projectTiles` beside the name.
-  - A framing changes none of the limits above.
-  - With a framing, a still is decoded so its framed square is the tile's size.
-  - That is at most 8 times the tile's side. Only that square is kept.
-  - Change tile…'s framing square decodes the first frame once.
-  - Its shorter side is at most three times the square's pixels: 672 at a scale of 2.
-  - It lets that frame go when the dialog closes.
-  - A trim is `TileTrim`: two frame numbers. It changes none of the limits either.
-  - The frames before its start are decoded and let go one at a time, never kept.
-  - For an animated image, the dialog decodes every frame once, in order.
-  - The dialog keeps only its strip's thumbnails, about 24 at once, at the strip's height, and the frame shown.
-  - The dialog holds the file's bytes, 16 MB at most, until it closes.
+  - `projectTiles` stores `TileCrop` beside the name. It records the center and a zoom up to 8.
+  - For stills, the app decodes the shorter side at up to 8 times the tile side. It keeps only the framed square at tile size.
+  - The Change tile… framing control decodes the first frame once. Its shorter side measures at most three times the control's side in pixels (672 at scale 2).
+  - `TileTrim` stores two frame numbers. Playback decodes and discards earlier frames individually.
+  - The dialog scans animated frames once in order. It keeps the current frame and about 24 thumbnails at strip height.
+  - Closing the dialog releases the framing image and file bytes (up to 16 MB).
 - **See:** [ADR 0112](../adr/0112-project-tiles.md), [`tile_images.dart`](../../app/lib/projects/tile_images.dart).
