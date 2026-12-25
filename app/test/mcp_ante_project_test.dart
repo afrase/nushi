@@ -81,7 +81,7 @@ void main() {
     expect(
       find.text(
         'It goes from ${tildePath(anteClaudeFile)}, shared with everyone on '
-        'the project.',
+        'the project. Claude reads this file too.',
       ),
       findsOne,
     );

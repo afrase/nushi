@@ -38,7 +38,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tooltips().where((t) => t.contains('everyone')), isEmpty);
-    expect(tooltips(), contains('On in this project. $restartWords'));
+    expect(
+      tooltips(),
+      contains(
+        'On in this project, for you only: /Users/me/site/.pig/mcp.json stays '
+        'as it is. $restartWords',
+      ),
+    );
     await closeView(tester, d);
   });
 

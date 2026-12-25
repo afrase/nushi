@@ -297,6 +297,10 @@ class _Group extends StatelessWidget {
     // Once for the project's group, not on each row (each keeps only its
     // pill), by the daemon's word: also before the folder has a server.
     final untrusted = scope == 'project' && list.folderTrusted == false;
+    // An agent with no server at all says how to add the first, once.
+    final first = scope == 'user' && list.loaded && list.servers.isEmpty
+        ? 'None yet. Choose Add server at the top to add one.'
+        : 'None';
     return SettingsGroup(
       title: title,
       about: about,
@@ -306,7 +310,7 @@ class _Group extends StatelessWidget {
               style: theme.ui(theme.t.textSecondary, size: 12),
             )
           : null,
-      empty: later && list.checking ? 'Checking…' : 'None',
+      empty: later && list.checking ? 'Checking…' : first,
       busy: later && list.checking,
       children: [
         for (final s in list.servers)

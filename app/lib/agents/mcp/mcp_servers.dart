@@ -120,9 +120,13 @@ class McpServers extends ChangeNotifier {
   /// config for the home, so the note says why they stay unloaded and
   /// sends no one to a terminal (the daemon's errTrustedProjectInHome).
   /// An agent whose chats here load them anyway (Codex's) says so
-  /// ([AgentWords]' mcpTerminalTrust).
+  /// ([AgentWords]' mcpTerminalTrust), and one the user trusts a folder for
+  /// in Nushi (Deshi) says how (mcpTrust).
   static String untrustedNote(String agent, {bool home = false}) =>
       switch (agentWords(agent).command) {
+        _ when home && agentWords(agent).mcpTrust != null =>
+          'Folder not trusted: ${agentTitle(agent)} doesn’t load these in '
+              'the assistant’s home. Add a server under Yours instead.',
         _ when home =>
           'Folder not trusted: ${agentTitle(agent)} loads these only in a '
               'folder it trusts, and trusting the home would change its '
@@ -130,6 +134,9 @@ class McpServers extends ChangeNotifier {
         _ when agentWords(agent).mcpTerminalTrust != null =>
           'Folder not trusted in ${agentTitle(agent)}: '
               '${agentWords(agent).mcpTerminalTrust!}',
+        _ when agentWords(agent).mcpTrust != null =>
+          'Folder not trusted: ${agentWords(agent).mcpTrust!}, then Check '
+              'again.',
         final command? =>
           'Folder not trusted: run $command here in a terminal and trust '
               'it, then Check again.',
@@ -264,6 +271,15 @@ const scopes = {
       ),
       _ => scopes[scope] ?? (scope, ''),
     };
+
+/// What a change to [file], [agent]'s for a project's servers, says beside
+/// that everyone on the project shares it: Claude reads a .mcp.json too,
+/// where that isn't [agent] itself. '' for another file, with a space
+/// before it otherwise.
+String claudesToo(String agent, String file) =>
+    agentWords(agent).mcpProjectFile != null && file.endsWith('.mcp.json')
+    ? ' Claude reads this file too.'
+    : '';
 
 /// A server's config, decoded; empty when it isn't a JSON object. A
 /// repository's .mcp.json is anyone's, and the daemon passes its values
