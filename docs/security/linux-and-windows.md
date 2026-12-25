@@ -1,258 +1,143 @@
 # Linux and Windows
 
-What differs off the Mac: data folders, /proc, the Windows DACL and job objects, D-Bus, runners, notifications and spell check.
+[Security notes](../security.md)
 
-The Linux app and daemon ship. The Windows daemon builds and isn't shipped ([ADR 0124](../adr/0124-the-daemon-builds-on-windows.md)). The Windows app isn't shipped ([ADR 0125](../adr/0125-the-app-runs-on-windows.md)).
-
-Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
+Nushi ships the Linux app and daemon. The [Windows daemon](../adr/0124-the-daemon-builds-on-windows.md) builds, but neither it nor the [Windows app](../adr/0125-the-app-runs-on-windows.md) ships yet.
 
 ## Linux
 
 ### The app's name on D-Bus
 
-The window's app takes the name `com.nushihq.Nushi` on your D-Bus session bus. Any process of yours on that bus can activate it.
-
-- **Limits:**
-  - The name comes from GApplication's uniqueness.
-  - It isn't taken with `NUSHI_DATA` set.
-  - A second launch, or any process of yours on that bus, can activate the app.
-  - Activation only brings its window to the front.
-  - The app registers no actions and opens no files given that way.
+- **Runs:** GApplication claims `com.nushihq.Nushi` on your session bus for a single app instance. Setting `NUSHI_DATA` disables that claim.
+- **Limits:** Another instance or any process of yours on the bus can bring the window forward. Activation exposes no actions and opens no files.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md).
 
 ### Opening addresses on Linux (`nushi/browser`, `openMail`)
 
-The runner opens pages and mail with GIO's default apps. A file address could otherwise be run by the app its type has.
-
-- **Runs:** GIO's default apps, never `xdg-open` or `gio`'s command.
-  - Either may be missing.
-  - In a VM either may open on another machine.
-- **Limits:**
-  - `nushi/browser` opens only an http, https or file address.
-  - It always uses the app that opens https.
-  - So a file is shown by the browser, never run by the app its type has, as on the Mac.
-  - No such app, or one that fails to start, is an error. Nothing else opens.
-  - `openMail` opens only a `mailto:` address, with the default app for `mailto:`.
+- **Runs:** The runner uses GIO defaults. It avoids `xdg-open` and the `gio` command because either may be missing or open on another machine in a VM.
+- **Limits:** `nushi/browser` accepts HTTP, HTTPS and file addresses. It uses the HTTPS handler even for files so file associations cannot execute them.
+  - If that handler is missing or fails, the runner reports an error without trying another app.
+  - `openMail` accepts only `mailto:` and uses the default `mailto:` handler.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md), `app/linux/runner`.
 
 ### Links the Linux app opens
 
-Links on Jira's, GitHub's, the agents' or an account's page, and a terminal's Ctrl-clicked link, open outside the app.
-
-- **Runs:**
-  - The runner's browser for those links, http and https only.
-  - For a mailto link, the runner's default app for mailto: (see [Opening addresses on Linux](#opening-addresses-on-linux-nushibrowser-openmail)).
-- **Limits:** none of these links opens through url_launcher or `xdg-open`.
+- **Runs:** Jira, GitHub, agent and account links and Ctrl-clicked terminal links use the [runner](#opening-addresses-on-linux-nushibrowser-openmail). HTTP and HTTPS go to the browser and mailto links to the mail app.
+- **Limits:** These links bypass url_launcher and `xdg-open`.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md).
 
 ### Show in Folder, Open folder and Open as text on Linux
 
-These hand a path to another app. Show in Folder hands it to whatever owns a name on your session bus.
-
-- **Sends:**
-  - Show in Folder sends the file's URI to whichever process owns `org.freedesktop.FileManager1` on your session bus, else opens its folder.
-  - That is the session bus notifications use (see [Notifications on Linux](#notifications-on-linux)).
-  - Open as text gives an absolute path to the default app for `text/plain`, whatever the file is.
-  - Open folder gives a folder's path to the default app for folders.
-  - So does Show in Folder without a file manager on the bus.
-- **Not covered:** any process of yours could claim `org.freedesktop.FileManager1`, and so learn the path.
+- **Sends:** Show in Folder sends a file URI to the owner of `org.freedesktop.FileManager1` on the [notification session bus](#notifications-on-linux).
+  - If no owner exists, it opens the containing folder. Like Open folder, this passes the path to the default folder handler.
+  - Open as text sends an absolute path to the `text/plain` handler regardless of file type.
+- **Not covered:** Any process running as you can claim `org.freedesktop.FileManager1` and learn the path.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md), `app/linux/runner`.
 
 ### Notifications on Linux
 
-The app posts to the desktop's notification service on your session bus. The text holds the agent's words, and other processes of yours can see it.
-
-- **Sends:**
-  - To `org.freedesktop.Notifications`: GNOME Shell's, KDE's, dunst, mako.
-  - The bus is `DBUS_SESSION_BUS_ADDRESS`, else `$XDG_RUNTIME_DIR/bus`. It never starts a bus.
-  - A notification says what the Mac's do: the agent's name and what happened, the chat's title, a failed turn's reason.
-  - The badge is a broadcast signal on the bus: `com.canonical.Unity.LauncherEntry.Update`, for `com.nushihq.Nushi.desktop`.
-  - The badge carries the number of chats that need you, nothing else.
-- **Limits:**
-  - The chat's title and the reason are the agent's words, in the body.
-  - Where the service reads markup there (it says `body-markup`), `&`, `<` and `>` are sent escaped.
-  - So the text can't style itself or add a link or an image.
-  - The summary, the agent's name and what happened, is plain text to the service. The service escapes it itself.
-  - A bus that doesn't answer the app's first ping is left alone for the run. Nothing is posted.
-  - Only the notification service's own `ActionInvoked` for a notification the app posted acts.
-  - It opens its chat and raises the window with the click's activation token.
-  - Nothing else on the bus opens anything.
-- **Not covered:**
-  - The service sees each notification.
-  - So does any process of yours that watches the bus (`dbus-monitor`).
-  - The service may keep it until you dismiss it: dunst's history, GNOME's list.
+- **Sends:** The app contacts `org.freedesktop.Notifications` (GNOME Shell, KDE, dunst or mako) through `DBUS_SESSION_BUS_ADDRESS` or `$XDG_RUNTIME_DIR/bus`. It never starts a bus.
+  - As on Mac, the summary names the agent and event. The service escapes this plain text. The body contains the chat title and any turn failure reason.
+  - The badge broadcasts only the number of chats needing attention via `com.canonical.Unity.LauncherEntry.Update` for `com.nushihq.Nushi.desktop`.
+- **Limits:** For `body-markup` services, the app escapes `&`, `<` and `>` so agent text cannot add styles, links or images.
+  - If the first bus ping fails, the app sends nothing for that run.
+  - Only the service's `ActionInvoked` for a notification Nushi posted can open its chat. The click's activation token raises the window.
+- **Not covered:** The service and processes monitoring the bus (`dbus-monitor`) can see notification text. Histories such as dunst's and GNOME's can retain it until dismissal.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md).
 
 ### Pasting in the composer on Linux
 
-A Ctrl+V reads files and pictures from the clipboard, which another app owns.
-
-- **Reads:**
-  - The clipboard's copied files: only `file://` URIs of this machine.
-  - A web link, another host's file or a name that isn't UTF-8 counts as none.
-  - When the clipboard holds no text, its picture.
-- **Limits:**
-  - A PNG is taken as its owner gave it.
-  - It is refused unless it starts as a PNG does.
-  - Another kind is decoded by gdk-pixbuf and encoded as PNG.
-  - Each read asks the clipboard's owner and waits for its answer, never blocking the window.
+- **Reads:** Ctrl+V requests local `file://` URIs from the clipboard owner without blocking the window. It ignores web links, remote files and invalid UTF-8 names.
+  - Without clipboard text, the app requests a picture.
+- **Limits:** The app checks the PNG signature before accepting unchanged bytes. For other formats gdk-pixbuf decodes the image and converts it to PNG.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md), `app/linux/runner`.
 
 ### Apps the Linux runner starts
 
-An app the runner starts could pass Nushi's variables on to programs it starts later.
-
-- **Runs:** each app with the app's environment, without any `NUSHI_*` or `NUSHID_*` variable.
-- **Limits:**
-  - One the Mac's Launch Services starts gets none either.
-  - So an editor or file manager started from a development run can't hand its data folder to a terminal it opens later.
+- **Runs:** External apps inherit the app environment without `NUSHI_*` or `NUSHID_*` variables. Mac `Launch Services` also excludes these variables.
+- **Limits:** This prevents an editor or file manager from passing development data paths to later terminal sessions.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md), `app/linux/runner`.
 
 ### How the Linux app starts and stops the daemon
 
-The app starts the daemon when none answers. A restart stops the daemon of its data folder only.
-
-- **Writes:** the app's own files, `app.json`, `app.log` and `themes/`, in the daemon's data folder.
-  - That is `$XDG_DATA_HOME/nushi`, else `~/.local/share/nushi`, or `NUSHI_DATA`.
-- **Runs:** its package's `lib/nushid -login` when no daemon answers.
-  - It is detached, in a session of its own. No systemd.
-  - It gets the app's environment, display and SSH agent included.
-  - Every `NUSHI_*`/`NUSHID_*` variable is removed.
-  - `NUSHID_DATA` is added, and the app's `NUSHI_DATA` in development.
-- **Limits:**
-  - `-login` marks every descriptor past stderr close-on-exec.
-  - So the agents and terminals the daemon starts hold none the app opened.
-  - The daemon keeps them open, unused, until it stops.
-  - A restart connects to `nushid.sock` and asks the kernel for the listener's pid (`SO_PEERCRED`).
-  - It sends SIGTERM only when `/proc/<pid>/comm` says `nushid`.
-  - The daemon stops itself once its package's `lib/nushid`, with `nushi` above it, is missing at two checks 30 s apart.
-  - `nushid` refuses arguments it doesn't know.
+- **Writes:** The app shares the daemon data folder for `app.json`, `app.log` and `themes/`. It uses `NUSHI_DATA`, `$XDG_DATA_HOME/nushi` or the fallback `~/.local/share/nushi`.
+- **Runs:** If no daemon answers, the app starts its package's `lib/nushid -login` in a detached session without systemd.
+  - The daemon inherits graphical session and SSH agent settings. The app strips `NUSHI_*` and `NUSHID_*` variables, then adds `NUSHID_DATA` and, during development, `NUSHI_DATA`.
+- **Limits:** `-login` marks descriptors above stderr close-on-exec. The daemon holds them unused until exit. Agents and terminals inherit none.
+  - Restart uses `SO_PEERCRED` on this folder's `nushid.sock` to identify the listener. The app sends SIGTERM only if `/proc/<pid>/comm` reports `nushid`.
+  - The daemon stops if two checks 30 s apart find the package's `lib/nushid` missing from the installation under `nushi`. `nushid` rejects unknown arguments.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md).
 
 ### Start at login on Linux
 
-Start at login writes a desktop entry that your session runs as you log in.
-
-- **Writes:** `$XDG_CONFIG_HOME/autostart/com.nushihq.Nushi.daemon.desktop`, mode 0600.
-  - Its `Exec` is the package's nushid, quoted as the desktop entry spec says.
-  - It is removed when Start at login is turned off.
-  - It follows the settings file's `startup.startAtLogin` as on the Mac: written or removed at launch and when the setting changes, and an entry added or removed by hand since the app last looked goes into the file.
-- **Not covered:** any program of yours can write such a file anyway.
+- **Writes:** Start at login creates `$XDG_CONFIG_HOME/autostart/com.nushihq.Nushi.daemon.desktop` (0600). The desktop session runs the package's nushid through `Exec` with desktop entry quoting.
+  - The app creates or removes the entry at startup and when `startup.startAtLogin` changes. As on Mac, a manual addition or removal since the last check updates the setting.
+- **Not covered:** Other programs running as you can write the same entry.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md).
 
 ### The daemon's data folder on Linux
 
-The daemon's data folder is 0700, as on the Mac. A dev daemon must not take the real one.
-
-- **Writes:** the data folder, 0700 as on the Mac:
-  - `$XDG_DATA_HOME/nushi`, an absolute one.
-  - Else `~/.local/share/nushi`.
-- **Limits:**
-  - The folder is picked from the launcher's environment (`NUSHID_DATA`) before the login shell's is applied.
-  - So a profile setting `XDG_DATA_HOME` doesn't move it.
-  - The daemon unsets `NUSHID_DATA` once read.
-  - A terminal, as an agent, gets no `NUSHI_*`/`NUSHID_*` variable.
-  - So a dev daemon started from one can't take the real data folder.
-  - The assistant's home is `~/.nushi/assistant` whatever `XDG_DATA_HOME` says: it is the person's memory, not Nushi's data. Two default data folders (one `XDG_DATA_HOME`, then another) share it, and its lock (`~/.nushi/assistant.lock`) keeps the second daemon's assistant on its own old home or paused.
+- **Writes:** The daemon creates the data folder with mode 0700. An absolute `XDG_DATA_HOME` selects `$XDG_DATA_HOME/nushi`. Otherwise it uses `~/.local/share/nushi`.
+- **Limits:** The daemon reads and clears the `NUSHID_DATA` from the launcher before loading the login shell environment. A profile change to `XDG_DATA_HOME` cannot redirect it.
+  - Agents and terminals inherit no `NUSHI_*` or `NUSHID_*` variables. Development runs must supply their own data path.
+  - Changing `XDG_DATA_HOME` leaves the assistant's home at `~/.nushi/assistant`. When two default data folders share it, `~/.nushi/assistant.lock` keeps the second assistant in its old home or paused.
 - **See:** [ADR 0101](../adr/0101-the-daemon-runs-on-linux.md), [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14.
 
 ### The login shell on Linux
 
-The login shell gives agents their environment, secrets included.
+Agents inherit the login shell environment, including secrets.
 
-- **Reads:** your passwd entry's shell, from `getent passwd <uid>`, which asks NSS, else `/etc/passwd`.
-- **Runs:** `getent` for 5 seconds at most, before the socket answers, with what it starts ended with it (`procgroup.Bound`). So a directory service that doesn't answer can't hold the daemon's start. On the Mac, `/usr/bin/id -P` the same way.
-- **Limits:**
-  - A lookup that fails or gives up gives nothing, not even what it printed first.
-  - Else `$SHELL`, else `/bin/sh`.
-  - The last resort is `/bin/sh`, not zsh, which Linux often lacks.
-  - `/bin/sh` is also used for a shell whose `-c` the login line isn't written for.
+- **Reads:** The daemon checks your passwd shell through NSS with `getent passwd <uid>`, then `/etc/passwd`. Fallbacks are `$SHELL` and `/bin/sh` because Linux often lacks zsh.
+- **Runs:** Before the socket answers, `getent` has 5 seconds. `procgroup.Bound` stops its children too. Mac uses the same limit for `/usr/bin/id -P`.
+- **Limits:** Nushi discards even partial output on timeout or failure. It also uses `/bin/sh` when the chosen shell's `-c` syntax cannot run the login command.
 - **See:** [ADR 0101](../adr/0101-the-daemon-runs-on-linux.md).
 
 ### Proxies on Linux
 
-The daemon's own connections take proxies from the environment only.
-
-- **Reads:** the environment alone: the login shell's, as agents get it, over the one the daemon was started with.
-- **Limits:**
-  - HTTPS_PROXY or HTTP_PROXY by the URL's scheme.
-  - ALL_PROXY for a scheme whose own is unset, as curl does.
-  - Each with NO_PROXY.
-  - No gsettings, no PAC file.
-  - The relay's connection takes an http, socks5 or socks5h proxy, not an https one.
+- **Reads:** Only environment settings apply. Login shell values override the daemon's initial environment as they do for agents.
+- **Limits:** Each scheme uses HTTPS_PROXY or HTTP_PROXY, then ALL_PROXY if absent, with NO_PROXY exceptions. The daemon ignores gsettings and PAC files.
+  - The relay connection accepts HTTP, socks5 and socks5h proxies. It rejects HTTPS proxies.
 - **See:** [ADR 0101](../adr/0101-the-daemon-runs-on-linux.md).
 
 ### Keeping the machine awake on Linux
 
-While remote access is on, the daemon holds locks that stop idle sleep. They end with the daemon.
-
-- **Runs:** `systemd-inhibit --what=idle:sleep --mode=block tail --pid=<its pid> -f /dev/null`, found on `PATH`.
-- **Limits:**
-  - Idle and sleep block locks end with the daemon.
-  - The sleep lock is what stops GNOME's idle suspend.
-  - gsd-power ignores idle locks.
-- **Not covered:**
-  - Closing the lid still suspends.
-  - A suspend you ask for may first ask to override it.
-  - Without systemd, or when logind refuses it, the machine may sleep. The log says so.
+- **Runs:** While remote access is on, the daemon uses `PATH` to find `systemd-inhibit --what=idle:sleep --mode=block tail --pid=<its pid> -f /dev/null`.
+- **Limits:** Both locks end with the daemon. The sleep lock prevents GNOME idle suspend because gsd-power ignores idle locks.
+- **Not covered:** Closing the lid still suspends. Manual suspend may ask for an override. Without systemd or with a logind refusal, the daemon logs a warning and sleep remains possible.
 - **See:** [ADR 0101](../adr/0101-the-daemon-runs-on-linux.md).
 
 ### Processes on Linux (`/proc`)
 
-Where the Mac asks sysctl, the daemon reads `/proc`. It shows only what the kernel lets you see.
+Linux exposes kernel process data through `/proc` where Mac uses sysctl. The daemon saves none of these readings.
 
-- **Reads:**
-  - Each process's `stat`: parent, group, controlling terminal, start time.
-  - `/proc/stat`'s boot time.
-  - Those for the processes below an agent, a server's leftovers and a terminal's processes on its hang-up.
-  - The `cmdline` of those below an agent and of a terminal's foreground program. It is never logged.
-  - `smaps_rollup` for the memory widget, of your own processes only. The kernel refuses another user's.
-  - `status`, which anyone may read, only on a kernel before 4.14, which has no `smaps_rollup`.
-- **Writes:** nothing it reads.
+- **Reads:** Process `stat` supplies parent, group, controlling terminal and start time. `/proc/stat` supplies boot time. These identify agent descendants, leftover server processes and terminal processes at hangup.
+  - The daemon reads `cmdline` for agent descendants and foreground terminal programs without logging it.
+  - The memory widget reads `smaps_rollup` for your processes only. The kernel restricts other users' data. Before kernel 4.14, Nushi uses the publicly readable `status` instead.
 - **See:** [ADR 0101](../adr/0101-the-daemon-runs-on-linux.md), `internal/procfs`.
 
 ### Sessions open elsewhere on Linux
 
-To tell whether a Claude session is open elsewhere, the daemon matches its record against this machine.
-
-- **Reads:**
-  - A Claude record's process's `stat`, for its start time.
-  - `/etc/machine-id`.
-  - `/proc/self/ns/pid`.
-- **Limits:** these are read to match Claude's `procStart` and `pidDomain`.
-- **Writes:** nothing it reads, `/etc/machine-id` included.
+- **Reads:** To detect Claude sessions open elsewhere, the daemon compares the recorded `procStart` and `pidDomain` with the process start time from `stat`, `/etc/machine-id` and `/proc/self/ns/pid`.
+- **Writes:** Nushi stores none of these readings.
 - **See:** [ADR 0101](../adr/0101-the-daemon-runs-on-linux.md), [docs/facts/claude.md](../facts/claude.md), `internal/procfs`.
 
 ### Spell check on Linux
 
-The app checks words with enchant inside its own process.
-
-- **Runs:** enchant (`libenchant-2.so.2`, from the system's library path) and its providers, loaded into the app's process.
-- **Reads:** your dictionaries, through enchant's providers.
-- **Writes:**
-  - Opening the dictionary at launch makes enchant's folder, `$XDG_CONFIG_HOME/enchant/`, if it isn't there.
-  - `$XDG_CONFIG_HOME` is `~/.config` by default. The folder is made 0700 and empty.
-  - Learn Spelling adds the word to enchant's personal list in it, `<language>.dic`.
-  - Other enchant apps read that list too.
-- **Limits:**
-  - The words checked never leave the process.
-  - Ignore keeps a word in memory for the session.
+- **Runs:** The app loads enchant (`libenchant-2.so.2`) from the system library path and runs its providers in-process.
+- **Reads:** Providers read your dictionaries. Checked words stay in the process.
+- **Writes:** Opening a dictionary at startup creates an empty `$XDG_CONFIG_HOME/enchant/` folder (0700) if missing. `$XDG_CONFIG_HOME` defaults to `~/.config`.
+  - Learn Spelling adds words to `<language>.dic` there. Other enchant apps share this list. Ignore lasts only in session memory.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md).
 
 ### Font lists on Linux
 
-The font menus run fontconfig's list command, nothing else.
-
-- **Runs:** from the app's `PATH`, for Settings › Terminal and Settings › Appearance:
+- **Runs:** Settings › Terminal and Settings › Appearance use only these fontconfig commands from the app's `PATH`. The first lists monospaced families and the second lists all families.
 
   ```
   fc-list :spacing=mono family
   fc-list : family
   ```
 
-- **Limits:**
-  - The first lists the monospaced fonts, the second all of them.
-  - Nothing else is run.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md), [ADR 0114](../adr/0114-app-and-code-fonts.md).
 
 ## Windows
