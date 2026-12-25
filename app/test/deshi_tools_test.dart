@@ -3,6 +3,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/composer/composer.dart';
+import 'package:nushi/composer/composer_parts.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
@@ -23,8 +25,14 @@ Future<(FakeDaemon, Daemon)> _window(
   List<Item> items, {
   Size size = const Size(1700, 900),
   Brightness brightness = Brightness.dark,
+  bool waits = false,
 }) async {
-  final status = ChatStatus(canRewind: true, canFork: true);
+  final status = ChatStatus(
+    canRewind: true,
+    canFork: true,
+    busy: waits,
+    waiting: waits,
+  );
   final fake =
       FakeDaemon([
           chat('c', 'deshi', 'The front page', folder: _bakery, status: status),
@@ -109,6 +117,41 @@ void main() {
     await tester.tap(find.text('Rewind to here'));
     await tester.pumpAndSettle();
     expect(fake.calls.whereType<RewindChatRequest>().single.itemId, 't1');
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets("a message beside Deshi's question says it takes it back", (
+    tester,
+  ) async {
+    final call = asks('t1', status: 'in_progress');
+    final question = asked('q', 'Which loaf?', _loaves, call: 't1');
+    final (fake, d) = await _window(tester, [
+      userSays('u1', 'Set up the front page.'),
+      call,
+      question,
+    ], waits: true);
+    final box = find.descendant(
+      of: find.byType(Composer),
+      matching: find.byType(TextField),
+    );
+    String? hint() => tester.widget<TextField>(box).decoration!.hintText;
+    expect(hint(), '⏎ takes the question back and sends');
+    await tester.enterText(box, 'Spelt after all');
+    await tester.pumpAndSettle();
+    expect(find.text('Queue'), findsNothing);
+    await tester.tap(find.text('Send instead'));
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<SendPromptRequest>().single.queue, isTrue);
+
+    // Behind another chat's message it is queued, as beside any other work.
+    final chat = d.selected!;
+    expect(takesQuestionBack(chat), isTrue);
+    chat.queue = [QueuedMessage(id: 'p')];
+    expect(takesQuestionBack(chat), isFalse);
+    chat
+      ..queue = []
+      ..items[2].questionCall = ''; // another agent's stays
+    expect(takesQuestionBack(chat), isFalse);
     await closeView(tester, d);
   }, variant: onMac);
 

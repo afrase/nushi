@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/composer/composer.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/images/images.dart';
@@ -101,6 +102,10 @@ enum _State {
   long,
   none,
   picture,
+  prose,
+  bullets,
+  titles,
+  instead,
   open,
   answered;
 
@@ -119,7 +124,19 @@ enum _State {
         option('The oven', about: 'Darker, and closer'),
       ],
     ),
-    open => openQuestion(),
+    prose || bullets => previewed(
+      options: [
+        option('One page', about: 'Recommended', preview: paragraphs),
+        option(
+          'Two pages',
+          preview:
+              '**Order** first:\n\n- Rye, baked\n  every morning\n- Spelt\n\n'
+              'Then the opening hours.',
+        ),
+      ],
+    ),
+    titles => fourQuestions()..fields.first.title = longTitle,
+    open || instead => openQuestion(),
   };
 
   Future<void> act(WidgetTester tester) async {
@@ -131,8 +148,22 @@ enum _State {
     }
 
     switch (this) {
-      case four:
+      case four || prose:
         break;
+      case bullets:
+        await tap(find.text('Two pages'));
+      case titles:
+        await tester.ensureVisible(find.text(longTitle));
+        await tester.pumpAndSettle();
+      case instead: // written in the chat's box, beside the question
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(Composer),
+            matching: find.byType(TextField),
+          ),
+          'Wait, the prices changed',
+        );
+        await tester.pumpAndSettle();
       case code:
         await tap(find.text('A grid'));
       case long:

@@ -16,6 +16,21 @@ import 'package:nushi/motion/motion.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/tool_parts.dart' show isAsk;
+
+/// Whether a message to [chat] is sent in place of an answer: Deshi waits
+/// for one ([isAsk]), and the daemon takes its question back for a message.
+/// Not with messages queued already, as another chat's, behind which it
+/// goes. A question of any other agent stays, and the message is queued.
+bool takesQuestionBack(ChatState chat) =>
+    chat.waiting &&
+    chat.queue.isEmpty &&
+    chat.items.any(
+      (q) =>
+          q.status == 'pending' &&
+          q.questionCall.isNotEmpty &&
+          chat.items.any((it) => it.id == q.questionCall && isAsk(it)),
+    );
 
 /// Stops the chat's running turn, or the agent's own work. If the agent
 /// hasn't answered a turn's message yet, the daemon takes it back too, for
@@ -302,7 +317,8 @@ class SendButtons extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: touch ? 0 : 6,
       children: [
-        // Queue (after this turn) and Stop and send (stop it, and this goes
+        // Queue (after this turn; Send instead, where it takes the agent's
+        // question back) and Stop and send (stop it, and this goes
         // now): a phone's only way, the Mac's ⏎ and ⌘⏎ as buttons. One
         // coming pops in (Enter.pop).
         if (run case final run?)
@@ -311,7 +327,9 @@ class SendButtons extends StatelessWidget {
           Enter.pop(
             key: const ValueKey('queue'),
             play: pop,
-            child: act('Queue', sendKeyLabel, Icons.queue, onSend),
+            child: takesQuestionBack(chat)
+                ? act('Send instead', sendKeyLabel, Icons.arrow_upward, onSend)
+                : act('Queue', sendKeyLabel, Icons.queue, onSend),
           ),
           if (chat.started != null)
             Enter.pop(
