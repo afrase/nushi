@@ -1,4 +1,4 @@
-// Settings › Connections: a pasted key and Add are enough, the test that
+// Settings › Model providers: a pasted key and Add are enough, the test that
 // follows, a variable, typed models, a change that keeps or loses the key,
 // the delete that says what is lost, and the page's looks.
 import 'dart:async';

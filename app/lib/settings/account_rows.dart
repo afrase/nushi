@@ -44,7 +44,7 @@ void sayTokenKept(Toasts? toasts, String kept) {
 /// ("Signed in", "Connected"), Allow… while the keychain needs the user's
 /// OK ([needsOk]), its [action] (a connection's Test), and a ⋯ of [more]:
 /// the details that are jargon in the main view (a token's kind and
-/// scopes), and Remove. A connection's row (Settings › Connections) too.
+/// scopes), and Remove. A connection's row (Settings › Model providers) too.
 class AccountRow extends StatelessWidget {
   const new({
     required this.icon,

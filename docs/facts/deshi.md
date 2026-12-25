@@ -66,7 +66,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - Errors quote the connection's name and a typed model's id, never the address, the variable or the key. Nushi checks those two itself first, since a key may be pasted there.
 
 ## Its CLI (read)
-- `deshi connect add NAME --api messages [--url ADDRESS] [--key-env VARIABLE]` asks for the key and stores it. Settings › Connections does the same on the same file.
+- `deshi connect add NAME --api messages [--url ADDRESS] [--key-env VARIABLE]` asks for the key and stores it. Settings › Model providers does the same on the same file.
 - `deshi -p "…" --model NAME/MODEL`, and `--resume ID` to go on in a chat. A chat in the terminal isn't there yet, so `HarnessInfo.Resume` is empty and Nushi offers no command to resume one.
 
 ## Open

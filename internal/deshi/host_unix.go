@@ -64,7 +64,7 @@ func (h *Host) opened(id string) *session {
 }
 
 // errNoConnection is why no chat can start before there is a connection.
-var errNoConnection = errors.New("No connection to a model server. Add one in Settings › Connections")
+var errNoConnection = errors.New("No model provider yet. Add one in Settings › Model providers")
 
 // Ready says why no chat can start, in a few words; nil when one can. It
 // reads the list of connections, never a key, and asks no server.

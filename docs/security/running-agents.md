@@ -572,7 +572,7 @@ Deshi is a Go library that runs in the daemon's own process, on macOS and Linux 
 
 ### Deshi's connections
 
-Settings › Connections sets up the model servers Deshi works with: an address and a key each. A wrong address would send the key and the chats to somebody else. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` are macOnly.
+Settings › Model providers sets up the model servers Deshi works with: an address and a key each. A wrong address would send the key and the chats to somebody else. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` are macOnly.
 
 - **Reads:** `connections.json` and `models.json` in Deshi's folder, through the library. The login shell's environment again, when the page opens and its last reading is older than a minute, and at each test of a connection that names a variable or has headers.
 - **Writes:** the same two files. The pasted key to the login keychain on the Mac, the Secret Service on Linux, under `deshi`, never to a file.

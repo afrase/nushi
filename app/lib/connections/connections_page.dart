@@ -20,7 +20,7 @@ import 'package:nushi/theme/theme.dart';
 const _title = 'Model servers';
 const _about = 'Where Deshi, the agent built into Nushi, gets its models.';
 
-/// Settings › Connections: the model servers that Deshi, the agent built
+/// Settings › Model providers: the model servers that Deshi, the agent built
 /// into Nushi, works with. With none the form to add one shows at once, and
 /// one just saved is tested, so a pasted key and Add are all it takes. The
 /// daemon keeps them (docs/facts/deshi.md); no key ever comes back here. A

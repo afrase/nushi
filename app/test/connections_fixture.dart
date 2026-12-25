@@ -2,7 +2,7 @@ import 'package:connectrpc/connect.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 /// Deshi's connections as the daemon keeps them (internal/api/
-/// connections.go), in memory: what Settings › Connections asks, in
+/// connections.go), in memory: what Settings › Model providers asks, in
 /// [asked], and each server's [says]. Put before a fake's own answer
 /// ([over]).
 class FakeConnections {
