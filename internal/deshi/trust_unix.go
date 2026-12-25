@@ -88,7 +88,7 @@ func (h *Host) ChangeProject(folder, name string, change func(*harness.Harness) 
 	h.mu.Unlock()
 	_, key, err := t.Check("deshi", folder)
 	if err != nil || key == "" {
-		return nil //nolint:nilerr // the change is made; the card asks about it
+		return nil // the change is made; the card asks about it
 	}
 	_ = t.Trust("deshi", folder, key) // else the card asks too
 	return nil
