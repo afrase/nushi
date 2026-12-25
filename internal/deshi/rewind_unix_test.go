@@ -213,6 +213,8 @@ func TestGrouped(t *testing.T) {
 	}
 }
 
+const withoutThinking = "The request only went through without the model's earlier thinking. The chat goes on without it."
+
 // A request that the server refuses is made smaller, and the line that says
 // so names what was left out, also when that is thinking alone. It stands
 // below the reply, live and read.
@@ -227,10 +229,9 @@ func TestARefusedRequestIsMadeSmaller(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const want = "The server refused the request (400). Took the model's earlier thinking out of what the agent sees, "
 	says := func() {
 		t.Helper()
-		if items := g.items(); !strings.HasPrefix(items[len(items)-1].Text, want) {
+		if items := g.items(); items[len(items)-1].Text != withoutThinking {
 			t.Errorf("it shows\n%s", g.shown())
 		}
 	}

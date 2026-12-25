@@ -129,7 +129,7 @@ class AgentRow extends StatelessWidget {
           if (a.builtIn)
             Padding(
               padding: const EdgeInsets.only(left: 8),
-              child: Button(label: 'Connections', onPressed: onConnections),
+              child: Button(label: 'Model providers', onPressed: onConnections),
             ),
         ],
       ),

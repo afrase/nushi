@@ -94,7 +94,7 @@ func TestTheAssistantSwitchesToADeshiThatCanAnswer(t *testing.T) {
 		}
 	}
 	as.a.say(as.chat, "hello")
-	stays("Settings › Connections")
+	stays("Settings › Model providers")
 	b.connect(web.URL)
 	stays("no model is picked for Deshi")
 

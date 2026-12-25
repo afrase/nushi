@@ -5,13 +5,17 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/afrase/nushi/internal/features/agents"
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/shellenv"
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
@@ -39,7 +43,7 @@ func (f *fakeConnections) SaveConnection(c model.Connection, key []byte, add boo
 func (f *fakeConnections) DeleteConnection(string) error { return f.err }
 
 func (f *fakeConnections) TestConnection(context.Context, string) (model.ConnectionTest, error) {
-	return model.ConnectionTest{Models: 3, Problem: "The server refused the key", NoList: true}, f.err
+	return model.ConnectionTest{Models: 3, Problem: "The server refused the key", NoList: true, Failure: model.FailedKeyRefused}, f.err
 }
 
 // A pasted key goes to the key store's side alone: no answer has it, and
@@ -66,7 +70,7 @@ func TestAConnectionsKeyIsNeverTold(t *testing.T) {
 	}
 	tested, err := c.TestConnection(t.Context(), connect.NewRequest(&nushiv1.TestConnectionRequest{Name: "greenhouse"}))
 	testcheck.NoErr(t, err)
-	if m := tested.Msg; m.Models != 3 || m.Problem != "The server refused the key" || !m.NoList {
+	if m := tested.Msg; m.Models != 3 || m.Problem != "The server refused the key" || !m.NoList || m.Failure != "key_refused" {
 		t.Errorf("tested %v", m)
 	}
 	f.err = errors.New("the key store is locked")
@@ -85,6 +89,29 @@ func TestAConnectionsKeyIsNeverTold(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "SaveConnection") {
 		t.Errorf("nothing was logged: %s", log.String())
+	}
+}
+
+// agesAsked is an environment that notes how old a reading each Refresh takes.
+type agesAsked struct {
+	agents.Env
+	ages []time.Duration
+}
+
+func (e *agesAsked) Refresh(_ context.Context, age time.Duration) { e.ages = append(e.ages, age) }
+
+// Asking every server at once reads the login shell once: each would wait
+// for the reading before it. One asked for by itself reads it anew.
+func TestATestReadsTheEnvironmentWhenItMay(t *testing.T) {
+	env := &agesAsked{Env: shellenv.Off(nil)}
+	f := &fakeConnections{saved: model.Connection{Name: "greenhouse", KeyEnv: "GREEN_KEY"}}
+	c := client(t, New(Services{Connections: f, Agents: agents.New(nil, nil, env)}))
+	for _, recent := range []bool{true, false} {
+		_, err := c.TestConnection(t.Context(), connect.NewRequest(&nushiv1.TestConnectionRequest{Name: "greenhouse", RecentEnvironment: recent}))
+		testcheck.NoErr(t, err)
+	}
+	if !slices.Equal(env.ages, []time.Duration{time.Minute, 0}) {
+		t.Errorf("it took readings of %v", env.ages)
 	}
 }
 

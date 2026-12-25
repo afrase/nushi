@@ -185,7 +185,7 @@ class Pickers extends StatelessWidget {
                   submenu('More models', model, more),
                 if (onConnections case final open?) ...[
                   MenuEntry.divider,
-                  MenuEntry('Connections…', onPick: open),
+                  MenuEntry('Model providers…', onPick: open),
                 ],
               ],
               label: Text.rich(

@@ -1,6 +1,6 @@
 // A chat with Deshi, whose models come from the user's connections: nothing
 // goes out before a model is picked, the models under their connection's
-// name, and the way to Settings › Connections from where it is missed.
+// name, and the way to Settings › Model providers from where it is missed.
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,7 +76,7 @@ final List<Item> _refused = [
     kind: ItemKind.ITEM_KIND_NOTICE,
     status: 'turn_failed',
     text: 'The turn failed: bakery refused the key: no such key',
-    options: [Option(id: 'connections', name: 'Connections')],
+    options: [Option(id: 'connections', name: 'Model providers')],
   ),
 ];
 
@@ -90,7 +90,7 @@ final List<Item> _notSummedUp = [
     status: 'turn_failed',
     text: 'The turn failed: the server refused the key: no such key',
     tooLong: true,
-    options: [Option(id: 'connections', name: 'Connections')],
+    options: [Option(id: 'connections', name: 'Model providers')],
   ),
 ];
 
@@ -135,10 +135,10 @@ void main() {
       'Rye Small',
       'garden',
       'tomato-large',
-      'Connections…',
+      'Model providers…',
     ].map(y).toList();
     expect(rows, [...rows]..sort());
-    await tester.tap(find.text('Connections…'));
+    await tester.tap(find.text('Model providers…'));
     await tester.pumpAndSettle();
     expect(d.settingsOpen?.section, SettingsSection.connections);
     await closeView(tester, d);
@@ -153,7 +153,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.text('No models yet'), findsOne);
-    expect(find.text('Connections…'), findsOne);
+    expect(find.text('Model providers…'), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -164,7 +164,7 @@ void main() {
       _fake(_model('bakery/rye-large'), items: _refused),
     );
     expect(buttonLabeled('Try again'), findsOne);
-    await tester.tap(buttonLabeled('Connections…'));
+    await tester.tap(buttonLabeled('Model providers…'));
     await tester.pumpAndSettle();
     expect(d.settingsOpen?.section, SettingsSection.connections);
     await closeView(tester, d);
@@ -181,14 +181,14 @@ void main() {
             kind: ItemKind.ITEM_KIND_NOTICE,
             status: 'error',
             text: 'Couldn’t compact the chat: the connection "bakery" is gone',
-            options: [Option(id: 'connections', name: 'Connections')],
+            options: [Option(id: 'connections', name: 'Model providers')],
           ),
         ],
       ),
     );
     expect(buttonLabeled('Try again'), findsNothing);
     expect(find.text('Deshi has none'), findsOne); // the panel's MCP servers
-    await tester.tap(buttonLabeled('Connections…'));
+    await tester.tap(buttonLabeled('Model providers…'));
     await tester.pumpAndSettle();
     expect(d.settingsOpen?.section, SettingsSection.connections);
     await closeView(tester, d);
@@ -198,7 +198,7 @@ void main() {
       'model', (tester) async {
     final fake = _fake(_model('bakery/rye-large'), items: _notSummedUp);
     final d = await openApp(tester, fake);
-    expect(buttonLabeled('Connections…'), findsOne);
+    expect(buttonLabeled('Model providers…'), findsOne);
     expect(buttonLabeled('Continue'), findsOne);
     await tester.tap(buttonLabeled('Compact without the model'));
     await tester.pumpAndSettle();
@@ -212,21 +212,20 @@ void main() {
     final phone = await startPhone(tester, fake, still: true);
     await tester.tap(find.text('Loaf timers'));
     await tester.pumpAndSettle();
-    expect(find.text('Connections…'), findsNothing);
+    expect(find.text('Model providers…'), findsNothing);
     await tester.enterText(_box, 'Bake a loaf');
     await frames(tester, 4);
     await tester.tap(find.byTooltip('Pick a model first'));
     await frames(tester, 12);
     expect(_sent(fake), isEmpty);
     expect(find.text('Rye Large'), findsOne);
-    expect(find.text('Connections…'), findsNothing);
+    expect(find.text('Model providers…'), findsNothing);
     await endPhone(tester, phone);
   });
 
   testWidgets('a chat that could not start leads to Settings on the Mac, and '
       'on the phone says why alone', (tester) async {
-    const why =
-        'No connection to a model server. Add one in Settings › Connections';
+    const why = 'No model provider yet. Add one in Settings › Model providers';
     FakeDaemon fake() => _fake(
       _model('bakery/rye-large'),
       items: [
@@ -239,7 +238,7 @@ void main() {
       ],
     );
     final d = await openApp(tester, fake());
-    await tester.tap(buttonLabeled('Connections…'));
+    await tester.tap(buttonLabeled('Model providers…'));
     await tester.pumpAndSettle();
     expect(d.settingsOpen?.section, SettingsSection.connections);
     await closeView(tester, d);
@@ -248,7 +247,7 @@ void main() {
     await tester.tap(find.text('Loaf timers'));
     await tester.pumpAndSettle();
     expect(find.text(why), findsOne);
-    expect(find.text('Connections…'), findsNothing);
+    expect(find.text('Model providers…'), findsNothing);
     await endPhone(tester, phone);
   }, variant: onMac);
 
