@@ -174,7 +174,7 @@ Add up to 8,000 characters under **Settings › Model providers › Instructions
 
 #### During a chat
 
-- If the server goes offline, your model stays selected and its models remain available in the menu. The effort menu says when its levels are not confirmed for the model. A rejected level is reported and removed.
+- If the server goes offline, your model stays selected and its models remain available in the menu. The effort menu says when its levels are not confirmed for the model. A rejected level is reported and removed. A chat that stays with an API that new chats don't use may still offer it.
 - For key, address or API errors, choose **Model providers…** beside the message. Deshi retries busy servers and broken connections with a countdown. Use **Continue** or **Try again** after a failure or interruption, including a restart.
 - Messages sent during a turn join the next request. Long commands continue in the background with a **Stop** button.
 - Use `/compact` with optional instructions or **Compact** on the Context card to summarize the chat. Deshi also does this automatically when context runs low.

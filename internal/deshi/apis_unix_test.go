@@ -120,6 +120,50 @@ func TestAMoveToAnotherAPI(t *testing.T) {
 	}
 }
 
+// A fork says of a move what the chat did that it came from, once: at its end the
+// line is there already, and from before the move it comes with the first reply.
+func TestAForkAfterAMoveToAnotherAPI(t *testing.T) {
+	g := newGarden(t, fake.Reply{fake.Text("Moss.")}, fake.Reply{fake.Text("Stones.")}, fake.Reply{fake.Text("Ferns.")}, fake.Reply{fake.Text("Ivy.")},
+		fake.Reply{fake.Text("Sage.")}, fake.Reply{fake.Text("Mint.")})
+	g.server.SetModels(fake.Model{ID: "rose-1", Silent: true})
+	_, err := g.host.TestConnection(t.Context(), "shed")
+	testcheck.NoErr(t, err)
+	g.automatic("responses")
+	sid := g.chat()
+	g.clear()
+	ask := func(sid acp.SessionID, id, text string) {
+		t.Helper()
+		if _, err := g.ask(sid, id, text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ask(sid, "m-1", "What grows here?")
+	first := g.find("Moss.")
+	g.automatic("chat/completions")
+	ask(sid, "m-2", "And beside it?")
+	const all = "U What grows here?|A Moss.|U And beside it?|A Stones.|" + movedLine
+	fork, _ := g.fork(g.Agent, sid, "")
+	g.want(all)
+	g.clear()
+	ask(fork, "m-3", "What climbs?")
+	g.want("A Ferns.")
+	fork, _ = g.fork(g.Agent, fork, "")
+	g.want(all + "|U What climbs?|A Ferns.")
+	g.clear()
+	ask(fork, "m-4", "What else?")
+	g.want("A Ivy.")
+
+	early, _ := g.fork(g.Agent, sid, first)
+	g.want("U What grows here?|A Moss.")
+	g.clear()
+	ask(early, "m-5", "And in the shade?")
+	g.want("A Sage.|" + movedLine)
+	early, _ = g.fork(g.Agent, early, "")
+	g.clear()
+	ask(early, "m-6", "And in the sun?")
+	g.want("A Mint.")
+}
+
 // When no API takes the model, or the one that was chosen doesn't, the turn fails
 // with the server's words, says that an API can be chosen, and leads to where. It
 // isn't said that the chat may be too long.

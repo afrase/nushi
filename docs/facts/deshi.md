@@ -36,8 +36,9 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - An open chat stays with its API when its connection turns automatic, and moves with its next turn when the user chose another (seen).
 - What a server took a model over is kept in `models.json`, so later chats begin there (seen).
 - When no API is left, or the user chose the one that is refused, the turn fails with the server's words and a sentence in brackets that the API can be chosen, or that it was. An `Error` has no field for that, so Nushi reads the sentence and says it in its own words, with the way to Model providers. A test fails if it changes (seen).
-- `History` keeps the last `OptionsChanged` also when its turn was rewound. So Nushi drops the line at the `Rewound` (seen). A fork's own `OptionsChanged` has no `Refused`.
+- `History` keeps the last `OptionsChanged` also when its turn was rewound. So Nushi drops the line at the `Rewound` (seen). A fork's own `OptionsChanged` has no `Refused`, but it repeats `Moved`. So Nushi tells of a move only when the API is another one than before (seen).
 - What was refused isn't offered in any chat until the connection is tested. The library tells only the chat that found out, so Nushi lists the options of every open chat anew then (seen). If the server named the levels that it takes, that is kept in `models.json` and holds after a restart (seen). A guess is only in memory.
+- Refusals are kept for each API, and `Models` answers for the API that a new chat would use. A chat that stays with another one is still offered an effort that was refused there. Picked again, it is refused again (seen).
 
 ## Messages
 - `Send` is `ErrRunning` while a turn runs. `Steer` puts a message into that turn with the next request, and returns false when the turn ended first. Nushi then sends it, or, after a Stop, puts it back in the chat's queue (seen). A command that then runs 10 s more goes on in the background (read).

@@ -45,6 +45,8 @@ type view struct {
 
 	commands map[string]*command
 
+	api harness.API // over which the model is asked
+
 	turn    int    // the last that started
 	program string // the one that runs it
 	compact bool   // it is to make the chat shorter
@@ -84,8 +86,9 @@ func (v *view) take(e harness.Event) {
 	}
 	switch b := e.Body.(type) {
 	case harness.OptionsChanged:
-		v.window = b.Limits.Window
-		if b.Moved != "" {
+		was := v.api
+		v.window, v.api = b.Limits.Window, b.API
+		if b.Moved != "" && b.API != was { // else a fork repeats what the chat it came from has said
 			from, _, _ := strings.Cut(b.Moved, ":")
 			v.line(v.id("m", e.N), "The server doesn't take "+b.Model+" over "+apiName(from)+". The model is asked over "+apiName(string(b.API))+" from now on.")
 		}
