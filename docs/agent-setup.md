@@ -162,7 +162,7 @@ Gateways can group requests by the chat ID in `X-Session-Id`. To use another hea
 
 #### System prompt
 
-A new chat's system prompt has three parts: Deshi's own text, Nushi's instructions and yours. The [settings file](chats.md) can replace the first with `deshi.prompt`, up to 32,000 characters. `{folder}`, `{system}` and `{date}` are filled in when a chat begins. Keep Deshi's sentence about `<note>` tags. `null` or an empty text brings Deshi's own back. Existing chats keep the text they started with.
+A new chat reads Deshi's own text, Nushi's instructions and yours, in this order. **Settings › Model providers › Instructions** shows all three. Choose **Edit** beside **System prompt** to replace the first, up to 32,000 characters. `{folder}`, `{system}` and `{date}` are filled in when a chat begins. Keep Deshi's sentence about `<note>` tags. **Reset** or an empty text brings Deshi's own back. Existing chats keep the text they started with. The [settings file](chats.md) stores yours as `deshi.prompt`.
 
 #### Your instructions
 

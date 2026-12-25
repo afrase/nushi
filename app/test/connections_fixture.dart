@@ -28,6 +28,20 @@ class FakeConnections {
       'your tool calls.\n'
       "To show an image in a reply, write it as Markdown with the file's "
       'path: ![the new login page](shots/login.png)';
+
+  /// Deshi's own, with its places to fill in.
+  String deshisPrompt =
+      'You are a coding agent working with a user in {folder}, on {system}. '
+      'This chat began on {date}.\n\n'
+      '# While you work\n'
+      'The user is watching. Before your first tool call, say in one sentence '
+      'what you are about to do.\n\n'
+      '# When you finish\n'
+      'Go on until the work is done. Before you say that a change works, run '
+      "something that shows it. If you couldn't, say so.\n\n"
+      '# Notes\n'
+      'Text in <note> tags was added by the program that runs you, not typed '
+      'by the user.';
   final asked = <Object>[];
 
   /// What a test of each connection finds; 12 models if it isn't here.
@@ -61,6 +75,7 @@ class FakeConnections {
         connections: [for (final c in all) c.deepCopy()],
         problem: problem,
         prompt: prompt,
+        deshisPrompt: deshisPrompt,
       ),
       final SaveConnectionRequest r => SaveConnectionResponse(
         connection: _save(r),
@@ -219,6 +234,7 @@ Finder inForm(Finder f) =>
 /// Taps [f], scrolled into sight, and settles.
 Future<void> tapInSight(WidgetTester tester, Finder f) async {
   await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
   await tester.tap(f);
   await tester.pumpAndSettle();
 }

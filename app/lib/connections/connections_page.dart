@@ -15,7 +15,8 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
-import 'package:nushi/settings/settings_file.dart' show deshiPromptApi;
+import 'package:nushi/settings/settings_file.dart'
+    show deshiApisApi, deshiPromptApi;
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -158,7 +159,8 @@ class _ProvidersState extends State<_Providers> {
       setState(() {
         _checks
           ..listed = r.connections
-          ..prompt = r.prompt;
+          ..prompt = r.prompt
+          ..deshisPrompt = r.deshisPrompt;
         _listed = true;
         _broken = r.problem;
         _error = null;
@@ -331,7 +333,15 @@ class _ProvidersState extends State<_Providers> {
             to: 'give Deshi instructions of your own',
           )
         else
-          DeshiInstructions(widget.daemon, prompt: _checks.prompt),
+          DeshiInstructions(
+            widget.daemon,
+            // A daemon that doesn't tell Deshi's own text can't change it.
+            deshis: switch (widget.daemon.daemonApi) {
+              > 0 && < deshiApisApi => null,
+              _ => _checks.deshisPrompt,
+            },
+            nushis: _checks.prompt,
+          ),
       ],
     );
   }

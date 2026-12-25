@@ -323,6 +323,8 @@ Use `ProviderRow` for model providers. Show the mark, name, address and model co
 
 Start Add with `ProviderChoice` rows under the group title. Replace Add with Cancel. Ask only for required fields. Expand More options when an optional field has a value.
 
+Use `PromptBox` (`prompt_box.dart`) for text that agents read. Keep the box in place between Show and Edit so that the text doesn't move.
+
 #### Keyboard shortcuts
 
 Use a 36-point row (`shortcut_row.dart`). Put the name on the left and `ShortcutField` (`shortcut_field.dart`) on the right. Its `KeyCapButton` uses unscaled code at 12, width at least 46 and height 24 or more for larger text. Use `lifted` by default, `accentSoft` and `accentInk` for a chosen key and a `fieldBorder` outline for "None".
