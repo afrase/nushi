@@ -381,8 +381,7 @@ class _FormState extends State<_Form> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Values shown as •••• stay only if nothing else '
-              'changes; else type them again.',
+              'If you change anything, reenter all values shown as ••••.',
               style: muted,
             ),
           ),

@@ -164,8 +164,8 @@ class _MergeDialogState extends State<_MergeDialog> {
         'Enable auto-merge?',
         'Enable auto-merge',
         'Enabling…',
-        'GitHub merges it with ${methodWords(m)} by itself once it can. '
-            'Disable auto-merge stops that until then.',
+        'GitHub will merge this pull request using ${methodWords(m)} when '
+            'it’s ready. Choose Disable auto-merge to cancel before it merges.',
       ),
       MergeAct.enqueue => (
         'Add to the merge queue?',

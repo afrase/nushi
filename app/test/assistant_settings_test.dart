@@ -385,9 +385,8 @@ void main() {
     expect(find.text('Turn off the assistant?'), findsOneWidget);
     expect(
       find.text(
-        'Schedules stop and the Assistant place hides. The home, its '
-        'memory, list and chat stay, and come back when you turn it on '
-        'again.',
+        'Schedules stop and Assistant disappears. Nushi keeps the assistant’s '
+        'home, memory, list and chat for when you turn it back on.',
       ),
       findsOneWidget,
     );

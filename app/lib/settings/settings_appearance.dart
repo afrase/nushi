@@ -102,7 +102,7 @@ class _Layout extends StatelessWidget {
         'Pinned from every project',
         pinnedEveryProject,
         setting: 'appearance.pinnedFromEveryProject',
-        description: 'Pinned keeps the other projects’ chats too.',
+        description: 'Keep pinned chats visible across projects.',
       ),
       PrefSwitchRow(
         'Show whitespace in files',

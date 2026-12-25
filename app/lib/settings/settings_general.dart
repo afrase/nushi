@@ -122,7 +122,7 @@ class _ChatsGroup extends StatelessWidget {
           setting: 'chats.agentsMessageChats',
           description:
               'They can send your other chats messages and start chats.',
-          note: 'Off drops the messages from chats still waiting in a queue.',
+          note: 'Turning this off discards queued messages from other chats.',
           control: SettingsSwitch(
             value: set.agentsMessageChats,
             run: ({required on}) =>

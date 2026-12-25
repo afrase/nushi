@@ -448,7 +448,7 @@ void main() {
             find.ancestor(of: mark, matching: find.byType(Tooltip)).first,
           )
           .message,
-      contains('letters, digits and : _ . -'),
+      contains('letters, digits or : _ . -'),
     );
     await tester.tap(find.byTooltip('Run').last);
     await tester.pumpAndSettle();

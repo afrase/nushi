@@ -16,8 +16,8 @@ import 'package:nushi/theme/theme.dart';
 
 /// What the MCP page says under its path bar on the assistant's home.
 const homeLine =
-    'The assistant’s home. Servers in This assistant only reach only the '
-    'assistant; yours reach every chat.';
+    'In the assistant’s home, “This assistant only” limits servers to the '
+    'assistant’s chat. “Yours” makes them available in every chat.';
 
 /// What stands in a server's switch where the home can't have one: the
 /// daemon's own way out of its refusal (errSwitchInHome), since turning

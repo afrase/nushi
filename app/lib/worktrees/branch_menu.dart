@@ -145,8 +145,8 @@ class BranchMenu extends StatelessWidget {
       final show = await confirm(
         context,
         'Uncommitted changes',
-        '$branch has $files with uncommitted changes. Commit them (or '
-            'stash them yourself), then switch to $name.',
+        '$branch has $files with uncommitted changes. Commit or stash those '
+            'changes before switching to $name.',
         'Show changes',
       );
       if (show) onChanges?.call();
@@ -178,9 +178,8 @@ class BranchMenu extends StatelessWidget {
     final open = await confirm(
       context,
       '$name is in a worktree',
-      'Git checks out a branch in one place at a time, and $name is '
-          'checked out at ${tildePath(path)}. Open that worktree to work on '
-          'it: the chat moves there.',
+      '$name is already checked out at ${tildePath(path)}. Git allows one '
+          'checkout per branch. Opening that worktree moves this chat there.',
       'Open its worktree',
     );
     if (open && context.mounted) {

@@ -135,10 +135,9 @@ class _HistorySectionState extends State<HistorySection> {
       builder: (context) => nushiDialog(
         'Stop keeping transcripts?',
         Text(
-          "Nushi's copies take ${diskSize(total)}. Kept, they still show "
-          'what agents no longer replay. A chat whose session its agent '
-          'deleted is kept only for its copy: deleting the copies removes '
-          'it.',
+          'Nushi’s copies use ${diskSize(total)} and preserve messages '
+          'agents no longer replay. Deleting the copies keeps your chats, '
+          'but you’ll lose those messages.',
         ),
         [
           Button(label: 'Cancel', onPressed: () => Navigator.pop(context)),
@@ -165,14 +164,13 @@ class _HistorySectionState extends State<HistorySection> {
   Future<void> _clearMany(List<HistoryRow> rows, {bool all = false}) async {
     final bytes = rows.fold(0, (n, r) => n + r.bytes);
     final n = rows.length;
-    final whose = n == 1 ? "chat's" : "chats'";
     if (!await confirm(
       context,
       all ? 'Clear every copy?' : 'Clear $n ${n == 1 ? 'copy' : 'copies'}?',
-      "Deletes Nushi's copies of $n $whose transcripts "
-      '(${diskSize(bytes)}). Chats go on, their history from their '
-      'agents alone; a chat whose session its agent deleted goes with '
-      'its copy.',
+      'This clears $n ${n == 1 ? 'copy' : 'copies'} (${diskSize(bytes)}). '
+      'Your chats stay. If an agent deleted its session, you’ll lose the '
+      'entire saved transcript. Otherwise, only messages the agent can '
+      'replay remain.',
       all ? 'Clear all' : 'Clear',
       destructive: true,
     )) {
@@ -377,8 +375,8 @@ class _HistorySectionState extends State<HistorySection> {
                         onOpen: r.chat == null
                             ? null
                             : () => widget.daemon.select(r.id),
-                        // At once, unless the copy is all there is: then
-                        // the chat goes with it, which is asked first.
+                        // Ask before clearing the only saved transcript
+                        // of a chat whose session is gone.
                         onClear: () => r.gone
                             ? _clearMany([r])
                             : _clear(ClearTranscriptsRequest(chatIds: [r.id])),
@@ -443,7 +441,8 @@ class _HistorySectionState extends State<HistorySection> {
               SettingsRow(
                 'Delete copies older than',
                 setting: 'history.deleteCopiesAfterDays',
-                description: 'By when a copy was last written; checked hourly.',
+                description:
+                    'Age starts at the last update. Nushi checks hourly.',
                 control: DaemonChoiceField(
                   settings: widget.settings,
                   choices: _keepFor,

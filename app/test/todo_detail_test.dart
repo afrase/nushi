@@ -231,7 +231,10 @@ void main() {
       findsWidgets,
     );
     expect(
-      inTodoRow(_stall, find.textContaining('Save again to replace them')),
+      inTodoRow(
+        _stall,
+        find.textContaining('Save replaces the version shown above'),
+      ),
       findsOne,
     );
     final first = fake.todoChanges.single.bodyVersion;

@@ -28,8 +28,8 @@ class UsageLimits extends StatelessWidget {
       key: const ValueKey('usage-limits'),
       title: 'Limits',
       footer: Text(
-        'As ${andList(agents)} last said them: they change only while '
-        'one of ${agents.length == 1 ? 'its' : 'their'} chats runs.',
+        'Latest limits from ${andList(agents)}. Each agent reports limits '
+        'only while one of its chats runs.',
       ),
       children: [for (final l in limits) UsageLimitRow(l)],
     );

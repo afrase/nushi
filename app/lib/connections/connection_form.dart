@@ -147,8 +147,8 @@ class _ConnectionFormState extends State<ConnectionForm> {
     }
     for (final m in _models) {
       if ([m.window, m.reply].any((c) => _tokens(c.text) == null)) {
-        return 'A window and a longest reply are numbers of tokens, '
-            'such as 200000';
+        return 'Use token counts such as 200000 for Window and Longest '
+            'reply, or leave them blank.';
       }
     }
     return null;
@@ -294,8 +294,9 @@ class _ConnectionFormState extends State<ConnectionForm> {
             style: theme.ui(t.text, weight: FontWeight.w600),
           ),
           Text(
-            'For Deshi, the agent built into Nushi: a server that speaks '
-            'Anthropic’s Messages API, and your key for it.',
+            'Connect Deshi, Nushi’s built-in agent, to a server that '
+            'supports Anthropic’s Messages API. Add a key if the server '
+            'requires one.',
             style: muted,
           ),
           row(
@@ -316,8 +317,8 @@ class _ConnectionFormState extends State<ConnectionForm> {
           if (_fromVariable) ...[
             row('', field(_variable, 'ANTHROPIC_API_KEY', autofocus: true)),
             under(
-              'Read from your login shell’s environment. The commands Deshi '
-              'runs have it too.',
+              'Deshi reads the key from your login shell’s environment. '
+              'Commands Deshi runs can access it too.',
             ),
           ] else ...[
             row(
@@ -341,13 +342,12 @@ class _ConnectionFormState extends State<ConnectionForm> {
             ),
           row('Address', field(_address, _vendor)),
           under(
-            'Empty for Anthropic’s own server. For a gateway, the base URL '
-            'it gave you.',
+            'Leave blank for Anthropic. For a gateway, enter its base URL.',
           ),
           if (Uri.tryParse(_address.text.trim())?.scheme == 'http')
             under(
-              'Plain http: your key and your chats go to this server '
-              'unencrypted.',
+              'HTTP sends your key and chats to this server without '
+              'encryption.',
               warns: true,
             ),
           if (_moved && from!.headers)

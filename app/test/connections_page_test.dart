@@ -88,7 +88,7 @@ void main() {
     );
     await tester.pump();
     expect(_field('gate.example'), findsOne);
-    expect(find.textContaining('unencrypted'), findsOne);
+    expect(find.textContaining('without encryption'), findsOne);
     await _tap(tester, buttonLabeled('Add'));
     final saved = c.asked.whereType<SaveConnectionRequest>().single;
     expect(saved.connection.name, 'gate.example');
@@ -110,7 +110,7 @@ void main() {
     await tester.enterText(_field('Model id'), 'rye-large');
     await tester.enterText(_field('Window'), 'big');
     await _tap(tester, buttonLabeled('Add'));
-    expect(find.textContaining('are numbers of tokens'), findsOne);
+    expect(find.textContaining('Use token counts'), findsOne);
     expect(c.asked.whereType<SaveConnectionRequest>(), isEmpty);
     await tester.enterText(_field('Window'), '200,000');
     c.says['anthropic'] = TestConnectionResponse(

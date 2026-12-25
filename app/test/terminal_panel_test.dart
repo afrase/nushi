@@ -198,12 +198,7 @@ void main() {
     shells.list[1] = shells.list[1].deepCopy()..program = 'quiet-server';
     await press(tester, LogicalKeyboardKey.keyW, cmd: true);
     expect(find.text('Close this terminal?'), findsOne);
-    expect(
-      find.text(
-        '“quiet-server” is still running in it. Closing the terminal ends it.',
-      ),
-      findsOne,
-    );
+    expect(find.text('Closing this terminal stops “quiet-server”.'), findsOne);
     expect(shells.closed, isEmpty);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();

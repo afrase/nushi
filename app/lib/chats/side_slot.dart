@@ -32,7 +32,7 @@ String focusTitleText(ChatState side) => side.title.startsWith(focusTitlePrefix)
     (it) => it.kind == ItemKind.ITEM_KIND_USER_MESSAGE,
   );
   final kept = !said
-      ? 'It has nothing in it yet, so nothing is kept.'
+      ? 'You haven’t sent a message, so this chat won’t be saved.'
       : focus
       ? 'It stays in Archived and comes back when you open that item.'
       : 'It stays in Archived.';

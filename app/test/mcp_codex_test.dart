@@ -364,7 +364,7 @@ void main() {
     expect(find.text('Edit Codex’s oven-timer'), findsOneWidget);
     expect(_inForm(find.text('••••')), findsOne);
     expect(
-      _inForm(find.textContaining('Values shown as •••• stay only')),
+      _inForm(find.textContaining('reenter all values shown as ••••')),
       findsOne,
     );
     await tester.tap(find.text('Save'));

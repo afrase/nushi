@@ -28,7 +28,7 @@ Future<void> closeTerminal(
       !await confirm(
         context,
         'Close this terminal?',
-        '“${t.program}” is still running in it. Closing the terminal ends it.',
+        'Closing this terminal stops “${t.program}”.',
         'Close',
         destructive: true,
       )) {

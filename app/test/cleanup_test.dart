@@ -455,7 +455,7 @@ void main() {
             what == 'what git fails on'
                 ? "couldn't check what would be lost, so nothing was cleaned "
                       'up: bad index'
-                : 'What would be lost has changed',
+                : 'What you’d lose has changed',
           ),
         ),
         findsOneWidget,

@@ -177,9 +177,8 @@ Future<void> clearBrowsing(BuildContext context, BrowserHost? host) async {
   final sure = await confirm(
     context,
     'Clear browsing data?',
-    'Every site’s cookies, storage and cache go from Nushi’s browser tabs, '
-        'which signs you out of the sites you signed in to there. Your own '
-        'browser keeps its data.',
+    'Nushi clears cookies, storage and cache for all sites in its browser '
+        'tabs. This signs you out there. Your default browser keeps its data.',
     'Clear',
     destructive: true,
   );

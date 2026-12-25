@@ -303,8 +303,8 @@ class _PermissionCardState extends State<PermissionCard> {
         if (pending && server == 'preview_start')
           if (item.serverCommand.isEmpty)
             Text(
-              'No entry of the launch files by that name can run: '
-              'the start will be refused.',
+              'No launch file has a runnable entry with that name. Nushi '
+              'will refuse to start the server.',
               style: theme.ui(theme.t.crashed, size: 12),
             )
           else ...[

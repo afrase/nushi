@@ -166,7 +166,7 @@ void main() {
       find.descendant(
         of: row,
         matching: find.text(
-          'Off drops the messages from chats still waiting in a queue.',
+          'Turning this off discards queued messages from other chats.',
         ),
       ),
       findsOne,

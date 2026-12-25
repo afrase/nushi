@@ -302,8 +302,9 @@ void main() {
     d.dispose();
   }, variant: onMac);
 
-  testWidgets("a read-only chat's Clear asks first: the chat goes with its "
-      'copy', (tester) async {
+  testWidgets('Clear warns when the only saved transcript would be lost', (
+    tester,
+  ) async {
     final fake = _fake(30);
     final d = await open(tester, fake);
     await tester.tap(find.text('Read-only  1'));
@@ -318,7 +319,9 @@ void main() {
     await tester.tap(find.widgetWithText(Button, 'Clear'));
     await tester.pumpAndSettle();
     expect(find.text('Clear 1 copy?'), findsOneWidget);
-    expect(find.textContaining("1 chat's transcripts"), findsOneWidget);
+    expect(find.textContaining('This clears 1 copy'), findsOneWidget);
+    expect(find.textContaining('Your chats stay.'), findsOneWidget);
+    expect(find.textContaining('entire saved transcript'), findsOneWidget);
     expect(_calls<ClearTranscriptsRequest>(fake), isEmpty);
     await tester.tap(find.widgetWithText(Button, 'Clear').last);
     await tester.pumpAndSettle();
@@ -457,6 +460,7 @@ void main() {
     await tester.tap(find.byType(Toggle));
     await tester.pumpAndSettle();
     expect(find.text('Stop keeping transcripts?'), findsOneWidget);
+    expect(find.textContaining('keeps your chats'), findsOneWidget);
     await tester.tap(find.text('Delete copies'));
     await tester.pumpAndSettle();
     expect(fake.setSettings.last.keepTranscripts, isFalse);

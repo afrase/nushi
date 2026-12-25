@@ -26,10 +26,9 @@ Future<void> openWorktree(
     final move = await confirm(
       context,
       w.main ? 'Move to the repository?' : 'Move to the worktree of $name?',
-      'The chat goes on in ${tildePath(w.path)}, on $name, in a new '
-          'session; the current one stays as it was. The agent is told '
-          'with the next message. Uncommitted changes stay where they '
-          'are.$stays',
+      'Continue in a new session at ${tildePath(w.path)} on $name. The '
+          'current session stays intact. Nushi tells the agent about the move '
+          'with your next message. Uncommitted changes stay behind.$stays',
       'Move',
     );
     if (!move || !context.mounted) return;
@@ -50,9 +49,8 @@ Future<void> _newWorktree(
     final move = await confirm(
       context,
       'Move to a new worktree?',
-      'It goes on in a new worktree of $name, on a new branch from the last '
-          'commit there. Uncommitted changes stay where they are: the '
-          'worktree starts without them.',
+      'The chat moves to a new worktree on a branch from the latest commit '
+          'in $name. Uncommitted changes stay behind.',
       'Move',
     );
     if (!move || !context.mounted) return;

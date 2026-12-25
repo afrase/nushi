@@ -52,7 +52,7 @@ class TrustCard extends StatelessWidget {
                     Flexible(
                       child: Text(
                         '${ask.shownAs ?? folderParts(ask.folder).$1} '
-                        'brings its own code to run',
+                        'includes commands that run automatically',
                         style: theme.ui(t.text, weight: FontWeight.w600),
                       ),
                     ),
@@ -60,13 +60,13 @@ class TrustCard extends StatelessWidget {
                 ),
                 Text(
                   ask.shownAs == null
-                      ? '$agent runs these without asking as soon as a chat '
-                            'starts in ${tildePath(ask.folder)}, and it '
-                            'hasn’t been told to trust the folder. Look '
-                            'before you start.'
-                      : '$agent runs these without asking as soon as a chat '
-                            'starts on its head, which brings them. Look '
-                            'before you start.',
+                      ? '$agent doesn’t trust ${tildePath(ask.folder)} yet. '
+                            'When a chat starts there, $agent runs these '
+                            'commands without asking. Review them before you '
+                            'start.'
+                      : 'When a chat starts on this pull request’s head '
+                            'commit, $agent runs these commands without '
+                            'asking. Review them before you start.',
                   style: theme.ui(t.textSecondary, size: 12),
                 ),
                 for (final MapEntry(key: file, value: runs) in byFile.entries)

@@ -482,10 +482,9 @@ class _NameMark extends StatelessWidget {
     final t = theme.t;
     return tooltip(
       context,
-      'The agent can’t start this server: a name it can use has only '
-      'letters, digits and : _ . -, starts with a letter or digit, and '
-      'is 64 characters at most. Rename it in its launch file, or run '
-      'it from here.',
+      'The agent can’t use this server name. Start the server here or rename '
+      'it in the launch file. Use up to 64 characters. Start with a letter '
+      'or digit. Then use letters, digits or : _ . -',
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(

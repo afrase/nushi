@@ -23,8 +23,7 @@ import 'package:nushi/theme/theme.dart';
 
 /// What the assistant is, in one paragraph, while it's off (spec 2.1).
 const assistantAbout =
-    'A personal assistant in one long chat. It keeps memory, runs '
-    'schedules you ask for, and keeps a to-do list.';
+    'One ongoing chat with memory, schedules and a to-do list.';
 
 /// What the Offers switch turns on and off (spec 9.3).
 const offersAbout =
@@ -251,7 +250,7 @@ class _OnState extends State<_On> {
               SettingsRow(
                 'Start at login',
                 key: const ValueKey('assistant-login-off'),
-                description: 'Off, so no runs happen until Nushi starts.',
+                description: 'Off. Schedules wait until Nushi starts.',
                 descriptionColor: theme.t.needs,
                 control: LinkText(
                   'Settings › General',
@@ -267,8 +266,7 @@ class _OnState extends State<_On> {
             SettingsRow(
               'Turn off',
               setting: 'assistant.enable',
-              description:
-                  'Schedules stop and the place hides. Everything is kept.',
+              description: 'Schedules stop. Nushi keeps your assistant’s data.',
               control: Button(
                 key: const ValueKey('assistant-turn-off'),
                 label: 'Turn off…',

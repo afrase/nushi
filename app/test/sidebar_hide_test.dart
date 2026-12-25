@@ -489,9 +489,7 @@ void main() {
       await pinged;
       await tester.pump(DaemonBanner.grace);
       await tester.pump(DaemonBanner.slideFor);
-      final text = find.text(
-        'Lost the connection to the daemon; reconnecting…',
-      );
+      final text = find.text('Disconnected from the daemon. Reconnecting…');
       row(tester, find.ancestor(of: text, matching: find.byType(TopBar)));
       fake.answer = null;
       await d.ping();

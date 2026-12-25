@@ -428,7 +428,7 @@ A chat's history is its agent's: a chat reopens from the agent's session, and re
 - Filter to archived chats, those whose agent no longer has them, or deleted chats' leftovers.
 - Clear one (a row's Clear), those picked (click, ⇧-click a range, ⌘-click; picked rows stay picked on other pages), or all; or have them cleared on their own after 30, 90 or 365 days.
 - A row's title opens its chat.
-- Turning the copies off asks whether to keep or delete the ones there are.
+- When you turn off **Keep transcripts**, choose **Keep copies** or **Delete copies**. Your chats stay. If the agent deleted its session, the copy is the only saved transcript.
 
 **Sessions the agent deleted.** Claude Code deletes sessions older than `cleanupPeriodDays` (30 days by default, in Claude's settings) when it starts ([ADR 0015](adr/0015-delete-takes-the-agents-history.md)).
 

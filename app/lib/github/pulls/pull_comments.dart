@@ -205,7 +205,7 @@ class PullComments extends StatelessWidget {
             child: Text(switch (filter) {
               CommentFilter.all => 'No comments',
               CommentFilter.unresolved => 'No unresolved conversations',
-              CommentFilter.mine => 'Nothing of yours',
+              CommentFilter.mine => 'No comments from you',
             }, style: theme.ui(t.textMuted, size: 12)),
           ),
         CopySelectionArea(

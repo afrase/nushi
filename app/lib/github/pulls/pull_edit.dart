@@ -182,8 +182,8 @@ abstract class _PullEdit<T extends StatefulWidget> extends State<T> {
       setState(() {
         moved = changedSince(e);
         error = moved
-            ? 'Not saved: it changed on GitHub since you opened it. '
-                  'Your text is still here.'
+            ? 'The text changed on GitHub. Your edits are still here, '
+                  'unsaved.'
             : errorText(e);
       });
       // GitHub's text, for Show GitHub's version.

@@ -6,8 +6,8 @@ import 'package:nushi/flutter_ui.dart';
 /// What the confirm of Turn off says (spec 2.13): what stops, and that
 /// nothing is lost.
 const turnOffText =
-    'Schedules stop and the Assistant place hides. The home, its memory, '
-    'list and chat stay, and come back when you turn it on again.';
+    'Schedules stop and Assistant disappears. Nushi keeps the assistant’s '
+    'home, memory, list and chat for when you turn it back on.';
 
 /// Turns the assistant off once asked (ADR 0168): Settings › Assistant's
 /// Turn off… and the place's ⋯ › Turn off assistant… both come here. Ends

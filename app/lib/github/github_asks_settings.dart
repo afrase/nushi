@@ -126,8 +126,8 @@ class _AskEditorState extends State<_AskEditor> {
         spacing: 8,
         children: [
           Text(
-            'What Send to agent, Fix checks and Address ask the agent to do '
-            'with this card. Empty, it asks the default.',
+            'Choose what Send to agent, Fix checks and Address ask for this '
+            'card. Leave blank to use the default.',
             style: theme.ui(t.textSecondary),
           ),
           TextField(

@@ -190,10 +190,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text(
-          'Edit files in Nushi’s own editor. Turned off, files opened '
-          'after that use the old editor.',
-        ),
+        find.text('Turn off to use the old editor for files you open next.'),
         findsOneWidget,
       );
       // On while nothing is stored: the default.
