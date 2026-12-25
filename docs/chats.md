@@ -4,25 +4,22 @@ Each chat pairs one [agent](agent-setup.md) with one folder. Start with [New cha
 
 ## The window
 
-With no chat open, choose **New chat**, **Open a folder…** or a recent folder. Before your first chat, recent folders come from Claude sessions.
+Before your first chat, recent folders come from Claude sessions. Hover at the left edge to peek at a hidden sidebar. **⌘K** works with the sidebar hidden. See [Themes](#themes) for layout and fonts.
 
-Use **⌘\\** to hide or show the sidebar. Hover over the sidebar button or left edge to see it temporarily. Click the button to keep it open. **⌘K** still works when the sidebar is hidden. For layout, fonts and colors, see [Themes](#themes).
+The sidebar's spend counts turns completed since midnight. Click it for **Settings › Usage** or select memory to compare awake chats. **⌘J** opens Jira even before setup.
 
-The sidebar footer links to GitHub, Settings and any configured Jira site. You can also open Jira with **⌘J** before setup. Click today's spend for **Settings › Usage** or the memory figure for a breakdown by awake chat. Spend counts turns that ended since midnight.
-
-After a restart, Nushi restores the active view, navigation history, tabs, panes and reading positions. It remembers open folders, cursors, expanded transcript items, selected diffs and review files. Find bars close. If the current chat disappears, Nushi returns to the previous view.
+A restart restores tabs, panes, reading positions and navigation history. Find bars close.
 
 ### Settings
 
-Press **⌘,** to open or close [Settings](adr/0087-settings-is-a-modal.md). **Esc** or a click outside returns to your work. A green dot marks a connected GitHub or Jira account.
+**⌘,** toggles [Settings](adr/0087-settings-is-a-modal.md).
 
-Choose **JSON** to edit `User/settings.json` in the data folder ([ADR 0166](adr/0166-settings-in-one-json-file.md)). **Settings** returns to the previous page. If an older daemon prevents editing, choose **Restart now**.
+**JSON** edits `User/settings.json` in the data folder ([ADR 0166](adr/0166-settings-in-one-json-file.md)). If an older daemon blocks edits, choose **Restart now**.
 
-- **Default settings** lists every setting, its purpose and its default. A changed row's **⋯** menu lets you reset it, find it in the file or copy its ID or JSON.
-- **Open in…** opens the file in your editor or reveals it in Finder. Nushi creates an empty file if necessary.
-- **Save** or **⌘S** writes the entire file. Leaving with unsaved changes prompts you to save, discard or cancel. A notification that takes you elsewhere preserves the draft.
-- **Problems** links to errors, warnings and unknown keys. A syntax error blocks row edits and leaves the last valid settings active. Choose **Edit as JSON** to fix it. Invalid values use their defaults. Unknown keys stay in the file.
-- **Changed on disk** appears when another program changes a file you've edited. **Compare** shows both versions. **Overwrite file** replaces the disk version you compared. **Discard my edits** loads the disk version.
+- **Default settings** lists values and IDs. Use **⋯** to reset a setting or locate its key.
+- **⌘S** writes the whole file. Following a notification preserves your draft.
+- **Problems** lists syntax errors, invalid values and unknown keys. Syntax errors block row edits but leave the last valid settings active. Use **Edit as JSON** to fix them. Invalid values use defaults. Unknown keys stay.
+- For **Changed on disk**, use **Compare** before choosing **Overwrite file** or **Discard my edits**.
 
 Nushi checks for external edits every second, including through symlinks. Row edits preserve comments and order. Only nondefault preferences need entries. Resetting a setting removes its key.
 
@@ -30,13 +27,13 @@ Nushi checks for external edits every second, including through symlinks. Row ed
 
 ### Reading a transcript
 
-Long chats open at the latest messages and load older parts as you scroll up. Pins, search and rewind can fetch earlier messages directly ([ADR 0026](adr/0026-the-transcript-lays-out-every-item.md)). If loading fails, choose **Try again**.
+Pins, search and rewind can reach [older messages](adr/0026-the-transcript-lays-out-every-item.md) before you scroll to them.
 
-**Jump to latest** resumes automatic scrolling. Amber means the agent needs you. Nushi remembers the top visible message and your position within it across restarts ([ADR 0154](adr/0154-a-transcripts-place-kept-as-an-anchor.md)). A chat that needs you opens on **Chat** at the bottom. Rewinding past your saved position also returns you to the bottom.
+**Jump to latest** resumes automatic scrolling. Amber means the agent needs you. Nushi [restores your position](adr/0154-a-transcripts-place-kept-as-an-anchor.md) unless the chat needs you or you rewound past it.
 
-Hover over a message for its timestamp and [actions](adr/0076-messages-as-bubbles-with-actions-on-hover.md). One check means sent. Two mean the agent answered. A faint message awaits the daemon. A failed send returns the text to the box.
+Hover for [message actions](adr/0076-messages-as-bubbles-with-actions-on-hover.md) and time. Faint text awaits the daemon. One check means sent, two mean answered. Failed sends return to the box.
 
-**Pin** marks an agent reply in the left margin. Open the rail to jump to **Session start** or a pin. Claude's fast model supplies titles for Claude pins. The phone can follow pins but can't create them. Forks inherit pins for retained messages. Rewind drops pins for removed messages. Without transcript copies, a pin disappears when the agent drops its message ([ADR 0085](adr/0085-pinned-messages-kept-by-the-daemon.md)).
+Use the left rail to jump to pinned replies. Claude's fast model titles Claude pins. The phone can follow pins only. Forks inherit pins for retained messages. Without [transcript copies](adr/0085-pinned-messages-kept-by-the-daemon.md), pins disappear with the agent's messages.
 
 ### Copy text
 
@@ -48,7 +45,7 @@ If Nushi can't match rendered text to its Markdown, it copies what you see. Copy
 
 ### Answer a question
 
-Click or tap an option to select it. Click again to clear it. **Send** or Return submits the answer. For several questions, Return advances to the next question and finally the submission review.
+Return advances through multiple questions to a final review.
 
 **A number key can submit a single-choice answer immediately when the text box is empty.** With text present, the number only selects. Use ↑ and ↓ to move, Space to toggle multiple choices and Esc to clear a pick.
 
@@ -56,15 +53,15 @@ Without a selection, text in **Other** is your answer. With a selection, the age
 
 | Agent or question | What the agent receives |
 | --- | --- |
-| Claude and Codex single choice, Ante any choice | Your selection with a note (`Field.note`, API 150) |
-| OpenCode and oh-my-pi single choice | Either your selection or your text (`Field.replaces`, API 153). Typing clears the pick. Selecting excludes text marked "Not sent:". |
+| Claude and Codex single choice, Ante any choice | Your selection with a note |
+| OpenCode and oh-my-pi single choice | Typing clears the selection. Selecting excludes text marked "Not sent:". |
 | Other questions that accept both | Your selection plus another answer |
 
-Click a completed question to inspect its options, answers and notes without resending anything. You can also inspect skipped or cancelled questions. Text-only questions have no options to expand.
+Reopen a question to inspect answers without resending them.
 
 ### Plans, tools and timing
 
-The latest unfinished [plan](adr/0135-the-plan-pinned-over-the-composer.md) stays above the message box across turns. Click its summary or press Enter to toggle the steps. The phone starts collapsed. Completed and superseded plans appear in the transcript.
+The latest unfinished [plan](adr/0135-the-plan-pinned-over-the-composer.md) stays above the message box. Earlier plans remain in the transcript.
 
 Nushi sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your shell sets it. Use `CLAUDE_CODE_ENABLE_TODO_TOOLS=0` to disable Claude's task list. In Claude, `/plan` switches to plan mode. `/plan <what to plan>` also sends the text, even in plan mode ([ADR 0088](adr/0088-claudes-plan-runs-in-the-daemon.md)). Use Nushi's controls for terminal-only commands such as `/rewind`, `/resume` and `/permissions`.
 
@@ -74,27 +71,21 @@ Nushi sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your shell sets it. Use `CLA
 | Tool | Time after permission. Calls under a second, denied calls, replays and unknown end times have no duration. A group spans its first start to last finish. |
 | Subagent | Active time excluding waits. Claude's final `totalDurationMs` and `totalTokens` replace estimates when available. Background agents may lack token totals. |
 
-Open a tool row to see output and diffs. The [transcript layout](adr/0111-surfaces-and-floating-panes.md) distinguishes failed calls and unanswered prompts. **Reduce Motion** in system accessibility settings disables animated transitions.
+**Reduce Motion** disables [transcript transitions](adr/0111-surfaces-and-floating-panes.md).
 
 ### Details and background tasks
 
-Choose **Show details** from the palette or use the header button. Drag a card title to reorder it. Click the triangle to fold it. The [details panel](adr/0092-the-details-panel-is-claude-codes-rail.md) needs a chat area at least 804 points wide.
+**Show details** needs [804 points of chat width](adr/0092-the-details-panel-is-claude-codes-rail.md). [Side panes](adr/0123-side-panes-right-of-the-rail.md) can temporarily hide it. Widen the window to restore it.
 
-[Side panes](adr/0123-side-panes-right-of-the-rail.md) can temporarily hide the panel or earlier panes. Widen the window or reopen the pane to see it again. One oversized pane overlays the chat.
-
-**Context** shows usage and, for Claude, a breakdown by category. Expand tools, agents, memory files or skills for details. **Compact** sends `/compact` when the agent supports it and is idle.
+**Context** includes a category breakdown for Claude. **Compact** sends `/compact` when the agent supports it and is idle.
 
 Claude's **Auto-compact at** sends `/autocompact` and saves the choice per model. Choose **Auto**, 1M, 500k, 400k or 300k. Environment overrides, disabled compaction or a smaller context window can prevent changes. A project override may keep a different size. Freehand usage comes from session files and depends on known model limits and prices.
 
-**Background tasks** lists running tasks, elapsed time and **Stop**. Expand finished tasks for earlier results. A [Claude workflow](adr/0127-claudes-workflows-show-in-the-chat.md) shows its phase, progress, agents, tokens and time. Claude reports no workflow cost.
-
-Open the [workflow card](adr/0139-the-workflow-card-says-each-thing-once-and-opens-in-place.md) to see phases. The desktop **Workflow pane** also shows individual steps, refreshed every 3 seconds while active. A failed refresh keeps the previous steps. A workflow with no file activity for an hour counts as stalled. On the phone, use the chat menu to stop it.
+**Background tasks** retains finished results. A [Claude workflow](adr/0127-claudes-workflows-show-in-the-chat.md) reports tokens but no cost. The desktop [Workflow pane](adr/0139-the-workflow-card-says-each-thing-once-and-opens-in-place.md) refreshes steps every 3 seconds and keeps the last successful result. An hour without file activity marks a workflow stalled. On the phone, stop it from the chat menu.
 
 ## Themes
 
-Use **Settings › Appearance** for **System**, **Light** or **Dark** mode, a theme and **Centered** or **Full width** layout. Published themes keep their original colors even where contrast is lower. The phone uses Nushi's palette in the phone's mode.
-
-Under **Fonts**, choose **App** for interface text and **Code** for monospaced content. Defaults are IBM Plex Sans and JetBrains Mono. Mac also offers **System**. Missing fonts fall back to bundled fonts, which the phone always uses. Terminals have separate font and size settings ([ADR 0114](adr/0114-app-and-code-fonts.md)).
+**Settings › Appearance** controls layout, themes and [fonts](adr/0114-app-and-code-fonts.md). Terminals have separate font settings. Published themes retain their original contrast. The phone uses bundled fonts and its own light or dark mode.
 
 ### Customize a theme
 
@@ -113,15 +104,13 @@ Choose **New from** to copy the current theme with all tokens. **Show folder** o
 
 Use `#RRGGBB` or `#AARRGGBB` in `dark` and `light`. Alpha comes first. See `theme/tokens.dart` or an exported theme for the complete list.
 
-- Surfaces include `window`, `base`, `raised`, `lifted`, `segment` and `line`. Older themes derive missing surfaces from `base`, `raised` or `text`.
-- Other tokens include `codeBlock`, `subagentAccent`, `needs`, `avatars.<blue|teal|violet|amber|rust|magenta|slate|green>`, `syntax.<keyword|string|comment|…>`, `terminal.<black|red|…|brightWhite>` and `diff.<insertedLine|deletedWord|…>`.
-- `githubGood` and `githubGoodSoft` fall back to `done` and `doneSoft`. Nushi ignores obsolete outline and tint keys.
+Older themes derive missing surfaces from `base`, `raised` or `text`. `githubGood` and `githubGoodSoft` default to `done` and `doneSoft`.
 
 Settings lists JSON errors, unknown tokens and invalid colors. Valid entries still apply. Contrast warnings identify color pairs below 4.5:1 for text, 3:1 for marks or 2:1 for the terminal's current search hit.
 
 ## Starting and arranging chats
 
-Press **⌘N** or click **+** beside a project. Choose an agent or press Enter for the last one. Its [mark](user/agent-marks.md) identifies the chat. New chats inherit the agent's last supported choices. Each chat keeps its own model, effort and mode across sleep and restarts.
+Press **⌘N** and Enter to reuse the last agent. Its [mark](user/agent-marks.md) identifies the chat. New chats inherit the agent's last supported choices. Each chat keeps its model, effort and mode across sleep and restarts.
 
 **Check the trust card before starting.** It lists hooks, MCP servers and extensions that can run in the folder. For pull requests, Nushi checks the head after checkout and asks every time for a fork. Leaving the prompt declines it.
 
@@ -141,42 +130,26 @@ Reopening or using a terminal or `!` command recreates an empty folder as needed
 
 ### Arrange the sidebar
 
-**Arrange** controls [grouping, ordering and sections](adr/0089-sidebar-sections-are-the-macs.md). Nushi remembers your choices. The phone uses its own order.
+**Arrange** controls [grouping, sorting and row details](adr/0089-sidebar-sections-are-the-macs.md). **Reset to defaults** preserves sections. The phone keeps its own order.
 
-| Control | Choices |
-| --- | --- |
-| **Group by** | Project (default), Date, Status, Agent, Worktree or None |
-| **Sort by** | Manual within projects, Last updated, Date created or Name. Choose ascending or descending order. |
-| **Show** | Status, Agent, Branch or Jira key, Project and Time. Time starts hidden. |
-| **View all** | Opens **Settings › Chat history** |
-| **Reset to defaults** | Resets grouping, sorting and row details. Your sections stay. |
-
-Drag headers to reorder projects and sections. In **Manual**, drag chats within their project. New chats start at the top. **Archived** normally lists recently archived chats first. Other global sorts apply there too.
+Manual sorting works within projects. Global sorts also affect **Archived**, which normally lists recent archives first.
 
 Use **⇅** on a project to override the sidebar sort or choose **Sidebar’s sort** to restore it. Overrides live in `sidebar.projectSorts` by folder, with `"ascending"` for the alternate direction ([ADR 0120](adr/0120-each-project-sorts-its-own-way.md)).
 
-- **⌘D** pins or unpins a chat. Drag pins to reorder them. Unpin restores project placement. Archiving unpins. The phone shares pins and colors.
-- **New section** creates a group below Pinned. Drag a chat into it or choose **Move to section**. This unpins the chat. Removing it or deleting the section returns it to the regular groups.
-- **Color** in a chat menu marks its row. Forks and saved or archived side chats inherit the color.
+- **⌘D** toggles a pin. Archiving or moving a chat to a custom section unpins it. Removing a section returns chats to their regular groups.
+- The phone shares pins and colors. Forks and saved or archived side chats inherit the color.
 
 ### Projects and tiles
 
-With Project grouping, the first chat in a folder creates its project. **Add project…** creates an empty one. Projects remain after the last chat leaves. **Remove from sidebar** works only when no active chats remain, including pins and section members. It forgets the project's placement, tile and sort. A new chat there restores the project.
+Projects remain after the last chat leaves. **Remove from sidebar** requires no active chats, including pins and section members. It forgets placement, tile and sort. A new chat there restores the project.
 
-Right-click the header or [tile](adr/0112-project-tiles.md) and choose **Change tile…**. A custom image takes precedence over an emoji or two-character mark. Otherwise Nushi uses a repository icon or initials. It assigns distinct colors for up to eight projects.
-
-- Choose a PNG, JPEG, GIF or WebP up to 16 MB. Drag to frame it. Use **Zoom** or **Reset framing**.
-- For animation, trim with the handles and preview with **Play**. Hover plays the selected frames unless Reduce Motion is on or Nushi is in the background.
-- Nushi keeps a copy in `tiles` and leaves the original unchanged. Replacing or removing the image, resetting the tile or removing the project deletes the copy.
-- Automatic icons use small, roughly square PNG or JPEG files. Nushi checks common icon, logo, app icon and favicon paths. It skips SVG and `.ico`.
+**Change tile…** accepts PNG, JPEG, GIF or WebP up to 16 MB. A custom image overrides the emoji or initials. Nushi saves a [copy](adr/0112-project-tiles.md) in `tiles` and deletes it when you replace the image, reset the tile or remove the project. Hover animations pause with Reduce Motion or while Nushi is in the background. Automatic icons skip SVG and `.ico`.
 
 ### Project rail
 
-Enable **Settings › Appearance › Project rail** with Project grouping. The rail needs a sidebar at least 250 points wide and a window about 810 points wide. In smaller windows, all projects appear instead.
+**Settings › Appearance › Project rail** requires Project grouping, a sidebar at least 250 points wide and a window about 810 points wide. Smaller windows show all projects.
 
-Select a tile to filter chats, sections and archived items. Its badge counts chats that need you. **All projects** clears the filter. Drag tiles to change project order. Opening another project's chat normally selects that project.
-
-**Pinned from every project** starts on. With it, opening another project's pin keeps your current filter. Disable it to show only pins from the selected project.
+Tile badges count chats that need you. Opening a chat normally selects its project. With **Pinned from every project** on by default, another project's pin leaves your filter unchanged.
 
 ## Keys
 
@@ -194,7 +167,7 @@ On Linux, use Ctrl in place of ⌘ unless the table gives a different shortcut.
 | Save file | ⌘S | |
 | Command palette | ⌘K or ⇧⌘P | |
 | [Find](#find) | ⌘F | |
-| [Next typo](#spell-check) | ⌘; | Linux F7 |
+| [Next typo](#spell-check) | `⌘;` | Linux F7 |
 | Open file | ⌘P | |
 | Toggle Files or its tree | ⇧⌘E or ⇧⌘Y | |
 | Wrap read-only source | ⌥Z | |
@@ -208,9 +181,7 @@ When no text field has focus, typing a character appends it to the message box. 
 
 ### Change shortcuts
 
-Open **Settings › Keyboard shortcuts**. Search by action, group or key, including `cmd k` or `ctrl+tab`. Click a row and press a shortcut. Esc cancels.
-
-Use a function key or a shortcut with ⌘, ⌃ or ⌥ (Ctrl or Alt on Linux). Nushi explains reserved keys and conflicts. **Take it** removes the binding from the previous action. **No key** clears a binding. **Reset** restores it. Fixed shortcuts appear at the end of the list.
+Search **Settings › Keyboard shortcuts** by action or binding, such as `cmd k` or `ctrl+tab`. Use a function key or include ⌘, ⌃ or ⌥ (Ctrl or Alt on Linux). **Take it** removes the previous action's binding. Fixed shortcuts appear last.
 
 Alternate shortcuts for tabs and the palette require the default primary binding and an unclaimed alternate key. Only overrides appear in `keyboard.shortcuts`. **Problems** flags invalid edits ([ADR 0146](adr/0146-you-choose-your-own-keys.md), [ADR 0166](adr/0166-settings-in-one-json-file.md)).
 
@@ -256,7 +227,7 @@ Arrows, page keys, Enter for folds, copy shortcuts, digits and the second keys o
 
 ## The palette
 
-Press **⌘K** or choose **View › Command Palette…**. In a terminal, use **⇧⌘P** because **⌘K** clears the terminal. Type a chat title or action. The palette lists pinned chats first, recent chats next and archived chats last. Only available actions appear, with shortcuts and recent choices first.
+Use **⇧⌘P** in a terminal because **⌘K** clears it. The palette lists pinned chats before recent and archived chats. It omits unavailable actions.
 
 ### Side chats
 
@@ -273,13 +244,13 @@ Archiving, deleting, manually sleeping, reloading or moving the main chat ends i
 
 ### Reply to selected text
 
-Select text and choose **Reply** or press **R**. Your comment and the Markdown quote join the next message. **Side chat** asks separately. Neither action depends on clipboard preferences. The toolbar follows the selection as you scroll.
+Press **R** on selected text to include a Markdown quote with your next message. **Side chat** asks separately. Clipboard preferences affect neither action.
 
-On the phone, press and hold to select. Tapping the transcript dismisses an empty reply box. A nonempty reply keeps its original quote even if you change the selection.
+On the phone, a nonempty reply keeps its original quote even if you change the selection.
 
 ## Find
 
-Press **⌘F** to search the focused view. Enter moves forward through matches, Shift+Enter goes back and Esc closes search.
+**⌘F** searches the focused view. Enter and Shift+Enter move between matches.
 
 | View | Search order and scope |
 | --- | --- |
@@ -295,7 +266,7 @@ Large files and diffs count in batches of 10,000. Navigation still reaches every
 
 ## When a turn fails
 
-Read the agent's error at the end of the chat. Nushi doesn't automatically resubmit a failed ordinary chat turn. The recovery button depends on how far the agent got.
+Nushi waits for you to retry a failed chat turn.
 
 - **Continue** sends "Continue." if the agent produced work, including thoughts, tool calls, plans or questions. An error message alone or activity from an earlier subagent doesn't count.
 - **Try again** resends your last message with images to its original recipient, including a subagent, if nothing came back.
@@ -326,7 +297,7 @@ Change this in **Settings › General** ([ADR 0147](adr/0147-enter-starts-a-new-
 
 ### Files and photos
 
-Use **+ › Add files or photos** (⌘U), drop files onto the chat or paste with ⌘V. Use **Mention a file** or `@` for paths and folders. **Slash commands** inserts `/` and lists commands.
+Attach with **⌘U**, drop or paste. Use `@` for file and folder paths.
 
 | Limit | Amount |
 | --- | --- |
@@ -339,18 +310,18 @@ Supported images travel as images. Other desktop files travel as [links to their
 
 The phone uploads complete files to the daemon's data folder. They stay until deletion of the chat or eviction at the limit. If an [older daemon](adr/0004-connect-over-unix-socket.md) refuses uploads, update it on the Mac.
 
-Click a sent file chip to open a supported file inside the chat folder. Other chips reveal the file in Finder. Files already mentioned in the message don't need a separate chip.
+Sent file chips open supported files inside the chat folder. Other chips reveal the file in Finder.
 
 ### Markdown and code boxes
 
-The composer [previews Markdown](adr/0160-the-box-draws-markdown-and-hides-its-markers.md) without changing the text it sends, copies or undoes. Move the cursor beside formatting to reveal hidden markers. Heading, quote and list prefixes stay visible. Escaped markers, URLs and code keep their literal meaning. You can use `**bold**`, `*italic*`, `~~strike~~` and `[link](url)`. Commit messages don't use this preview.
+The composer [hides Markdown markers](adr/0160-the-box-draws-markdown-and-hides-its-markers.md) until the cursor reaches them. Sending, copying and undo preserve the original text, including `**bold**`, `*italic*`, `~~strike~~` and `[link](url)`. Commit messages skip this preview.
 
-A new line continues list numbering or bullets at the same indentation. A blank item ends the list. **⌘Z** undoes the line and its marker together. Pasted text stays unchanged.
+A blank item ends automatic list continuation. **⌘Z** removes the new line and marker together.
 
 To create a [code box](adr/0169-a-code-box-in-the-prompt-box.md) in a desktop chat or side chat, start a line with at least three backticks or tildes. Optionally add a language. Press the **new line** shortcut. **Plain Enter sends by default**, even inside code.
 
 - Nushi adds a closing fence and preserves both fences in copied and sent text. Pasting nested blocks lengthens the outer fence as needed ([ADR 0155](adr/0155-code-blocks-written-inside-code-blocks.md)).
-- Press ← at the start of the code to edit its language. Known names include `ruby`, `rb`, `python`, `py` and `sh`. Highlighting waits for a pause above 2,000 characters and stops above 20,000.
+- Press ← at the start to edit the language. Highlighting waits for a pause above 2,000 characters and stops above 20,000.
 - Tab indents four spaces. Shift+Tab removes an indent. New lines keep their indentation. File suggestions stay off inside the box.
 - Use ↑ or ↓ at the first or last line to leave the box. Typing the closing fence on the last line also exits. Backspace removes an empty box. Cutting through a fence restores plain text.
 
@@ -366,7 +337,7 @@ Nushi opens a separate terminal in the chat folder. Your shell runs with `-l -c`
 
 **Settings › General › Check spelling while typing** starts on. Nushi uses the system checker on Mac and Windows, and enchant with Hunspell, Nuspell or Aspell on Linux. Underlines appear once you leave a word. They never block sending.
 
-Click or right-click an underlined word. In the composer, **⌘;** or Linux **F7** finds the next typo and returns the cursor afterward. Select a suggestion with ↑, ↓ and Enter or press 1–4. Esc closes the menu. **⌘Z** undoes a correction.
+`⌘;` or Linux **F7** finds the next typo. Press 1–4 for a suggestion. **⌘Z** undoes a correction.
 
 **Ignore** lasts until you quit. **Add to dictionary** updates the system dictionary or Linux's `$XDG_CONFIG_HOME/enchant/<language>.dic`.
 
@@ -402,7 +373,7 @@ A running workflow stays with the original chat. Its copied card points back the
 
 ## Changes and review comments
 
-Open **Changes** beside **Chat**. Choose the scope before reviewing files.
+Choose a scope in **Changes** before reviewing files.
 
 | Scope | What you see |
 | --- | --- |
@@ -426,18 +397,18 @@ A removed worktree stays visible only while selected. **Removed** or **Merged, r
 
 ### Navigate and stage
 
-The file tree starts with keyboard focus. You can’t reassign these keys.
+The file tree takes focus first. You can't reassign these keys.
 
 | Keys | Action |
 | --- | --- |
-| ↑ and ↓ | Select a file or folder. Selecting a file shows its diff. |
+| ↑ and ↓ | Select a row and show the selected file's diff |
 | Home and End | First and last file |
-| ← and → | Collapse or expand. Move to the parent or first child when appropriate. |
+| ← and → | Fold, expand or move to the parent or first child |
 | Enter | Toggle the selected folder |
 | Space | Toggle staging for the row |
 | Tab | Move to the diff |
 
-Check a file or folder to stage it. A dash means partial staging. Clicking it stages everything. For individual changes in a changed text file, hover over a block or use Tab. Choose **Stage** or **Unstage**. Only Git's index changes ([ADR 0079](adr/0079-stage-and-commit-from-changes.md)).
+A dash means partial staging. Clicking it stages everything. Hover over a block or press Tab for **Stage** or **Unstage**. These actions change only [Git's index](adr/0079-stage-and-commit-from-changes.md).
 
 If no block buttons appear, stage the file as a whole. This applies to new, deleted, renamed, unmerged, large, binary or filtered files, links and submodules. It also applies when staged content changed again or the diff hides changes such as line endings.
 
@@ -467,9 +438,9 @@ Nushi asks before pushing the remote's default branch, using its fetched HEAD or
 
 Choose **View › Show Diffs Unified** for deletions above insertions in one column. The [layout preference](adr/0107-unified-diff.md) applies to Changes, tool calls and pull requests. New or deleted files, narrow views and the phone always use one column.
 
-On desktop, drag over code to copy it without line numbers, diff markers or hidden lines. Double-click a word, triple-click a line or Shift-click to extend. Use the line numbers for comments.
+Drag over code to copy without line numbers or diff markers. Drag over line numbers to comment.
 
-1. Click a line number or the blue **+**. Drag across numbers to select several lines.
+1. Select a line number or the blue **+**.
 2. Write a comment. Selecting different lines moves the draft with its text.
 3. Choose **Send to agent** to collect comments from all views in the chat box. With a side chat, use **▾ › Send to side chat** to collect them there instead.
 4. Check the cards before sending. Multiple cards have matching numbers in your draft and the agent's text (`<!-- reply 2 -->`).
@@ -482,7 +453,7 @@ After the agent changes commented lines, open the sent count above the diff to r
 
 ## Previews and artifacts
 
-Press **⇧⌘E** for **Files** or **⌘P** for **Open file**. Choose **Preview** on a tool row or open **Artifacts** in the details panel for files the agent wrote. A file stays current as it changes.
+**Preview** on a tool row follows file changes. **Artifacts** lists files the agent wrote.
 
 | File | Preview |
 | --- | --- |
@@ -493,38 +464,31 @@ Press **⇧⌘E** for **Files** or **⌘P** for **Open file**. Choose **Preview*
 | Code, text, JSON, YAML and logs | Source with syntax highlighting when available |
 | [Mermaid](#mermaid-diagrams) | Diagram and source |
 
-Click the path above a file to copy it. Nushi copies paths relative to the chat folder or uses the full path outside it. **View source** (`</>`) switches a rendered file to text. **View preview** switches back.
+Click the path to copy it. Paths outside the chat folder copy in full. **View source** (`</>`) shows the underlying text.
 
 ### Files and tabs
 
-**⇧⌘Y** toggles the tree. Use **⋯** for tree position, indentation guides, preview tabs, whitespace, wrapping and tab size. **Expand** fills the chat area. **Collapse** or Esc restores it. Click the current filename to reveal it in the tree.
+With **Preview tabs** on, a single click replaces the italic tab. Double-click, press Enter, edit or pin to keep it. Hiding the pane preserves tabs. HTML reloads when you return. The phone shows one preview.
 
-With **Preview tabs** on, a single click in the tree opens an italic tab. The next single click replaces it. Double-click, press Enter, edit or pin the file to keep its tab. Closing a file removes its tab. Hiding the pane keeps the tabs. Only the visible tab has a live view, so HTML reloads when you return. The phone shows one full-screen preview.
-
-- Use the arrows to move and fold folders. Enter opens the selection. Folders show up to 500 entries.
-- **Search files…** looks inside closed folders too. It favors name prefixes, then name or path matches, then letters in order. For example, "trvw" finds `tree_view.dart`. The best 200 results appear. Esc clears the search.
-- The eye shows ignored files. `.git` stays hidden. **Open file** skips ignored and known binary files.
-- Nushi dims unsupported archives, executables, libraries, fonts, media, databases, Office files, some image formats and `.DS_Store`. It doesn't rename or move files here.
-
-For unfamiliar names like `scripts/deploy`, `LICENSE`, `.envrc` or `.editorconfig`, Nushi checks for valid UTF-8 and no NUL in the first 8 KB. It chooses highlighting from the `#!` line, such as `#!/bin/bash` or `#!/usr/bin/env python3`, then the filename, such as `Dockerfile` or `Gemfile`.
+- Folders display up to 500 entries. **Search files…** includes closed folders and returns the best 200 matches. For example, "trvw" finds `tree_view.dart`.
+- The eye reveals ignored files except `.git`. **Open file** skips ignored files and known binaries.
+- For unfamiliar filenames, Nushi checks the first 8 KB for valid UTF-8 without NUL. The `#!` line takes priority over the filename for highlighting.
 
 ### Read source and inspect changes
 
-**Word wrap** starts on. Toggle it with **⌥Z** in read-only source. With wrapping off, use Shift and the wheel or a trackpad to scroll horizontally. The phone remembers its choice until reload. Rendered content, diffs and code in messages always wrap.
-
-**Tab size** accepts 2, 4 or 8 columns, initially 4. **Show whitespace** marks spaces and tabs without changing copied or saved text. **Scroll past end** lets the last line reach the top.
+**⌥Z** toggles read-only source wrapping. Rendered content, diffs and message code always wrap. The phone remembers the choice until reload. **Tab size** accepts 2, 4 or 8 columns and defaults to 4. **Show whitespace** leaves copied and saved text unchanged.
 
 A green dot marks a changed file and its parent folders. The comparison uses the branch base, the point before the chat's own commits or the last commit (ADR 0131). Outside Git, dots mark files the chat wrote. Nushi skips nested repositories.
 
-**Blame** shows the last author and age for each run of lines using [`git blame`](security/git.md). Hover for the subject, author, date and short ID. Click to open the commit in **Changes**. If it's outside the available commits, Nushi copies the ID instead.
+**Blame** uses [`git blame`](security/git.md). Click an author to open the commit in **Changes**. If the commit falls outside the available range, Nushi copies its ID.
 
 Blame applies across chats and sessions until disabled. Enabling it in a preview opens the source. Uncommitted and unsaved lines have no author. Nushi explains missing results for ignored, untracked, linked or nontext files and files above 1 MiB or 10,000 lines.
 
 ### Edit and save
 
-On Mac, click in the source and type. **⌘S** saves. Moving input to another file, chat, terminal, app or text field also saves. Menus, Find, the palette and selecting rendered text don't trigger a save. There's no timer.
+On Mac, **⌘S** saves immediately. Switching files, chats, terminals, apps or text fields also saves. Menus, Find, the palette and rendered text selection don't trigger a save. There's no timer.
 
-A dot marks unsaved text. Nushi preserves the byte order mark, line endings and final newline. Pasted text follows the file's line endings. Go files, Makefiles and mostly tab-indented files use tabs. Other files use spaces. **⌘Z** and **⇧⌘Z** undo and redo.
+Nushi preserves the byte order mark, line endings and final newline. Go files, Makefiles and mostly tab-indented files use tabs. Others use spaces.
 
 The editor requires writable UTF-8 text that can round-trip unchanged. Files over 1 MiB, mixed endings, lone carriage returns, multiple hard links or ownership and permission restrictions can prevent editing. The phone never edits files.
 
@@ -541,33 +505,21 @@ After a save, each agent whose chat folder contains the file receives a tag such
 
 ### Quote a file
 
-Select source or rendered Markdown and choose **Quote**. Add a comment and press Return. The card waits in the message box while you select more passages. **Q** opens the comment box in read-only source or a Markdown preview. Esc closes it.
+**Quote** adds selected text and a comment to your next message. **Q** opens the comment box in read-only source or a Markdown preview. **Quote in reply** skips the comment.
 
-Source quotes include the exact selection, path and line numbers. Rendered Markdown quotes include the path and Markdown without line numbers. **Quote in reply** in the source menu adds the card without a comment. Neither action is available without a message box.
-
-Right-click source to copy text or a path with a line number (`docs/roadmap.md:12`), toggle blame, reveal the file or open your editor. Editable files also offer Cut, Paste and Find.
+Source quotes include the path and line numbers. Rendered Markdown quotes omit line numbers. Right-click source to copy a location such as `docs/roadmap.md:12`.
 
 ### Artifacts
 
-Artifacts are files intended for viewing rather than source review. **Artifacts…** in the palette works even when the details panel doesn't fit.
+The widget shows five files or 50 with **Show more**. **Artifacts…** in the palette opens the full list even without the details panel. Pins come first, then the last turn's writes and files open now or within the last hour.
 
-The widget lists five files. **Show more** expands to 50. **Show all in Artifacts…** opens the full list.
-
-1. Pinned files for this chat appear first.
-2. Recent files include the last turn's writes, the open file and files opened in the last hour.
-3. Remaining files follow, newest first.
-
-For long transcripts, Nushi includes up to 1,000 recent writes from older unloaded messages (`GetChatResponse.older_written`, API 154). A file only shown there appears when the relevant messages load.
-
-Claude workflow writes join the same list (`Workflow.written`, API 156). Hover to see the last workflow that changed a file. Shell commands can create files without registering them as artifacts.
+Nushi includes up to 1,000 writes from older unloaded messages and files from Claude workflows. Nushi can miss files that shell commands create.
 
 A missing file shows **Gone** while its folder exists. Removing the folder, including a worktree under `.claude/worktrees/<name>`, hides those entries. The phone can't check paths. It groups older files separately and has no artifact pins.
 
 ### Browser tabs
 
-Use the globe in the chat header or **New browser tab** in the palette. Hiding the browser keeps its tabs. Closing the last tab ends them. Each page loads again when you return. Nushi keeps logins separate from Safari.
-
-The address field accepts addresses, without search. **⌘L** focuses it. **⌘R** reloads the page.
+Browser tabs reload when you return. Logins stay separate from Safari. **⌘L** focuses the address field, which accepts addresses only. **⌘R** reloads.
 
 - `example.com` uses HTTPS. Type `http://` explicitly for a public HTTP site.
 - `localhost:3000`, `3000`, `192.168.1.20` and `.local` names use HTTP.
@@ -577,16 +529,13 @@ Local chat links open in a new built-in tab when there's room. Other sites open 
 
 **External sites can't access your computer or local network by default.** Local pages always have access. To visit a local address from an external page, type the address yourself.
 
-| Browser menu | Effect |
-| --- | --- |
-| **Save screenshot** | Saves the visible area as PNG. |
-| **Local network access** | Allows or blocks the current external site. Reload after a change. An allowed site can access `localhost` and your network. |
-| **Manage allowed sites…** | Add a host or URL, remove a site or clear the list. |
-| **Clear browsing data** | Clears all built-in browser cookies, storage and cache. It signs you out and clears preview storage. Your default browser keeps its data. |
+**Local network access** lets the current external site reach `localhost` and your network. Reload after changing it. Review exceptions under **Manage allowed sites…**.
+
+**Clear browsing data** signs you out of built-in tabs and clears their cookies, storage, cache and preview storage. Your default browser keeps its data.
 
 ### Dev servers
 
-**Servers** reads `.agents/launch.json` and `.claude/launch.json` in the chat folder. Nushi watches the last eight folders whose menus you opened. Use **▶** to start or **■** to stop. A responding server opens in a tab.
+**Servers** reads `.agents/launch.json` and `.claude/launch.json` in the chat folder. Nushi watches the last eight folders whose menus you opened.
 
 | Entry | Behavior |
 | --- | --- |
@@ -602,7 +551,7 @@ Running servers delay daemon updates. **Restart now** during an update restarts 
 
 **Opening HTML runs the page.** Claude and Codex use their own permission prompts for `show`. A standing approval lets pages open without prompting again. Freehand and OpenCode ask nothing. Their calls appear as `freehand mcp call nushi show …` or an `execute` script.
 
-The agent can show a supported artifact or a local page. Nushi opens it beside the visible transcript when space permits. If you're elsewhere, the latest preview waits for your return. In narrow windows or on the phone, open previews manually.
+Previews wait until the chat is visible. In narrow windows and on the phone, open them manually.
 
 These four agents can also use `preview_list`, `preview_start`, `preview_stop` and `preview_logs`. A server name can contain up to 64 letters, digits or `: _ . -` characters (ADR 0095). Use **Servers** for entries marked **Agent can't name it**. Claude and Codex show the command when asking to start a server. Freehand and OpenCode can start one without asking.
 
@@ -639,7 +588,7 @@ Markdown images such as `![Menu](out/menu.png)` and HTML `<img>` use the same fi
 
 ### Mermaid diagrams
 
-Preview `.mmd` or `.mermaid` files directly. A ```` ```mermaid ```` block in a message or Markdown preview renders when complete. Use **Diagram** or **Source** to switch views. Invalid diagrams show source and an error.
+Preview `.mmd` and `.mermaid` files or a complete ```` ```mermaid ```` block in Markdown. Invalid diagrams show source and an error.
 
 On the phone, use **Show diagram** or open the file full screen. Nushi bundles Mermaid at build time (`make mermaid`). Viewing a diagram requires no network download.
 
@@ -647,7 +596,7 @@ On the phone, use **Show diagram** or open the file full screen. Nushi bundles M
 
 A worktree gives a chat a separate checkout and branch. **New worktree…** creates `.worktrees/<two words>` on `nushi/<two words>` ([ADR 0016](adr/0016-a-worktree-per-chat.md)).
 
-Use **Worktree** in the details panel or the chip below an empty chat. Choose **None** for the repository's main folder, create a worktree or select an existing one. A normal new chat starts in its selected folder.
+Use **Worktree** in the details panel or below an empty chat. **None** selects the main checkout.
 
 ### Move a chat
 
@@ -673,7 +622,7 @@ The **Worktrees** widget tracks subagents, Claude workflows and worktrees the ag
 
 Nushi recognizes Claude's `isolation: 'worktree'` and file tool writes. It may miss shell-only workflow edits, scripts that hide the `worktree` command or relative paths from unrelated directories. It doesn't claim worktrees you made by hand. A subagent or workflow can take over a row the main agent created.
 
-A removed worktree stays visible only while selected. Reusing a folder for another checkout doesn't transfer old comments. Nushi uses the worktree's `.git` file to distinguish them ([ADR 0081](adr/0081-related-worktrees.md)).
+Nushi uses the worktree's `.git` file to [identify the checkout](adr/0081-related-worktrees.md). Reusing its path doesn't transfer comments.
 
 **Merged** means Git finds the commits on the chat branch or base. For squash merges, Nushi can check GitHub after removal if you signed in to that host. It rechecks an open pull request at most hourly. Otherwise the row says **Removed**.
 
@@ -719,17 +668,15 @@ After a daemon restart, all chats start asleep. Opening a chat wakes it if you u
 
 ## History
 
-The agent owns the session. You can resume it in a terminal.
+Choose **Sessions** under **New chat** to [open a terminal session](adr/0035-open-sessions-started-elsewhere.md). Typing filters titles. For Claude and Codex, pause or press Enter to search all messages and replies under **What was said**. This excludes tool output and thinking.
 
-**Open a session from elsewhere.** In **New chat**, select → or the agent’s **Sessions** to [open an existing session](adr/0035-open-sessions-started-elsewhere.md). Typing filters the listed titles. **More** loads older sessions. For Claude and Codex, pause or press Enter to search all sessions under **What was said**. This searches messages and replies, excluding tool output and thinking.
-
-**Read earlier messages.** By default, Nushi keeps a [read-only transcript](adr/0047-nushis-copy-of-transcripts.md). It never sends that copy to the agent.
+The agent owns the session. You can resume it in a terminal. Nushi keeps a [read-only transcript](adr/0047-nushis-copy-of-transcripts.md) by default and never sends that copy to the agent.
 
 - After Claude compacts a session, the copy supplies earlier messages. If you edit or rewind the session elsewhere, Claude’s version takes over where the two differ.
 - Deshi keeps the whole session after compaction. If a request fails because the chat may be too long, **Compact without the model** sends nothing.
 - Select **Compacted here** to read the summary the agent kept.
 
-**Manage copies** in **Settings › Chat history**. Search by title or folder, sort by size or last use, or filter for archived chats, missing sessions or copies left after deletion. Selections persist across pages. Clear individual copies, a selection or all copies. You can also set expiry to 30, 90 or 365 days.
+**Settings › Chat history** can clear transcript copies or expire them after 30, 90 or 365 days. Selections persist across pages.
 
 Turning off **Keep transcripts** lets you keep or delete existing copies. Both choices keep your chats. **If the agent deleted a session, its copy may be the only transcript left.**
 
@@ -745,9 +692,7 @@ The [assistant](assistant.md) works in its own home. Its [single chat](adr/0168-
 
 ## Notifications
 
-On Mac, **Settings › General › Notifications** controls each notification type, sound and the Dock badge. Sound starts off. The badge counts chats that need you.
-
-Nushi shows notifications when another app or chat is in front. Open a chat to clear its notifications.
+On Mac, **Settings › General › Notifications** controls sound and the Dock badge. Sound starts off. The badge counts chats that need you. Notifications appear when another chat or app is in front. Opening the chat clears them.
 
 - A question or permission request clears when the agent no longer needs an answer. If the agent stops, the card expires. Answer any new request on its new card.
 - A completion waits two seconds in case the agent continues. A failed turn or crash shows the error. Stopping a turn sends no notification.
