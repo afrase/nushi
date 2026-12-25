@@ -1,42 +1,27 @@
 # Web views, previews and diagrams
 
-Mermaid, the show tool, page previews, browser tabs and the local-network block, find in a page, and pages on Linux and Windows.
-
-Entries run from the most exposed to the least.
-
-Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
+[Security notes](../security.md)
 
 ### Browser tabs: what a tab loads
 
-A tab is a WKWebView that loads any site, as a browser does. A page could try to read the disk, open apps or leak what's typed.
+A Mac browser tab uses WKWebView. Sites can run scripts and use the network.
 
-- **Runs:** any http or https site's page, with its scripts and the network, as in a browser.
-- **Limits:**
-  - The main frame loads http or https to any host, and `about:blank` (`browserNavigation`).
-  - What a page links, redirects or sends `location` to loads in the tab, as in a browser.
-  - `file:` goes nowhere, frames included, so the page can't read the disk.
-  - A `file:` address the user types opens that file's preview instead. The daemon's watch decides on it, as for a click in the Files pane.
-  - In the main frame every other scheme goes nowhere too. No app opens for `zoommtg:` and the like.
-  - A frame loads what it likes but a file: another site, `data:`, `about:srcdoc`.
-  - A `mailto:` opens Mail only within a second of a pointer's press in a web view. So a page can't open an app by itself.
-  - A key press counts for nothing there. People type into a page, and its script sees Space or Return first.
-  - The address field searches nothing. Text that isn't an address loads nothing, so what's typed goes to no search engine.
-  - No script message handlers, JavaScript channels or console handler. Nothing from a page reaches Nushi.
-  - Scripts can't open windows (`javaScriptCanOpenWindowsAutomatically` off). A link with a target loads in the tab.
+- **Runs:** `browserNavigation` allows HTTP, HTTPS and `about:blank` in the main frame, subject to the local network rules below. Links, redirects and `location` changes load in the tab.
+- **Limits:** All frames reject `file:` requests. A typed file address opens a preview through the daemon's file watch, as in Files.
+  - Subframes can load other sites, `data:` and `about:srcdoc`. The main frame rejects other schemes such as `zoommtg:`.
+  - `mailto:` opens Mail only within a second of a pointer press in a web view. Keys do not count because page scripts see Space and Return while you type.
+  - The address field ignores nonaddresses without sending searches. Nushi registers no script message handlers, JavaScript channels or console handler.
+  - Nushi disables `javaScriptCanOpenWindowsAutomatically`. Targeted links reuse the tab.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md), `Browser.swift`.
 
 ### Browser tabs: the local-network block
 
-A site's page can't reach this Mac or the local network. WebKit has no private-network check of its own, so a page in Safari can.
+WebKit lacks a built-in private network check. Nushi adds rules to keep remote sites from reaching this Mac and local devices. They do not apply in Safari.
 
-- **Limits:**
-  - A content rule list on the tab's web view blocks the addresses below: `localNetworkRules` in `browser_local.dart`, `LocalNetwork` in `Browser.swift`.
-  - It is put on before the tab's first load. A tab that can't have it loads nothing.
-  - It blocks every load of any kind: frames, scripts, images, fetch, XHR, WebSockets.
-  - The addresses are listed below, with a user name or a trailing dot or not.
-  - It does not apply when the page on top is at such an address itself. A dev server keeps the whole network.
-  - It does not apply when the page on top is at a site the user let through. See the next entry.
-  - Only the latest list of sites let through goes on a tab. An older one that finishes compiling after it is dropped, so a site taken off stays off.
+- **Limits:** Before the first load, `localNetworkRules` in `browser_local.dart` and `LocalNetwork` in `Browser.swift` install content rules. Failure blocks all loads.
+  - Rules cover frames, scripts, images, fetch, XHR and WebSockets, including addresses with usernames or trailing dots.
+  - Local top-level pages, including dev servers, and sites you allow retain full network access. Tabs discard outdated compilation results so removing a site takes effect.
+  - These addresses count as local.
 
   ```
   localhost, *.localhost, 127.0.0.0/8, [::1]   loopback
@@ -52,152 +37,92 @@ A site's page can't reach this Mac or the local network. WebKit has no private-n
   *.local
   ```
 
-  - Tested in a probe app (2026-11-06): a page at `http://public.example/`, and loopback servers that logged each request.
-  - The rules stopped a site's images to `127.0.0.1`, `localhost`, `localhost.`, `app.localhost`, `[::1]` and with a user name.
-  - They stopped a site's fetch, XHR, frame and WebSocket to localhost.
-  - They let all of them through for a site let through, and for a page at `127.0.0.1`.
-  - They let a typed load of localhost from the site's page go.
-  - A script's `location` to localhost went past them. That is why the navigation rule exists.
-- **Not covered:**
-  - Untested: a subresource's server redirect to a local address. Apple says WebKit checks a redirect's address against its rules.
-  - Untested: fetches from a worker or a service worker, and which top URL they match.
-  - A content rule list can't close a public name that resolves to a local address: `127.0.0.1.nip.io`, `localtest.me`, DNS rebinding.
-  - It can't close WebRTC's ICE and STUN to the network.
-  - A dev server should check the `Host` and `Origin` of what it's sent.
+#### Probe results
+
+On 2026-11-06, a probe used `http://public.example/` and loopback servers that logged requests.
+
+- The rules blocked image requests to `127.0.0.1`, `localhost`, `localhost.`, `app.localhost` and `[::1]`, including requests with usernames.
+- They blocked fetch, XHR, frames and WebSockets to localhost. Both an allowed site and a page at `127.0.0.1` could make all these requests.
+- Typing localhost worked. A script's `location` change also passed the content rules, so Nushi checks navigation separately.
+
+- **Not covered:** The probe omitted subresource redirects to local addresses. Apple says WebKit checks redirect targets. Worker and service worker requests and their top-level URL matching remain untested.
+  - Public names can resolve locally (`127.0.0.1.nip.io`, `localtest.me` or DNS rebinding). WebRTC ICE and STUN also fall outside the rules.
+  - Dev servers should check `Host` and `Origin`.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md).
 
 ### Browser tabs: sites let through to the local network
 
-The user can let a site reach the local network. The content rule list doesn't apply when the page on top is at a site let through.
-
-- **Writes:** `localNetworkSites` in `app.json`. Hosts only, each its own `unless-top-url` pattern.
-- **Limits:**
-  - The ⋯ menu's Local network access lets the site showing through, or takes it off.
-  - In that menu, a local page's row is fixed at Allowed.
-  - A host a rule can't hold is fixed at Blocked.
-  - Manage allowed sites… lists the sites, each removable.
-  - It clears them all after a confirmation.
-  - It adds one the user types, read as the address field reads it (`addressOf`).
-  - A typed site is held to the same rules (`siteToAllow` in `allowed_sites.dart`).
-  - A local address needs no entry. A host a rule can't hold is refused.
-  - Nothing else adds a site.
+- **Writes:** `app.json` stores hostnames in `localNetworkSites`, each with its own `unless-top-url` pattern.
+- **Limits:** In ⋯, Local network access adds or removes the current host. Local pages always show Allowed. Hosts the rules cannot represent always show Blocked.
+  - Manage allowed sites… lists removable hosts and asks before clearing all. It also accepts typed addresses through `addressOf` and `siteToAllow` in `allowed_sites.dart`.
+  - Local addresses need no entry. Unsupported hosts fail validation. No other action adds sites.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md).
 
 ### Browser tabs: a site's page navigating to a local address
 
-WebKit treats a main frame's load as its own top page, so the content rules would let it pass. A navigation rule closes that path.
+WebKit treats a main-frame destination as its own top page. Content rules alone would let remote sites navigate to local addresses.
 
-- **Limits:**
-  - `browserNavigation` drops a site's page sending the tab to a local address. The pane says the site can't open it.
-  - That covers a link, a form, a script's `location` or `history`, and a redirect.
-  - Only two main-frame loads reach a local address from a site's page.
-  - One: a load the user typed, or a chat's link opened.
-  - Two: the history item the user's Back, Forward or Reload goes to.
-  - Each is let go only within a second of the ask.
-  - Each is let go only for that address and WebKit's kind of navigation for it (`NavigationSource`).
-  - `CommitWatch` in `Browser.swift` keeps each main-frame navigation's `WKNavigationType` for the app. `historyItem` names the item.
-  - So a script that navigates while the user's load waits gets nothing.
-  - A Back or Forward with no item asks nothing.
-  - A navigation is judged by the page last committed, not an address typed and still loading.
-  - A server's redirect is judged by the address that redirected. So a site a local page linked to can't redirect the tab to the network.
-  - WebKit says a navigation is a redirect only privately, by `_isRedirect`. It is read only where it's there.
-  - Without it, a navigation while a load is let go is judged by the stricter of the page on screen and that load.
-  - So a missing flag can't let a site's redirect pass as a local page's.
-  - Tested in a probe: it saw the kind and redirect flag of typed loads, redirects, Back, Reload and a script's `location`.
+- **Limits:** `browserNavigation` blocks such links, forms, redirects and scripted `location` or `history` changes. The pane explains the refusal.
+  - Exceptions cover addresses you type, links you open from chats and the specific history item for Back, Forward or Reload.
+  - Each exception lasts one second and requires the same address and navigation kind (`NavigationSource`). Back or Forward without an item requests nothing.
+  - `CommitWatch` in `Browser.swift` records each main-frame `WKNavigationType`. `historyItem` identifies the target. A concurrent script receives no blanket permission.
+  - Nushi checks the last committed page, ignoring pending typed addresses. For redirects it checks the redirecting address, even if a local page originally opened that site.
+  - WebKit exposes redirects through the private `_isRedirect` flag. When unavailable, Nushi applies the stricter rule for the visible page and pending load.
+  - A probe checked navigation kinds and redirect flags for typed addresses, redirects, Back, Reload and scripted `location` changes.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md), `Browser.swift`.
 
 ### Browser tabs: the address bar
 
-The bar must show the page really on screen. A page could otherwise start a load to a site that never answers and keep its own form up under that site's name.
+WebKit reports the destination as soon as navigation starts. A page could otherwise leave its form visible under a different site's address while a request stalls.
 
-- **Limits:**
-  - The bar's address is the page on screen (`PageAddress`).
-  - It moves when a load commits, told by `CommitWatch` in `Browser.swift`.
-  - `CommitWatch` stands in front of the plugin's navigation delegate and passes it everything.
-  - Between commits it moves only within the shown page's origin.
-  - The reason: WebKit's URL, the plugin's only report, is a navigation's from its start.
-  - A tab whose watch can't be set loads nothing.
-  - An address with a user name in it loads nothing, typed or followed.
-  - The bar and a failure's heading never show a user name.
-  - Out of the field's focus, the host is set apart.
-  - A host too long is cut from its start, so its end stays in sight.
-  - A page over plain http from another machine has "Not secure" in the bar (`notSecure`).
-  - This Mac's pages, `*.localhost` included, don't.
-  - A page's title and address are shown with their bidi and control marks visible.
+- **Limits:** `PageAddress` uses the visible page. `CommitWatch` in `Browser.swift` forwards navigation delegate calls to the plugin and reports commits. Tabs without a watch load nothing.
+  - Between commits, the address can change only within the visible page's origin.
+  - Tabs reject typed and linked addresses containing usernames. The bar and error headings omit usernames.
+  - Outside keyboard focus, the bar emphasizes the host and truncates long hosts from the left to preserve the ending.
+  - Plain HTTP pages show "Not secure" (`notSecure`) except on this Mac, including `*.localhost`. Titles and addresses show control and bidirectional marks visibly.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md).
 
 ### Browser tabs: plain http
 
-Web content may load over plain http. The exemption reaches every web view of the app.
-
-- **Limits:**
-  - `Info.plist` exempts web content from App Transport Security (`NSAllowsArbitraryLoadsInWebContent`).
-  - Without it, http to `example.com` failed with -1022 in a probe app.
-  - Apple documents localhost, IP addresses, unqualified and `.local` names as exempt already.
-  - A file's preview keeps its main frame on its file. Only its subresources gain http.
-  - The diagrams' web view keeps its main frame on mermaid.html. Only its subresources gain http.
+- **Limits:** `NSAllowsArbitraryLoadsInWebContent` in `Info.plist` exempts all web views from App Transport Security. Without it, a probe failed to load `example.com` over HTTP with error -1022.
+  - Apple already exempts localhost, IP addresses, unqualified names and `.local` names.
+  - File and diagram previews keep the main frame on the file or mermaid.html. Only subresources gain HTTP access there.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md).
 
 ### Browser tabs: certificates, sign-in prompts, downloads and permissions
 
-A tab takes WebKit's defaults where the plugin offers no hook. There is no way past a bad certificate.
-
-- **Limits:**
-  - A certificate WebKit doesn't trust fails the page, with no way past it.
-  - The pane names the address that failed and says its certificate isn't valid, over WebKit's reason.
-  - There is no `setOnSSlAuthError`, so WebKit's default handling applies.
-  - The probe saw this for a self-signed and an expired certificate (-1202).
-  - Basic auth gets WebKit's default too, which fails.
-  - The plugin has no downloads. A response WebKit can't show stops the load.
-  - Camera and microphone requests are refused. The app declares neither to macOS.
-  - A location request gets WebKit's default.
-- **Not covered:**
-  - Untested: that a response WebKit can't show stops the load.
-  - Untested: what a location request does.
+- **Limits:** Nushi leaves `setOnSSlAuthError` unset. WebKit rejects untrusted certificates without an override. The pane shows the failing address, certificate warning and WebKit reason.
+  - A probe observed error -1202 for expired and self-signed certificates.
+  - Default Basic authentication fails. Nushi declares neither camera nor microphone access to macOS and refuses both requests.
+- **Not covered:** The plugin lacks downloads. An unsupported response should stop loading, but the probe did not test this or WebKit's default location handling.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md).
 
 ### Browser tabs: logins and stored site data
 
-Tabs keep a site's cookies and storage, so its logins last. Any tab's page of that site uses them, and there is no private window.
-
-- **Writes:** WebKit's default persistent data store, the only one the plugin reaches. It is apart from Safari's.
-- **Limits:**
-  - A site's cookies, so its logins, and its storage stay there for any tab's page of that site.
-  - File previews use that store too, but send and keep no cookies. So a page the agent wrote can't act on what a tab signed in to.
-  - Between sites, WebKit's own third-party cookie blocking held in the probe.
-  - The ⋯ menu's Clear browsing data asks first. The confirmation says it signs you out.
-  - It removes every kind of website data of every site from that default store (`BrowserData` in `Browser.swift`).
-  - That is `WKWebsiteDataStore.allWebsiteDataTypes`: cookies, local and session storage, IndexedDB, caches, service workers.
-  - It then reloads the tab showing.
-  - It takes the storage of file previews' pages too. They keep no cookies.
-  - It never takes the diagrams' own store in memory, and never Safari's.
-- **Not covered:** there is no private window.
+- **Writes:** The plugin uses WebKit's default persistent store, separate from Safari. Tabs share each site's cookies, logins and storage. The probe observed WebKit blocked third-party cookies across sites.
+- **Limits:** File previews share storage but neither send nor retain cookies.
+  - In ⋯, Clear browsing data warns about signing out and asks for confirmation. `BrowserData` in `Browser.swift` clears `WKWebsiteDataStore.allWebsiteDataTypes` for every site and reloads the visible tab.
+  - This clears cookies, local and session storage, IndexedDB, caches, service workers and file preview storage. Safari and the in-memory diagram store remain intact.
+- **Not covered:** Nushi has no private window.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md), `Browser.swift`.
 
 ### Browser tabs: Save screenshot
 
-Save screenshot writes a picture of the page. It reads nothing else of the page.
-
-- **Reads:** WebKit's `takeSnapshot` of the part of the page in sight.
-- **Writes:** a PNG, only where the user picks in the save panel.
+- **Reads:** WebKit's `takeSnapshot` captures only the visible page area.
+- **Writes:** Save screenshot writes a PNG only where you choose in the save panel.
 - **See:** `Browser.swift`.
 
 ### Links clicked in a chat
 
-A link in an agent's message or tool output can open a page, a mail address or a file, by an address the model wrote. Where a page opens decides which logins it gets; a file or an unknown scheme handed to the system could open or run something on the Mac.
+A link from an agent or tool can select which browser profile and logins a page uses. The app checks for misleading link text before opening.
 
-- **Reads:** a file a link names, through the chat's preview only: the daemon's FindChatFiles, then WatchChatFile.
-- **Limits:**
-  - A link to this Mac or the local network opens in a browser tab, not the default browser.
-  - That holds while Open local links in built-in browser is on (Settings › General, on at first).
-  - The page then gets the tab's store and its logins there, and none of the default browser's.
-  - A link to any other site opens in the default browser.
-  - The same check of a link whose text names another address comes first.
-  - A link with a user name goes to the default browser.
-  - Only http and https reach a browser, either way; `mailto:` goes to the mail app (the platform's, or the phone page's own).
-  - A file's link (`file:` on no host, `localhost` or `~`, an absolute or relative path, one from `~/` read as the daemon's home folder) never reaches the system or a browser. It opens in the chat's preview, wherever the file is (`WatchChatFile`). So a click on a link to an HTML file runs that page, which can read no file beside it unless the chat wrote it. One that isn't there says so in a toast.
-  - Hovering a link shows its target in a tooltip. A web address shows its scheme, its whole host and its port, never cut; only the path is. A host past ASCII shows percent-escaped, as Dart's `Uri` has it, so a look-alike can't pass as another name. A user name before the host is left out, and the tooltip says so, so `https://bank.example@evil.example` shows as evil.example.
-  - A `file:` address on another host, and every other scheme (`sandbox:`, `attachment:`, `javascript:`, an app's own), opens nothing: a toast names it.
+- **Runs:** Open local links in built-in browser defaults to on in Settings › General. Local HTTP and HTTPS links then use Nushi's browser store and logins.
+  - Other sites and addresses with usernames use the default browser. Only HTTP and HTTPS reach browsers. `mailto:` uses the platform or phone page's mail handler.
+- **Reads:** File links use only the chat preview through FindChatFiles and `WatchChatFile`. This includes absolute and relative paths and `~/` under the daemon's home.
+  - `file:` accepts an empty host, `localhost` or `~`. Files can lie anywhere. Opening HTML runs the page under the preview rules below. Missing files produce a toast.
+- **Limits:** Hover shows the full scheme, host and port. Only the path can shorten. Dart's `Uri` percent-escapes non-ASCII hosts to expose lookalikes.
+  - The tooltip flags omitted usernames. For example, `https://bank.example@evil.example` shows evil.example.
+  - Remote `file:` hosts and unsupported schemes such as `sandbox:`, `attachment:`, `javascript:` and app schemes trigger a toast without opening anything.
 - **See:** [ADR 0094](../adr/0094-browser-tabs-for-local-web-servers.md), `app/lib/markdown/link_target.dart`.
 
 ### Page previews on the Mac
