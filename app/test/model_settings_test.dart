@@ -185,6 +185,55 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('a provider that could not be asked is not said to list '
+      'nothing', (tester) async {
+    final c = FakeConnections(bakeryAndGarden())
+      ..says['garden'] = failing(
+        'The server refused the key',
+        failure: 'key_refused',
+      );
+    final (_, d) = await providersPage(tester, c);
+    await pickMore(tester, 'garden', 'Change…');
+    String why() =>
+        tester.widget<Button>(buttonLabeled('Choose a model')).tooltip;
+    expect(why(), contains('couldn’t be listed'));
+    await tapInSight(tester, inForm(buttonLabeled('Cancel')));
+    c.says['garden'] = failing('Not found', failure: 'failed')..noList = true;
+    await pickMore(tester, 'garden', 'Check again');
+    await pickMore(tester, 'garden', 'Change…');
+    expect(why(), 'The provider lists no models.');
+    d.dispose();
+  });
+
+  testWidgets('a model with something set needs its id, an empty one goes', (
+    tester,
+  ) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (_, d) = await providersPage(tester, c);
+    await pickMore(tester, 'bakery', 'Change…');
+    await tapInSight(tester, find.text('More options'));
+    await tapInSight(tester, buttonLabeled('Add an id'));
+    for (final (set, unset) in [
+      (
+        () => _pickApi(tester, 1, 'Responses'),
+        () => _pickApi(tester, 1, 'Automatic'),
+      ),
+      (
+        () => tester.enterText(fieldHinted('Window'), '200000'),
+        () => tester.enterText(fieldHinted('Window'), ' '),
+      ),
+    ]) {
+      await set();
+      await _save(tester);
+      expect(find.textContaining('A model has no id'), findsOne);
+      expect(c.asked.whereType<SaveConnectionRequest>(), isEmpty);
+      await unset();
+    }
+    await _save(tester);
+    expect(_saved(c).connection.typed, isEmpty);
+    d.dispose();
+  });
+
   testWidgets('a model that comes to have a row while the form is open gets '
       'it there, so a second save keeps it', (tester) async {
     final c = FakeConnections(bakeryAndGarden());
@@ -273,6 +322,11 @@ void main() {
         await look('model_picker');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
+        await tapInSight(tester, buttonLabeled('Add an id'));
+        await tester.enterText(fieldHinted('Window').last, '64000');
+        await _save(tester);
+        expectTextInside(tester, size.width);
+        await look('no_id');
         await closeView(tester, d);
       }, variant: onMac);
     }

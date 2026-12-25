@@ -44,6 +44,10 @@ class ModelFields {
   bool get readable =>
       _tokens(window.text) != null && _tokens(reply.text) != null;
 
+  /// Whether something is set for it.
+  bool get _set =>
+      [api, window.text, reply.text].any((s) => s.trim().isNotEmpty);
+
   /// The model they name, once [readable]; null without an id.
   TypedModel? get model => id.text.trim().isEmpty
       ? null
@@ -66,6 +70,9 @@ String? wrongWith(List<ModelFields> models) {
   if (!models.every((m) => m.readable)) {
     return 'Use token counts such as 200000 for Window and Longest reply, '
         'or leave them blank.';
+  }
+  if (models.any((m) => m.model == null && m._set)) {
+    return 'A model has no id. Type it, or remove the model.';
   }
   final ids = <String>{};
   for (final m in models) {
@@ -106,7 +113,8 @@ Future<ListedModel?> _pickModel(
 /// is being added: one is chosen from those the provider lists, or typed. [api]
 /// is the provider's, null with a daemon that lets nobody choose. [moved]: its
 /// address is another by now. [listing]: it is being asked for its models.
-/// Every change of [models] goes through [onChange], the form's setState.
+/// [unlisted]: its last answer didn't say which it has. Every change of
+/// [models] goes through [onChange], the form's setState.
 class ModelSettings extends StatelessWidget {
   const new(
     this.models, {
@@ -114,6 +122,7 @@ class ModelSettings extends StatelessWidget {
     required this.api,
     required this.moved,
     required this.listing,
+    required this.unlisted,
     required this.enabled,
     required this.onChange,
     required this.onSubmitted,
@@ -125,6 +134,7 @@ class ModelSettings extends StatelessWidget {
   final String? api;
   final bool moved;
   final bool listing;
+  final bool unlisted;
   final bool enabled;
   final void Function(VoidCallback change) onChange;
   final VoidCallback onSubmitted;
@@ -144,6 +154,8 @@ class ModelSettings extends StatelessWidget {
   String? get _noChoice => switch (_listed) {
     _ when moved => 'This address’s models come once it is saved.',
     [] when listing => 'The provider is being asked for its models.',
+    [] when unlisted =>
+      'Its models couldn’t be listed. The provider’s row says why.',
     [] => 'The provider lists no models.',
     _ when _left.isEmpty => 'All its models are here.',
     _ => null,

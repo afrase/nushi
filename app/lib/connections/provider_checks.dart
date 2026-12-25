@@ -126,6 +126,12 @@ class ProviderChecks extends ChangeNotifier {
   Found? found(Connection c) =>
       _found[c.name]?.asked == c.modelsUrl ? _found[c.name] : null;
 
+  /// Whether no answer of [c]'s server says which models it has.
+  bool unlisted(Connection c) => switch (found(c)?.stateOf(c)) {
+    .connected || .noModels => false,
+    _ => true,
+  };
+
   /// Whether [c] is being asked.
   bool checking(Connection c) => _asking[c.name]?.address == c.modelsUrl;
 

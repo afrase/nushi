@@ -29,6 +29,7 @@ class ConnectionForm extends StatefulWidget {
     super.key,
     this.apis = true,
     this.listing = false,
+    this.unlisted = false,
     this.from,
     this.onBack,
     this.onCancel,
@@ -46,6 +47,9 @@ class ConnectionForm extends StatefulWidget {
 
   /// Whether [from] is being asked for its models.
   final bool listing;
+
+  /// Whether its last answer didn't say which it has.
+  final bool unlisted;
 
   /// The names there are.
   final Set<String> taken;
@@ -85,10 +89,6 @@ class _ConnectionFormState extends State<ConnectionForm> {
   bool _busy = false;
   String? _error;
 
-  /// The address and the variable as last drawn: the name's hint, the key's
-  /// field and the warnings go by them.
-  void _typed() => setState(() {});
-
   /// What the list says anew of the provider while the form is open. A
   /// restarted daemon may say which APIs were chosen, and a server's list that
   /// is gone leaves models that only the user has said something of: with no
@@ -107,6 +107,10 @@ class _ConnectionFormState extends State<ConnectionForm> {
       if (chosen) row?.api = m.api;
     }
   }
+
+  /// The address and the variable as last drawn: the name's hint, the key's
+  /// field and the warnings go by them.
+  void _typed() => setState(() {});
 
   @override
   void dispose() {
@@ -294,6 +298,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
         api: widget.apis ? _api : null,
         moved: _moved,
         listing: widget.listing,
+        unlisted: widget.unlisted,
         enabled: !_busy,
         onChange: setState,
         onSubmitted: _save,

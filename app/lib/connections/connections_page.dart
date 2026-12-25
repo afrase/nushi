@@ -374,7 +374,8 @@ class _ProvidersState extends State<_Providers> {
       // A list of the daemon before says of each that it has Messages, which
       // nobody chose: the form goes by it until the new one's is here.
       apis: _apis && (from == null || _knowsApis(_checks.listedApi)),
-      listing: from != null && _checks.checking(from),
+      listing: from != null && (!_listed || _checks.checking(from)),
+      unlisted: from != null && _checks.unlisted(from),
       from: from,
       taken: {for (final c in all) c.name},
       onSaving: _checks.changing,
