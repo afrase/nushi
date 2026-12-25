@@ -1,10 +1,12 @@
 import 'dart:convert';
 
-import 'package:fixnum/fixnum.dart';
+import 'package:nushi/connections/provider_choices.dart';
+import 'package:nushi/connections/provider_fields.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.connect.client.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/disclosure.dart';
 import 'package:nushi/settings/account_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -40,38 +42,14 @@ String nameFor(String address, Set<String> taken) {
   return name;
 }
 
-/// A typed count of tokens: 200000, "200,000" or nothing (0); null for
-/// anything else.
-int? _tokens(String text) {
-  final digits = text.replaceAll(RegExp(r'[\s,_]'), '');
-  return digits.isEmpty ? 0 : int.tryParse(digits);
-}
-
-/// A model's id, window and longest reply, as typed.
-class _Typed {
-  new([TypedModel? m])
-    : id = TextEditingController(text: m?.id),
-      window = TextEditingController(text: _shown(m?.window)),
-      reply = TextEditingController(text: _shown(m?.output));
-
-  static String _shown(Int64? n) => n == null || n == 0 ? '' : '$n';
-
-  final TextEditingController id;
-  final TextEditingController window;
-  final TextEditingController reply;
-
-  void dispose() {
-    id.dispose();
-    window.dispose();
-    reply.dispose();
-  }
-}
-
-/// The form that adds a connection, or changes [from], whose name stays. A
-/// key alone is enough for the vendor's own server, an address and a key
-/// for a gateway: the rest has a value of its own.
+/// The form that adds a model provider of [kind], or changes [from], whose
+/// name stays. It asks only for what the kind needs: a key, and a gateway's
+/// address. What few need is folded under More options, open from the start
+/// when some of it is set: a variable that has the key, a name, the models
+/// the server leaves out.
 class ConnectionForm extends StatefulWidget {
   const new({
+    required this.kind,
     required this.client,
     required this.taken,
     required this.onSaving,
@@ -79,9 +57,11 @@ class ConnectionForm extends StatefulWidget {
     required this.onRefused,
     super.key,
     this.from,
+    this.onBack,
     this.onCancel,
   });
 
+  final ProviderKind kind;
   final NushiServiceClient client;
   final Connection? from;
 
@@ -95,6 +75,9 @@ class ConnectionForm extends StatefulWidget {
   /// After a save that was refused: some of it may be saved all the same,
   /// as the key store is asked last.
   final Future<void> Function(String name) onRefused;
+
+  /// To the choice of what to add.
+  final VoidCallback? onBack;
   final VoidCallback? onCancel;
 
   @override
@@ -105,18 +88,20 @@ class _ConnectionFormState extends State<ConnectionForm> {
   /// As last listed, which a refused save may have changed.
   Connection? get _from => widget.from;
   final _key = TextEditingController();
-  late final _variable = TextEditingController(text: _from?.keyEnv);
+  late final _variable = TextEditingController(text: _from?.keyEnv)
+    ..addListener(_typed);
   late final _address = TextEditingController(text: _from?.baseUrl)
     ..addListener(_typed);
   late final _name = TextEditingController(text: _from?.name);
-  late final List<_Typed> _models = [
-    for (final m in _from?.typed ?? const <TypedModel>[]) _Typed(m),
+  late final List<TypedFields> _models = [
+    for (final m in _from?.typed ?? const <TypedModel>[]) TypedFields(m),
   ];
-  late bool _fromVariable = _from?.keyEnv.isNotEmpty ?? false;
+  late bool _more = _fromVariable || _models.isNotEmpty;
   bool _busy = false;
   String? _error;
 
-  /// The address as last drawn: the name's hint and the warnings go by it.
+  /// The address and the variable as last drawn: the name's hint, the key's
+  /// field and the warnings go by them.
   void _typed() => setState(() {});
 
   @override
@@ -130,6 +115,11 @@ class _ConnectionFormState extends State<ConnectionForm> {
     super.dispose();
   }
 
+  bool get _gateway => widget.kind == .gateway;
+
+  /// Whether the key is a variable's, not one pasted here.
+  bool get _fromVariable => _variable.text.trim().isNotEmpty;
+
   /// Whether the stored key and the headers were for another server.
   bool get _moved => switch (_from) {
     final c? => _origin(c.baseUrl) != _origin(_address.text),
@@ -140,25 +130,21 @@ class _ConnectionFormState extends State<ConnectionForm> {
 
   /// What is wrong with the form, or null.
   String? _check() {
-    if (_fromVariable && _variable.text.trim().isEmpty) {
-      return 'Name the variable that has the key';
+    if (_gateway && _address.text.trim().isEmpty) {
+      return 'Type the server’s address first';
     }
-    if (!_fromVariable &&
-        !_keepsKey &&
-        _key.text.trim().isEmpty &&
-        _address.text.trim().isEmpty) {
+    if (!_gateway && !_fromVariable && !_keepsKey && _key.text.trim().isEmpty) {
       return 'Paste a key first';
     }
-    for (final m in _models) {
-      if ([m.window, m.reply].any((c) => _tokens(c.text) == null)) {
-        return 'A window and a longest reply are numbers of tokens, '
-            'such as 200000';
-      }
+    if (!_models.every((m) => m.readable)) {
+      _more = true; // where they are
+      return 'A window and a longest reply are numbers of tokens, '
+          'such as 200000';
     }
     return null;
   }
 
-  void _remove(_Typed m) {
+  void _remove(TypedFields m) {
     setState(() => _models.remove(m));
     // Its fields let go of them with this frame.
     WidgetsBinding.instance.addPostFrameCallback((_) => m.dispose());
@@ -186,16 +172,8 @@ class _ConnectionFormState extends State<ConnectionForm> {
             name: name,
             api: _from?.api ?? 'messages',
             baseUrl: _address.text.trim(),
-            keyEnv: _fromVariable ? _variable.text.trim() : '',
-            typed: [
-              for (final m in _models)
-                if (m.id.text.trim().isNotEmpty)
-                  TypedModel(
-                    id: m.id.text.trim(),
-                    window: Int64(_tokens(m.window.text)!),
-                    output: Int64(_tokens(m.reply.text)!),
-                  ),
-            ],
+            keyEnv: _variable.text.trim(),
+            typed: [for (final m in _models) ?m.model],
           ),
         ),
       );
@@ -213,7 +191,6 @@ class _ConnectionFormState extends State<ConnectionForm> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final mono = theme.code(t.text, size: 12);
     final muted = theme.ui(t.textMuted, size: 12);
     final from = _from;
 
@@ -234,160 +211,170 @@ class _ConnectionFormState extends State<ConnectionForm> {
       child: Text(words, style: warns ? theme.ui(t.needs, size: 12) : muted),
     );
     Widget field(
-      TextEditingController text,
+      TextEditingController? text,
       String hint, {
       bool secret = false,
-      bool autofocus = false,
-    }) => TextField(
-      controller: text,
-      obscureText: secret,
-      autofocus: autofocus,
+      bool takesFocus = false,
+    }) => ProviderField(
+      text,
+      hint,
       enabled: !_busy,
-      style: mono,
-      decoration: InputDecoration(hintText: hint, isDense: true),
-      onSubmitted: (_) => _save(),
+      secret: secret,
+      takesFocus: takesFocus,
+      onSubmitted: _save,
     );
 
-    // On one line, or where that is too narrow the id over its numbers.
-    Widget model(_Typed m) => LayoutBuilder(
-      key: ObjectKey(m),
-      builder: (context, room) {
-        final id = field(m.id, 'Model id', autofocus: m.id.text.isEmpty);
-        final numbers = [
-          Expanded(child: field(m.window, 'Window')),
-          Expanded(child: field(m.reply, 'Longest reply')),
-        ];
-        final remove = IconTap(
-          Icons.close,
-          tooltip: 'Remove',
-          size: 14,
-          onTap: _busy ? null : () => _remove(m),
-        );
-        if (room.maxWidth >= 420) {
-          return Row(
-            spacing: 6,
-            children: [
-              Expanded(child: id),
-              ...numbers,
-              remove,
-            ],
-          );
-        }
-        return Column(
-          spacing: 6,
+    final variable = _variable.text.trim();
+    final key = [
+      row(
+        'Key',
+        _fromVariable
+            ? field(null, 'Read from $variable')
+            : field(
+                _key,
+                _keepsKey
+                    ? 'Stored, paste another to replace it'
+                    : _gateway
+                    ? 'Paste your key, if it needs one'
+                    : 'Paste your key',
+                secret: true,
+                takesFocus: !_gateway || from != null,
+              ),
+      ),
+      under(
+        _fromVariable
+            ? 'To paste a key instead, clear the variable under More options.'
+            : tokenKept,
+      ),
+      if (_moved && from!.hasKey && !_fromVariable)
+        under(
+          'The stored key was for ${serverOf(from)}. Paste the one for '
+          'this server.',
+          warns: true,
+        ),
+    ];
+    final address = [
+      row(
+        'Address',
+        field(
+          _address,
+          'https://gateway.example.com',
+          takesFocus: from == null,
+        ),
+      ),
+      under('The base URL the gateway gave you.'),
+      if (Uri.tryParse(_address.text.trim())?.scheme == 'http')
+        under(
+          'Plain http: your key and your chats go to this server '
+          'unencrypted.',
+          warns: true,
+        ),
+      if (_moved && from!.headers)
+        under(
+          'The extra headers in connections.json were for '
+          '${serverOf(from)} and will be removed.',
+          warns: true,
+        ),
+    ];
+    final more = [
+      row(
+        'Variable',
+        field(
+          _variable,
+          'ANTHROPIC_API_KEY',
+          takesFocus: _from?.keyEnv.isNotEmpty ?? false,
+        ),
+      ),
+      under(
+        'The name of an environment variable that has the key. It is read '
+        'from your login shell’s environment. The commands Deshi runs have '
+        'it too.',
+      ),
+      if (from == null)
+        row('Name', field(_name, nameFor(_address.text, widget.taken))),
+      row(
+        'Models',
+        Row(
           children: [
-            Row(
-              spacing: 6,
-              children: [
-                Expanded(child: id),
-                remove,
-              ],
+            Expanded(
+              child: Text(
+                'The server lists them. Add the id of one it leaves out.',
+                style: muted,
+              ),
             ),
-            Row(spacing: 6, children: numbers),
+            const SizedBox(width: 8),
+            Button(
+              label: 'Add an id',
+              icon: Icons.add,
+              onPressed: _busy
+                  ? null
+                  : () => setState(() => _models.add(TypedFields())),
+            ),
           ],
-        );
-      },
-    );
+        ),
+      ),
+      for (final m in _models)
+        row(
+          '',
+          TypedModelRow(
+            m,
+            key: ObjectKey(m),
+            enabled: !_busy,
+            onRemove: () => _remove(m),
+            onSubmitted: _save,
+          ),
+        ),
+      if (_models.isNotEmpty)
+        under('Window and longest reply in tokens, if you know them.'),
+    ];
 
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: cardBox(t),
+    return Padding(
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            from == null ? 'Add a connection' : 'Change ${from.name}',
+            from != null
+                ? 'Change ${from.name}'
+                : _gateway
+                ? 'Add a gateway or other server'
+                : 'Add Anthropic',
             style: theme.ui(t.text, weight: FontWeight.w600),
           ),
           Text(
-            'For Deshi, the agent built into Nushi: a server that speaks '
-            'Anthropic’s Messages API, and your key for it.',
+            _gateway
+                ? 'It must speak Anthropic’s Messages API.'
+                : 'Your key goes to $_vendor.',
             style: muted,
           ),
-          row(
-            'Key',
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Segmented(
-                value: _fromVariable,
-                onCard: true,
-                segments: const [
-                  (false, 'Pasted'),
-                  (true, 'Environment variable'),
-                ],
-                onChanged: (v) => setState(() => _fromVariable = v),
+          if (_gateway) ...address,
+          ...key,
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Semantics(
+              expanded: _more,
+              child: Tap(
+                onTap: () => setState(() => _more = !_more),
+                padding: const EdgeInsets.fromLTRB(0, 5, 8, 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    TurnChevron(open: _more, color: t.textSecondary),
+                    Text('More options', style: theme.ui(t.textSecondary)),
+                  ],
+                ),
               ),
             ),
           ),
-          if (_fromVariable) ...[
-            row('', field(_variable, 'ANTHROPIC_API_KEY', autofocus: true)),
-            under(
-              'Read from your login shell’s environment. The commands Deshi '
-              'runs have it too.',
-            ),
-          ] else ...[
-            row(
-              '',
-              field(
-                _key,
-                _keepsKey
-                    ? 'Stored, paste another to replace it'
-                    : 'Paste your key',
-                secret: true,
-                autofocus: true,
-              ),
-            ),
-            under(tokenKept),
-          ],
-          if (_moved && from!.hasKey && !_fromVariable)
-            under(
-              'The stored key was for ${serverOf(from)}. Paste the one for '
-              'this server.',
-              warns: true,
-            ),
-          row('Address', field(_address, _vendor)),
-          under(
-            'Empty for Anthropic’s own server. For a gateway, the base URL '
-            'it gave you.',
-          ),
-          if (Uri.tryParse(_address.text.trim())?.scheme == 'http')
-            under(
-              'Plain http: your key and your chats go to this server '
-              'unencrypted.',
-              warns: true,
-            ),
-          if (_moved && from!.headers)
-            under(
-              'The extra headers in connections.json were for '
-              '${serverOf(from)} and will be removed.',
-              warns: true,
-            ),
-          if (from == null)
-            row('Name', field(_name, nameFor(_address.text, widget.taken))),
-          row(
-            'Models',
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'The server lists them. Add the id of one it leaves out.',
-                    style: muted,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Button(
-                  label: 'Add an id',
-                  icon: Icons.add,
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() => _models.add(_Typed())),
-                ),
-              ],
+          Disclosure(
+            open: _more,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: more,
             ),
           ),
-          for (final m in _models) row('', model(m)),
-          if (_models.isNotEmpty)
-            under('Window and longest reply in tokens, if you know them.'),
           if (_error case final e?)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -395,9 +382,11 @@ class _ConnectionFormState extends State<ConnectionForm> {
             ),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             spacing: 6,
             children: [
+              if (widget.onBack case final back?)
+                Button(label: 'Back', onPressed: _busy ? null : back),
+              const Spacer(),
               if (widget.onCancel case final cancel?)
                 Button(label: 'Cancel', onPressed: _busy ? null : cancel),
               Button(

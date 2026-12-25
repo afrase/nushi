@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/connections/connection_form.dart';
 import 'package:nushi/connections/provider_checks.dart';
+import 'package:nushi/connections/provider_choices.dart';
 import 'package:nushi/connections/provider_row.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -18,6 +19,10 @@ import 'package:nushi/theme/theme.dart';
 
 const _title = 'Provider and gateway';
 
+/// In the title's line in place of Add: the line keeps its height, so nothing
+/// under it moves as Add comes and goes.
+const Widget _room = SizedBox.shrink();
+
 /// The page's line under its title.
 const providersAbout =
     'Deshi, the agent built into Nushi, gets its models here. The other '
@@ -26,9 +31,10 @@ const providersAbout =
 /// Settings › Model providers: the servers that Deshi, the agent built into
 /// Nushi, gets its models from, and how each is. Every one is asked for its
 /// models once as the page opens, side by side, so how they are is true
-/// without a press. With none the form to add one shows at once. The daemon
-/// keeps them, as connections (docs/facts/deshi.md); no key ever comes back
-/// here. A daemon from before them ([connectionsApi]) has to restart first.
+/// without a press. Add asks what to add ([ProviderKind]), and with none yet
+/// the choices show at once. The daemon keeps them, as connections
+/// (docs/facts/deshi.md); no key ever comes back here. A daemon from before
+/// them ([connectionsApi]) has to restart first.
 class ConnectionsPage extends StatelessWidget {
   const new(this.daemon, {super.key});
 
@@ -81,9 +87,11 @@ class _ProvidersState extends State<_Providers> {
   String _broken = '';
   String? _error;
 
-  /// The form: the name of the provider it changes, '' to add one, null for
-  /// none.
-  String? _form;
+  /// What stands open: the choice of what to add, the form that adds one of
+  /// a kind, or the one that changes the provider of a name. One at a time.
+  bool _choosing = false;
+  ProviderKind? _adding;
+  String? _changing;
 
   /// The address each provider was asked at during this visit.
   final _asked = <String, String>{};
@@ -108,6 +116,19 @@ class _ProvidersState extends State<_Providers> {
 
   void _heard() => setState(() {});
 
+  void _open({bool choosing = false, ProviderKind? adding, String? changing}) {
+    setState(() {
+      _choosing = choosing;
+      _adding = adding;
+      _changing = changing;
+    });
+    if (!choosing && adding == null) return;
+    // What opens is at the page's top, which may be scrolled away.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Scrollable.ensureVisible(context);
+    });
+  }
+
   /// Lists them, with [refresh] in the login shell's environment as it is
   /// now, as Settings › Agents does, and asks those that this visit hasn't
   /// asked where they are now.
@@ -123,7 +144,6 @@ class _ProvidersState extends State<_Providers> {
         _listed = true;
         _broken = r.problem;
         _error = null;
-        if (r.connections.isEmpty) _form = '';
       });
       for (final c in r.connections) {
         if (_asked[c.name] != c.modelsUrl) unawaited(_check(c, all: true));
@@ -166,7 +186,13 @@ class _ProvidersState extends State<_Providers> {
   Future<void> _saved(Connection c) async {
     _checks.forget(c.name);
     if (mounted) {
-      setState(() => _form = null);
+      final all = _all ?? const <Connection>[];
+      _all = [
+        for (final o in all)
+          if (o.name == c.name) c else o,
+        if (all.every((o) => o.name != c.name)) c,
+      ];
+      _open(); // nothing
       unawaited(_check(c));
     }
     await _changed();
@@ -206,7 +232,7 @@ class _ProvidersState extends State<_Providers> {
       }
       _checks.forget(c.name);
       _asked.remove(c.name);
-      if (_form == c.name) _form = null;
+      if (_changing == c.name) _changing = null;
       await _changed();
     });
   }
@@ -216,52 +242,83 @@ class _ProvidersState extends State<_Providers> {
     final t = NushiTheme.of(context).t;
     final all = _all;
     if (all == null && _error == null) return const _Loading();
-    final form = _form;
+    final rows = [
+      if (_error case final e?)
+        SettingsRow(
+          "Couldn't list the providers",
+          description: e,
+          descriptionColor: t.crashed,
+          control: Button(label: 'Try again', onPressed: _load),
+        ),
+      for (final c in all ?? const <Connection>[]) ...[
+        _row(c),
+        if (_changing == c.name) _form(ProviderKind.of(c), from: c),
+      ],
+      if (_broken.isNotEmpty)
+        SettingsRow(
+          'Some providers can’t be used',
+          description:
+              '$_broken\nAdd one again under its name, in More options, to '
+              'mend it.',
+          descriptionColor: t.needs,
+        ),
+    ];
+    final none = all?.isEmpty ?? false;
+    final adding = all == null ? null : _adding;
+    final choosing = adding == null && (_choosing || none);
+    // Add and Cancel at one place.
+    final actions = [
+      _room,
+      if (choosing && !none)
+        Button(label: 'Cancel', onPressed: _open)
+      else if (adding == null && !choosing && all != null)
+        Button(
+          label: 'Add',
+          icon: Icons.add,
+          onPressed: () => _open(choosing: true),
+        ),
+    ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_error != null || _broken.isNotEmpty || (all?.isNotEmpty ?? false))
+        if (adding != null || choosing)
           SettingsGroup(
             title: _title,
-            actions: [
-              if (form != '' && all != null)
-                Button(
-                  label: 'Add',
-                  icon: Icons.add,
-                  onPressed: () => setState(() => _form = ''),
-                ),
-            ],
+            about: choosing ? 'What do you want to add?' : null,
+            actions: actions,
             children: [
-              if (_error case final e?)
-                SettingsRow(
-                  "Couldn't list the providers",
-                  description: e,
-                  descriptionColor: t.crashed,
-                  control: Button(label: 'Try again', onPressed: _load),
-                ),
-              for (final c in all ?? const <Connection>[]) _row(c),
-              if (_broken.isNotEmpty)
-                SettingsRow(
-                  'Some providers can’t be used',
-                  description:
-                      '$_broken\nAdd one again under its name to mend it.',
-                  descriptionColor: t.needs,
-                ),
+              if (adding != null)
+                _form(adding)
+              else
+                for (final k in ProviderKind.values)
+                  ProviderChoice(k, onPick: () => _open(adding: k)),
             ],
           ),
-        if (form != null && all != null)
-          ConnectionForm(
-            key: ValueKey('connection-form-$form'),
-            client: widget.daemon.client,
-            from: all.where((c) => c.name == form).firstOrNull,
-            taken: {for (final c in all) c.name},
-            onSaving: _checks.changing,
-            onSaved: _saved,
-            onRefused: _refused,
-            onCancel: all.isEmpty ? null : () => setState(() => _form = null),
+        if (rows.isNotEmpty)
+          SettingsGroup(
+            title: adding != null || choosing ? null : _title,
+            actions: actions,
+            children: rows,
           ),
       ],
+    );
+  }
+
+  /// The form that adds one of [kind], or changes [from].
+  Widget _form(ProviderKind kind, {Connection? from}) {
+    final all = _all ?? const <Connection>[];
+    return ConnectionForm(
+      key: ValueKey('connection-form-${from?.name ?? kind}'),
+      kind: kind,
+      client: widget.daemon.client,
+      from: from,
+      taken: {for (final c in all) c.name},
+      onSaving: _checks.changing,
+      onSaved: _saved,
+      onRefused: _refused,
+      onBack: from == null ? () => _open(choosing: true) : null,
+      onCancel: all.isEmpty ? null : _open,
     );
   }
 
@@ -281,7 +338,7 @@ class _ProvidersState extends State<_Providers> {
       MenuEntry(
         'Change…',
         icon: Icons.edit_outlined,
-        onPick: () => setState(() => _form = c.name),
+        onPick: () => _open(changing: c.name),
       ),
       MenuEntry(
         'Delete…',
@@ -303,6 +360,7 @@ class _Loading extends StatelessWidget {
     label: 'Loading the providers',
     child: const SettingsGroup(
       title: _title,
+      actions: [_room],
       children: [ProviderSkeleton(width: 0.3), ProviderSkeleton(width: 0.22)],
     ),
   );

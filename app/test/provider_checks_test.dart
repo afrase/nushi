@@ -110,7 +110,10 @@ void main() {
     final (_, d) = await providersPage(tester, c);
     Future<void> move(String address) async {
       await pickMore(tester, 'bakery', 'Change…');
-      await tester.enterText(fieldHinted('https://api.anthropic.com'), address);
+      await tester.enterText(
+        fieldHinted('https://gateway.example.com'),
+        address,
+      );
       await tapInSight(tester, buttonLabeled('Save'));
     }
 

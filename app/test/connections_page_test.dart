@@ -1,4 +1,4 @@
-// Settings › Model providers: a pasted key and Add are enough, a variable,
+// Settings › Model providers: what Add asks, a key alone is enough, a variable,
 // typed models, a change that keeps or loses the key, the delete that says
 // what is lost, and the page's looks. The checks: provider_checks_test.dart.
 import 'dart:async';
@@ -6,9 +6,11 @@ import 'dart:convert';
 
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/connections/connection_form.dart';
 import 'package:nushi/connections/connections_page.dart';
+import 'package:nushi/connections/provider_choices.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -20,20 +22,27 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 import 'settings_harness.dart';
 
+final Finder _address = fieldHinted('https://gateway.example.com');
+
 /// A key as one looks, joined here so that no scan takes it for one.
 final String _key = ['sk', 'bakery-0123'].join('-');
 
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('with none, a pasted key and Add are enough: it is saved, '
-      'then tested', (tester) async {
+  testWidgets('with none the choices show at once, and for Anthropic a pasted '
+      'key is all it takes: it is saved, then asked', (tester) async {
     final c = FakeConnections();
     final (fake, d) = await providersPage(tester, c);
-    // The form is open, with nothing to press first, and nothing to cancel.
-    expect(find.text('Add a connection'), findsOneWidget);
+    // Nothing to press first, and nothing to cancel.
+    expect(find.byType(ProviderChoice), findsNWidgets(2));
+    expect(buttonLabeled('Add'), findsNothing);
     expect(find.text('Cancel'), findsNothing);
-    expect(fieldHinted('anthropic'), findsOneWidget);
+    await tapInSight(tester, find.text('Anthropic'));
+    expect(find.text('Your key goes to https://api.anthropic.com.'), findsOne);
+    // Only what it takes: the key.
+    expect(find.byType(TextField), findsOne);
+    expect(find.text('Cancel'), findsNothing);
     await tester.enterText(fieldHinted('Paste your key'), ' $_key\n');
     await tapInSight(tester, buttonLabeled('Add'));
     final saved = c.asked.whereType<SaveConnectionRequest>().single;
@@ -60,14 +69,20 @@ void main() {
     final c = FakeConnections(bakeryAndGarden());
     final (_, d) = await providersPage(tester, c);
     await tapInSight(tester, buttonLabeled('Add'));
-    await tester.enterText(fieldHinted('Paste your key'), _key);
+    await tapInSight(tester, find.text('Gateway or other server'));
+    // Its address and a key; the name is one of the options.
+    expect(find.byType(TextField), findsNWidgets(2));
+    await tapInSight(tester, buttonLabeled('Add'));
+    expect(find.text('Type the server’s address first'), findsOne);
     await tester.enterText(
-      fieldHinted('https://api.anthropic.com'),
-      'http://gate.example:8080/v1',
+      fieldHinted('Paste your key, if it needs one'),
+      _key,
     );
+    await tester.enterText(_address, 'http://gate.example:8080/v1');
     await tester.pump();
-    expect(fieldHinted('gate.example'), findsOne);
     expect(find.textContaining('unencrypted'), findsOne);
+    await tapInSight(tester, find.text('More options'));
+    expect(fieldHinted('gate.example'), findsOne);
     await tapInSight(tester, buttonLabeled('Add'));
     final saved = c.asked.whereType<SaveConnectionRequest>().single;
     expect(saved.connection.name, 'gate.example');
@@ -75,19 +90,77 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('Add keeps its place as Cancel while it asks what to add, and '
+      'Back returns there from a form', (tester) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (_, d) = await providersPage(tester, c);
+    final add = tester.getRect(buttonLabeled('Add'));
+    final title = tester.getTopLeft(find.text('Provider and gateway'));
+    await tapInSight(tester, buttonLabeled('Add'));
+    expect(tester.getRect(buttonLabeled('Cancel')).topRight, add.topRight);
+    expect(find.byType(ProviderChoice), findsNWidgets(2));
+    expect(find.text('bakery'), findsOne); // they stay in sight
+    await tapInSight(tester, find.text('Gateway or other server'));
+    expect(find.byType(ProviderChoice), findsNothing);
+    await tapInSight(tester, buttonLabeled('Back'));
+    expect(find.byType(ProviderChoice), findsNWidgets(2));
+    await tapInSight(tester, buttonLabeled('Cancel'));
+    expect(find.byType(ProviderChoice), findsNothing);
+    expect(tester.getRect(buttonLabeled('Add')), add);
+    expect(tester.getTopLeft(find.text('Provider and gateway')), title);
+    // One thing stands open at a time.
+    await pickMore(tester, 'bakery', 'Change…');
+    expect(find.byType(ConnectionForm), findsOne);
+    await tapInSight(tester, buttonLabeled('Add'));
+    expect(find.byType(ConnectionForm), findsNothing);
+    d.dispose();
+  });
+
+  testWidgets('the keyboard alone adds one', (tester) async {
+    final c = FakeConnections();
+    final (_, d) = await providersPage(tester, c);
+    final choice = find.descendant(
+      of: find.byType(ProviderChoice).first,
+      matching: find.byType(Text),
+    );
+    for (var i = 0; i < 40; i++) {
+      if (Focus.of(tester.element(choice.first)).hasPrimaryFocus) break;
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    // The key's field has the caret.
+    expect(find.byType(ConnectionForm), findsOne);
+    tester.testTextInput.enterText(_key);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(saying('anthropic', .connected), findsOne);
+    d.dispose();
+  });
+
   testWidgets('no key, no variable and a window that is no number are said '
       'before anything is asked', (tester) async {
     final c = FakeConnections();
     final (_, d) = await providersPage(tester, c);
+    await tapInSight(tester, find.text('Anthropic'));
     await tapInSight(tester, buttonLabeled('Add'));
     expect(find.text('Paste a key first'), findsOne);
-    await tapInSight(tester, find.text('Environment variable'));
-    await tapInSight(tester, buttonLabeled('Add'));
-    expect(find.text('Name the variable that has the key'), findsOne);
+    await tapInSight(tester, find.text('More options'));
     await tester.enterText(fieldHinted('ANTHROPIC_API_KEY'), 'BAKERY_KEY');
+    await tester.pump();
+    // The key's field is off, and says why.
+    expect(
+      tester.widget<TextField>(fieldHinted('Read from BAKERY_KEY')).enabled,
+      isFalse,
+    );
+    expect(find.textContaining('clear the variable'), findsOne);
     await tapInSight(tester, buttonLabeled('Add an id'));
     await tester.enterText(fieldHinted('Model id'), 'rye-large');
     await tester.enterText(fieldHinted('Window'), 'big');
+    // Folded, they open again for what is wrong in them.
+    await tapInSight(tester, find.text('More options'));
+    expect(fieldHinted('Window'), findsNothing);
     await tapInSight(tester, buttonLabeled('Add'));
     expect(find.textContaining('are numbers of tokens'), findsOne);
     expect(c.asked.whereType<SaveConnectionRequest>(), isEmpty);
@@ -114,6 +187,7 @@ void main() {
     final c = FakeConnections()
       ..refuses = ConnectException(Code.failedPrecondition, 'keychain locked');
     final (_, d) = await providersPage(tester, c);
+    await tapInSight(tester, find.text('Anthropic'));
     await tester.enterText(fieldHinted('Paste your key'), _key);
     await tapInSight(tester, buttonLabeled('Add'));
     expect(find.text('keychain locked'), findsOne);
@@ -144,10 +218,7 @@ void main() {
         ..models = 0;
       throw ConnectException(Code.failedPrecondition, 'keychain locked');
     };
-    await tester.enterText(
-      fieldHinted('https://api.anthropic.com'),
-      'https://ovens.example',
-    );
+    await tester.enterText(_address, 'https://ovens.example');
     await tester.enterText(
       fieldHinted('Stored, paste another to replace it'),
       _key,
@@ -158,7 +229,7 @@ void main() {
     expect(find.text('ovens.example'), findsOne);
     expect(saying('bakery', .noKey), findsOne);
     c.says.remove('bakery');
-    expect(fieldHinted('Paste your key'), findsOne);
+    expect(fieldHinted('Paste your key, if it needs one'), findsOne);
     fake.answer = c.answer;
     await tapInSight(tester, buttonLabeled('Save'));
     final saved = c.asked.whereType<SaveConnectionRequest>().single;
@@ -174,21 +245,49 @@ void main() {
     await pickMore(tester, 'bakery', 'Change…');
     expect(find.text('Change bakery'), findsOne);
     expect(fieldHinted('Stored, paste another to replace it'), findsOne);
-    final address = fieldHinted('https://api.anthropic.com');
     // The same server's other path: the key stays.
-    await tester.enterText(address, 'https://models.bakery.example/api');
+    await tester.enterText(_address, 'https://models.bakery.example/api');
     await tester.pump();
     expect(find.textContaining('Paste the one for'), findsNothing);
-    await tester.enterText(address, 'https://ovens.example');
+    await tester.enterText(_address, 'https://ovens.example');
     await tester.pump();
     expect(find.textContaining('Paste the one for'), findsOne);
     expect(find.textContaining('extra headers'), findsOne);
-    await tester.enterText(address, 'https://models.bakery.example/api');
+    await tester.enterText(_address, 'https://models.bakery.example/api');
     await tapInSight(tester, buttonLabeled('Save'));
     final saved = c.asked.whereType<SaveConnectionRequest>().single;
     expect(saved.add, isFalse);
     expect(saved.key, isEmpty);
     expect(saved.connection.name, 'bakery');
+    d.dispose();
+  });
+
+  testWidgets('More options stand open where one of them is set', (
+    tester,
+  ) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (_, d) = await providersPage(tester, c);
+    await pickMore(tester, 'bakery', 'Change…');
+    expect(fieldHinted('ANTHROPIC_API_KEY'), findsNothing);
+    await pickMore(tester, 'garden', 'Change…');
+    expect(find.text('Change garden'), findsOne);
+    expect(find.text('GARDEN_KEY'), findsOne);
+    expect(find.text('tomato-large'), findsOne);
+    expect(fieldHinted('Read from GARDEN_KEY'), findsOne);
+    // The name can't change.
+    expect(find.text('Name'), findsNothing);
+    // Without the variable a key can be pasted.
+    await tester.enterText(fieldHinted('ANTHROPIC_API_KEY'), '');
+    await tester.pump();
+    await tester.enterText(
+      fieldHinted('Paste your key, if it needs one'),
+      _key,
+    );
+    await tapInSight(tester, buttonLabeled('Save'));
+    final saved = c.asked.whereType<SaveConnectionRequest>().single;
+    expect(utf8.decode(saved.key), _key);
+    expect(saved.connection.keyEnv, isEmpty);
+    expect(saved.connection.typed.single.id, 'tomato-large');
     d.dispose();
   });
 
@@ -283,6 +382,22 @@ void main() {
           matchesGoldenFile('goldens/connections_${sizeName}_${b.name}.png'),
         );
         await look('list');
+        await tapInSight(tester, buttonLabeled('Add'));
+        expectTextInside(tester, size.width);
+        await look('choice');
+        await tapInSight(tester, find.text('Anthropic').first);
+        await look('add_anthropic');
+        await tapInSight(tester, buttonLabeled('Back'));
+        await tapInSight(tester, find.text('Gateway or other server'));
+        await look('add_gateway');
+        await tapInSight(tester, find.text('More options'));
+        await tester.enterText(_address, 'http://oven.example:8080');
+        await tapInSight(tester, buttonLabeled('Add an id'));
+        await tester.ensureVisible(find.text('Add a gateway or other server'));
+        await tester.pumpAndSettle();
+        expectTextInside(tester, size.width);
+        await look('add_gateway_more');
+        await tapInSight(tester, buttonLabeled('Cancel'));
         await pickMore(tester, 'garden', 'Change…');
         await tester.ensureVisible(buttonLabeled('Save'));
         await tester.pumpAndSettle();
@@ -321,6 +436,35 @@ void main() {
           find.byType(NushiApp),
           'connections_older_${sizeName}_${b.name}',
         );
+        await closeView(tester, d);
+      }, variant: onMac);
+
+      renderTest('looks, all being checked, and on their way: $sizeName, '
+          '${b.name}', (tester) async {
+        final fake = settingsFake();
+        final c = everyState()..hold = true;
+        final list = Completer<Object?>();
+        final rest = fake.answer;
+        fake.answer = (input) => input is ListConnectionsRequest
+            ? list.future
+            : c.answer(input) ?? rest?.call(input);
+        final d = await pumpSettingsApp(
+          tester,
+          fake,
+          SettingsSection.connections,
+          size: size,
+          brightness: b,
+        );
+        await tester.pump(const Duration(seconds: 1));
+        Future<void> look(String state) => render(
+          tester,
+          find.byType(NushiApp),
+          'connections_${state}_${sizeName}_${b.name}',
+        );
+        await look('loading');
+        list.complete(c.answer(ListConnectionsRequest()));
+        await tester.pumpAndSettle();
+        await look('checking');
         await closeView(tester, d);
       }, variant: onMac);
 
