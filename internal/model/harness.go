@@ -112,7 +112,8 @@ type HarnessInfo struct {
 	// QuestionTool is the tool the agent puts its questions to the user with,
 	// as its calls name it ("AskUserQuestion"): a form that names such a call
 	// is shown in its place (Item.QuestionCall). A form of any other call, such
-	// as an MCP server's, stands beside it.
+	// as an MCP server's, stands beside it. "" when it has none, or its calls
+	// don't name it.
 	QuestionTool string
 	// OtherSuffix names the free-text "Other" answer the agent's forms put
 	// after a question with choices: the field `<question's id><suffix>`,

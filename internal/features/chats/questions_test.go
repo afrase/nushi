@@ -100,18 +100,21 @@ func TestMalformedFormIsAnError(t *testing.T) {
 // A question names the call that asks it, which the transcript then leaves to
 // it. A form that comes in the middle of any other call doesn't.
 func TestAQuestionStandsForItsCall(t *testing.T) {
+	const claudes = "AskUserQuestion"
 	for name, c := range map[string]struct {
+		tool string // the agent's for its questions
 		call model.Item
 		want string
 	}{
-		"Claude's tool":     {model.Item{Tool: "AskUserQuestion"}, "t1"},
-		"a tool of Nushi's": {model.Item{Tool: "mcp", MCPServer: "nushi", MCPTool: "AskUserQuestion"}, "t1"},
-		"a server's form":   {model.Item{Tool: "mcp__shed__order", MCPServer: "shed", MCPTool: "order"}, ""},
-		"no such call":      {model.Item{ID: "t2", Tool: "AskUserQuestion"}, ""},
+		"Claude's tool":              {claudes, model.Item{Tool: claudes}, "t1"},
+		"a tool of Nushi's":          {claudes, model.Item{Tool: "mcp", MCPServer: "nushi", MCPTool: claudes}, "t1"},
+		"a server's form":            {claudes, model.Item{Tool: "mcp__shed__order", MCPServer: "shed", MCPTool: "order"}, ""},
+		"no such call":               {claudes, model.Item{ID: "t2", Tool: claudes}, ""},
+		"an agent without such tool": {"", model.Item{}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc, _, c2 := newChat(t, `{"sessionId":"s1"}`, &memModes{})
-			c2.kind.QuestionTool = "AskUserQuestion"
+			c2.kind.QuestionTool = c.tool
 			c.call.Kind, c.call.ID = model.ToolCall, cmp.Or(c.call.ID, "t1")
 			c.call.Text = "a loaf"
 			setItems(c2, []model.Item{c.call})
