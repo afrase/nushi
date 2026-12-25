@@ -79,7 +79,7 @@ Nushi edits only `mcp_servers` under Freehand's lock. It avoids `freehand mcp ad
 
 ### Nushi's tools
 
-Nushi supplies its own MCP server to Claude, Codex, Freehand and OpenCode sessions. The tools for other chats are in beta.
+Nushi supplies its own MCP server to Claude, Codex, Freehand and OpenCode sessions. Deshi gets the same tools inside the daemon, plus `ask` for [question cards](chats.md#answer-a-question). The tools for other chats are in beta.
 
 | Task | Tools |
 | --- | --- |
@@ -90,7 +90,7 @@ Nushi supplies its own MCP server to Claude, Codex, Freehand and OpenCode sessio
 | Message or start chats when you allow agents to message chats | `chat_send`, `chat_new` |
 | With the assistant on | `chats_activity` for a time range. Outside the assistant's own chat, `todo_add` adds one to-do item. |
 
-**Freehand and OpenCode can use these tools without asking.** A preview can open immediately. Reading another chat can send its contents to the model provider.
+**Freehand, OpenCode and Deshi can use these tools without asking.** A preview can open immediately. Reading another chat can send its contents to the model provider.
 
 Freehand calls tools through `bash`, for example `freehand mcp call nushi show …`. OpenCode runs a script through `execute` and shows individual calls only after it finishes.
 

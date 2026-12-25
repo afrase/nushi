@@ -79,11 +79,11 @@ The chat shows the issue key. The issue details list its chats.
 
 ## The agent's tools
 
-Nushi's MCP server tells Claude, Codex, Freehand and OpenCode which issue belongs to the chat ([ADR 0043](adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)). It gives the agent four tools for that issue alone.
+Nushi tells Claude, Codex, Freehand, OpenCode and Deshi which issue belongs to the chat ([ADR 0043](adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)). It gives the agent four tools for that issue alone.
 
 - Read the issue.
 - Add a comment.
 - List the moves the workflow allows.
 - Move the issue.
 
-These tools never give the agent your token or access to another issue. Claude and Codex use their own permission prompts before the tools run. **Freehand and OpenCode can read, comment on and move the issue without asking.** The issue view identifies comments and moves from an agent.
+These tools never give the agent your token or access to another issue. Claude and Codex use their own permission prompts before the tools run. **Freehand, OpenCode and Deshi can read, comment on and move the issue without asking.** The issue view identifies comments and moves from an agent.

@@ -47,6 +47,10 @@ If Nushi can't match rendered text to its Markdown, it copies what you see. Copy
 
 Return advances through multiple questions to a final review.
 
+Claude and Deshi can add a preview to an option, such as code, a layout or a picture. It appears beside the options, or below them in a narrow window. The phone shows a picture's description. Deshi can also ask without offering options.
+
+**A message to Deshi while it waits takes the question back.** The message box says so and its button reads **Send instead**.
+
 **A number key can submit a single-choice answer immediately when the text box is empty.** With text present, the number only selects. Use ↑ and ↓ to move, Space to toggle multiple choices and Esc to clear a pick.
 
 Without a selection, text in **Other** is your answer. With a selection, the agent determines how it uses the text.
@@ -549,20 +553,20 @@ Running servers delay daemon updates. **Restart now** during an update restarts 
 
 ### What agents can open and run
 
-**Opening HTML runs the page.** Claude and Codex use their own permission prompts for `show`. A standing approval lets pages open without prompting again. Freehand and OpenCode ask nothing. Their calls appear as `freehand mcp call nushi show …` or an `execute` script.
+**Opening HTML runs the page.** Claude and Codex use their own permission prompts for `show`. A standing approval lets pages open without prompting again. Freehand, OpenCode and Deshi ask nothing. Freehand's and OpenCode's calls appear as `freehand mcp call nushi show …` or an `execute` script.
 
 Previews wait until the chat is visible. In narrow windows and on the phone, open them manually.
 
-These four agents can also use `preview_list`, `preview_start`, `preview_stop` and `preview_logs`. A server name can contain up to 64 letters, digits or `: _ . -` characters (ADR 0095). Use **Servers** for entries marked **Agent can't name it**. Claude and Codex show the command when asking to start a server. Freehand and OpenCode can start one without asking.
+These five agents can also use `preview_list`, `preview_start`, `preview_stop` and `preview_logs`. A server name can contain up to 64 letters, digits or `: _ . -` characters (ADR 0095). Use **Servers** for entries marked **Agent can't name it**. Claude and Codex show the command when asking to start a server. Freehand, OpenCode and Deshi can start one without asking.
 
 ### What agents can read across chats
 
-Claude, Codex, Freehand and OpenCode have two beta tools for other chats ([security](security/chats-and-transcripts.md), [ADR 0158](adr/0158-an-agent-reads-the-other-chats.md)).
+Claude, Codex, Freehand, OpenCode and Deshi have two beta tools for other chats ([security](security/chats-and-transcripts.md), [ADR 0158](adr/0158-an-agent-reads-the-other-chats.md)).
 
 - `chats_list` lists open chats across projects with ID, title, agent, model, folder, state and last change. It excludes the requesting chat, archived chats and side chats.
 - `chat_read` reads the latest 40,000 characters and can request older text. It includes messages and tool titles, excluding tool inputs, results, thoughts and images. It neither wakes a sleeping chat nor marks it seen.
 
-**The requesting agent and its provider receive the text, including any secrets you typed.** Another chat can contain misleading instructions. Claude and Codex use their own prompts. Freehand and OpenCode can read without asking. Enabling the [assistant](assistant.md#other-chats) also makes its conversation and activity tools available.
+**The requesting agent and its provider receive the text, including any secrets you typed.** Another chat can contain misleading instructions. Claude and Codex use their own prompts. Freehand, OpenCode and Deshi can read without asking. Enabling the [assistant](assistant.md#other-chats) also makes its conversation and activity tools available.
 
 ### Messages between chats
 
@@ -574,7 +578,7 @@ Disable **Settings › General › Chats › Agents can message chats** to block
 
 Click **From** to open the sender. A received message can't be rewound, recalled with ↑ or returned to your draft by **Stop**. With `notify`, the sender gets a new turn once the recipient finishes its work. It can read the answer with `chat_read`.
 
-Nushi limits consecutive exchanges to 10 until you send a message or a schedule runs. A single request allows at most 100 messages and new chats combined. Agent permission settings apply. Freehand and OpenCode can act without asking.
+Nushi limits consecutive exchanges to 10 until you send a message or a schedule runs. A single request allows at most 100 messages and new chats combined. Agent permission settings apply. Freehand, OpenCode and Deshi can act without asking.
 
 ### Links and images
 

@@ -325,7 +325,7 @@ The assistant reads mail, calendars and the like through MCP servers its agent r
 
 ### A day's work across chats (`chats_activity`)
 
-While the assistant is on, every chat that gets Nushi's tools (Claude's, Codex's, Freehand's and OpenCode's) can read what each chat did in a window of time, archived chats included.
+While the assistant is on, every chat that gets Nushi's tools (Claude's, Codex's, Freehand's, OpenCode's and Deshi's) can read what each chat did in a window of time, archived chats included.
 
 - **Reads:**
   - Nushi's transcript copies only (`chats.Activity`): of each chat changed in the window, its prompts sent in it, each turn's last agent message and how it ended. Never a tool's input or output, thoughts, images or files.
@@ -338,7 +338,7 @@ While the assistant is on, every chat that gets Nushi's tools (Claude's, Codex's
 - **Limits:**
   - Listed and callable only while the assistant is on; off, a call is an unknown tool.
   - A prompt cut at 600 characters and a reply at 1,500; at most 50 chats with turns in the window given and 60,000 characters a call. A chat read and found with none doesn't count, so every chat changed since the window's start may be read.
-  - The harness asks before each call where it asks (no annotations, ADR 0068's reason); Freehand and OpenCode ask nothing.
+  - The harness asks before each call where it asks (no annotations, ADR 0068's reason); Freehand, OpenCode and Deshi ask nothing.
 - **See:** [ADR 0158](../adr/0158-an-agent-reads-the-other-chats.md)'s amendment of 2026-12-13, `internal/features/otherchats/activity.go`, `internal/features/chats/activity.go`.
 
 ### Project chats adding to the list (`todo_add`)
@@ -352,7 +352,7 @@ While the assistant is on, a project chat's agent can put one item on the user's
   - Text at most 200 characters on one line, a note at most 2,000, `due` a real date; else refused with what the tool takes.
   - No count of items a chat or a day (the daily caps went on 2026-12-17: the list is the user's, and one asked for four follow-ups had the fourth refused). An open item with the same text, case and spaces aside, is answered as on the list already, nothing written. What guards against injected text is the rest of this entry: the tool's words on when to add, the sizes above, the quoting in the note, and the harness's ask where it asks; an agent that follows injected words can now add many items, which the user removes from the list.
   - Listed and callable only while the assistant is on, and never for the assistant's own chat or its focus chats, which run on its chat's grant. A held home (a move partway through) refuses, and so does a running consolidation, its write being one Undo last consolidation would take back: the agent is told to tell the user instead.
-  - No annotations (ADR 0068's reason): where a harness asks before a tool (Claude and Codex outside their bypass modes) that ask is the only gate before the write. Freehand and OpenCode ask nothing.
+  - No annotations (ADR 0068's reason): where a harness asks before a tool (Claude and Codex outside their bypass modes) that ask is the only gate before the write. Freehand, OpenCode and Deshi ask nothing.
 - **Not covered:** a model reading the note or the list may still follow words in the quoted text; the fence and Nushi's line only mark it as content.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendments of 2026-12-14 and 2026-12-17, `internal/features/assistant/todotool.go`.
 

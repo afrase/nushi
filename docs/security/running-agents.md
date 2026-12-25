@@ -43,7 +43,7 @@ An agent with Nushi's tools can send another chat a message, or start a chat, wh
   - So a Codex chat in a sandboxed mode can have a chat in Bypass permissions, or Codex's Full access, run what it writes. The sender's harness asking before the call is the one gate; the tools' annotations ask for that.
   - A new chat runs in the agent's remembered mode, never one the caller picks.
 - **Not covered:**
-  - Freehand and OpenCode call Nushi's tools from code and ask nothing, so their models message chats unasked.
+  - Freehand and OpenCode call Nushi's tools from code and ask nothing, so their models message chats unasked. Deshi has no permission prompts, so its model does too.
   - Codex asks you before each call in Read-only and Workspace access. In Auto review, its default mode, Codex's own reviewer model decides instead of you, and in Full access nothing asks (Codex 0.172.0, checked on a fake model on 2026-12-17).
   - Claude asks you in Manual and Accept edits. In Auto its classifier decides, and in Bypass permissions nothing asks (Claude Code 2.1.347, the same check).
   - A new chat's remembered mode is the one last picked for that agent in any chat, so a chat a sandboxed chat starts can run in Full access or Bypass permissions.
@@ -552,13 +552,18 @@ Deshi is a Go library that runs in the daemon's own process, on macOS and Linux 
 
 - **Runs:** every shell command the model asks for, with no prompt, no mode and no sandbox, in the chat's folder and the agents' environment (your login shell's, secrets included). Each leads a process group of its own. Nushi's trust card has nothing to show for it ([Deshi](trust.md#deshi)).
 - **Runs:** `/usr/bin/security` on the Mac, to read a connection's key. Never when the connection names a variable for its key.
+- **Runs:** Nushi's own tools, with no prompt: a page opens beside the chat, a dev server of the folder starts, another chat gets a message, a Jira issue a comment. They are Go calls in the daemon, with the key the chat has for them ([ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)). No program is started, and the key is in no environment.
 - **Reads:** `$DESHI_HOME`, else `~/.deshi`: connections, model lists and chats. The images of its history through an `os.Root` of that chat's folder, regular files only, 8 MiB each and 32 a message at most.
 - **Writes:** the same folder (0700, files 0600). A chat's log holds all that was said and printed, secrets included.
 - **Sends:** the chat to the server of the connection you picked: your messages, attached images, the commands and their output, the repository's `AGENTS.md`. Attached files go as their paths.
 - **Sends:** to the address a connection names, plain `http` too, for a server on your own machine or network. The key and the chat then go unencrypted.
+- **Sends:** what Nushi's tools give: another chat's transcript when the model reads one, a dev server's output, an issue's text. The list of these tools and the text of `deshi.instructions` go with every chat.
 - **Sends:** a compaction and a drafted commit message send the whole chat there once more, the second with the diff that Draft with the agent shows it.
 - **Limits:**
   - The library reads the key for a request itself. Nushi's own code meets it only in that request's headers, on the way out, and it is in no log, event, error or file of Nushi's: the library takes it out of a server's words, which Nushi then cleans of hidden characters and cuts to 500 bytes.
+  - A session that nobody sees has a key without `chat_send`, `chat_new` and `chat_rename`, and no `ask`. A question reaches only a chat or side chat that is open in Nushi.
+  - Text in a question, its previews too, is the model's. The answer goes only to that chat.
+  - A tool's picture is decoded and made small as an attached one is, or left out.
   - A running command's output shows its last 64 KiB. The library keeps 1 GiB of it at most.
   - Rewind, compact, fork and move take only a point or a chat that the library knows. Rewind changes no file. What was rewound or summed up stays in the chat's log until Delete. Nushi's record of the chat keeps the file paths and the sender of the last 100 messages that were rewound, for Undo, also until Delete.
   - A development daemon (`NUSHI_DATA`, `make run`) keeps to `deshi` in its data folder unless `DESHI_HOME` is set.

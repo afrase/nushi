@@ -1,6 +1,6 @@
 # 0173. An agent runs in the daemon's own process
 
-Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy).
+Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt).
 
 ## Context
 Every agent so far is a program of its own that speaks the Agent Client Protocol to the daemon, some through a bridge. deshi (`github.com/afrase/deshi`) is a Go library: one shell tool, a chat that is one file which only grows, and an API of numbered events. A bridge for it would be a second process that turns those events into ACP updates, which the daemon then turns back, and on the way loses what the library knows and ACP has no words for: that a turn is its own, how it ended, that a try of a request is void and when the next one starts, the end of a command in the background.
@@ -33,3 +33,15 @@ Every agent so far is a program of its own that speaks the Agent Client Protocol
 - `nushid deshi-acp`, a bridge like Ante's: isolation of faults, for two translations and private `_meta` for most of what matters.
 - A neutral protocol of its own over a pipe: the isolation without ACP's limits, and a protocol to keep for one agent.
 - A second chats feature for such agents: every later change to chats would be made twice.
+
+## Amended 2026-12-25: Nushi's tools, questions and the system prompt
+Deshi's chats had none of Nushi's tools and no way to ask the user. The library now takes servers of tools that are Go values of the program around it.
+
+- **Nushi's tools are called in the daemon.** The chat names its tools server as for every agent (0043). The adapter takes the key out of that entry, starts nothing, and calls `tools.Service` with it. So an own, a side and a hidden session keep the rights their keys have.
+- **`Open` gets a second function, `ask`**, beside the one that takes events: the chat's own `CreateElicitation`. A question goes to the same card as Claude's, through the same form.
+- **`ask` is a tool that only Deshi has**, since the other agents bring their own. One to four questions, each with options that have a description and a preview, one pick or several, and always the user's own words. It isn't there in a session that nobody sees. A message to the chat takes the question back, and so does a Stop. A question that can't be shown as it was written is refused with what to mend, and never reaches the user.
+- **An answered question outlives a reload.** The library's history has only the call. The card is Nushi's, and is kept beside the history as a notice is, after the call that asked. It names that call (`Item.QuestionCall`), and the transcript shows the card and not the call, as for Claude's. It goes when a rewind takes that call away, and an Undo doesn't bring it back.
+- **A call's row has its server, its tool and its pictures**, live and from the history. A list or an explanation has no tool name: with one, asking what `show` does would look like showing a file.
+- **A new chat's system prompt has three parts**: the library's, Nushi's (what Nushi is, how to show an image, what a message from another chat is), and the user's own, the setting `deshi.instructions`. Settings › Model providers › Instructions shows both, Nushi's read only. A chat keeps what it began with. Nushi's part names no tool that a setting can take away.
+
+Turned down: the tools as real tools of the model, since a list that changes in mid-chat makes the server read the whole chat anew; `nushid tools-mcp` as for the other agents, a process and a socket to reach the same process.

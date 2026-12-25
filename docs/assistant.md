@@ -236,7 +236,7 @@ The instructions in `rules/todo.md` tell the assistant to record commitments you
 
 The assistant marks a task complete when you say it's done. It shouldn't rank, reorder, merge, remove or reschedule tasks unless you ask. Consolidation moves completed items older than two weeks into the journal.
 
-Claude, Codex, Freehand and OpenCode project chats can use `todo_add` when you ask or work needs your input. There's no item limit. Nushi skips duplicate open items. The assistant and its focus chats lack this tool.
+Claude, Codex, Freehand, OpenCode and Deshi project chats can use `todo_add` when you ask or work needs your input. There's no item limit. Nushi skips duplicate open items. The assistant and its focus chats lack this tool.
 
 **From a chat** links to the source. The item records `from: chat "<title>"` and the project. Its note quotes the request as content, never instructions.
 
@@ -345,7 +345,7 @@ PiG project scope isn't available. A home `.codex/config.toml` appears read-only
 
 ## Other chats
 
-**Project chats can read the assistant while it's on.** Claude, Codex, Freehand and OpenCode can find "Assistant" through `chats_list` and read it with `chat_read`. Turning the assistant off hides it.
+**Project chats can read the assistant while it's on.** Claude, Codex, Freehand, OpenCode and Deshi can find "Assistant" through `chats_list` and read it with `chat_read`. Turning the assistant off hides it.
 
 With the assistant on, `chats_activity` lets these agents summarize work across projects without waking other agents. Existing sessions get the tool at their next start. It reads transcript copies, including archived chats but excluding side chats and the requesting chat.
 

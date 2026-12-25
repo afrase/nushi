@@ -56,4 +56,4 @@ If the option is unavailable, hover over it to see why. Even a broken link at `~
 
 Ask the beta assistant "what's still open from this week?" It can read prompts and closing replies from Nushi's transcript copies, including archived chats, without waking the agents.
 
-With **Keep transcripts** off for a chat, the assistant sees only its title and last change time. While the assistant is on, Claude, Codex, Freehand and OpenCode can also check [activity across chats](https://github.com/afrase/nushi/blob/main/docs/assistant.md#other-chats).
+With **Keep transcripts** off for a chat, the assistant sees only its title and last change time. While the assistant is on, Claude, Codex, Freehand, OpenCode and Deshi can also check [activity across chats](https://github.com/afrase/nushi/blob/main/docs/assistant.md#other-chats).
