@@ -67,6 +67,12 @@ bool isShow(Item it) => it.mcpServer == nushiServer && it.mcpTool == 'show';
 /// rewind took.
 bool isAsk(Item it) => it.mcpServer == nushiServer && it.mcpTool == 'ask';
 
+/// Whether [it] only asked what a tool server or one of its tools is for
+/// (Deshi's `mcp` without arguments, which the daemon gives this kind): no
+/// tool was used.
+bool isToolLookup(Item it) =>
+    it.tool == 'mcp' && it.toolKind == 'search' && it.mcpServer.isEmpty;
+
 /// The file a show call names, from its input: `path`, inside `arguments`
 /// on Codex. Null while its input hasn't come (Claude's comes just after
 /// the call), or when it was cut short.

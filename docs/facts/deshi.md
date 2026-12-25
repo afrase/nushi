@@ -42,7 +42,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 
 ## Tool servers (read, seen)
 - `Session.Serve` gives an open chat servers of the program's own: a name, a list of tools and a call. They last until the chat is closed. A fork and a chat opened again have none, so Nushi serves its own at each New, Load and Fork.
-- The model has one tool for all of them, `mcp {server, tool, arguments}`. With a server alone it lists, with a tool too it explains, with `arguments` it calls. Nothing but the third reaches the server.
+- The model has one tool for all of them, `mcp {server, tool, arguments}`. With a server alone it lists, with a tool too it explains, with `arguments` it calls. Nothing but the third reaches the server. The first two are a search in the chat, so that their rows don't look like calls: "Looked up show in nushi".
 - A note beside a message names the servers. The library asks for the lists before each message, and says what changed since. A server whose lines take up to 8 KB stands there whole, with every tool's arguments and description. Over that only the names do. With the assistant on and a Jira issue Nushi's take almost 8 KB, and a test fails before they take more (seen).
 - An argument that is itself an object is only `object` in that note, so `ask` has its shape in its description.
 - A call that lacks a required argument, or names a tool that isn't there, never reaches the server. The model gets the explanation, or the names there are.

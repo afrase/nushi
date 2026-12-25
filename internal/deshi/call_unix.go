@@ -19,7 +19,8 @@ const toolServers = "mcp"
 // toolCall is a call to anything but a command as the chat shows it: a tool of
 // a server by its server and name, with its own arguments as the input. A call
 // that only looks a tool up has neither, so that asking what show does isn't
-// taken for showing a file.
+// taken for showing a file, and is a search, by which the app tells it from a
+// call.
 func (v *view) toolCall(call harness.Call, at time.Time) *command {
 	c := &command{asked: true, item: model.Item{ID: call.Call + v.mark, Kind: model.ToolCall, Title: firstLine(call.Tool),
 		ToolKind: "other", Tool: call.Tool, Status: "pending", Started: at}}
@@ -29,9 +30,9 @@ func (v *view) toolCall(call harness.Call, at time.Time) *command {
 	case call.Tool != toolServers || server == "":
 		c.item.Input = string(call.Input)
 	case tool == "":
-		c.item.Title = firstLine("Looked up " + server)
+		c.item.Title, c.item.ToolKind = firstLine("Looked up "+server), "search"
 	case arguments == nil:
-		c.item.Title = firstLine("Looked up " + tool + " in " + server)
+		c.item.Title, c.item.ToolKind = firstLine("Looked up "+tool+" in "+server), "search"
 	default:
 		c.item.Title = firstLine(tool + " (" + server + ")")
 		c.item.MCPServer, c.item.MCPTool, c.item.Input = server, tool, string(arguments)

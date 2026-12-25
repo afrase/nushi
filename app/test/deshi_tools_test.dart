@@ -69,7 +69,17 @@ void main() {
     );
   });
 
-  test('the row of a question without a card', () {
+  test('rows of a lookup and of a question without a card', () {
+    final look = lookedUp('l', 'show', 'Shows a file.');
+    expect(callTitle(look), 'Looked up show in nushi');
+    expect(groupLabel([look, look]), 'Looked up 2 tools');
+    expect(kindOf(look).icon, isNot(kindOf(Item(toolKind: 'other')).icon));
+    // Another agent's search is still one.
+    expect(
+      groupLabel([Item(tool: 'Grep', toolKind: 'search')]),
+      'Ran 1 search',
+    );
+
     expect(callTitle(asks('a')), 'Asked a question');
     expect(callTitle(asks('a', status: 'in_progress')), 'Asking a question');
     expect(callTitle(asks('a', status: 'failed')), 'Ask a question');
@@ -105,7 +115,7 @@ void main() {
     tester,
   ) async {
     final (_, d) = await _window(tester, toolRows());
-    expect(find.text('Ran 1 search, showed 1 file'), findsOne);
+    expect(find.text('Looked up 1 tool, showed 1 file'), findsOne);
     expect(find.textContaining('(nushi)', findRichText: true), findsNothing);
     expect(find.textContaining('Started site', findRichText: true), findsOne);
     await tester.tap(
@@ -128,7 +138,7 @@ void main() {
           size: Size(width, 900),
           brightness: b,
         );
-        await tester.tap(find.text('Ran 1 search, showed 1 file'));
+        await tester.tap(find.text('Looked up 1 tool, showed 1 file'));
         await tester.pumpAndSettle();
         expectTextInside(tester, width);
         await render(

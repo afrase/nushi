@@ -89,7 +89,11 @@ func TestRowsOfCalls(t *testing.T) {
 			_, err := g.ask(sid, "m-1", "Give me seeds")
 			testcheck.NoErr(t, err)
 			got := g.items()[0]
-			if got.Kind != model.ToolCall || got.ToolKind != "other" || got.Title != c.want.Title || got.MCPServer != c.want.MCPServer || got.MCPTool != c.want.MCPTool ||
+			kind := "other"
+			if c.want.MCPTool == "" { // a lookup
+				kind = "search"
+			}
+			if got.Kind != model.ToolCall || got.ToolKind != kind || got.Title != c.want.Title || got.MCPServer != c.want.MCPServer || got.MCPTool != c.want.MCPTool ||
 				got.Input != c.want.Input || got.Status != c.want.Status || !strings.Contains(got.Text, c.want.Text) || c.want.Text == "" && got.Text != "" {
 				t.Errorf("the row is %+v", got)
 			}
