@@ -1,6 +1,8 @@
 // Settings › Model providers asks every provider as it opens: what each row
 // says then, and an answer that comes late, after the page is gone, of an
 // address that changed or of a provider that was deleted meanwhile.
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/connections/provider_checks.dart';
@@ -169,6 +171,37 @@ void main() {
     expect(find.textContaining('It was changed'), findsNothing);
     // Another of its name starts with nothing known.
     expect(ProviderChecks.of(d).found(bakeryAndGarden().first), isNull);
+    d.dispose();
+  });
+
+  testWidgets('one deleted goes at once, and stays gone when the list then '
+      "can't be read", (tester) async {
+    final c = FakeConnections(bakeryAndGarden());
+    final (fake, d) = await providersPage(tester, c);
+    final list = Completer<Object?>();
+    fake.answer = (input) =>
+        input is ListConnectionsRequest ? list.future : c.answer(input);
+    await pickMore(tester, 'bakery', 'Delete…');
+    await tapInSight(tester, buttonLabeled('Delete'));
+    expect(find.text('bakery'), findsNothing);
+    // The delete is over, so nothing says it still runs.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Deleting bakery…'), findsNothing);
+    list.completeError(ConnectException(Code.internal, 'no disk'));
+    await tester.pumpAndSettle();
+    expect(find.text('no disk'), findsOne);
+    expect(find.byType(ProviderRow), findsOne);
+    expect(find.text('garden'), findsOne);
+    // Nor is it back while the page, opened again, reads the list.
+    fake.answer = (input) => input is ListConnectionsRequest
+        ? Completer<Object?>().future
+        : c.answer(input);
+    d.closeSettings();
+    await tester.pumpAndSettle();
+    d.openSettings(section: SettingsSection.connections);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProviderRow), findsOne);
+    expect(find.text('garden'), findsOne);
     d.dispose();
   });
 

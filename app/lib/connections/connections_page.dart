@@ -78,7 +78,7 @@ class _ProvidersState extends State<_Providers> {
 
   /// As last listed, by an earlier visit until this one has its own; null
   /// before any.
-  late List<Connection>? _all = _checks.listed;
+  List<Connection>? get _all => _checks.listed;
 
   /// Whether this visit's list, or why there is none, is here.
   bool _listed = false;
@@ -140,7 +140,7 @@ class _ProvidersState extends State<_Providers> {
       );
       if (!mounted) return;
       setState(() {
-        _all = _checks.listed = r.connections;
+        _checks.listed = r.connections;
         _listed = true;
         _broken = r.problem;
         _error = null;
@@ -184,14 +184,14 @@ class _ProvidersState extends State<_Providers> {
   }
 
   Future<void> _saved(Connection c) async {
+    final all = _all ?? const <Connection>[];
+    _checks.listed = [
+      for (final o in all)
+        if (o.name == c.name) c else o,
+      if (all.every((o) => o.name != c.name)) c,
+    ];
     _checks.forget(c.name);
     if (mounted) {
-      final all = _all ?? const <Connection>[];
-      _all = [
-        for (final o in all)
-          if (o.name == c.name) c else o,
-        if (all.every((o) => o.name != c.name)) c,
-      ];
       _open(); // nothing
       unawaited(_check(c));
     }
@@ -230,10 +230,15 @@ class _ProvidersState extends State<_Providers> {
         unawaited(_refused(c.name));
         rethrow;
       }
-      _checks.forget(c.name);
+      // Gone at once, not once the list is here again.
+      _checks.listed = [
+        for (final o in _all ?? const <Connection>[])
+          if (o.name != c.name) o,
+      ];
       _asked.remove(c.name);
       if (_changing == c.name) _changing = null;
-      await _changed();
+      _checks.forget(c.name);
+      unawaited(_changed());
     });
   }
 

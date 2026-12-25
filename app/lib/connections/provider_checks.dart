@@ -99,7 +99,8 @@ class ProviderChecks extends ChangeNotifier {
   final _found = <String, Found>{};
   final _asking = <String, _Ask>{};
 
-  /// The providers as last listed.
+  /// The providers as last listed, with what was added, changed or deleted
+  /// since.
   List<Connection>? listed;
 
   /// What was last found of [c], if it was asked where it is now.
