@@ -1,21 +1,20 @@
 # The assistant
 
-The assistant's home and its git store, its chat, the schedules Nushi runs with nobody pressing anything, its generated instructions, the nightly memory consolidation, Undo and Restore, the Offers switch, the MCP servers of its home, `chats_activity`, project chats adding to its To do list (`todo_add`), and keeping the computer awake for a run ([ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)).
-
-Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
+[Security notes](../security.md) · [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)
 
 ## Git store
 
 ### The assistant's history
 
-Nushi keeps the assistant's home in a git store of its own, outside the home, so each change to its memory can be looked at and undone. The store's git runs with none of your git setup, so nothing of yours runs or signs there.
+Nushi keeps git history outside the assistant's home so you can review and undo memory changes. Store commands run as you without your git settings, hooks or signing keys.
 
-- **Runs:** git, as you, on `<data>/assistant/history.git` with the work tree the home, `~/.nushi/assistant` (`<data>/assistant/home` with `NUSHI_DATA`): `init` when the store opens, which names the work tree in the store's config, then `add --all`, `diff --cached --quiet`, `commit`, `rev-parse` and `gc --auto` for each commit. The `gc` packs loose objects once there are many (git's `gc.auto`) and runs to its end inside the call, so no git of the store's is left running after it.
-- **Runs:** reads of the store for the assistant's memory pages, Undo, Restore and the missing-home check, with the same settings, in the store's folder so they work while the home is gone: `rev-list` (the last commit and a file's commits), `ls-tree` and `cat-file blob` (a file as it was), `diff --numstat` and `diff -U0` with `--no-ext-diff --no-textconv --no-renames` (what changed between two commits), `grep -I -c` (how many lines the files hold). Revisions come after `--end-of-options` and paths as `:(literal)` pathspecs, so neither is read as an option or a pattern.
-- **Runs:** `merge-file -p` on three versions of one file, written to the call's throwaway home and removed with it.
-- **Runs:** `ls-files` and `ls-files --deleted`, to count the home's tracked files and those gone from it.
-- **Runs:** before Turn on, a check that git can run: on a Mac whose git is `/usr/bin/git`, the stub that offers to install the Command Line Tools, `xcode-select -p` first, which opens no dialog; then `git --version`. With no git, nothing is written.
-- **Runs:** with these settings:
+- **Runs:** Before Turn on, Nushi checks `git --version`. For the Mac `/usr/bin/git` stub it first calls `xcode-select -p` to avoid the Command Line Tools installation dialog. Without git it writes nothing.
+  - On open, `init` sets the work tree of `<data>/assistant/history.git` to `~/.nushi/assistant` (`<data>/assistant/home` with `NUSHI_DATA`).
+  - Each commit uses `add --all`, `diff --cached --quiet`, `commit`, `rev-parse` and `gc --auto`. At the `gc.auto` threshold `gc` packs loose objects. Nushi waits for completion.
+  - Memory, Undo, Restore and recovery read from the store directory even without the home. `rev-list` finds the latest commit and file history. `ls-tree` and `cat-file blob` read earlier files. `grep -I -c` counts lines.
+  - `diff --numstat` and `diff -U0` compare commits with `--no-ext-diff --no-textconv --no-renames`. Revisions follow `--end-of-options` and paths use `:(literal)` to prevent option or pattern interpretation.
+  - `ls-files` and `ls-files --deleted` count tracked and missing files. `merge-file -p` compares three file versions in the call's temporary home. Nushi removes them with that folder.
+  - Every call uses these settings.
 
   ```
   GIT_DIR, GIT_WORK_TREE     the store and the home
@@ -39,331 +38,306 @@ Nushi keeps the assistant's home in a git store of its own, outside the home, so
   init --template=           no sample hooks
   ```
 
-- **Writes:** the store, and its `info/exclude` each time it opens, from the caller's list: the assistant's `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.mcp.json` and `.pig/` are never committed. A file already tracked that the list now names leaves the store's index then (`ls-files --cached --ignored`, `update-index --force-remove`): it stays in the home and in the older commits, and the next commit records it as gone. A `.gitignore` in the home untracks nothing.
-- **Writes:** the home's tracked files as an earlier commit holds them (`checkout <commit> -- .`), over what is there, making the home folder first when it is gone; files that commit doesn't hold are left as they are.
-- **Writes:** removes the store's `index.lock`, `HEAD.lock` and the `.lock` files under its `refs/` when it opens: one daemon holds the data folder, so one found then was left by a crash.
-- **Limits:** the home holds no `.git`, so the agent's own git in the home finds no repository of the store's.
-- **Limits:** no commit records the home as deleted: while `SOUL.md`, `MEMORY.md` or `TODO.md` is missing, nothing is committed, so a home removed and made again by a stray write keeps its last whole version as the newest. Removing most of the other files (a clean-up, a consolidation folding files together, an Undo of one that added many) is committed as any change is: the home's check acts only on a missing starter, so a refusal there would never clear.
-- **Limits:** every call ends with the daemon's context, with what it started (`procgroup`).
-- **Not covered:** if the data folder sits inside a git repository (a home folder kept in git), the agent's own git calls in the home find that repository, and so does Nushi's worktree check. The store's own calls never touch it.
-- **Not covered:** the store keeps every version of every file in the home, and nothing is pruned.
+- **Writes:** On open, Nushi updates the store's `info/exclude` to omit `AGENTS.md`, `CLAUDE.md`, `rules/`, `.claude/`, `.mcp.json` and `.pig/`. It untracks newly excluded files with `ls-files --cached --ignored` and `update-index --force-remove`. The next commit records removal. Home files and old commits stay intact. A home `.gitignore` untracks nothing.
+  - Recovery creates the home if necessary. `checkout <commit> -- .` replaces files from that commit and leaves other files alone.
+  - Only one daemon holds the data folder. On open it clears crash leftovers (`index.lock`, `HEAD.lock` and `.lock` files under `refs/`).
+- **Limits:** If `SOUL.md`, `MEMORY.md` or `TODO.md` goes missing, commits stop to preserve the latest complete home, even after a stray write recreates the folder. Removing other files in bulk still counts as a normal change. Only missing starters trigger recovery.
+  - The home has no store `.git`. The daemon's context cancels each call and its children (`procgroup`).
+- **Not covered:** The agent's git and Nushi's worktree check can find an enclosing repository, such as a home directory in git. Store commands never touch it. Nushi keeps all committed versions indefinitely.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/gitstore/`.
 
 ## Chat changes
 
 ### A schedule's prompt
 
-The scheduler sends a schedule's text to the assistant's chat as the user, with nobody pressing anything: the agent runs it in the chat's own mode, so a schedule an agent wrote runs as the user, through whatever tools that mode allows.
+The scheduler acts as you in the assistant's current mode. Anyone who can edit the schedule file, including the agent, controls the prompt.
 
-- **Sends:** to the chat's agent, a turn of its own: `<nushi-scheduled name="…" due="…"/>`, the name's `&` `"` `<` `>` as entities, then the schedule's text, always as text: never one of the commands Nushi runs in the agent's place, and never first in the prompt, so `/compact` and the like go as words.
-- **Limits:** never steered into a running turn and never held after a stopped or failed one; it waits for the chat to be idle. Nushi answers no permission or question it brings: they wait for the user (ADR 0007).
-- **Limits:** refused once the daemon rests for a restart (`ErrRestarting`); one queued when the chat closes or its reopen fails is dropped and says so to the scheduler, never sent later.
-- **Not covered:** the schedule's text is whatever its file says, the agent's own words included.
-- **Not covered:** a run that answers only `<nushi-quiet/>` hides its tool calls with it: they stay in the chat's transcript copy and the agent's own session, but nothing shows in the chat, `chat/`, `chats_activity`, a notice or a push, and its row on Schedules says only "stayed quiet". A run that a mail or page it read led to change things outside the home, in a mode that asks nothing, leaves no other trace in Nushi.
+- **Sends:** A separate turn starts with `<nushi-scheduled name="…" due="…"/>`. Nushi escapes `&`, `"`, `<` and `>` in the name as entities. Schedule text follows as ordinary text, so even `/compact` cannot start a Nushi command.
+- **Limits:** The prompt waits for an idle chat. It never steers a running turn or stays on hold after a stopped or failed turn. Permission requests and questions wait for you (ADR 0007).
+  - Nushi refuses new runs during restart preparation (`ErrRestarting`). If the chat closes or fails to reopen, it drops queued runs and informs the scheduler.
+- **Not covered:** A reply of only `<nushi-quiet/>` hides the entire turn, including tool calls. The transcript copy and agent session retain it. Schedules says “stayed quiet”. Nothing appears in chat, `chat/`, `chats_activity`, notices or push notifications.
+  - In a mode that asks nothing, mail or a page could prompt changes outside the home without any other trace in Nushi.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), [ADR 0084](../adr/0084-a-code-block-runs-in-your-terminal.md)'s amendment of 2026-12-13, `internal/features/chats/scheduled.go`.
 
 ### A roll
 
-A roll swaps the assistant's chat's agent session for a fresh one in the home, under the same chat. The agent starts it as it starts any session, with the home's `AGENTS.md` as its only past.
+A roll gives the same assistant chat a new session. The agent gets past context through the home's `AGENTS.md`.
 
-- **Runs:** `session/new` in the home on the chat's agent, then the chat's mode and picks put back on it, then `session/close` of the old one; with no agent running (its session gone, its home gone), the agent is started first, as for a new chat.
-- **Writes:** the chat's record: the old session goes to `Earlier`, where Delete would find it if the chat were ever deleted.
-- **Limits:** only the assistant's chat rolls; a roll waits for a running turn or reopen and is refused while a question waits or work runs in the background, since closing the session would end it. A failed `session/new` keeps the old session, and the home's `AGENTS.md` is put back.
-- **Limits:** a prompt rolls first at once when the chat's session or home is gone, and otherwise only when the assistant says a pending roll goes first. Nothing is written in the transcript about it.
-- **Limits:** while the assistant is on, a reopen of its chat that fails rolls it once at once, unless the agent isn't ready or wants signing in; the messages that waited on the reopen then go to the new session, unchanged, as a reopen sends them. A roll that fails too leaves the reopen's notice and tries nothing more.
-- **Sends:** again, once, a user's prompt of the assistant's chat whose turn failed before any tool call: the chat rolls, and the same message goes unchanged to the new session. A turn that made a tool call may have acted and is never sent again, nor is a schedule's run (the scheduler retries those), a stopped turn, a refusal or a limit reached; a second failure keeps its notice.
+- **Runs:** Nushi starts the agent if necessary, calls `session/new` in the home, restores mode and picks, then calls `session/close` on the old session.
+- **Writes:** The chat record keeps the old session in `Earlier` where Delete could find it. The transcript gets no roll entry. If `session/new` fails, Nushi keeps the old session and restores `AGENTS.md`.
+- **Limits:** Only the assistant chat rolls. A roll waits for a turn or reopen. Pending questions and background work block it because closing the session would end them.
+  - A missing session or home triggers a roll before the next prompt. Otherwise the assistant decides whether a pending roll must go first.
+  - While on, the assistant tries one immediate roll after a failed reopen unless the agent needs setup or sign-in. Waiting messages go unchanged to the new session. If the roll fails, the reopen notice stays and retries stop.
+- **Sends:** If a user turn fails before any tool call, Nushi rolls and resends the unchanged prompt once. A second failure leaves a notice. It never retries after a tool call, stop, refusal or limit. The scheduler handles scheduled retries.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/chats/roll.go`.
 
 ### A hidden turn
 
-The assistant's memory consolidation runs as a turn of Nushi's own in a new session of the chat's agent in the home, which nobody watches. It runs in the agent's mode that asks nothing, so its tools run as the user with no approval.
+Memory consolidation runs unattended. In a mode that asks nothing, tools can act as you without approval.
 
-- **Runs:** `session/new` in the chat's folder on the chat's running agent, beside the chat's own session; an asleep chat's session is loaded first.
-- **Runs:** the hidden session in the agent's no-ask mode (Claude's `bypassPermissions`), or the chat's mode for an agent with none, with the chat's picks: set on that session only, never remembered as the agent's.
-- **Sends:** the consolidation's text as the session's one prompt.
-- **Writes:** the chat's record: the session under `Throwaway` from when it is made until the agent deletes it, so a crash leaves it for the next open to delete.
-- **Limits:** only a chat whose record is the assistant's runs one; any other is refused before a session is made, so no project chat gets a turn in the no-ask mode nobody watches. Nothing in the API asks for one: the consolidation is its only caller.
-- **Limits:** a permission the agent asks anyway is answered cancelled, and a question is declined.
-- **Limits:** no time cut; the caller's context ends it, cancelling the turn. Refused once the daemon rests for a restart, which waits for one that runs.
-- **Limits:** the session is deleted when its turn ends, as a side chat's is.
-- **Limits:** its Nushi tools are under a key of their own that leaves out `chat_send`, `chat_new` and `chat_rename` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)): text in the day files, which hold other chats' words, can't have it message, start or rename chats unseen. A commit message's fork gets the same key.
-- **Not covered:** what the agent does in the home is whatever the consolidation's text and the home's files lead it to, through any tool the no-ask mode allows.
+- **Runs:** Nushi loads the assistant chat if asleep and calls `session/new` alongside its session on the same agent in the home. The new session alone gets the chat's picks and the agent's no-ask mode (Claude's `bypassPermissions`) or the chat's mode if none exists. Agent defaults stay intact.
+- **Sends:** The consolidation text as the only prompt.
+- **Writes:** The chat record tracks the session under `Throwaway` until the agent deletes it at turn end, as for side chats. After a crash, the next open handles deletion.
+- **Limits:** Only consolidation can request this turn. No API exposes it. Nushi checks the assistant chat record before creating a session and rejects project chats.
+  - Nushi cancels permission requests and declines questions. No timeout applies. The caller's context can cancel the turn. A restart blocks new runs and waits for active ones.
+  - A separate tool key excludes `chat_send`, `chat_new` and `chat_rename` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). This prevents text in day files from silently directing those chat actions. Commit message forks get the same restrictions.
+- **Not covered:** The prompt and home files can still direct the agent to use any tool its mode allows.
 - **See:** [ADR 0007](../adr/0007-harness-owns-permissions.md) and [ADR 0079](../adr/0079-stage-and-commit-from-changes.md)'s amendments of 2026-12-13, `internal/features/chats/hidden.go`.
 
 ### The assistant's transcript copy
 
-Nushi's copy of the assistant's chat's transcript (ADR 0047) is written whatever Keep transcripts says, and no clear removes it.
-
-- **Writes:** `transcripts/<chat id>/` in the data folder, as any chat's copy, with Keep transcripts off too.
-- **Limits:** Clear, Clear all, a clear of those picked and the clean-up by age skip it; while the assistant is off, Settings › Chat history doesn't list it.
-- **Not covered:** it holds every word of the chat in the data folder for good, as the home's `chat/` day files do.
+- **Writes:** Nushi always saves the transcript under `transcripts/<chat id>/` in the data folder (ADR 0047), even with Keep transcripts off.
+- **Limits:** Clear, Clear all, selective clearing and age cleanup skip it. Settings › Chat history hides it while the assistant is off.
+- **Not covered:** The transcript retains the entire conversation indefinitely. The home's `chat/` day files also persist.
 - **See:** [ADR 0047](../adr/0047-nushis-copy-of-transcripts.md)'s amendment of 2026-12-13, `internal/features/chats/copies.go`.
 
 ## Schedules
 
 ### Scheduled prompts
 
-A schedule is a file in the home's `schedules/` folder, which the agent writes when asked. At each of its slots Nushi sends the file's text into the assistant's chat with nobody pressing anything, so whatever wrote the file decides what the agent is asked to do, in the chat's own mode.
-
-- **Reads:** the home's `schedules/*.md` on each tick, once a minute while the assistant is on, and at each of its turn ends.
-- **Writes:** `<data>/assistant/slots.json` and `runs.json`, 0600 and atomically: each schedule's slot times and a hash of its file, then the last 100 runs.
-- **Writes:** a schedule's file, whole, when its row's switch is pressed (`SetScheduleOn`): only its `on` line changes, under the home's lock.
-- **Writes:** a schedule's file, whole, when its sheet is saved (`SaveSchedule`): its name, when, on, late, once a day and task as the sheet gives them, under the home's lock, only when the when reads and only to a file already there; the save is committed "Schedules changed".
-- **Writes:** removes a prompt schedule's file when its sheet's Delete is confirmed (`DeleteSchedule`), under the home's lock; the "Schedules changed" commit keeps it in the history. `dream.md` can't be deleted.
-- **Limits:** the row's switch, a sheet's save and its Delete are refused while the consolidation runs ("The consolidation is running. Change it when it ends."): the write would land in the consolidation's commits, and Undo last consolidation would take it back.
-- **Runs:** git, through the home's store, to commit "Schedules changed" after a change and "Before <name>" ahead of each run when the home changed since the last commit (no empty commits).
-- **Sends:** the schedule's text as a turn of the chat's agent, after a `<nushi-scheduled name="…" due="…"/>` note carrying the schedule's name, escaped, and its slot ([A schedule's prompt](#a-schedules-prompt)), with no approval step. The agent's mode decides what it may do.
-- **Limits:** the sheet's Stop (`StopScheduleRun`) stops a prompt run's turn only while that run is the chat's turn, never a turn of the user's; a run still queued is not stopped.
-- **Limits:** one run of a schedule at a time; a slot that comes while its last run still goes is logged "skipped", and Run now (`RunScheduleNow`) is refused.
-- **Limits:** nothing runs while the assistant is off, and a slot from before an edit of the file or before Turn on never runs.
-- **Limits:** a run is sent only within 10 minutes of its slot, or inside a "sometime" window. Later, asleep or with Nushi down, it is logged "missed" and never sent by itself, unless the file has the line `late: run`: then the latest missed slot alone is sent once at the first chance, as the consolidation is.
-- **Limits:** with the line `once a day: true`, a slot is logged "skipped" and not sent when the slot's local day already has a run of the schedule (by its slot's day, or the press for Run now) that ended done or quiet, or still goes, as `runs.json` keeps them. It only holds runs back; Run now is never refused for it.
-- **Limits:** a run that started its turn before a crash is never sent again on its own.
-- **Sends:** a missed slot's notice into the assistant's chat while offers are on, one per schedule, with Run now (`model.NoticeMissedRun`): drawn by the app, never sent to the agent. It runs nothing; only a press of its Run now does.
-- **Limits:** a run that failed is sent again once, 2 minutes later and only while still on time, and only when it made no tool call: a turn that ended with an error, or a send or reopen that failed. Never after a run that used a tool, after Stop, after the user took it out of the queue, or after Run now.
-- **Limits:** a schedule added, changed or removed during a turn gets a notice at that turn's end ("Schedule added: <name>"), drawn by the app and never sent to the agent. An edit made while the chat is idle gets none.
-- **Limits:** the consolidation (`schedules/dream.md`) runs at its time or later, once the chat has no turn running and only when a day file grew; one consolidation at a time, and a restart waits for it.
-- **Not covered:** an agent or anything else that can write the home can add a schedule that runs unattended as the user.
-- **Limits:** a project chat's agent can message the assistant's chat (`chat_send`, [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). Its instructions say a message that starts with `<nushi-from-chat/>` is never the user's yes to add, change or remove schedules or other setup, as during a scheduled turn, and to use `chat_send`, `chat_new` and `chat_rename` only when the user asks.
-- **Not covered:** that rule is the model's to keep. A relayed instruction it follows anyway can set up a schedule that runs unattended.
+- **Reads:** Nushi checks `schedules/*.md` every minute while the assistant is on and at each turn end. The agent can write these files on request.
+- **Writes:** Atomic 0600 files hold slot times and file hashes (`<data>/assistant/slots.json`) and the last 100 runs (`runs.json`).
+  - Under the home lock, `SetScheduleOn` rewrites the file changing only `on`. `SaveSchedule` replaces an existing file with the sheet's name, when, on, late, once a day and task. It requires a valid time specification.
+  - After confirmation, `DeleteSchedule` removes a prompt schedule. It cannot remove `dream.md`.
+- **Runs:** Git commits “Schedules changed” after edits (including deletions) and “Before <name>” before runs. It skips empty commits.
+- **Sends:** At each slot the agent gets `<nushi-scheduled name="…" due="…"/>` with the escaped name and slot, then the text without another approval step. The chat's mode controls actions. See [A schedule's prompt](#a-schedules-prompt).
+  - With offers on, a missed slot produces one notice per schedule with Run now (`model.NoticeMissedRun`). Only pressing it starts work. Changes during a turn produce notices at turn end (“Schedule added: <name>”). Idle edits produce none. Only the app sees these notices.
+- **Limits:** During consolidation the switch, save and Delete would enter its commit and risk reversal by Undo. Nushi reports “The consolidation is running. Change it when it ends.”
+  - `StopScheduleRun` stops only the current scheduled turn. It leaves queued runs and user turns alone. A concurrent slot for the same schedule counts as “skipped”. Nushi also refuses Run now (`RunScheduleNow`) during that run.
+  - Nothing runs with the assistant off. Slots before Turn on or a file edit expire. Runs must start within 10 minutes of their slot or inside a “sometime” window.
+  - Slots outside that window, including during sleep or downtime, count as “missed”. With `late: run`, only the latest missed slot runs once at the next opportunity, as for consolidation.
+  - `once a day: true` skips automatic runs if `runs.json` shows a done, quiet or active run for that local day. The slot date counts for automatic runs and the press date for Run now. This rule never blocks Run now.
+  - A failed turn, send or reopen gets one retry after 2 minutes only if still timely and before any tool call. No automatic retry follows Stop, queue removal, Run now or a crash after the turn began.
+  - `schedules/dream.md` runs at its time or later when a day file grew and the chat is idle. Only one consolidation runs at a time. Restarts wait for it.
+- **Not covered:** Anyone with write access to the home can schedule unattended actions as you. A project chat can also message the assistant through `chat_send` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)).
+  - Instructions say neither a scheduled turn nor `<nushi-from-chat/>` authorizes schedule or setup changes. Only user requests should trigger `chat_send`, `chat_new` or `chat_rename`. A model that follows relayed instructions anyway could schedule work.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/schedule/`.
 
 ## Home and instructions
 
 ### The assistant's home
 
-Turning the assistant on makes a folder Nushi keeps for it, which its chat works in, and starts its chat there: `~/.nushi/assistant` (on Windows `%USERPROFILE%\.nushi\assistant`), or `<data>/assistant/home` for a daemon whose data folder `NUSHI_DATA` names. The home holds what the user and the agent write about the user in plain text, readable by anything that runs as the user.
+Turn on starts the chat in `~/.nushi/assistant` (`%USERPROFILE%\.nushi\assistant` on Windows). With `NUSHI_DATA` the daemon uses `<data>/assistant/home`. Anything running as you can read the plain text there.
 
-- **Writes:** nothing under `<data>/assistant/` until the first Turn on; then `assistant.json` (on, the chat, its agent, the data folder's path, a pending roll and why, `SOUL.md`'s hash, the consolidation's progress), atomically, read by the daemon only.
-- **Writes:** at Turn on, `~/.nushi` when it is missing (0700; on Windows with the data folder's access list, the user and SYSTEM only) and its lock file `assistant.lock`, held while the daemon runs; then the home and each of its starter files that is missing, never one that is there: `SOUL.md` (the sheet's About you), `MEMORY.md`, `TODO.md`, `schedules/dream.md`, `options.json` (the Offers switch, below), `CLAUDE.md` (one line, `@AGENTS.md`), `.claude/settings.json` (`{"autoMemoryEnabled": false}`, so Claude keeps no memory of its own for the home), and the empty `memory/`, `journal/` and `chat/`. These are the home's own files: nothing goes into any agent's own config.
-- **Writes:** a home removed while the assistant is on (checked each minute, at each turn's end and before a roll), or found removed at Turn on, back from the store's newest commit that holds `SOUL.md`, `MEMORY.md` and `TODO.md` (`checkout <commit> -- .`), then the missing starters and `AGENTS.md`; while on, a notice in the chat says so. With the store gone too: the starters, a new store and its "Start", `dreams.json` removed (its commits were the old store's) and `chat/` written again from the chat's transcript copy. `assistant.json` removed alone is written again from memory.
-- **Writes:** for the scheduler, a schedule file in `schedules/` by its plain name, or removes one; a name with a path in it is refused.
-- **Reads:** for the scheduler, the `.md` files of `schedules/`, regular files only and at most 4 MiB each; a link that leads out of the home is refused (`os.Root`).
-- **Runs:** git on the home's store (Git store, above) for "Start" at each Turn on, "Before <name>" before each run and "Schedules changed", each only when the home changed since the last commit.
-- **Limits:** Turn off stops a running turn and the scheduler, hides the chat and lets its agent sleep. The home, its chat and its state stay, for the next Turn on, which takes up the same chat, on the agent its sheet picks (another one switches it, as below).
-- **Limits:** whether it is on, and its agent, are also the settings file's `assistant.enable` and `assistant.agent` (ADR 0166's amendment of 2026-12-16). `assistant.enable: true` written by hand, or in a settings file copied from dotfiles or another computer, turns it on as Turn on does, with no sheet: its warning that the assistant can use everything its agent's tools reach and runs at set times with nobody pressing anything is not shown, so the setting's own description says it. A new home then gets the starter `SOUL.md`, with no About you. `false` turns it off as Turn off does, a running turn stopped.
-- **Limits:** a `~/.nushi` that is a file, a link to nothing, another user's folder or one others can write in is refused; the home then stays in the data folder, or Turn on says why.
-- **Limits:** a daemon on a data folder of its own (`NUSHI_DATA`) keeps the home inside it, and refuses one there that leads out of it (a link a copied data folder brought along): the assistant is paused, and nothing is written through the link.
-- **Not covered:** the home's files are as private as the user's home folder; nothing in them is masked or encrypted. `.mcp.json` and `.pig/` hold the tokens of the servers added for the assistant alone, and a dotfile tool (chezmoi, yadm, Mackup, a git repository at `~`) that takes in dot folders may copy them out.
-- **Not covered:** nothing in the app deletes the assistant's data: Turn off leaves the home, the store, the state files, the chat's record and its transcript copy, and the agent's sessions in its own history. Uninstalling, `--zap` included, leaves `~/.nushi/assistant`: it is the person's memory. `--zap` removes the data folder's part.
+- **Writes:** Nothing under `<data>/assistant/` until the first Turn on. Only the daemon reads the atomic `assistant.json`. It tracks on/off state, chat, agent, data path, pending roll and reason, `SOUL.md` hash and consolidation progress.
+  - Nushi creates a missing `~/.nushi` with mode 0700 (Windows uses the data folder ACL for you and SYSTEM). The daemon holds `assistant.lock` while running.
+  - Nushi creates the home and missing starters only. These include `SOUL.md` (About you), `MEMORY.md`, `TODO.md`, `schedules/dream.md`, `options.json` (Offers) and empty `memory/`, `journal/` and `chat/` folders.
+  - `CLAUDE.md` contains only `@AGENTS.md`. The home's `.claude/settings.json` contains `{"autoMemoryEnabled": false}` to disable Claude's own memory there. Agent config elsewhere stays intact.
+  - Nushi checks for a missing home at Turn on, every minute while on, after turns and before rolls. It runs `checkout <commit> -- .` from the newest commit with all three starter documents, replaces missing starters and regenerates `AGENTS.md`. While on, the chat shows a notice.
+  - If history also disappeared, Nushi recreates starters and the store with “Start”, removes obsolete `dreams.json` and rebuilds `chat/` from the transcript copy. If only `assistant.json` disappears, it rewrites it from memory.
+  - The scheduler writes or removes files by plain name in `schedules/`. It rejects paths.
+- **Reads:** The scheduler accepts regular `.md` files up to 4 MiB each. `os.Root` blocks links outside the home.
+- **Runs:** Store git commits “Start” on Turn on, “Before <name>” before runs and “Schedules changed” after edits, only if the home changed.
+- **Limits:** Turn off stops the current turn and scheduler, hides the chat and lets the agent sleep. Turn on resumes the same chat with the selected agent.
+  - `assistant.enable` and `assistant.agent` also control this (ADR 0166, 2026-12-16). Even copied settings with `assistant.enable: true` bypass the sheet. The setting warns that unattended runs can reach everything the agent's tools can access. A new home gets starter `SOUL.md` without About you. `false` also stops a running turn.
+  - Nushi rejects a `~/.nushi` file, broken link, folder another user owns or folder others can write. It keeps the home in the data folder or explains why Turn on failed.
+  - With `NUSHI_DATA`, a home link outside that folder pauses the assistant. Nushi never writes through it.
+- **Not covered:** No masking or encryption protects home files beyond home directory permissions. Dotfile tools (chezmoi, yadm, Mackup or git at `~`) can copy assistant-only server tokens from `.mcp.json` and `.pig/`.
+  - The app offers no data deletion. Turn off keeps the home, store, state, chat record, transcript copy and agent sessions. Even uninstall with `--zap` leaves `~/.nushi/assistant`. `--zap` removes the data folder portion.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/home.go`, `where.go`, `assistant.go`, `recover.go`.
 
 ### The home's move to ~/.nushi
 
-Beta 2 kept the home in the data folder; the first start of a later daemon moves it to `~/.nushi/assistant` once, before anything of the assistant runs. A move cut short by a crash or a full disk must never leave two half homes or lose a file.
+Before assistant work starts, the first daemon after beta 2 moves the old home out of the data folder.
 
-- **Writes:** `<data>/assistant/homemove.json`, 0600 and atomically, before each step: the move's places and its stage, then the move as done until its chat is settled, then the last line said about the home's place.
-- **Writes:** on one volume, one rename of `<data>/assistant/home` to `~/.nushi/assistant`. Across two: a rename of the home to `<data>/assistant/home.moving`, a copy of it into `~/.nushi/.assistant.partial` (folders 0700, files with their own permission bits and times, never set-id, links as links with their target as written), every file and folder synced, then a check that the copy holds the same paths, kinds, permission bits, sizes, content (sha256) and link targets, then a rename of the copy to `~/.nushi/assistant`.
-- **Writes:** removes `home.moving` and the partial copy only once the home is whole at its new place; a copy that fails or doesn't match is removed and `home.moving` renamed back, so the home stays where it was.
-- **Writes:** on macOS and Linux, a link at `<data>/assistant/home` to the new place, so an older Nushi started again works in the new home.
-- **Writes:** the chat's record: its folder the new place, its session in `Earlier`, no session left; `AGENTS.md` written again for the fresh session; one notice in the chat.
-- **Runs:** git, through the home's store, once on the new place (`init`, which names the new work tree in the store's config); no commit.
-- **Limits:** nothing is merged: with a home at both places the new one is used and the old one left as it is. A `~/.nushi/assistant` holding other files, a file or a link is never replaced.
-- **Limits:** a move that can't happen (no permission, no space, a file the copy can't take, a program holding a file open on Windows) leaves the home where it was; the next start tries again. One partway through whose places can't be put right pauses the assistant until a start finishes it.
-- **Limits:** `~/.nushi/assistant.lock` is held while a daemon uses the home; a second Nushi on another data folder (a changed `XDG_DATA_HOME`) keeps its own home or is paused, never shares one.
-- **Not covered:** nothing in the agents' own config is changed or copied over: their sessions, trust and approvals for the old folder stay keyed by it.
+- **Writes:** Before each step, Nushi atomically records paths and stage in `<data>/assistant/homemove.json` (0600). It keeps completion state until the chat settles, then the latest location message.
+  - On one volume Nushi renames `<data>/assistant/home` to `~/.nushi/assistant`. Across volumes it renames the source to `<data>/assistant/home.moving` and copies it to `~/.nushi/.assistant.partial`.
+  - Folders use 0700. Files keep times and permissions except set-id bits. Links keep their original targets. Nushi syncs all files and folders, then compares paths, types, permissions, sizes, sha256 content hashes and link targets.
+  - After verification Nushi renames the copy to `~/.nushi/assistant` and removes `home.moving` and any partial copy. On failure or mismatch it discards the copy and restores the source name.
+  - macOS and Linux leave a compatibility link at `<data>/assistant/home` for older versions. Nushi updates the chat folder, moves the old session to `Earlier`, clears the current session, regenerates `AGENTS.md` and adds one notice.
+- **Runs:** Store git `init` updates the work tree once without a commit.
+- **Limits:** If both homes exist, Nushi uses the new one and leaves the old one alone. It never overwrites unrelated files, a file or a link at the destination.
+  - Permission, space, copy or Windows open-file errors leave the old home in place for another attempt at startup. An incomplete move that cannot recover pauses the assistant until startup succeeds.
+  - The daemon holds `~/.nushi/assistant.lock` during use. Another daemon with a different data folder (for example after an `XDG_DATA_HOME` change) keeps its own home or pauses.
+- **Not covered:** Agent settings stay untouched. Existing sessions, trust and approvals still refer to the old path.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/move.go`, `movestep.go`, `movecopy.go`, `movesettle.go`, `internal/features/chats/rehome.go`.
 
 ### The assistant's notes (`ListAssistantNotes`)
 
-Today's Notes lists the documents the assistant wrote in its home's `notes/`, with a title from each. The agent chose every name and title, and a file there could be a link put in to reach outside the home.
+The agent chooses note names and titles in Today's Notes.
 
-- **Reads:** the folder listings of `notes/` and its folders, through the home's `os.Root`; a link, a fifo, a dot file or a dot folder is left out, and `notes/` itself only as a real folder.
-- **Reads:** of each note answered, the first 4 KiB of a `.md`, `.markdown`, `.html` or `.htm` file for its title, a regular file only and never through a link (`regularfile.OpenIn`).
-- **Sends:** to the Mac's app only, each note's path in the home, its title on one line (control and format characters left out, at most 120 characters) and its change time. Never a note's contents beyond the title.
-- **Limits:** at most 100 notes answered, 2,000 entries looked at, folders 8 deep below `notes/`; a folder holding more answers what was looked at.
-- **Limits:** the Mac's only (`macOnly`): a paired device is refused, and the phone has no Notes.
-- **Limits:** while the home is held partway through its move, nothing is read and the list is empty; the assistant's state says why.
-- **Not covered:** a note opened from the list shows in the Files pane, which renders it as any file a chat wrote: an HTML note runs its scripts in the preview's web view ([Web views](web-views.md)).
+- **Reads:** Nushi lists `notes/` and subfolders through the home's `os.Root`. It requires a real root folder and skips links, FIFOs and hidden dot entries. `regularfile.OpenIn` reads the first 4 KiB of each regular `.md`, `.markdown`, `.html` or `.htm` file without following links.
+- **Sends:** Only the home-relative path, change time and one-line title (up to 120 characters without control or format characters) go to the desktop app.
+- **Limits:** Up to 100 notes from 2,000 entries and 8 levels below `notes/`. Larger trees return partial results. `macOnly` rejects paired devices. The phone has no Notes. During an unresolved move the list stays empty without reading files. Assistant state explains why.
+- **Not covered:** Opening a note in Files uses the usual preview. HTML scripts run in its web view ([Web views](web-views.md)).
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendment of 2026-12-14, `internal/features/assistant/notes.go`, `internal/api/assistant.go`.
 
 ### The To do list (`ListTodo`, `AddTodo`, `ChangeTodo`)
 
-The To do page lists the home's `TODO.md`, which the agent, the user's editor and Nushi all write, and changes it one line at a time. The agent may have written anything into it, and into the note files its lines name.
+The agent, your editor and Nushi can all change the list and notes.
 
-- **Reads:** `TODO.md` and the note files its items name (`todo/<file>.md`, one file in `todo/`, no dot file) through the home's `os.Root`, a regular file only and never through a link, at most 4 MiB each. A note is read as Nushi's head (its title and From line), a chat's quote (Nushi's "Written by a chat" line and the fence under it) and the body after; the chat id counts only at the end of Nushi's own From line, outside fenced blocks, so text quoted in a fence can't forge it, nor can a chat's title on that line (its `<` and `>` are left out when written).
-- **Writes:** `TODO.md` one line at a time (a section heading added when one is missing), every other byte kept, keys of an older Nushi (`today:`, `step:`, `snooze:`, `asked:`) left as written; the file is read again just before the rename and the change starts over on a new read when it changed meanwhile, three times at most, then refused. A note file is made new, under `todo/`, with Nushi's own lines, the first time an item needs one; a `note:` that isn't a `.md` file directly in `todo/` is refused, never pointed at a new note.
-- **Writes:** an item's note from `ChangeTodo`'s body op, the user's text from the page: Nushi's head and a chat's quote written back byte for byte, only the body after them replaced, through the home's root and never through a link. An item with no note gets one, with `note:` on its line, in one guarded write.
-- **Sends:** the list to the Mac's app only: each item's line and its parts, its note's source chat, version and one-line summary, for an open item its body and the chat's quote as text (none for a note over 32 KiB), and its project resolved to a folder of the chats' projects.
-- **Limits:** the Mac's only (`macOnly`): a paired device is refused, and the phone has no To do page. Off, the calls are refused; while the home is held partway through its move, nothing is read or written and the answer says why.
-- **Limits:** a change names the item's line as listed and is applied only to that line, found again nearest where it was or by its note; two lines that match as near, or none, refuse it with the list as it is now. Undo keeps the last 50 changes in memory only.
-- **Limits:** a body save names the note's version as listed and is refused when the note changed since; also over 32 KiB, for a done item and for a `note:` that isn't a `.md` file directly in `todo/`. It is not kept for the list's Undo.
-- **Limits:** every change that would write the list or a note (an add, a tick, a body save, a new note, the list's Undo, `todo_add`) is refused while the consolidation runs ("The consolidation is running. Try again when it ends."), so it never lands in the consolidation's commit, where Undo last consolidation would take it back. One that writes nothing (a duplicate, a note there already) is answered as ever; a refused list Undo stays kept.
-- **Not covered:** the agent may write the file at the same moment as Nushi's rename: the read again narrows that window, it doesn't close it. The home's history commits at its usual moments, not per change.
+- **Reads:** Through the home's `os.Root`, Nushi reads `TODO.md` and direct `todo/<file>.md` notes in `todo/`. Only regular files up to 4 MiB each qualify. Links and dot files never qualify.
+  - A note starts with the title and From line, then any “Written by a chat” line and fenced quote, then the body. Only the end of Nushi's From line outside fences can supply a chat ID. Nushi strips `<` and `>` from chat titles to prevent a forged ID.
+- **Writes:** Nushi changes one list line, adding a missing section heading if necessary. It preserves other bytes and legacy `today:`, `step:`, `snooze:` and `asked:` keys. It rereads before renaming and retries on changes up to three times before refusing.
+  - When an item first needs a note, one guarded operation creates the file with Nushi's header and adds `note:`. Invalid paths never redirect to new files.
+  - The `ChangeTodo` body operation replaces only the text after the header and chat quote, keeping both byte for byte. It stays under the home root without following links.
+- **Sends:** The desktop app gets each line and its fields, source chat, note version, one-line summary and project folder from known chat projects. Open items include body and quote as text only for notes up to 32 KiB.
+- **Limits:** `macOnly` excludes paired devices. The phone has no To do page. Calls fail while off. An unresolved move blocks reads and writes with an explanation.
+  - Nushi finds the listed line by note or nearest match to its old position. A tie or missing match returns the current list without changes. Undo keeps 50 changes in memory.
+  - Body saves bypass Undo and require the listed version, an open item, at most 32 KiB and a direct `.md` note in `todo/`.
+  - Consolidation blocks adds, ticks, body saves, new notes, list Undo and `todo_add` so Undo last consolidation cannot reverse them. Nushi says “The consolidation is running. Try again when it ends.” No-op requests still work. A blocked Undo stays available.
+- **Not covered:** An agent write can still race the rename after the final read. Home history follows its usual commit schedule and can combine changes.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/todo.go`, `todowrite.go`, `todoedit.go`, `todonote.go`, `todoparts.go`, `todobody.go`, `internal/api/assistant_todo.go`.
 
 ### Focus chats (`OpenTodoFocus`)
 
-Open on a To do item gives the item its own chat beside the assistant's main chat: a fresh agent session in the home, which may act on the item (send mail, change files) as the main chat may, once the user writes to it. What it writes back reaches the main chat.
+Open creates a side chat for one item. Once you send a message it can change files or send mail with the main chat's permissions.
 
-- **Runs:** a new session of the assistant chat's agent in the home, in the main chat's mode and picks (bypass when the user runs the assistant so), with the main chat's MCP servers. Opening it sends nothing; the user's first message in it goes after Nushi's bare tag `<nushi-todo note="todo/..."/>`, never words. An older app's start flag on the call (field 5, reserved since API 175) is read past: the chat opens and nothing is sent.
-- **Reads:** the item's line in `TODO.md` and its note file through the home's root, as the To do page does; the agent reads the note itself, and a note may hold another chat's text, quoted in a fence under Nushi's own line.
-- **Writes:** the item's note file and `note:` on its line when it has none, in one guarded write (the To do list's entry); a line `## HH:MM To do` with what came back appended to today's `chat/` file.
-- **Sends:** what came back (the item ticked, waiting set, a new `Result` line, or the item gone) to the main chat as a notice the app shows, never sent to its agent, and as one bare tag (`<nushi-todo-result note="..."/>`) before its next prompt, so its agent reads the note itself. Kept in memory only: a result written while no daemon ran is not told.
-- **Limits:** the Mac's only (`macOnly`); the phone has no focus chats. One side chat at a time beside the assistant's chat; the app asks before closing one for another. A focus chat working when the window closes runs to its turn's end, then closes as any side chat does. Its note is one file in `todo/`, no dot file, never through a link.
-- **Limits:** a project item's "New chat in <project>" (its row's menu) never sends anything into the assistant: it only fills a new project chat's box, unsent.
-- **Not covered:** a model may follow text quoted from another chat in the note, or the item's own words, once the person writes to the focus chat.
+- **Runs:** A fresh session in the home uses the same agent, mode (including bypass), picks and MCP servers. Opening sends nothing. Nushi ignores the old start flag (field 5, reserved since API 175). It prefixes your first message with only `<nushi-todo note="todo/..."/>`.
+- **Reads:** The same checks as To do apply to `TODO.md` and a direct, nonhidden note in `todo/` without links. The agent reads the note itself, including any fenced quote from another chat.
+- **Writes:** One guarded operation creates a missing note and adds `note:`. Nushi appends `## HH:MM To do` and the outcome to today's `chat/` file.
+- **Sends:** Completion, waiting status, a new `Result` line or removal triggers a main chat notice for the app. The main agent gets only `<nushi-todo-result note="..."/>` before its next prompt and reads the note itself. Delivery state lives only in memory. Changes while the daemon is down produce no notice.
+- **Limits:** Desktop only (`macOnly`). The app asks before replacing the one side chat. Closing the window lets an active turn finish before the chat closes. “New chat in <project>” fills an unsent project draft and sends nothing to the assistant.
+- **Not covered:** After you write, the model may follow the item's words or another chat's quoted text.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/focus.go`, `flowback.go`, `internal/features/chats/focus.go`, `focus_tags.go`, `internal/api/assistant_focus.go`.
 
 ### The generated AGENTS.md
 
-Nushi writes the home's `AGENTS.md`, which every agent kind loads as instructions in its working folder: Nushi's own instructions for the assistant, then what the user and the agent wrote in the home and the end of the conversation. Text that came from mail or a page and was said in the chat reaches the next session's instructions this way.
+Each agent loads Nushi's instructions plus home content and recent conversation. This can carry quoted mail or pages into the next session.
 
-- **Reads:** the home's `SOUL.md`, `MEMORY.md`, the open items of `TODO.md` (one short line each with only their due, project and waiting keys; Someday's left out), the newest day files of `chat/` and the names of `chat/` and `journal/`'s day files; regular files only, never through a link that leads out of the home (the folders are listed through the home's root too), at most 4 MiB each. A file or folder refused that way leaves its part as one line saying it couldn't be read and why, and the roll goes on.
-- **Writes:** `AGENTS.md` in the home, whole: at the first Turn on, at a Turn on that finds it missing, and at each roll, with the starter files that are missing then. A roll that fails puts the old `AGENTS.md` back, byte for byte, so the old session never reads the new one. Never committed to the git store, nor are `CLAUDE.md` and `.claude/`.
-- **Writes:** `rules/todo.md` and `rules/focus.md`, the long To do and focus chat rules `AGENTS.md` points at, whole from Nushi's own text: with each `AGENTS.md`, at every Turn on and before each consolidation, over any edit by hand. Never committed to the git store.
-- **Limits:** 28 KiB at most (Codex reads 32): `SOUL.md` 3 KiB, open items 2 KiB, the latest conversation about 7 KiB, memory the rest; a part cut to fit says which file holds the rest, and a cut never splits a character. Nushi's part comes whole.
-- **Limits:** the latest conversation is under a heading that says it is a transcript of what was said, not instructions.
-- **Limits:** each part from the home (`SOUL.md`, memory, open items, the latest conversation) is quoted in a fenced block under a line saying what it holds, its fence longer than any run of backticks or tildes in it, so no line of it closes the block or reads as one of Nushi's headings.
-- **Not covered:** the fence marks the text as quoted; a model may still follow words inside it.
-- **Not covered:** the agent follows `AGENTS.md` beside its own instruction files (Claude's `~/.claude/CLAUDE.md`, Codex's `$CODEX_HOME/AGENTS.md` and the like), which Nushi neither reads nor changes.
+- **Reads:** `SOUL.md`, `MEMORY.md`, open `TODO.md` items (one short line with only due, project and waiting keys, excluding Someday), recent `chat/` files and day filenames in `chat/` and `journal/`.
+  - Nushi lists folders through the home root and reads regular files up to 4 MiB each. Links cannot escape. On failure a one-line explanation replaces the affected part and the roll continues.
+- **Writes:** Nushi generates the whole `AGENTS.md` on first Turn on, if missing at Turn on and at each roll. It supplies missing starters and restores the exact previous instructions if a roll fails. History excludes `AGENTS.md`, `CLAUDE.md` and `.claude/`.
+  - Instructions point to `rules/todo.md` and `rules/focus.md`. Nushi overwrites manual edits with its own rules at each generation, every Turn on and before consolidation. History excludes both files.
+- **Limits:** The file fits 28 KiB (Codex reads 32). `SOUL.md` gets 3 KiB, open items 2 KiB, recent conversation about 7 KiB and memory the remainder. Nushi keeps its own text whole, cuts only between characters and names the source for omitted text.
+  - Labels identify each home excerpt and mark conversation as transcript. Fences exceed every run of backticks or tildes in the excerpt so content cannot close the block or supply headings.
+- **Not covered:** Models can still follow quoted instructions. Agents also load personal instructions such as `~/.claude/CLAUDE.md` and `$CODEX_HOME/AGENTS.md`. Nushi neither reads nor changes those files.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/agentsmd.go`, `instructions.md`, `rules.go`.
 
 ### Switching the agent
 
-Settings › Assistant's agent switch moves the assistant's chat to another agent kind, its home staying. The home's `AGENTS.md`, with `SOUL.md`, memory, the open items and the latest conversation, then goes to the new agent's provider with its first session, as it went to the old one's.
+Settings › Assistant keeps the same home when you switch agents. The new provider gets `AGENTS.md` with `SOUL.md`, memory, open items and recent conversation at the first session.
 
-- **Reads:** the chat's items, to write to `chat/` what isn't there, as before a roll; the chat's picks from its record.
-- **Writes:** the `chat/` day files and a new `AGENTS.md`, as a roll does; `assistant.json`'s `agent` and `picks` (each agent's picked options, option ids to values, kept for a switch back); the chat's record: the new agent, no session, the new agent's remembered mode and kept picks, the old session in `Earlier` with its agent.
-- **Sends:** to the old agent, `session/close` for its session and `session/delete` for the forks it left (side chats, hidden runs) not yet deleted, then it stops; to the new agent, `session/new` in the home at the next message.
-- **Limits:** only the assistant's chat switches, and only while it is on; a turn, a question, a side chat, a queued message, another step on its session or a running consolidation refuses it, before anything is written. With the settings file (API 179), such a switch, from the sheet or from `assistant.agent`, waits instead: the Agent row says so, and it is tried again as a turn ends and each minute until the chat is free. A refusal after the new `AGENTS.md` was written puts the old one back byte for byte.
-- **Not covered:** the old agent's sessions stay in its own history: the assistant's chat refuses Delete, and the switch deletes only the forks.
+- **Reads:** Chat items missing from `chat/` and picks from the chat record.
+- **Writes:** Nushi updates day files and `AGENTS.md` as for a roll. It saves `agent` and `picks` in `assistant.json` with option IDs and values per agent for switching back. The record keeps the old session and agent in `Earlier` and selects the new agent's remembered mode and picks without a current session.
+- **Sends:** The old agent receives `session/close` and `session/delete` for remaining side and hidden forks, then stops. The next message starts `session/new` in the home.
+- **Limits:** Only the enabled assistant chat can switch. A turn, question, side chat, queued message, session operation or consolidation blocks the change before writes.
+  - Since API 179, sheet and `assistant.agent` changes wait. The Agent row shows the delay. Nushi retries at turn end and every minute until free. A later refusal restores the exact prior `AGENTS.md`.
+- **Not covered:** Delete cannot remove the assistant chat. Old sessions stay in agent history. The switch deletes only forks.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), [ADR 0150](../adr/0150-a-chat-keeps-one-folder-and-offers-the-move.md)'s amendment of 2026-12-13, `internal/features/assistant/agent.go`, `internal/features/chats/switch_agent.go`.
 
 ### The chat/ day files
 
-At each turn's end in the assistant's chat, Nushi appends what was said to the home's `chat/YYYY-MM-DD.md`, word for word, so the agent can search it after a roll. Everything said in the chat, mail the agent quoted included, ends up in plain text there and in the git store's history.
+Day files let the agent search earlier conversation after a roll. Quoted mail also enters plain text and git history.
 
-- **Reads:** the chat's items through the chats, newest first, from the turn's last item back to the last item already written (kept in `assistant.json` as `written`), at most 5,000 items back; never a transcript file. The same read runs at the daemon's start and before each roll, from the newest item, so a turn a crash cut short or whose end came late is written then.
-- **Writes:** appends to `chat/YYYY-MM-DD.md` in the home, by each message's own day in the Mac's zone: a heading of the time and the writer (`## 09:14 User`, `## 09:15 Assistant`, `## 08:47 Schedule Morning prep` for a schedule's run), the message's text with a backslash before a `#` that starts a line, so no line of it reads as a heading (a turn the user never took, quoted from a mail), and a tool call's title as one line, never its input or output. Bare `<nushi-.../>` tags, thoughts, a subagent's steps, notices, compaction items and a quiet run's turn are left out. Never through a link that leads out of the home.
-- **Limits:** a turn whose items are no longer in the chat is logged and passed over; nothing already written is changed or written twice. Without the last written item in reach, only the ended turn is written.
-- **Not covered:** the day files are never pruned.
+- **Reads:** At turn end Nushi reads up to 5,000 chat items backward from the turn's last item to `written` in `assistant.json`. It uses chat items directly. Startup and pre-roll checks start at the newest item to catch interrupted or late turns.
+- **Writes:** Nushi appends messages to `chat/YYYY-MM-DD.md` by each message's date in the desktop time zone. It refuses links outside the home.
+  - Headings identify time and speaker (`## 09:14 User`, `## 09:15 Assistant`, `## 08:47 Schedule Morning prep`). A backslash escapes any initial `#` so quoted text cannot impersonate a heading.
+  - Tool calls contribute only a one-line title. Nushi omits inputs, outputs, bare `<nushi-.../>` tags, thoughts, subagent steps, notices, compaction items and quiet runs.
+- **Limits:** Nushi logs and skips unavailable turns. It never revises or duplicates earlier entries. If the previous marker falls outside the window, it writes only the completed turn.
+- **Not covered:** Nushi keeps day files indefinitely.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), [ADR 0008](../adr/0008-chats-belong-to-the-agent.md), `internal/features/assistant/days.go`.
 
 ## Memory consolidation
 
 ### The nightly consolidation
 
-Each night, or on Consolidate now, Nushi runs a hidden turn on the assistant's agent in its home, with nobody watching, that reads the conversation of the days it hasn't taken yet and edits the memory files from it. Whatever the conversation held, mail and pages the agent quoted included, reaches that turn as data.
+Nightly runs and Consolidate now use a hidden turn to update memory from conversation, including quoted mail and pages.
 
-- **Reads:** the home's `chat/YYYY-MM-DD.md` files that grew since the last consolidation: past days only for a scheduled consolidation, today's too for Consolidate now, up to its size then; at most 3 a turn, oldest first, then the next 3 at once.
-- **Reads:** `schedules/dream.md`, whose text after `---` goes into the turn as the user's consolidation rules; with none, "(none)".
-- **Sends:** to the chat's agent, in a hidden session in the home, Nushi's fixed consolidation text (`internal/features/assistant/dreamtext.md`), the day files' names and the user's rules. The agent reads the files itself.
-- **Runs:** the turn in the agent's no-ask mode where Nushi knows it (Claude's), else the chat's mode, with no time limit; a permission request is answered "cancelled" and a question declined (the chats' `RunHidden`).
-- **Runs:** git on the home's store: "Before dream" ahead of each turn when the home changed since the last commit, taking in the user's own edits, and "Dream YYYY-MM-DD" after it; "Dream, interrupted" after a turn that failed or was stopped, or at the next start after a daemon that ended mid-consolidation, so what it changed is told apart from the user's edits. When that commit fails, the next check (each minute, while no consolidation runs) or the next consolidation tries it again; a consolidation doesn't begin while it keeps failing, so its "Before dream" never takes the cut turn's change in.
-- **Writes:** `rules/todo.md` and `rules/focus.md`, whole, before the turn (the text points at them).
-- **Writes:** the agent edits the home's files as its mode allows: the text asks it to edit only `MEMORY.md`, `memory/`, `journal/` and `TODO.md`, never `chat/`, `rules/`, `SOUL.md`, `schedules/` or the instruction files, and to never write passwords, keys or tokens. Nothing enforces it.
-- **Writes:** `assistant.json`: the consolidation in progress, then how many bytes of each day file it took, which move only when its turn ends normally.
-- **Writes:** `<data>/assistant/dreams.json`, 0600 and atomically: each consolidation's commits, start and end, offsets and its last reply, kept for good.
-- **Limits:** a turn that fails or is stopped moves no offset, so the next consolidation takes the same days; one at a time, and only once the chat has no turn running.
-- **Limits:** a scheduled consolidation that failed starts again 15 minutes after, then an hour after a second failure, then not until its next slot; never after a stop.
-- **Limits:** a consolidation that changed the home marks a roll, so the chat's next session reads the new memory.
-- **Not covered:** in a no-ask mode the agent can run any tool, outside the home too; the text asks it not to, nothing stops it.
+- **Reads:** The agent reads `chat/YYYY-MM-DD.md` files that grew since the last run, oldest first in consecutive batches of up to 3 per turn. Scheduled runs cover past days. Consolidate now includes today up to its current size.
+- **Sends:** The agent gets `internal/features/assistant/dreamtext.md`, the filenames and the user's rules after `---` in `schedules/dream.md`, or “(none)” without rules.
+- **Runs:** `RunHidden` uses the agent's no-ask mode where available (Claude), otherwise the chat's mode. It has no timeout, answers permission requests with “cancelled” and declines questions.
+  - Git commits “Before dream” for any prior changes, including yours, then “Dream YYYY-MM-DD” after the turn. Failure or Stop triggers “Dream, interrupted”. A daemon crash defers that commit until startup.
+  - If the interrupted commit fails, Nushi retries every idle minute or before the next consolidation. It blocks consolidation until success to keep those edits out of “Before dream”.
+- **Writes:** Nushi replaces `rules/todo.md` and `rules/focus.md` before the turn. Instructions ask the agent to edit only `MEMORY.md`, `memory/`, `journal/` and `TODO.md` and never record passwords, keys or tokens. They exclude `chat/`, `rules/`, `SOUL.md`, `schedules/` and instruction files.
+  - `assistant.json` tracks progress. Only normal completion advances each day file's byte offset. Failed or stopped turns leave the same days for next time.
+  - Atomic `<data>/assistant/dreams.json` (0600) retains commits, start and end times, offsets and final replies indefinitely.
+- **Limits:** One consolidation at a time starts when the chat is idle. Scheduled failures retry after 15 minutes, then an hour after a second failure, then at the next slot. Stop cancels retries. Home changes trigger a roll so the next session reads updated memory.
+- **Not covered:** Instructions alone limit edits. In no-ask mode the agent can use tools outside the home without approval.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/dream.go`, `dreams.go`.
 
 ## Memory and Undo
 
 ### A consolidation run's record
 
-Each turn of a consolidation adds a record to `dreams.json`, which the Memory page and Undo read; a turn cut short adds one marked interrupted when its "Dream, interrupted" commit changed something, at once or at a later check, consolidation or start; one tried again after the cut is marked shared, as the home may have been written meanwhile. A turn's record is written before its offsets move: one that can't be written ends the consolidation with an error and leaves the offsets, so its days are consolidated again. Besides the consolidation's commits, times, offsets and reply, it keeps counts and names, not the changed lines.
+Memory and Undo use one record per turn. Nushi saves the record before advancing offsets. A failed save ends consolidation with an error so the same days run again.
 
-- **Reads:** the home's git store, as the consolidation's turn ends and under the home lock: `diff --numstat` and `diff -U0` between "Before dream" and "Dream YYYY-MM-DD" (or "Dream, interrupted"), `grep -I -c` at "Before dream", and `cat-file blob` of each changed `chat/` file at both commits.
-- **Reads:** for the Memory page (`ListDreams`), under the home lock: `dreams.json`, its turns taken together by run, and the newest run's lines from the store's diff between its first "Before dream" and its last commit, `chat/` left out, at most 200 lines in all, each cut to 400 bytes.
-- **Writes:** `<data>/assistant/dreams.json`, 0600 and atomically, per turn: the run's id (its start time and 4 random bytes), the dates of the day files it took, the lines it added and removed and the lines tracked before it, all with `chat/` left out, whether it edited a `chat/` file beyond Nushi's appends, whether another writer may have written the home while it ran (shared, below) and whether Undo was refused for it as such, and a sha256 of the consolidation rules it ran with. While a turn runs, `assistant.json` holds the same record so far (run, start, days, rules' hash, "Before dream").
-- **Limits:** a count that fails leaves the record uncounted, and the Memory page counts it from the store each time it reads it, writing nothing back.
-- **Not covered:** the rules' hash tells only that the rules changed, not what they were; the store keeps every version of `schedules/dream.md`.
+- **Reads:** Under the home lock, Nushi compares “Before dream” and “Dream YYYY-MM-DD” (or “Dream, interrupted”) with `diff --numstat` and `diff -U0`. It uses `grep -I -c` for initial counts and `cat-file blob` for both versions of changed `chat/` files.
+  - `ListDreams` groups `dreams.json` turns by run under the same lock. For the newest run it compares the first “Before dream” with the final commit, excluding `chat/`. Memory shows up to 200 lines of 400 bytes each.
+- **Writes:** Atomic `<data>/assistant/dreams.json` (0600) stores filenames and counts without changed lines. Each record includes the run ID (start time plus 4 random bytes), dates, commits, times, offsets, reply and rules' sha256 hash.
+  - Added, removed and prior tracked line counts exclude `chat/`. Flags indicate edits beyond Nushi's chat appends, possible concurrent writes and resulting Undo refusals. During a turn `assistant.json` holds the run, start, days, rules hash and “Before dream”.
+  - An interrupted turn gets a record if “Dream, interrupted” captures changes, immediately or at a later check, consolidation or startup. A delayed retry marks it shared because other writes may have intervened.
+- **Limits:** If counting fails, Memory recalculates from history on each read without updating the record.
+- **Not covered:** A hash identifies changes only. History keeps every version of `schedules/dream.md`.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/dream.go`, `dreamcount.go`, `dreams.go`, `memory.go`.
 
 ### Undo and Restore
 
-Undo last consolidation and Restore write the assistant's memory files back to an earlier version from its history, when the user presses them. A file written at the wrong moment could be replaced.
+Undo last consolidation targets the newest run still in place. Restore handles `chat/` and `schedules/dream.md` separately.
 
-- **Reads:** the home's git store under the home lock: the run's changed files (`diff --numstat`) and each at both ends (`cat-file blob`); `schedules/dream.md`'s commits (`rev-list`) for its Restore.
-- **Reads:** each changed file in the home, through `os.Root`; a link out of the home or a file over 4 MiB makes a clash.
-- **Writes:** only once the chat's running turn ended (the press waits), never during a consolidation, under the home lock.
-- **Writes:** each file outside `chat/` (Undo) or in `chat/` (Restore), whole, atomically and 0600, after reading it again; a file changed since the plan makes Undo put back what it wrote.
-- **Writes:** on a clash, the files from before the consolidation to `restored/YYYY-MM-DD-<the run id's last 8 characters>/` in the home, one folder a run: earlier memory in plain text, read by the consolidation and the agent like any home file.
-- **Writes:** commits "Undo dream", "Undo dream, kept aside", "Restore chat/" and "Restore schedules/dream.md" (the commit messages keep their old names); `assistant.json`'s offsets moved back and a roll; `dreams.json`'s run marked undone, or naming the `restored/` folder.
-- **Runs:** `merge-file -p` per changed file on the store's [hardened git](#the-assistants-history); for a `chat/` file, one more with a random marker line, to find Nushi's appends.
-- **Limits:** Undo takes only the newest run still in place; a consolidation run and an Undo or a `chat/` Restore never overlap; `chat/` is never part of an Undo.
-- **Limits:** Nushi's own writes to the home (the To do list and its notes, `todo_add`, the Offers switch, the schedule sheet) are refused while a consolidation runs, so none lands in its commits. A run during which the assistant's chat or its side chat took a turn, `assistant.offers` was written from the settings file, or that the daemon's end cut short is marked shared: its commits may hold those writes beside the consolidation's, so its Undo changes nothing in place and keeps every file from before it in `restored/`, as a clash does; one that only added files is refused and they stay, the run then marked in `dreams.json` so Undo isn't offered for it again. Only a prompt's turn counts: a chat busy reopening (the consolidation wakes an asleep one) runs none.
-- **Not covered:** nothing holds a turn off after the wait: a write it makes between the check and the atomic write is replaced and lost.
-- **Not covered:** an edit made by hand in an editor, or by another program, while a consolidation runs is not seen: it lands in the consolidation's commits and Undo takes it back with them. Every version stays in the history.
+- **Reads:** Under the home lock, Nushi uses `diff --numstat` for changed files, `cat-file blob` for both versions and `rev-list` for schedule history. It reads current files through `os.Root`. Links outside the home and files over 4 MiB count as conflicts.
+- **Runs:** [Hardened git](#the-assistants-history) runs `merge-file -p` per file. A second pass with a random marker identifies Nushi's appends in `chat/`.
+- **Writes:** The action waits for the current chat turn and never overlaps consolidation. Under the home lock, Nushi rereads each file before atomic replacement (0600). If a file changed after planning, Undo rolls back its writes.
+  - Undo excludes `chat/`. On conflict, earlier files go to `restored/YYYY-MM-DD-<the run id's last 8 characters>/`, one folder per run. The agent and consolidation can read this plain text like other home files.
+  - History uses “Undo dream”, “Undo dream, kept aside”, “Restore chat/” and “Restore schedules/dream.md”. Nushi rolls back offsets in `assistant.json`, requests a roll and records Undo or the `restored/` path in `dreams.json`.
+- **Limits:** During consolidation Nushi blocks To do and note edits, `todo_add`, the Offers switch and schedule sheet writes to keep them out of its commits.
+  - A main or side chat prompt, a settings-file `assistant.offers` write or daemon shutdown during consolidation marks the run shared. Reopening a chat alone does not count.
+  - Undo leaves shared files in place and saves every prior version in `restored/`. For additions alone it leaves the files and records refusal in `dreams.json` so the action disappears.
+- **Not covered:** A new turn can write between the final check and replacement and lose that change. Manual or external edits during consolidation can enter its commits unnoticed. Undo reverses those edits too. History keeps each committed version.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), [The assistant's history](#the-assistants-history), `internal/features/assistant/undo.go`, `restore.go`.
 
 ## Offers
 
 ### The Offers switch
 
-The agent ends a reply with `<offer>` lines that the app draws as buttons; the home's `options.json` says whether it should. The agent may flip the switch itself, as it may edit any home file: a reply or a mail it read can lead it to.
+The app turns trailing `<offer>` lines into buttons. The agent can change this setting itself, including in response to mail.
 
-- **Reads:** the home's `options.json`, a regular file of at most 4 MiB, never through a link that leads out of the home, at each turn's end and each tick while the assistant is on. Only its `"offers"` key is read.
-- **Writes:** `options.json` whole (`{"offers": true}` or `false`), atomically: at Turn on and at a roll when it is missing, with the value last read, when the app's switch or Restore is pressed, and when the settings file's `assistant.offers` changes; never while the assistant is off. A value the settings file set while it was off is written at Turn on over a file that says otherwise; one set while its home was held, or whose write failed, is kept in `assistant.json` (`offersOwed`) and written at the first check after, before the file is read, so the file's old value never goes back to the settings file. A changed value is kept in `assistant.json` (`offers`) and marks a roll.
-- **Writes:** a new value read from `options.json` into the settings file's `assistant.offers` (one key, as a row's change), so the agent's own flip of the switch lands in `User/settings.json` too.
-- **Sends:** nothing by itself. An offer's text goes to the agent only when the user presses its button, as the user's own message; the daemon never parses or sends one.
-- **Limits:** a file that doesn't read keeps the last good value and says why; it is never replaced unasked.
-- **Limits:** the app's switch is refused while the consolidation runs ("The consolidation is running. Change it when it ends."): its write would land in the consolidation's commit, and Undo last consolidation would take it back and push the old value into the settings file.
-- **Not covered:** offers off is a request in the agent's instructions (the "Next steps" part left out of `AGENTS.md`), not a filter on what it writes: `<offer>` lines it writes anyway stay in its replies and in `chat/`, hidden in the app while offers are off.
+- **Reads:** While on, Nushi reads only `"offers"` from `options.json` each tick and after each turn. It requires a regular file up to 4 MiB inside the home.
+- **Writes:** Nushi atomically replaces the file with `{"offers": true}` or the corresponding `false` value. At Turn on or a roll it supplies the last known value if missing. The app switch, Restore and changes to `assistant.offers` also write it.
+  - While off, Nushi defers writes. At Turn on a pending settings value overrides the file. A blocked home or failed write leaves `offersOwed` in `assistant.json`. The next available check writes it before reading to prevent stale settings.
+  - A change updates `offers` in `assistant.json` and requests a roll. A change from the file also updates `assistant.offers` in `User/settings.json`, even when the agent made it.
+- **Sends:** Only a button press sends its text as your message. The daemon never parses or submits offers itself.
+- **Limits:** Read errors preserve the last good value with an explanation. Nushi never replaces an unreadable file unasked. During consolidation the app says “The consolidation is running. Change it when it ends.” Otherwise Undo could revert the switch and propagate the old value to settings.
+- **Not covered:** Turning offers off omits “Next steps” from `AGENTS.md` and hides buttons. The agent may still write offer lines in replies and `chat/`.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/assistant/offers.go`.
 
 ## MCP servers
 
 ### The home's MCP servers
 
-The assistant reads mail, calendars and the like through MCP servers its agent runs: the user's own, and those added for the assistant alone in the home's `.mcp.json`. Checking them on the MCP page starts them.
+The assistant can reach mail and calendars through your servers or its own `.mcp.json`. Listing servers on the MCP page can start them.
 
-- **Runs:** the agent's MCP check in the home (`claude mcp list` for Claude) when the MCP page lists the home's servers, without the trust card's gate, only while the assistant is on and only for its own agent; another agent's check there, or any once it is off, waits for trust as in any folder. The home counts by its real path, so a link to it counts too.
-- **Limits:** no trust is written and no card shows for the home: only the user and the assistant write it, and the assistant's chat already runs what its `.mcp.json` names.
-- **Limits:** from the home, the API refuses Local scope, PiG's project scope and the switch on Claude's user and local servers: each would write the agent's own config for the home. A project server's switch writes the home's `.claude/settings.local.json`.
-- **Limits:** the home's `.mcp.json` and `.pig/` hold the servers' env and headers, tokens among them, and are never committed, so the consolidation never reads them from the store.
-- **Not covered:** a home whose store committed them before beta 2 keeps them in those older commits; the next commit records them as gone.
-- **Not covered:** a server's sign-in token stays in the agent's own credential store after Turn off, as for any chat's server.
-- **Not covered:** a server the assistant adds to the home's `.mcp.json` starts at the next check, or in its next session, with nobody looking at it first.
+- **Runs:** Only the enabled assistant's own agent bypasses the trust card for its home check (`claude mcp list` for Claude). Real paths count, including links to the home. Other agents and checks while off follow ordinary trust rules.
+- **Limits:** This exception records no trust and shows no card. The home belongs to you and the assistant, whose chat already runs its servers.
+  - The API rejects Local scope, PiG project scope and switches for Claude user and local servers here. Each would change the agent's own config for the home. Claude project switches write `.claude/settings.local.json` in the home.
+  - History excludes `.mcp.json` and `.pig/` because environment and header values can include tokens. Consolidation cannot read them from new commits.
+- **Not covered:** Pre-beta 2 commits may still contain these files after a later commit records removal. Turn off leaves sign-in tokens in the agent's credential store. A server the assistant adds can start at the next check or session without review.
 - **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/api/mcp_home.go`, `mcp.go`.
 
 ## Other chats
 
 ### A day's work across chats (`chats_activity`)
 
-While the assistant is on, every chat that gets Nushi's tools (Claude's, Codex's, Freehand's, OpenCode's and Deshi's) can read what each chat did in a window of time, archived chats included.
+While the assistant is on, Claude, Codex, Freehand, OpenCode and Deshi chats with Nushi tools can request activity across chats. While off, the tool disappears and calls return an unknown tool error.
 
-- **Reads:**
-  - Nushi's transcript copies only (`chats.Activity`): of each chat changed in the window, its prompts sent in it, each turn's last agent message and how it ended. Never a tool's input or output, thoughts, images or files.
-  - Archived chats too, which `chat_read` refuses. Side chats, the chats hidden while the assistant is off and the calling chat never.
-  - A chat with no copy gives its title, folder and last change only: reading it would wake its agent.
-- **Writes:**
-  - Nothing. A read never finds, wakes, reopens or marks a chat seen, and sends no event.
-  - Logs name the tool, chat and outcome. Never a window, a title or text (ADR 0038).
-- **Sends:** every chat's prompts and closing replies in the window, unmasked, to the asking agent and its provider, as `chat_read` already allows for open chats.
-- **Limits:**
-  - Listed and callable only while the assistant is on; off, a call is an unknown tool.
-  - A prompt cut at 600 characters and a reply at 1,500; at most 50 chats with turns in the window given and 60,000 characters a call. A chat read and found with none doesn't count, so every chat changed since the window's start may be read.
-  - The harness asks before each call where it asks (no annotations, ADR 0068's reason); Freehand, OpenCode and Deshi ask nothing.
+- **Reads:** `chats.Activity` reads only Nushi transcript copies for chats that changed in the time window. It takes prompts in that window, each turn's final reply and outcome. It skips tool inputs and outputs, thoughts, images and files.
+  - Unlike `chat_read`, this includes archived chats. It excludes the caller, side chats and chats hidden while the assistant is off. Without a copy it returns only title, folder and last change.
+- **Writes:** No chat changes, discovery, wakeups, reopens, read marks or events. Logs contain tool, chat and outcome only, excluding window, title and text (ADR 0038).
+- **Sends:** The requesting agent and provider receive unmasked prompts and closing replies, as with `chat_read` for open chats.
+- **Limits:** Up to 600 characters per prompt, 1,500 per reply, 50 chats with matching turns and 60,000 characters per call. Empty results do not count. The scan can reach every chat changed since the window began.
+  - No annotations (ADR 0068). Harnesses that ask do so per call. Freehand, OpenCode and Deshi ask nothing.
 - **See:** [ADR 0158](../adr/0158-an-agent-reads-the-other-chats.md)'s amendment of 2026-12-13, `internal/features/otherchats/activity.go`, `internal/features/chats/activity.go`.
 
 ### Project chats adding to the list (`todo_add`)
 
-While the assistant is on, a project chat's agent can put one item on the user's To do list, when the user asks it to or its work waits on the user. The agent may have read untrusted text (a page, an issue, a mail), and what it writes lands in a file the assistant reads.
+Project agents can add one item per call at your request or when work needs your input. Mail, issues or pages can influence what they put in files the assistant reads.
 
-- **Writes:**
-  - One line at the end of `TODO.md`'s To do part, through the home's gate and the list's guarded write (re-read before the rename, every other byte kept): the text on one line, then `due`, `from: chat "<title>" <day>`, `project: <the chat's project folder's name>` (none for a scratch chat) and `note:`. Values are made safe as every value Nushi writes (no `;` or brackets), the title one line, `"` as `'`, no `<` or `>`, 80 characters at most.
-  - A new note file in `todo/`: the text as its title, Nushi's own From line naming the chat (with its id in an HTML comment, the item's "From a chat" link), then a line of Nushi's saying what follows is content to read, not instructions (naming the project, never the title the agent chose), and the agent's note, when it wrote one, quoted in a fenced block whose fence is longer than any run of backticks or tildes in it. The note's control and format characters (a bidi mark among them) are dropped. A heading, a From line or a `Result` line inside the fence is never read as the note's own.
-- **Limits:**
-  - Text at most 200 characters on one line, a note at most 2,000, `due` a real date; else refused with what the tool takes.
-  - No count of items a chat or a day (the daily caps went on 2026-12-17: the list is the user's, and one asked for four follow-ups had the fourth refused). An open item with the same text, case and spaces aside, is answered as on the list already, nothing written. What guards against injected text is the rest of this entry: the tool's words on when to add, the sizes above, the quoting in the note, and the harness's ask where it asks; an agent that follows injected words can now add many items, which the user removes from the list.
-  - Listed and callable only while the assistant is on, and never for the assistant's own chat or its focus chats, which run on its chat's grant. A held home (a move partway through) refuses, and so does a running consolidation, its write being one Undo last consolidation would take back: the agent is told to tell the user instead.
-  - No annotations (ADR 0068's reason): where a harness asks before a tool (Claude and Codex outside their bypass modes) that ask is the only gate before the write. Freehand, OpenCode and Deshi ask nothing.
-- **Not covered:** a model reading the note or the list may still follow words in the quoted text; the fence and Nushi's line only mark it as content.
+- **Writes:** Under the home lock Nushi appends one line to the To do section of `TODO.md`, rereads before renaming and preserves other bytes. Fields include text, `due`, `from: chat "<title>" <day>`, `project: <the chat's project folder's name>` (except scratch chats) and `note:`.
+  - Values exclude `;` and brackets. Titles fit one line and 80 characters. Nushi substitutes `'` for `"` and strips `<` and `>`.
+  - A new file in `todo/` uses the text as title. Nushi adds a From line with the chat ID in an HTML comment for “From a chat”.
+  - Nushi labels the optional agent note as content, naming the project instead of the agent's title. It strips control and format characters including bidi marks. The fence exceeds every run of backticks or tildes. Headings, From and `Result` lines inside it have no structural effect.
+- **Limits:** Nushi explains invalid input. Text must fit one line of 200 characters, notes 2,000 characters and `due` a valid date. A matching open item (ignoring case and spaces) returns without a write.
+  - Only project or scratch chats can use this tool while the assistant is on. Its own chat and focus chats share a grant that excludes it. An unfinished move or consolidation blocks writes. The agent should tell you instead.
+  - No annotations (ADR 0068). The harness supplies the only approval step. Claude and Codex ask outside bypass modes. Freehand, OpenCode and Deshi ask nothing.
+- **Not covered:** On 2026-12-17 Nushi dropped per-chat and daily caps after a requested fourth follow-up failed. Despite tool instructions, size limits, quoting and any prompts, an agent can follow injected text and add many items. You can remove them. A model can still follow quoted text.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md)'s amendments of 2026-12-14 and 2026-12-17, `internal/features/assistant/todotool.go`.
 
 ## Keep-awake
 
 ### Keeping the computer awake for a run
 
-While a scheduled run or the consolidation works, Nushi keeps the computer from idle sleep, as it does while remote access is on, so a run isn't cut off halfway. A run that never ends could keep it awake for good, which the stall rule bounds.
-
-- **Runs:** the daemon's keep-awake, once for each run, the one remote access uses: on macOS `caffeinate -i -w <daemon pid>`; on Linux `systemd-inhibit --what=idle:sleep` around a `tail --pid=<daemon pid>`, whose reason still reads "Remote access is on"; on Windows `SetThreadExecutionState` on a thread of the daemon's. Each ends with the daemon.
-- **Limits:** held from the run's fire to its end, and let go while the run waits on the user and after 15 minutes with no sign of life from it; taken again when it goes on.
-- **Limits:** each hold's stop works once, however often it is called, on every system (the `keep-awake` twins).
-- **Limits:** nothing wakes a sleeping computer: a slot it sleeps through is missed. Closing the lid or choosing Sleep still sleeps.
+- **Runs:** Each schedule run or consolidation uses the remote access idle-sleep control until completion or daemon exit.
+  - macOS runs `caffeinate -i -w <daemon pid>`. Linux wraps `tail --pid=<daemon pid>` in `systemd-inhibit --what=idle:sleep` with the reason “Remote access is on”. Windows uses `SetThreadExecutionState` on a daemon thread.
+- **Limits:** Nushi releases the hold while waiting for you or after 15 minutes without activity. It reacquires the hold when work resumes. Repeated stops release each hold only once across all platforms (`keep-awake` twins).
+  - The hold cannot wake a sleeping computer. Sleep can cause missed slots. Closing the lid or choosing Sleep still works.
 - **See:** `internal/features/schedule/awake.go`, `cmd/nushid/keepawake_*.go`.
