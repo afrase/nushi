@@ -25,7 +25,7 @@ import 'package:nushi/theme/theme.dart';
 /// note after it, as Ultracode shows while on.
 /// With no model picked yet the model's pill says so in the accent's ink
 /// ([pickAModel]); [modelMenu] opens its menu from elsewhere. An agent whose
-/// models come from connections has the way there at the menu's end
+/// models come from connections has the way there while it has none
 /// ([onConnections]).
 class Pickers extends StatelessWidget {
   const new({
@@ -177,16 +177,15 @@ class Pickers extends StatelessWidget {
               controller: modelMenu,
               entries: [
                 if (model != null) ...rows(model, values: top, tips: true),
-                if (model != null && models.isEmpty && model.unpicked)
+                if (model != null && models.isEmpty && model.unpicked) ...[
                   const MenuEntry.note('No models yet'),
+                  if (onConnections case final open?)
+                    MenuEntry('Add a model provider…', onPick: open),
+                ],
                 if (model != null && effort != null) MenuEntry.divider,
                 if (effort != null) submenu('Effort', effort),
                 if (model != null && more.isNotEmpty)
                   submenu('More models', model, more),
-                if (onConnections case final open?) ...[
-                  MenuEntry.divider,
-                  MenuEntry('Model providers…', onPick: open),
-                ],
               ],
               label: Text.rich(
                 TextSpan(
