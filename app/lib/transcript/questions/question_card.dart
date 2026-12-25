@@ -16,6 +16,7 @@ import 'package:nushi/transcript/questions/question_answered.dart';
 import 'package:nushi/transcript/questions/question_form.dart';
 import 'package:nushi/transcript/questions/question_parts.dart';
 import 'package:nushi/transcript/questions/question_pick_bar.dart';
+import 'package:nushi/transcript/questions/question_preview.dart';
 
 part 'question_keys.dart';
 
@@ -62,7 +63,10 @@ class _QuestionCardState extends State<QuestionCard> {
   List<AskedQuestion> get _qs => _form.questions;
   int get _tab => _draft.tab; // the question shown; _qs.length is Submit
   set _tab(int v) => _draft.tab = v;
-  int _at = 0; // the option the keys are on: a many-choice question's
+
+  /// The option the keys are on, of a many-choice question, or the last one
+  /// picked: whose preview shows while nothing is.
+  int _at = 0;
 
   /// The focus of the box under the question shown (see [_boxField]).
   late final FocusNode _box = FocusNode(onKeyEvent: _onBoxKey)
@@ -320,8 +324,7 @@ class _QuestionCardState extends State<QuestionCard> {
             },
           )
         : null;
-    return [
-      if (about.isNotEmpty) Text(about, style: theme.ui(t.text)),
+    final options = [
       for (final (n, o) in f.options.indexed)
         QuestionOption(
           o,
@@ -338,6 +341,19 @@ class _QuestionCardState extends State<QuestionCard> {
             _focus.requestFocus();
           },
         ),
+    ];
+    return [
+      if (about.isNotEmpty) Text(about, style: theme.ui(t.text)),
+      if (OptionsAndPreview.shows(f.options))
+        OptionsAndPreview(
+          rows: options,
+          options: f.options,
+          at: many || picked.isEmpty
+              ? f.options[_at]
+              : f.options.firstWhere((o) => o.id == picked.first),
+        )
+      else
+        ...options,
       if (f.options.isEmpty) field(f, f.title),
       if (q.other case final other?)
         field(other, switch ((_form.replaces(q), picked.length)) {

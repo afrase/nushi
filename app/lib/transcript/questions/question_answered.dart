@@ -6,6 +6,7 @@ import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/cards.dart';
 import 'package:nushi/transcript/fold_marks.dart';
 import 'package:nushi/transcript/questions/question_parts.dart';
+import 'package:nushi/transcript/questions/question_preview.dart';
 
 /// How far the header's tint reaches past its words, taken from the card's
 /// padding ([AnsweredQuestion.padding]) so the words stay where they were.
@@ -155,7 +156,7 @@ class _AnsweredQuestionState extends State<AnsweredQuestion>
             padding: const EdgeInsets.only(bottom: 4),
             child: Text(about, style: theme.ui(t.text)),
           ),
-        for (final o in f.options)
+        for (final o in f.options) ...[
           QuestionOption(
             o,
             many: many,
@@ -163,6 +164,12 @@ class _AnsweredQuestionState extends State<AnsweredQuestion>
             note: identical(o, last) ? note : '',
             onTap: null,
           ),
+          if (o.preview.isNotEmpty && f.values.contains(o.id))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: PickedPreview(o.preview),
+            ),
+        ],
         if (f.options.isEmpty)
           for (final v in typed)
             Padding(

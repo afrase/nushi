@@ -24,14 +24,14 @@ Future<(FakeDaemon, Daemon)> _window(
   Brightness brightness = Brightness.dark,
 }) async {
   final status = ChatStatus(canRewind: true, canFork: true);
-  final fake = FakeDaemon([
-    chat('c', 'deshi', 'The front page', folder: _bakery, status: status),
-    chat('p', 'deshi', 'Price labels', folder: _bakery, age: 5),
-  ]);
-  fake
-    ..chatItems['c'] = items
-    ..answer = (input) =>
-        input is RewindChatRequest ? RewindChatResponse() : null;
+  final fake =
+      FakeDaemon([
+          chat('c', 'deshi', 'The front page', folder: _bakery, status: status),
+          chat('p', 'deshi', 'Price labels', folder: _bakery, age: 5),
+        ])
+        ..chatItems['c'] = items
+        ..answer = (input) =>
+            input is RewindChatRequest ? RewindChatResponse() : null;
   final d = await openApp(tester, fake, size: size, brightness: brightness);
   return (fake, d);
 }
