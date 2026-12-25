@@ -82,31 +82,36 @@ class _NewChatScreenState extends State<NewChatScreen> {
   }
 
   /// A folder that brings code of its own asks first, as on the Mac, with
-  /// each thing it runs, exactly: "Start anyway" approves them.
+  /// each thing it runs, exactly: "Start anyway" approves them, or "Start
+  /// with them" for an agent that can start without ([TrustAsk.holdsBack]).
   void _trust() {
     final ask = _daemon.trustAsk;
     if (ask == null || !mounted) return;
     _daemon.trustAsk = null;
     _asked = ask;
     unawaited(
-      showDialog<bool>(
+      showDialog<({bool without})>(
         context: context,
         builder: (context) => nushiDialog(
           'Start ${agentTitle(ask.agent)} here?',
           _TrustRuns(ask),
           [
+            Button(label: 'Cancel', onPressed: () => Navigator.pop(context)),
+            if (ask.canLeaveOut)
+              Button(
+                label: ask.goOnWithout,
+                onPressed: () => Navigator.pop(context, (without: true)),
+              ),
             Button(
-              label: 'Cancel',
-              onPressed: () => Navigator.pop(context, false),
-            ),
-            Button(
-              label: 'Start anyway',
+              label: ask.goOn,
               kind: ButtonKind.primary,
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(context, (without: false)),
             ),
           ],
         ),
-      ).then((start) => ask.decide(start: start ?? false)),
+      ).then(
+        (go) => ask.decide(start: go != null, without: go?.without ?? false),
+      ),
     );
   }
 
@@ -215,7 +220,9 @@ class _TrustRuns extends StatelessWidget {
         spacing: 8,
         children: [
           Text(
-            'This folder brings code for it to run:',
+            ask.holdsBack
+                ? heldBackWords(ask)
+                : 'This folder brings code for it to run:',
             style: phoneText(context, size: 15),
           ),
           for (final FolderRun r in ask.runs)

@@ -154,6 +154,39 @@ FakeDaemon deshiFake({
   return fake;
 }
 
+/// [fake], whose [bakery] asks for a word before a Deshi chat starts there.
+FakeDaemon deshiAsks(FakeDaemon fake) {
+  final rest = fake.answer!;
+  return fake
+    ..answer = (input) => input is CheckFolderRequest
+        ? CheckFolderResponse(
+            key: 'k',
+            runs: [
+              FolderRun(
+                file: deshiProject,
+                what: 'MCP server oven-timer',
+                command: 'oven-mcp --site',
+              ),
+              FolderRun(
+                file: deshiProject,
+                what: 'MCP server labels',
+                command: 'https://labels.example/mcp',
+              ),
+              FolderRun(
+                file: deshiProject,
+                what: 'MCP server labels sends',
+                command: 'Authorization',
+              ),
+              FolderRun(
+                file: deshiProject,
+                what: 'MCP server labels gets from your environment',
+                command: 'LABELS_TOKEN',
+              ),
+            ],
+          )
+        : rest(input);
+}
+
 /// The app on [fake] with Settings › MCP servers open on [bakery].
 Future<Daemon> deshiPage(
   WidgetTester tester,

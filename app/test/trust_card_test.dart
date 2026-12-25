@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/trust_card.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -84,6 +85,31 @@ void main() {
         "$said: its code wasn't approved.",
       );
     }
+    agentList.value = {
+      for (final a in readyAgents()) a.name: a,
+    }; // Deshi's servers wait by themselves
+    expect(
+      TrustAsk('/Users/me/site', TrustFor.start, [], 'deshi').left,
+      "Didn't start Deshi in site: its MCP servers weren't approved.",
+    );
+  });
+
+  testWidgets('a pull request’s head with servers allowed before: with them '
+      'or not at all', (tester) async {
+    agentList.value = {for (final a in readyAgents()) a.name: a};
+    final ask = TrustAsk(
+      '/src/repo',
+      TrustFor.start,
+      [FolderRun(file: '/src/repo/.mcp.json', what: 'x', command: 'rake')],
+      'deshi',
+      shownAs: 'Pull request #12',
+    );
+    await tester.pumpWidget(themed(TrustCard(ask)));
+    expect(find.textContaining('come from the pull request'), findsOne);
+    expect(find.text('Start without them'), findsNothing);
+    await tester.tap(find.text('Start with them'));
+    expect(await ask.answer.future, isTrue);
+    expect(ask.without, isFalse);
   });
 
   testWidgets("the trust card covers the chat: the Mac doesn't view it", (

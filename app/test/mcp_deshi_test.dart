@@ -22,7 +22,7 @@ import 'mcp_deshi_fixtures.dart';
 const _nextMessage = 'A chat picks up a change with its next message.';
 const _notTrusted =
     'Folder not trusted: start a new Deshi chat in this folder and choose '
-    'Start anyway, then Check again.';
+    'Start with them, then Check again.';
 
 Finder _group(String title) =>
     find.ancestor(of: find.text(title), matching: find.byType(SettingsGroup));

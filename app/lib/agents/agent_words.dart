@@ -153,7 +153,8 @@ AgentWords agentWords(String agent) => switch (agent) {
     mcpCalls: 'Deshi calls their tools without asking.',
     mcpMerged: null,
     mcpTerminalTrust: null,
-    mcpTrust: 'start a new Deshi chat in this folder and choose Start anyway',
+    mcpTrust:
+        'start a new Deshi chat in this folder and choose Start with them',
     mcpTokenFromEnv:
         r'Deshi can take one from your environment: write ${NAME} for it.',
     mcpApplies: 'A chat picks up a change with its next message.',

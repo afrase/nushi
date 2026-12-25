@@ -88,6 +88,21 @@ void main() {
         await tester.pumpAndSettle();
       });
 
+      renderTest('trust card, $at', (tester) async {
+        final d = await openApp(
+          tester,
+          deshiAsks(deshiFake(servers: deshiUntrusted)),
+          size: size,
+          brightness: b,
+        );
+        final start = d.startChat(bakery, 'deshi');
+        await tester.pumpAndSettle();
+        await render(tester, deshiWindow, 'trust_card_$at');
+        d.trustAsk!.decide(start: false);
+        await start;
+        await closeView(tester, d);
+      }, variant: onMac);
+
       renderTest('assistant turn on, $at', (tester) async {
         final d = await _assistant(tester, size, b, on: false);
         await tester.tap(buttonLabeled('Turn on…'));

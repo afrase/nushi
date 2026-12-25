@@ -147,7 +147,7 @@ A project's `.mcp.json` can name programs to run and servers to contact. Deshi u
   - The card shows each command line or address exactly, even a token typed there. Hiding part of a command could hide what it does.
   - For environment values and headers it shows only names, and the names of variables taken from your environment. Unusable entries don't appear.
   - From the repository root through the chat folder, Deshi sends each `AGENTS.md` or fallback `CLAUDE.md` to the model without asking.
-- **Writes:** "Start anyway" stores a hash of every entry in the data folder's list of trusted folders. Any changed, added or removed server asks again. Your own on/off switch doesn't.
+- **Writes:** "Start with them" stores a hash of every entry in the data folder's list of trusted folders. Any changed, added or removed server asks again. Your own on/off switch doesn't. "Start without them" stores nothing.
   - Trust covers subfolders and the repository's worktrees where the file has the same entries.
   - Adding, editing or removing a server in Settings keeps a trusted folder trusted if no other entry changed meanwhile.
 - **Limits:** Every message checks trust again. Without it, chats started by `chat_new`, a schedule or a fork still start, but leave the project's servers out.
