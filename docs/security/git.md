@@ -63,7 +63,7 @@ The Files pane automatically requests paths that differ from the selected base t
 
 On the Mac, `GetBlame` (API 155) identifies the last commit for each line. The phone has no Files pane. Commit authors control the returned text.
 
-- **Runs:** Blame stays on across restarts until you disable it. It runs automatically for text files when they become visible, disk changes and chat commits. Hidden tabs, images and other nontext files never trigger it.
+- **Runs:** Blame stays on across restarts until you disable it. It runs automatically when a text file becomes visible, changes on disk or receives a chat commit. Hidden tabs, images and other nontext files never trigger it.
 - **Reads:** One file as in `GetFile`. A path that fails `filepath.IsLocal` returns InvalidArgument. The folder's `os.Root` prevents escape through links or `..`.
 - **Limits:** A symlink returns `a link`. Only regular text files within the change mark limits qualify (1 MiB and 10,000 lines).
 - **Runs:** Git first checks whether it tracks the file and whether HEAD contains it.
@@ -169,95 +169,63 @@ After removal, Git may still show unmerged commits. Nushi checks whether GitHub 
 
 ### Push
 
-`PushBranch` runs on a click on Push, on the Mac. The repository's pre-push hook runs as you, with no trust card. The checks keep it to the one branch the app showed, never forced.
+On the Mac, selecting Push invokes `PushBranch` for the branch the app showed. The pre-push hook runs as you without a trust card.
 
-- **Runs:** this, in the login shell's environment with `GIT_TERMINAL_PROMPT=0`:
+- **Runs:** Git uses the login shell environment with `GIT_TERMINAL_PROMPT=0`. Only `CommitStaged` and `PushBranch` enable repository hooks.
 
   ```
   git push --no-follow-tags --no-recurse-submodules [--set-upstream] -- <remote> refs/heads/<branch>:refs/heads/<branch>
   ```
 
-- **Runs:** the repository's pre-push hook, as you, a folder's own included, with no trust card.
-- **Runs:** `CommitStaged` and `PushBranch` are the gits Nushi runs with the repository's hooks on.
-- **Reads:** no credential. Your credential helper or ssh agent answers the remote.
-- **Limits:** it pushes the folder's checked-out branch alone.
-- **Limits:** only the one the app showed (`branch`). Refused when another is checked out by then.
-- **Reads:** `branch.<name>.pushRemote` and `remote.pushDefault`, alone, with the push refspecs, in one `git config --get-regexp`.
-- **Sends:** to the push remote, when one of those names one apart from its upstream's.
-- **Sends:** else to its upstream, when that is a branch of the same name on one of the repository's remotes.
-- **Sends:** else to the only remote or `origin`, setting the upstream.
-- **Limits:** it refuses a detached HEAD.
-- **Limits:** it refuses a local upstream, and an upstream of another name.
-- **Limits:** it refuses several remotes without `origin`.
-- **Limits:** it refuses a remote with push refspecs of its own (`remote.<name>.push`). Its explicit refspec would pass over them.
-- **Limits:** it refuses the remote's default branch, unless the request says the user confirmed it (`to_default`). The app asks first.
-- **Limits:** the default branch is the remote's `HEAD` as fetched, else `main` or `master`. That is the branch a team usually protects.
-- **Limits:** the refspec has no `+` and the call no force flag, so a remote's config can't make it force.
-- **Limits:** `push.followTags` and `push.recurseSubmodules` are overridden.
-- **Limits:** it is killed with what it started when the request ends, or after 15 minutes.
-- **Sends:** what a failing push printed reaches the app plain: its last 4 KiB, with secrets' shapes masked. Never the log.
-- **Limits:** a refused push reaches the log in fixed words, never a branch's or a remote's name.
+- **Reads:** One `git config --get-regexp` reads `branch.<name>.pushRemote`, `remote.pushDefault` and push refspecs. Your credential helper or SSH agent handles authentication. Nushi reads no credentials.
+- **Sends:** Git pushes only the current branch. A separate configured push remote takes precedence over the upstream remote.
+  - Otherwise the upstream must have the same branch name on a repository remote. Nushi refuses local or differently named upstreams.
+  - Without an upstream or explicit push remote, Nushi selects the sole remote or `origin` and sets the upstream. Multiple remotes without `origin` require manual selection outside Nushi.
+- **Limits:** Nushi refuses detached HEAD, a checkout that no longer matches `branch` or a destination with its own `remote.<name>.push` refspecs.
+  - The app asks before pushing the default branch. The request must include `to_default`. Nushi uses the remote's last fetched `HEAD`, falling back to `main` or `master`.
+  - The explicit refspec omits `+`. Nushi never forces a push and overrides `push.followTags` and `push.recurseSubmodules`.
+  - Request cancellation or a 15-minute timeout stops Git and its children.
+- **Sends:** On failure, the app receives the last 4 KiB as plain text with known secret formats masked. Logs omit output and use fixed refusal text without branch or remote names.
 - **See:** [ADR 0079](../adr/0079-stage-and-commit-from-changes.md), `internal/git/push.go`, `internal/api/git.go`.
 
 ### Commit
 
-`CommitStaged` runs only from a click in Changes, on the Mac. Pre-commit hooks and signing run as you, with no trust card.
-
-- **Runs:** `git commit -F -`, in the login shell's environment.
-- **Runs:** pre-commit hooks, `commit.gpgsign` and `gpg.program`, as you, a folder's own included, with no trust card.
-- **Limits:** only `core.fsmonitor` stays off.
-- **Limits:** it refuses when the index or HEAD moved since the app read them.
-- **Limits:** it refuses when files outside the folder are staged.
-- **Limits:** it is killed with what it started after 5 minutes.
-- **Reads:** the message is the user's, 64 KiB at most, never logged.
-- **Sends:** what a failing commit printed reaches the app plain: its last 4 KiB. Never the log.
-- **Limits:** the reason: a hook can quote the message, as commitlint's `input:` does.
+- **Runs:** Selecting Commit in Changes on the Mac calls `CommitStaged`. It runs `git commit -F -` in the login shell environment.
+  - Pre-commit hooks and signing (`commit.gpgsign` and `gpg.program`) run as you without a trust card, including repository settings. Only `core.fsmonitor` stays off.
+- **Reads:** Your message can contain up to 64 KiB. Nushi never logs it.
+- **Limits:** Changes to the index or HEAD since the app read them prevent the commit. So do staged files outside the folder. After 5 minutes Nushi stops Git and its children.
+- **Sends:** The app receives the last 4 KiB of failure output as plain text. Logs omit it because hooks such as commitlint can echo the message in `input:`.
 - **See:** [ADR 0079](../adr/0079-stage-and-commit-from-changes.md), `internal/git/staging.go`, `internal/api/git.go`.
 
 ### A commit message written by the agent
 
-`WriteCommitMessage` runs on a click, on the Mac, for Claude and Codex. It sends the staged diff to the agent's provider, as anything the agent reads.
+On the Mac, requesting a message with Claude or Codex calls `WriteCommitMessage`.
 
-- **Sends:** the staged diff, with secrets' shapes masked, cut at 64 KiB, between random marks.
-- **Sends:** to a throwaway fork of the chat's session, in its read-only mode. So to the agent's provider.
-- **Writes:** the fork is in the chat's record from its making until its delete (2026-11-25).
-- **Limits:** so a fork a crash left behind is deleted the next time the chat opens.
-- **Limits:** a permission ask there is declined.
-- **Limits:** the first tool call ends it. One a user's rule allows outright can start.
-- **Limits:** the reply is only text in the field.
+- **Sends:** A temporary read-only session fork sends the staged diff to the agent's provider. Nushi masks known secret formats, limits the diff to 64 KiB and encloses it in random delimiters.
+- **Writes:** Since 2026-11-25 the chat record tracks the fork from creation through removal. If Nushi crashes, reopening the chat removes the abandoned fork.
+- **Limits:** The fork refuses permission requests and ends at the first tool call. A tool your rules already allow can still start. The reply only fills the message field.
 - **See:** [ADR 0079](../adr/0079-stage-and-commit-from-changes.md), `internal/features/chats/commit_message.go`.
 
 ### Stage files
 
-`StageFiles` runs only from a click in Changes, on the Mac. Filters run, as in the user's own `git add`.
-
-- **Runs:** `git add -A` or `git reset -q` on paths given on stdin, literal.
-- **Limits:** each path is checked to be inside the folder.
-- **Runs:** with the settings of [How git runs](#how-git-runs).
-- **Runs:** filters run, as in the user's own `git add`.
+- **Runs:** Selecting files to stage or unstage in Changes on the Mac calls `StageFiles`. It runs `git add -A` or `git reset -q` with literal paths on stdin.
+- **Limits:** Nushi checks that each path lies inside the folder. The [normal Git settings](#how-git-runs) apply, including filters for `git add`.
 - **See:** [ADR 0079](../adr/0079-stage-and-commit-from-changes.md), `internal/git/staging.go`.
 
 ### Stage change blocks
 
-`StageHunks` runs only from a click in Changes, on the Mac. It writes one file's index entry alone, never the work tree.
+Selecting a change block in Changes on the Mac calls `StageHunks`. Only one index entry changes. The working tree stays intact.
 
-- **Runs:** `git hash-object -w --path` on the text it makes from HEAD's lines and the work tree's.
-- **Runs:** then `git update-index --cacheinfo`, with the entry's mode kept.
-- **Writes:** one file's index entry alone. Never the work tree.
-- **Reads:** the app names the change blocks by line numbers, never a patch. The daemon reads the texts itself.
-- **Limits:** it refuses when the texts, or the index entry, aren't what the app showed.
-- **Limits:** it refuses again when HEAD or the entry moved just before `update-index`.
-- **Not covered:** that narrows, but does not close, the window an agent's commit could fall in.
-- **Limits:** a file a filter driver cleans stages whole.
-- **Limits:** so does one whose index the blocks don't rebuild to the very blob, for example a staged line ending.
-- **Limits:** so a press never drops a staged change.
+- **Reads:** The app supplies line numbers without a patch. The daemon reads HEAD, working tree text and the index entry. A mismatch with the app's view stops staging.
+- **Runs:** The daemon combines lines from HEAD and the working tree. It runs `git hash-object -w --path`, then `git update-index --cacheinfo` with the original mode.
+- **Limits:** The daemon rechecks HEAD and the entry immediately before `update-index`.
+  - Files with clean filters require whole-file staging. So do files whose blocks cannot reproduce the exact index blob, including staged line endings. This preserves existing staged changes.
+- **Not covered:** An agent can still commit between the final check and the write.
 - **See:** [ADR 0079](../adr/0079-stage-and-commit-from-changes.md), `internal/git/hunks.go`, `internal/git/blocks.go`.
 
 ### What Nushi writes and reads in a repository
 
-Nushi writes into a repository only a few fixed places, and reads only regular files.
-
-- **Writes:** only these, never through a link:
+- **Writes:** Git and worktree operations use these locations without following links.
 
   ```
   .worktrees/
@@ -265,66 +233,47 @@ Nushi writes into a repository only a few fixed places, and reads only regular f
   what Stage and Commit write (see their entries)
   ```
 
-- **Reads:** only regular files, 1 MB at most.
-- **Limits:** 64 MiB at most for Claude's settings and `.mcp.json`.
-- **Limits:** bases and commits starting with `-` are refused.
+- **Reads:** Repository file reads accept regular files up to 1 MB. Claude settings and `.mcp.json` allow up to 64 MiB.
+- **Limits:** Nushi rejects bases and commits beginning with `-`.
 - **See:** `internal/git/read.go`, `internal/git/worktree.go`.
 
 ### Switching a folder's branch
 
-Nushi switches a folder's branch only when the user picks one.
+- **Runs:** When you select a local branch, Nushi runs `git switch --no-guess`. Creating one uses `git switch -c` from HEAD. Both can run smudge filters, as new worktrees do.
+- **Limits:** Nushi checks Git's branch naming rules first. It never guesses a remote branch.
 
-- **Runs:** `git switch --no-guess`, to a local branch.
-- **Limits:** the name is checked by git's rules first.
-- **Runs:** its smudge filters run, as for a new worktree.
-- **See:** `internal/git/checkout.go`.
+- **See:** `internal/git/branches.go` for switching and `internal/git/checkout.go` for the trust root.
 
 ### Renaming a worktree's branch
 
-Nushi renames only a worktree's branch that it made.
-
-- **Runs:** `git branch -m --`, so an old name like `-f` stays a name.
-- **Limits:** the new name is checked by git's rules first.
-- **Limits:** never a name a local branch or a remote has.
+- **Runs:** Nushi renames only a worktree branch it created. The separator in `git branch -m --` keeps an old name such as `-f` from becoming an option.
+- **Limits:** The new name must meet Git's rules and avoid existing local and remote branch names.
 - **See:** `internal/git/branches.go`.
 
 ### Removing a chat's worktree and branch
 
-Clean-up after a pull request can delete uncommitted work. It forces only when asked, after the app showed what's lost.
+Pull request cleanup can remove uncommitted work and ignored files. The daemon rechecks potential losses before forced cleanup and stops if they exceed what the dialog showed.
 
-- **Limits:** Nushi forces a worktree removal or `branch -D --` only when asked, after the app showed what's lost. The daemon checks again.
-- **Runs:** `RemoveChatWorktree` forces (`git worktree remove --force`) only when the request says so.
-- **Limits:** the app sends that only after its dialog named the uncommitted files.
-- **Limits:** it removes ignored files too. The dialog says so.
-- **Limits:** commits on no branch (made on a detached HEAD) go only up to the number the request names, forced or not. Delete keeps to the same.
-- **Limits:** never mid-turn, and never under another chat that isn't archived.
-- **Runs:** `DeleteChatBranch` runs `branch -D` only with no worktree holding the branch.
-- **Limits:** a branch with commits its base lacks is deleted only when forced. The app forces it unasked only when the head commit of the merged pull request has them all. Else its dialog names them first.
-- **Limits:** a clean-up that forces reads what would be lost again as it starts. With more than its dialog named, it removes nothing.
-- **Limits:** logged by what, never the names.
+- **Runs:** `RemoveChatWorktree` uses `git worktree remove --force` only on an explicit force request. The app first lists uncommitted files and warns about ignored files.
+- **Limits:** No removal during a turn or while another unarchived chat uses the worktree.
+  - Even with force, removal cannot lose more detached HEAD commits than the request specifies. `Delete` applies the same limit.
+  - `DeleteChatBranch` uses `branch -D` only when no worktree holds the branch. The separator in `branch -D --` protects the name.
+  - Commits missing from the base require force. The app skips the prompt only if the merged pull request head contains them all. Otherwise the dialog lists them first.
+- **Writes:** Logs identify the action without names.
 - **See:** [ADR 0063](../adr/0063-clean-up-after-a-pull-request.md), `internal/api/cleanup.go`, `internal/features/chats/cleanup.go`.
 
 ### A pull request's branch and checks on GitHub
 
-Clean-up can delete, restore or re-run things on GitHub, with the user's token.
-
-- **Sends:** `DeleteGitHubBranch` deletes `refs/heads/<head>` on the pull request's head repository.
-- **Limits:** only for a merged or closed pull request.
-- **Limits:** only while that ref is at the pull request's head commit.
-- **Limits:** never the default branch.
-- **Sends:** `RestoreGitHubBranch` makes the branch again at that commit.
-- **Sends:** `RerunGitHubChecks` re-runs the failed jobs of the runs a pull request's failed checks belong to.
-- **Limits:** all with the user's token.
-- **Limits:** logged by what, never the names.
+- **Sends:** Each operation uses your GitHub token.
+  - `DeleteGitHubBranch` removes `refs/heads/<head>` from the head repository only for merged or closed pull requests. The ref must still match the pull request head commit. The default branch never qualifies.
+  - `RestoreGitHubBranch` recreates the branch at that commit.
+  - `RerunGitHubChecks` reruns failed jobs in the runs associated with failed pull request checks.
+- **Writes:** Logs record the action without names.
 - **See:** [ADR 0063](../adr/0063-clean-up-after-a-pull-request.md), `internal/api/cleanup.go`.
 
 ### Moving a chat
 
-Moving a chat writes nothing into Claude's projects folder itself.
-
-- **Writes:** the Go agent's fork writes the new session there. See [Claude's transcripts](running-agents.md#claudes-transcripts).
-- **Reads:** after a move, the moved-into folder's branch and its push remote's copy, from git's refs as last fetched. No network.
-- **Writes:** that branch on the chat's record as pushed, so its pull request is found.
-- **Limits:** only for a chat with messages, only when the remote has a copy of the branch, and never the remote's default branch.
-- **Limits:** nothing in the repository changes.
+- **Writes:** Only the Go agent's fork writes the new session to [Claude's projects folder](running-agents.md#claudes-transcripts). The move leaves the repository unchanged.
+- **Reads:** Nushi compares the destination branch with its push remote's last fetched ref without network access.
+- **Limits:** For chats with messages, Nushi marks the branch as pushed in the chat record so it can find the pull request. This requires a remote copy and excludes the remote's default branch.
 - **See:** [ADR 0014](../adr/0014-moving-a-chat-forks-it.md), [ADR 0150](../adr/0150-a-chat-keeps-one-folder-and-offers-the-move.md), `internal/features/chats/move.go`, `internal/git/push.go`.
