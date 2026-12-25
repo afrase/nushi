@@ -151,7 +151,7 @@ A project's `.mcp.json` can name programs to run and servers to contact. Deshi u
   - Trust covers subfolders and the repository's worktrees where the file has the same entries.
   - Adding, editing or removing a server in Settings keeps a trusted folder trusted if no other entry changed meanwhile.
 - **Limits:** Every message checks trust again. Without it, chats started by `chat_new`, a schedule or a fork still start, but leave the project's servers out.
-  - A pull request head from a fork asks on every start. "Start anyway" there isn't stored, so its servers stay out unless their entries were already trusted.
+  - A chat on a pull request's head starts without servers that nobody trusted. If a fork's head has the entries you trusted, the card asks on every start, because their files are the fork's.
   - Deshi reads instruction files of up to 32 KB each and 64 KB total. It follows no links outside the repository.
 - **Not covered:** The hash covers entries, not the scripts they start. A changed script in the folder runs without a new card.
   - The library asks for trust just before it reads the file. A file replaced between those two steps counts as trusted until the next message.

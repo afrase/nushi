@@ -121,10 +121,18 @@ func (e *UntrustedHeadError) Error() string {
 // is asked about again. *UntrustedHeadError otherwise. A fork's head is an outsider's: no earlier trust counts
 // (Claude's is the repository's, which any head would ride on) and Start
 // anyway is for this start only. A head of the repository's own is
-// remembered as a folder's card is.
+// remembered as a folder's card is. An agent that holds back what nobody trusted
+// (HoldsBack) starts at such a head without it, and asks only at a fork's whose
+// code would run: what the card shows of it was trusted before, but the files that
+// it starts are the fork's.
 func (s *Service) Head(agent, folder, commit string, fork bool, shown string) error {
 	if commit == "" {
 		return fmt.Errorf("the pull request's head in %s has no commit to check", folder)
+	}
+	if s.HoldsBack(agent) {
+		if runs, _, err := s.Check(agent, folder); err != nil || len(runs) > 0 {
+			return nil //nolint:nilerr // what can't be checked is held back too
+		}
 	}
 	var runs []model.FolderRun
 	var key string
