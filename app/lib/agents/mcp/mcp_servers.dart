@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:nushi/agents/agent_words.dart';
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/agents/trust_ask.dart' show trustGiven;
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/widgets.dart' show errorText;
 import 'package:nushi/daemon/daemon.dart';
@@ -38,6 +39,7 @@ class McpServers extends ChangeNotifier {
   new _(this.daemon, this.folder, this.agent) {
     _path = knownAgents[agent]?.path;
     agentList.addListener(_agentsChanged); // userOnly is the agent's to say
+    trustGiven.addListener(_trustGiven);
     unawaited(refresh());
   }
 
@@ -49,6 +51,7 @@ class McpServers extends ChangeNotifier {
   /// longer the folder's (tests start afresh).
   void _forget() {
     agentList.removeListener(_agentsChanged);
+    trustGiven.removeListener(_trustGiven);
     _back.cancel();
   }
 
@@ -74,6 +77,22 @@ class McpServers extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  /// The user trusted a folder for this agent: its project's servers are
+  /// used from now on, here or in a folder below or a worktree.
+  void _trustGiven() {
+    if (trustGiven.value.$1 == agent) _askAgain();
+  }
+
+  /// Has the list asked for again: now when it's shown or being read, else
+  /// when next asked for (of).
+  void _askAgain() {
+    if (checking || hasListeners) {
+      unawaited(refresh());
+    } else {
+      _stale = true;
+    }
   }
 
   /// How long a list is taken as current.
@@ -194,12 +213,7 @@ class McpServers extends ChangeNotifier {
     // A copy: a refresh tells its listeners at once, which may ask for
     // another folder's list.
     for (final MapEntry(key: (a, _), value: l) in _byFolder.entries.toList()) {
-      if (l == this || a != agent) continue;
-      if (l.checking || l.hasListeners) {
-        unawaited(l.refresh());
-      } else {
-        l._stale = true;
-      }
+      if (l != this && a == agent) l._askAgain();
     }
     unawaited(refresh());
   }

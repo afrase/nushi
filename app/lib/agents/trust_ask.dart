@@ -1,8 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/conventions.dart' show phoneHost;
+import 'package:nushi/run_state.dart';
+
+/// The agent the user last trusted a folder for, and how often they have
+/// trusted one: what the app knows of that agent's servers there is old
+/// from then on.
+final ValueNotifier<(String agent, int times)> trustGiven = runValue(('', 0));
 
 /// What a trust card holds back until its folder's code is approved; each
 /// case says what didn't happen when the card is left unanswered.

@@ -213,6 +213,60 @@ void main() {
     expect((transport(c), target(c)), ('stdio', 'rake'));
   });
 
+  testWidgets('a new chat past the trust card: its servers are asked for '
+      'again, on the page too', (tester) async {
+    var trusted = false;
+    final fake = deshiFake(
+      servers: () => trusted ? deshiServers() : deshiUntrusted(),
+    );
+    final lists = fake.answer!;
+    fake.answer = (input) => switch (input) {
+      CheckFolderRequest() => CheckFolderResponse(
+        key: 'k',
+        runs: [
+          if (!trusted)
+            FolderRun(
+              file: deshiProject,
+              what: 'MCP server oven-timer',
+              command: 'oven-mcp --site',
+            ),
+        ],
+      ),
+      TrustFolderRequest() => () {
+        trusted = true;
+        return TrustFolderResponse();
+      }(),
+      _ => lists(input),
+    };
+    final d = await openApp(tester, fake);
+    expect(find.text('Folder not trusted'), findsNWidgets(3));
+
+    // Without them: a chat, and nothing is trusted.
+    var start = d.startChat(bakery, 'deshi');
+    await tester.pumpAndSettle();
+    expect(find.text('bakery-site has MCP servers of its own'), findsOne);
+    expect(find.text('Start anyway'), findsNothing);
+    await tester.tap(buttonLabeled('Start without them'));
+    await tester.pumpAndSettle();
+    expect(await start, isNotNull);
+    expect(fake.started, hasLength(1));
+    expect(_asked<TrustFolderRequest>(fake), isEmpty);
+    expect(find.text('Folder not trusted'), findsNWidgets(3));
+
+    start = d.startChat(bakery, 'deshi');
+    await tester.pumpAndSettle();
+    await tester.tap(buttonLabeled('Start with them'));
+    await tester.pumpAndSettle();
+    expect(await start, isNotNull);
+    expect(fake.started, hasLength(2));
+    expect(_asked<TrustFolderRequest>(fake).single.key, 'k');
+    expect(find.text('Folder not trusted'), findsNothing);
+    d.showMcp(bakery);
+    await tester.pumpAndSettle();
+    expect(find.text('Folder not trusted'), findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('a folder that isn’t trusted: the project’s servers stay, '
       'marked, without a switch, and the group says what to do', (
     tester,

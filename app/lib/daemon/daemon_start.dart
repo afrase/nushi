@@ -28,6 +28,7 @@ extension DaemonStart on Daemon {
         await client.trustFolder(
           TrustFolderRequest(folder: folder, agent: agent, key: check.key),
         );
+        trustGiven.value = (agent, trustGiven.value.$2 + 1);
         return true;
       } on connect.ConnectException catch (e) {
         if (e.code != connect.Code.aborted) rethrow; // changed: look again
