@@ -1,279 +1,186 @@
 # Remote access, the relay and the phone
 
-The Noise key, pairing, Revoke and reset, the phone web app's key and CSP, the relay's host, and Web Push.
-
-A paired phone is a full client. Whoever serves the phone's web app can take its key. Entries run from the most exposed to the least.
-
-Back to the [security notes](../security.md): the trust model, the other pages and how to add an entry.
+[Security notes](../security.md)
 
 ### Whoever serves the web app
 
-Whoever serves the phone's web app can serve code that takes the device key. Use the app only from a relay you run.
+Use the phone app only from a relay you run. A paired phone has full client access. Whoever serves the app can supply code that steals its device key.
 
-- **Not covered:** each of these can serve code that takes the key:
-  - the relay's operator;
-  - whoever takes the Pi;
-  - anyone with a certificate for its name;
-  - whoever can publish or replace a release's assets.
-- **Not covered:** the relay's tarball has the app built in, and its sha256 sits in the same release.
-- **Limits:**
-  - A relay that serves the app (`-origin`) is trusted for code, not only as a pipe.
-  - `-origin` is https except on this machine.
-  - Its host is a name of letters, digits and hyphens, an IP address, or localhost.
-  - Reason: the host goes into the CSP and the origin check as written.
+- **Limits:** A relay with `-origin` supplies trusted code. HTTPS is mandatory except for localhost and loopback addresses.
+  - The host enters the CSP and origin check directly. Use an IP address, localhost or a hostname with letters, digits and hyphens in each label.
+- **Not covered:** The relay operator, anyone controlling the Pi or anyone with a certificate for its name can replace app code.
+  - Anyone who can publish or replace release assets can also replace the app. The relay archive includes the app and the same release supplies its SHA-256.
 - **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md), [ADR 0113](../adr/0113-the-relay-has-the-web-app-built-in.md), `relay/web.go`.
 
 ### Cloudflare in front of the project's relay
 
-Cloudflare fronts the project's own relay since 2026-10-27. It terminates TLS for `nushi.example.com`, so it can serve altered app code that takes the device key.
+Cloudflare began terminating TLS on 2026-10-27 for the project relay at `nushi.example.com`.
 
-- **Not covered:** Cloudflare, and anyone with that Cloudflare account, can do this, as the relay's host can.
-- **Limits:**
-  - Its Rocket Loader once rewrote the page's script.
-  - The CSP's Trusted Types refused its loader.
-  - Tailscale on the phone would keep TLS on the Pi.
+- **Not covered:** Cloudflare and anyone controlling that account can serve malicious code that steals the device key, just like the host.
+- **Limits:** Rocket Loader once rewrote the page script. The CSP's Trusted Types policy blocked the loader. Tailscale on the phone would keep TLS on the Pi.
 - **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md).
 
 ### The phone's device key
 
-The device's X25519 key sits raw in IndexedDB with the pairing. Script on the app's origin can take it and act as a paired device until revoked. That is code execution as you on the Mac.
+Any script on the app origin can steal the key and run code as you on the Mac until you revoke access.
 
-- **Writes:** the X25519 key, raw, in IndexedDB, beside the pairing.
-- **Limits:**
-  - The relay's CSP, in the table below.
-  - No third-party code.
-  - An origin used for nothing else.
-  - Reason: another service mounted on the same host would share IndexedDB.
-  - Revoke on the Mac.
-- **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md), reviewed by subagents on 2026-10-27. `relay/web.go`.
+- **Writes:** The phone stores the raw X25519 key beside the pairing in IndexedDB.
+- **Limits:** Use a dedicated origin without third-party code. Another service on the same origin shares IndexedDB. Use Revoke on the Mac to end access.
 
-The relay's CSP:
-
-| Part | Value | Why |
+| Relay CSP | Rule | Reason |
 | --- | --- | --- |
-| Default | `default-src 'none'` | |
-| Scripts, images, fonts, connections | its own origin only | |
-| Connections and images | also its own `blob:` URLs | The app reads a picked file or photo through them. Only this origin mints them. |
-| Also allowed | `wasm-unsafe-eval` | CanvasKit |
-| Styles | `unsafe-inline` | The engine needs it. |
-| Trusted Types | required | Safari 26+ |
+| Default | `default-src 'none'` | Block other sources |
+| Scripts, images, fonts and connections | Same origin, including its WebSocket for connections | Keep app resources local to the origin |
+| Connections and images | Also the origin's own `blob:` URLs | The app reads selected files and photos through these URLs. |
+| Scripts | `wasm-unsafe-eval` | CanvasKit |
+| Styles | `unsafe-inline` | Flutter engine |
+| Trusted Types | Required for scripts | Safari 26+ |
+
+- **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md), reviewed by subagents on 2026-10-27. `relay/web.go`.
 
 ### Static files on the relay
 
-The relay serves the app's files. Clients that ask for big files and never read them could try to fill its connections.
+Clients that request large files without reading them can occupy connections.
 
-- **Limits:**
-  - Static files have no bandwidth cap of their own.
-  - They fall under the per-address and per-/48 connection caps.
-  - They fall under a write deadline.
-  - When the relay's plain connections are all open, an answer from the most crowded /48 makes way.
-  - So clients that ask for big files and never read them can't keep everyone out.
+- **Limits:** Static responses share the per-address and per-/48 connection limits and a write deadline.
+  - When all plain connections fill, the relay frees a slot from the busiest /48.
+- **Not covered:** Static files have no separate bandwidth limit.
 - **See:** [ADR 0033](../adr/0033-the-relay-is-a-dumb-pipe.md) (2026-11-21), `relay/web.go`.
 
 ### The service worker's cache
 
-The service worker keeps the app's files on the phone. An altered file left in its cache could outlive the server being fixed.
+A compromised file in the phone's cache could survive a server repair.
 
-- **Limits:**
-  - It serves from its caches only the server's own answers whose SHA-256 is the build's.
-  - The build's sums are written into `sw.js`.
-  - The fallback fonts' sums come from fonts.lock.
-  - It installs only matching files and keeps only matching ones.
-  - So nothing a script or one altered answer left there outlives the server being put right.
-  - Every file goes out `Cache-Control: no-transform`.
-  - Reason: a proxy in front that honours it won't rewrite a file into one whose sum fails every install.
-- **Not covered:**
-  - It can't tell whether the server is right.
-  - Recovering from altered code means removing the app from the Home Screen, not Forget.
+- **Limits:** The service worker installs, retains and serves only responses from its own server that match the build's SHA-256 values.
+  - The build embeds hashes in `sw.js`. Fallback font hashes come from fonts.lock.
+  - Every file carries `Cache-Control: no-transform`. Proxies that honor it avoid rewrites that would break installation.
+- **Not covered:** Hashes cannot establish whether the server itself serves trustworthy code. After a compromise, remove the app from the Home Screen. Forget alone is insufficient.
 - **See:** [remote.md](../remote.md), [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md).
 
 ### The pairing link and QR code
 
-The pairing link carries a one-time secret. Someone who sees the QR code within its 5 minutes but has no token is stopped only by the six-digit code.
+Anyone who sees the QR code during its 5 minutes of validity needs only the six-digit code to pair without a token.
 
-- **Sends:** the link travels through one of these:
-  - the QR code, which iOS's Camera opens as a link in Safari; the fragment stays on the phone;
-  - the clipboard, which Universal Clipboard shares with your other Apple devices;
-  - AirDrop.
-- **Limits:**
-  - The secret is in the link's fragment.
-  - The app takes it out of the address once read.
-  - The link is single-use for 5 minutes.
-  - The six-digit code still stands.
+- **Sends:** The one-time secret travels in the link fragment through the QR code, clipboard or AirDrop.
+  - The iOS Camera opens the link in Safari. The fragment stays on the phone.
+  - Universal Clipboard shares copied links with your other Apple devices.
+- **Limits:** The app removes the fragment after reading it. The link works once and still requires the six-digit code.
 - **See:** [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md).
 
 ### Scanning a QR code in the web app
 
-The web app can read a QR code with the phone's camera.
-
-- **Reads:** the camera, only from a tap.
-- **Runs:**
-  - Frames are read in the page or in `qr_worker.js`, then dropped.
-  - The decoder is jsQR 1.4.0, vendored unchanged from the npm registry's tarball, sha512 checked.
-  - It is pure computation.
-- **Limits:**
-  - The stream stops when the screen goes.
-  - The relay's Permissions-Policy allows the camera for its own origin only.
+- **Reads:** A tap starts the camera. The stream ends when you leave the screen.
+- **Runs:** The page or `qr_worker.js` decodes and discards each frame. The decoder only computes locally.
+  - Nushi includes jsQR 1.4.0 unchanged from the npm registry archive after checking SHA-512.
+- **Limits:** The relay's Permissions-Policy allows camera access only for its own origin.
 - **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md).
 
 ### Approving a pairing on the Mac
 
-The Mac app asks Allow or Deny for any pairing it sees, whoever started it. That prompt is the app's alone, so it does not stop code that holds the token.
+The Mac app offers Allow or Deny for every pairing it sees, regardless of who started it. Closing the app removes that prompt.
 
+- **Writes:** Without the app's Allow (ConfirmPairing's `here`), Remote sets `Device.unconfirmed`. The log records the device ID without its name.
 - **Limits:**
-  - A device paired without the Mac app's own Allow is saved as unconfirmed.
-  - The app's own Allow is ConfirmPairing's `here`.
-  - The flag is `Device.unconfirmed` in Remote.
-  - The Mac flags the device until it is marked known with It's mine.
-  - The flag shows in its row's chip, in the pairing dialog, and in a notification.
-  - The notification comes once per run of the app, whatever the notification switches say.
-  - Every pairing is pushed to the other devices.
-  - A reset never keeps a flagged device, nor names it to pair again.
-  - The pairing's log line has the device's id, not its name.
-- **Not covered:**
-  - Anything holding the client token can turn remote access on, start a pairing and confirm it itself, before anyone answers.
-  - An agent in a permissive mode holds the token. See [ADR 0024](../adr/0024-the-agent-can-read-the-token.md).
-  - With the app closed no prompt is seen at all.
-  - Code running as you can set `here`, mark a device known, or quit the app.
-  - A later push can replace the pairing push on today's phone, because every push uses one tag.
-  - So the flag shows a pairing made through Nushi while nobody looked. It does not show a pairing by a determined attacker.
+  - The row chip and pairing dialog flag the device until you select It's mine. The app also notifies you once per run regardless of notification settings.
+  - Every pairing sends a push to other devices. A later push can replace it because the phone uses one tag.
+  - Reset excludes flagged devices from both the retained list and the list for pairing again.
+- **Not covered:** The flag can reveal an unattended pairing through Nushi. A determined attacker can bypass it.
+  - Any token holder can enable remote access. They can start and approve pairing before you answer. This includes an agent in permissive mode ([ADR 0024](../adr/0024-the-agent-can-read-the-token.md)).
+  - Code running as you can set `here`, mark a device known or quit the app.
 - **See:** [ADR 0159](../adr/0159-revoke-and-reset-for-a-lost-phone.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/api/remote.go`.
 
 ### A paired phone
 
-A paired phone is a full client: chats, permissions, terminals, MCP, adapters. Anyone holding it can do what any client can.
+Anyone holding a paired phone has full access to chats, permissions, terminals, MCP and adapters.
 
-- **Limits:**
-  - Its own channel refuses the Mac's calls: SetRemote, StartPairing, ConfirmPairing, RevokeDevice and the others in `macOnly`.
-  - The remote API has no token check, because the handshake authenticated the device.
-- **Not covered:**
-  - The `macOnly` refusal is a guard, not a boundary.
-  - Through a terminal the phone reads the token and can make those calls.
-  - Among them, it can pair a second device of its own.
+- **Limits:** The handshake authenticates the device, so the remote API skips the token check. The channel refuses SetRemote, StartPairing, ConfirmPairing, RevokeDevice and other `macOnly` calls.
+- **Not covered:** A phone can read the token through a terminal and make those calls locally, including pairing another device.
 - **See:** [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/api/api.go` (`macOnly`).
 
 ### The Noise key (`remote-key.json`)
 
-The Mac's Noise key proves to a phone that it reached the Mac. Anyone who reads it can pose as the Mac.
+The Noise key authenticates the Mac to the phone. Anyone with the key can impersonate the Mac.
 
-- **Writes:** `remote-key.json`, mode 0600.
-- **Not covered:**
-  - Any process of yours can read it.
-  - A paired device can read it too, through `GetFile` or a terminal.
+- **Writes:** The Mac stores `remote-key.json` with mode 0600.
+- **Not covered:** Any process running as you can read it. Paired devices can also read it through `GetFile` or a terminal.
 - **See:** [ADR 0033](../adr/0033-the-relay-is-a-dumb-pipe.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md). Reviewed in milestone V and on 2026-11-04. `internal/store/remote.go`.
 
 ### Revoke
 
-Revoke unpairs a device and makes a new Noise key and rendezvous id. A revoked device that read the key can still pose as the Mac or push to the other phones.
+Revoke unpairs one device. Other phones need time to switch to the new rendezvous ID.
 
-- **Writes:** a new Noise key and rendezvous id.
-- **Limits:**
-  - The old id answers with the old key for 30 days.
-  - It answers only for the devices still to move.
-  - A phone on a copy of the app from before 2026-11-04 moves only once it takes the update.
-  - The new id goes in `Remote.id`.
-  - Reason: such a phone would move to `Remote.rendezvous` with its old key.
+- **Writes:** The daemon generates a Noise key and stores the new ID in `Remote.id`.
+- **Limits:** For 30 days the old ID answers with the old key only for devices still due to move.
+  - Apps from before 2026-11-04 must update first. Sending the new ID in `Remote.rendezvous` would move them with the old key.
 - **Not covered:**
-  - A revoked device that read `remote-key.json` can pose as the Mac to a phone that hasn't moved yet.
-  - Revoke keeps the push (VAPID) key in `vapid.json`.
-  - Pairing again keeps it too, because a phone sends its same subscription back.
-  - So a revoked device that read `vapid.json` and `devices.json` can still push to the other phones.
-  - Revoke and reset, below, replaces both keys. It has gaps of its own, listed there.
+  - A revoked phone with a copy of `remote-key.json` can impersonate the Mac to phones still using the old ID.
+  - Revoke preserves the VAPID key in `vapid.json`. Pairing again also preserves it because phones reuse their subscriptions.
+  - A revoked phone with copies of `vapid.json` and `devices.json` can still send pushes to other phones. Revoke and reset replaces both keys.
 - **See:** [ADR 0033](../adr/0033-the-relay-is-a-dumb-pipe.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/features/remote/remote.go`.
 
 ### Revoke and reset (`ResetRemote`)
 
-For a lost or stolen phone. It is Mac only. It replaces the Noise key and the VAPID key and unpairs every device but the few it keeps, under Limits. A thief holding the token can call it too.
+Use Revoke and reset on the Mac for a lost or stolen phone. Start over retains no devices.
 
-- **Writes:**
-  - A new Noise key, listen key and VAPID key.
-  - `remote-key.json` first, with an unfinished mark.
+- **Writes:** The daemon replaces the Noise, listen and VAPID keys. It first writes `remote-key.json` with an unfinished marker. The log records counts.
 - **Limits:**
-  - Every device is unpaired except those connected at that moment over a channel they opened.
-  - A kept device must also have paired before the lost one.
-  - Kept devices hear the new id on that channel.
-  - The old id is waited at, with the old key, for the kept devices alone.
-  - Every other id given up is dropped at once.
-  - Each kept device's subscription is dropped.
-  - A failure writing `remote-key.json` changes nothing.
-  - A failure after it leaves the unfinished mark.
-  - The mark refuses pairing until a second call or the daemon's next start finishes the reset.
-  - The daemon's start finishes it before push reads `vapid.json`.
-  - So nothing pairs under the old key or the old VAPID key.
-  - A reset never keeps a flagged device, nor names it to pair again.
-  - Start over keeps no devices.
-  - The log says what it did in counts.
+  - If the first write fails, nothing changes. Later failures leave the marker, which blocks pairing until another call or daemon restart completes the reset.
+  - Startup completes the reset before push reads `vapid.json`. Pairing cannot use either old key.
+  - Reset keeps only unflagged devices that paired before the lost phone and still have a connection they opened. It unpairs all others.
+  - The daemon sends retained devices the new ID on that channel and removes their stored push subscriptions.
+  - Only retained devices can use the previous ID and key. The daemon immediately drops all earlier IDs.
+  - The completion screen lists retained devices. Flagged devices never appear there or in the list for pairing again.
 - **Not covered:**
-  - The lost device can still answer, as the Mac, a device not yet paired again that dials the old id.
-  - It can also push to that device's old subscription.
-  - Both last until Forget this Mac on that device. The Mac says to do that before typing anything there.
-  - A kept device whose channel was already dead is left as after a plain revoke.
-  - Example: a phone put away still shows connected until the relay's 90-second idle close.
-  - A kept device whose channel drops before it hears the new id is left the same way.
-  - Settings names such a device as not moved yet until it connects at the new id.
-  - The keep rule trusts dates and flags that the lost phone can change through the token.
-  - Revoking itself and pairing its own key again makes it newer than a device of its own.
-  - A key paired again otherwise keeps its first date.
-  - So the reset's done step names the devices kept.
-  - A kept device's old subscription still takes the old key's pushes at the push service until its next connection drops it.
-  - So the done step says to reopen Nushi there before turning notifications on.
-  - A thief holding the token can call it, cutting the user's devices, as RevokeDevice already allows.
-- **See:** [ADR 0159](../adr/0159-revoke-and-reset-for-a-lost-phone.md), `internal/features/remote/remote.go`, `internal/api/remote.go`.
+  - A lost device can impersonate the Mac at the old ID and push to old subscriptions until affected phones forget the Mac.
+  - On each phone that needs pairing again, select Forget this Mac before typing anything.
+  - A dead channel can appear connected until the relay's 90-second idle timeout. A channel can also close before the new ID arrives.
+  - In either case, a retained phone faces the same risks as after Revoke. Settings marks it as awaiting migration until it connects at the new ID.
+  - The push service still accepts old signatures for a retained phone until its next connection removes the old subscription. Reopen Nushi there before enabling notifications.
+  - A token holder can change flags and manipulate pairing dates. Pairing the same key again normally preserves its first date.
+  - A lost phone could add another device, revoke itself and pair again to appear newer than that device.
+  - A thief with the token can call ResetRemote or RevokeDevice to disconnect your devices.
+- **See:** [ADR 0159](../adr/0159-revoke-and-reset-for-a-lost-phone.md), `internal/features/remote/reset.go`, `internal/features/remote/remote.go`, `internal/api/remote.go`.
 
 ### Web Push: the VAPID key and subscriptions
 
-The daemon signs pushes with a VAPID key and keeps each phone's push subscription. A copy of either lets someone push to the phones.
+The daemon signs pushes with the VAPID key. Anyone with copies of the private key and subscription details can send pushes.
 
-- **Writes:**
-  - The VAPID private key in `vapid.json`, mode 0600. It is never logged.
-  - Subscriptions, endpoint and keys, in `devices.json` with their device.
+- **Writes:** The daemon stores the private key in `vapid.json` (0600) and never logs it. Each device record in `devices.json` holds its subscription endpoint and keys.
 - **Limits:**
-  - Subscriptions are never sent to clients. The API says only on or off.
-  - A subscription is removed by Revoke, Revoke and reset, or a 404/410.
-  - Only a device's own channel sets its subscription or view.
-  - Only the Mac sends a test.
-- **Not covered:**
-  - A removal makes the daemon forget the subscription. At the push service it still takes pushes signed with the old VAPID key.
-  - That lasts until its device unsubscribes: Forget this Mac, or a kept device's next connection.
-  - Revoke and reset replaces the VAPID key. See [ADR 0159](../adr/0159-revoke-and-reset-for-a-lost-phone.md).
+  - Clients receive only the on/off state. Only the device's own channel can set its subscription or view. Only the Mac sends tests.
+  - Revoke, Revoke and reset, and HTTP 404/410 responses remove subscriptions from the daemon.
+- **Not covered:** The push service still accepts old signatures until the device unsubscribes through Forget this Mac or a retained device reconnects.
+  - Revoke and reset replaces the VAPID key ([ADR 0159](../adr/0159-revoke-and-reset-for-a-lost-phone.md)).
 - **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md), `internal/features/remote/push.go`.
 
 ### Web Push: sending a push
 
-Each push goes to a third-party push service. That service sees some metadata in clear, but none of the chat.
+- **Sends:** The daemon uses the Mac proxy and HTTPS on port 443 for Apple, Google, Mozilla and Microsoft push services.
+  - It requires a plain hostname without an IP literal, zone or explicit port. It never follows redirects.
+  - Chat pushes include the title, kind, agent and chat ID without chat content. Assistant pushes use "Assistant" in place of the agent name.
+  - If a scheduled assistant run returns only `<nushi-quiet/>`, neither the phone nor the Mac receives a notice (ADR 0168).
+  - A `paired` push goes to other devices. Its title includes the new device name. Its topic uses a hash based on the device ID.
+- **Writes:** Failure logs omit endpoints. The daemon logs only the response status.
+- **Not covered:** The third-party service sees this metadata in clear text.
 
-- **Sends:**
-  - Only to https on 443 at Apple's, Google's, Mozilla's or Microsoft's push services.
-  - The host must be a plain host name: no IP literal, zone or port.
-  - Through the Mac's proxy.
-  - No redirects followed.
-- **Sends:** the payload is the title, the kind, the agent and the chat's id. Nothing of the chat's. The assistant's chat is named "Assistant", not its agent.
-- **Sends:** nothing for a scheduled run of the assistant's that answered only `<nushi-quiet/>` (ADR 0168); the Mac posts no notice for it either.
-- **Sends:** a new pairing's push has kind `paired` and goes to the other devices.
-  - Its title carries the new device's name.
-  - Its topic is a hash of that device's id.
-- **Writes:** a failure is logged without the endpoint. The push service's answer is logged by status only.
-- **Not covered:** the push service sees these in clear:
-
-| Seen | What it tells |
+| Field | What it reveals |
 | --- | --- |
-| `Topic` | A hash of the chat's id and the kind. It links a chat's pushes of a kind. Not reversible. |
-| `Urgency` and `TTL` | They tell a prompt or question from a turn's end. |
-| VAPID `sub` | The relay's host. |
-| Time | When each push was sent. |
-| Padded size | The size after padding. |
+| `Topic` | A one-way hash links pushes by chat ID and kind. Finished and failed turns share a topic. |
+| `Urgency` and `TTL` | Distinguish prompts and questions from completed turns |
+| VAPID `sub` | Relay host |
+| Time | Send time |
+| Padded size | Payload size after padding |
 
 - **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md), `internal/webpush/webpush.go`.
 
 ### The proxy's PAC file
 
-The Mac's proxy setting can point at a PAC file. That file is code. Nushi has macOS run it to pick a proxy, and never runs it itself.
+The Mac proxy settings can name a PAC script. Nushi asks macOS to run it to select a proxy.
 
-- **Reads:** the PAC file, fetched directly.
-- **Runs:** `osascript`, which hands the script to CFNetwork's `CFNetworkCopyProxiesForAutoConfigurationScript`.
-  - macOS evaluates the script in `CFNetworkAgent`, a system daemon running as root. Seen: its process, not `osascript`, took the CPU while a slow script ran.
-  - launchd starts `CFNetworkAgent` on first use. Seen: its process started with the first evaluation on a Mac. Read, not run: its plist turns JavaScriptCore's JIT off.
-- **Limits:**
-  - The script sees only `scheme://host:port/`, never the path or query, which hold the relay's rendezvous id. `TestPAC` pins it.
-  - Fetching the file and evaluating it are given 10 s each.
+- **Reads:** Nushi fetches the PAC file directly.
+- **Runs:** `osascript` passes the script to CFNetwork's `CFNetworkCopyProxiesForAutoConfigurationScript`.
+  - On first use, `launchd` started `CFNetworkAgent` as root. During a slow evaluation, that process consumed the CPU while `osascript` waited.
+  - Its plist disables the JavaScriptCore JIT. This finding comes from reading the plist without testing the JIT.
+- **Limits:** The script sees only `scheme://host:port/`. `TestPAC` checks that the path and query containing the rendezvous ID stay private.
+  - Fetch and evaluation each have a 10 s timeout.
 - **See:** [ADR 0033](../adr/0033-the-relay-is-a-dumb-pipe.md), [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/sysproxy/pac_darwin.go`, `/System/Library/LaunchDaemons/com.apple.cfnetwork.cfnetworkagent.plist`.
