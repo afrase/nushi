@@ -1,6 +1,6 @@
 # Conventions
 
-Read this before you write Go or Dart, comments or docs in Nushi: how code is written here, what words it uses, and where each kind of writing goes. The rules every task obeys (commits, pushing, real data) are in [`AGENTS.md`](../../AGENTS.md).
+Use the relevant sections when writing Go, Dart, comments or docs in Nushi. They cover how code is written here, what words it uses, and where each kind of writing goes. The rules every task obeys (commits, pushing, real data) are in [`AGENTS.md`](../../AGENTS.md).
 
 ## Go
 
@@ -13,7 +13,7 @@ Read this before you write Go or Dart, comments or docs in Nushi: how code is wr
 
 ## Dart and the UI
 
-- **UI**: read [`docs/design.md`](../design.md) before any UI work: the tokens, the shared components, the patterns and the house rules; update it in the same commit when a UI rule changes. `tools/design-check` (in `make lint-dart`) and `make gallery` hold it.
+- **UI**: read the relevant parts of [the design guide](../design.md) and update it in the same commit when a UI rule changes. `tools/design-check` (in `make lint-dart`) and `make gallery` hold it.
 - **Dart**: `very_good_analysis`; state in `ValueNotifier`s and the `Daemon` `ChangeNotifier`; colors only from `theme/tokens.dart`, corners only from `NushiTheme`'s radius tokens (`tag`, `control`, `card`, `panel`, `pill`, `inner`; ADR 0110, `tools/design-check` checks), text only at the type scale's sizes (`docs/design.md`'s Type), surfaces told apart by fill (`window`, `base` a pane, `raised` a card, `lifted`, `codeBlock` code's sunk surface), a hairline (`line`) only as a divider and never a colored stripe down a side (ADR 0111), controls only from `controls.dart`; one file per view or part.
 - **What's kept across a relaunch or a daemon restart lives in its own file**, one per kind: where the window was (`where_you_were.dart`), a chat's look (`chat_looks.dart`), the transcript's scroll anchor (`scroll_anchor.dart`, `transcript_anchor.dart`), the Changes view's place (`changes_place.dart`) and a diff's (`diff_places.dart`), the transcript's folds (`folds.dart`), a Files pane file's place (`file_places.dart`) and folds (`file_folds.dart`), a pull request's tab, file and folds (`pull_tabs_kept.dart`), the GitHub and Jira views' pages (`github_place.dart`, `jira_place.dart`), where plain lists and pages were scrolled (`kept_scrolls.dart`), kept drafts (`drafts.dart`), each with its pref in `settings.dart`; in the daemon, one file per kept thing. A view or a feature path calls it with one line where it opens, is left or changes: no restore-specific fields, flags or branches in views, nor in a chat's resume, sleep and close paths.
 - **A key handler over a text field leaves an input method's keys alone while it composes**: one that acts on ⏎, Esc, Tab, Space, Backspace or an arrow starts with `composingKey(e)` (`composing.dart`), or has `ComposingKeys` (or `leaveComposingKeys` on its `Focus`) between it and the fields; else ⏎ that confirms a Japanese candidate sends (ADR 0147).
@@ -50,8 +50,8 @@ ADR 0040: a report wrong for one line takes `//nolint:<linter> // <why>` on it (
 
 Where each kind of writing goes:
 
-- **A change people see** belongs in the relevant reference page, such as `docs/chats.md`. Update that page in the same commit. Reserve `docs/wiki/Home.md` for features people might miss. Use the app's exact labels and keep each tip short. If a change affects an existing tip, update it in the same commit.
-- **A decision someone might undo** gets an ADR (`docs/adr/`, a page at most, one line in its README), never restated elsewhere.
+- **A change in behavior or usage** belongs in the relevant reference page, such as `docs/chats.md`. Update that page in the same commit. Reserve `docs/wiki/Home.md` for features people might miss. Use the app's exact labels and keep each tip short. If a change affects an existing tip, update it in the same commit.
+- **A significant architectural decision** gets an ADR (`docs/adr/`, a page at most, one line in its README), never restated elsewhere.
 - **A vendor's behaviour** goes in `docs/facts/`.
 - **A security-sensitive change** adds or updates its entry in the right page under [`docs/security/`](../security/), in the entry format, in the same commit ([How to add an entry](../security.md#how-to-add-an-entry); the rule is in `AGENTS.md`).
 - **A new dependency** goes under [`docs/development.md`](../development.md)'s Dependencies.

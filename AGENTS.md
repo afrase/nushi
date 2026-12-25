@@ -1,49 +1,56 @@
-# AGENTS.md
+# Working on Nushi
 
-How to work in Nushi's code, for every agent (Claude Code reads it through `CLAUDE.md`). This page holds what Nushi is, the rules every task obeys, and which page to read before each kind of work; the detail is in [`docs/agents/`](docs/agents/) and the docs it names.
+These instructions apply to every coding agent. Claude Code reads them through `CLAUDE.md`.
 
-## What Nushi is
+## Project
 
-An agentic development environment for macOS and Linux: coding agents (Claude, Codex, Ante, Pi, PiG, oh-my-pi, OpenCode, Freehand, Antigravity, Deshi) run as chats. The daemon, `nushid` (Go, `cmd/nushid`), runs each agent as the user's own CLI over the Agent Client Protocol (Deshi, a Go library, in its own process: ADR 0173) and keeps chats, worktrees and terminals; the app (Flutter, `app/`) is the window, talking to it over Connect RPC (`proto/nushi/v1/nushi.proto`); the phone is the same app on the web, through the relay. The parts, the layering and the repository map: [`docs/agents/architecture.md`](docs/agents/architecture.md).
+Nushi runs coding agents as chats on macOS and Linux. The Go daemon (`cmd/nushid`) manages sessions, worktrees and terminals. The Flutter app (`app/`) talks to it over Connect RPC. The phone uses the web app through the relay.
 
-**Principles**: Chats belong to the agent: its history is the source of truth, and a chat resumes in a terminal (and a terminal's session opens in Nushi); Nushi keeps a read-only copy of each transcript as shown, for what the agent no longer replays (ADR 0047). The assistant's one chat (ADR 0168) rolls to fresh sessions under it: its current session resumes in a terminal in its home with the same instruction files, and the earlier ones stay in `Earlier` and in its `chat/` day files. The harness owns permissions: the agent's own mode is the only control, its prompts and questions (Claude's AskUserQuestion) are answerable cards, and Nushi never answers them. Nushi is unopinionated: options and warnings, few enforced flows.
+- The agent owns chat history. Preserve terminal resume and Nushi's read-only transcript. The assistant keeps one chat across sessions.
+- The harness owns permissions. Show its prompts and questions to the user. Never answer them on the user's behalf.
+- Prefer options and warnings over enforced workflows.
 
-Plans are [GitHub issues](https://github.com/afrase/nushi/issues), decisions to revisit in [`docs/roadmap.md`](docs/roadmap.md), security notes in [`docs/security.md`](docs/security.md) and its pages in [`docs/security/`](docs/security/), dependencies, releases and working notes in [`docs/development.md`](docs/development.md).
+## Protect the user's machine
 
-## Rules
+- Keep tests and dev runs away from real data, including `~/Library/Application Support/Nushi` and `~/.nushi`. Set `NUSHI_DATA` to a fresh, short temporary path for both `make run` and `make stop`. Without it, both use real data.
+- Never send clicks, keystrokes or mouse events to a running app, including installed and development builds. Use the daemon API, widget tests, goldens and renders.
+- Use fake credentials in tests unless the user explicitly authorizes real ones. Never print, log or store tokens. Never set or erase the machine's fish variables. Use `env -u` for a child process.
+- Invent sample data for tests, fixtures, goldens and docs. Never copy real names, paths, tickets or text. Assemble fake vendor keys from separate strings at runtime.
+- Stop processes you started and remove your temporary files before reporting. Leave other sessions alone.
 
-- **Commits**: one change a commit on `main`. The subject is short (72 characters at most) and says what changed; the body says why. No step numbers (retired 2026-10-29), no row in `docs/history/` (a frozen archive) and no line counts.
-- **Size tripwires**: about 500 changed lines a commit (tests included, generated code not) and about 400 lines a source file. Crossing one is allowed: say what pushed it in the commit's body, and split a file along its seams when it grows past. `make lines` counts the hand-written lines when you want to look.
-- **Commit messages**: a `Co-Authored-By` line is fine; never a `Claude-Session:` trailer or a session URL, in commits, PR titles or PR bodies. A PR's title and body carry no attribution line of any kind.
-- **Pushing**: work in your own git worktree and commit by path. Rebase on `origin/main` and run `git push origin HEAD:main`. Never force-push or rewrite pushed history. Without push access, open a pull request against `main` instead ([CONTRIBUTING.md](CONTRIBUTING.md)).
-- **Testing**: let GitHub Actions run the suites and builds. Locally, run only focused checks for the code you changed, or push directly and use CI. Reserve a full local `make check` for an explicit user request. Report what you ran and link the CI run if it is still pending.
-- **Real data and credentials**: never touch the real data folder (`~/Library/Application Support/Nushi`) or the assistant's real home (`~/.nushi`) from a test or a dev run (without `NUSHI_DATA`, `make run` and `make stop` use them); never use real credentials in tests (fakes instead) unless a task's prompt allows it; never print, log or store a token; never erase or set the machine's fish variables (`env -u` keeps one out of a child).
-- **No synthetic input**: never send clicks, keystrokes or mouse events to a running app, the installed Nushi or a dev build, idle or not. Test through the daemon's API, widget tests and goldens.
-- **Invented sample data**: sample data in tests, fixtures, goldens and docs is invented. Never copy a name, path, title, ticket key or sentence from a real case, this machine's included; describe the case, then make the data up.
-- **A made-up key is joined at run time**: a test that needs a string shaped like a vendor's key (`sk_` + `live_…`, a GitLab or npm token, a SendGrid or Shopify key) writes it as two string parts joined in the source, never as one literal: GitHub's push protection refuses a push that holds one whole, made up or not.
-- **A fix names its twins**: before fixing a bug, look for the same logic in the sibling agents, formats, platforms and services, and say in the commit what was done for each; `tools/twins/twins.txt` names the known groups and `make twins` checks a change against them ([`docs/agents/conventions.md`](docs/agents/conventions.md)'s Twins).
-- **Security-sensitive changes** (what reads, writes, runs or sends on the user's behalf) add or update their entry in the right page under [`docs/security/`](docs/security/), in the entry format, in the same commit ([How to add an entry](docs/security.md#how-to-add-an-entry)).
-- **Stop what you start** (dev daemons, apps, simulators, relays) before you report, and remove its temp folders.
+## Working on a task
 
-## Read this before you…
+Work in your own git worktree. Check the branch and local changes first. Preserve other people's work. Keep changes focused on the request and report unrelated improvements separately.
 
-| Before you… | Read |
+## Git and pull requests
+
+- **Use a PR by default.** Start a dedicated branch from current `origin/main`, commit by path, push the branch and open a PR against `main`. Follow [the PR guide](CONTRIBUTING.md#pull-requests).
+- **Direct pushes to `main` are fine for simple, low-risk changes** such as a typo or broken link, or when the user asks. Fetch and rebase on `origin/main` first. When in doubt, use a PR.
+- **You may merge your own PR** once applicable checks pass, required reviews are complete and review comments are resolved. Leave it open if the user asks for review or a hold. Never bypass checks, force-push or rewrite published history.
+- Make one logical change per commit. Keep the subject within 72 characters and explain why in the body. Omit step numbers and line counts. Keep session links out of commits and PRs. Leave `docs/history/` frozen. Commit co-authors are fine. Never include a `Claude-Session:` trailer or put attribution in a PR title or body.
+
+## Testing and reporting
+
+Run only focused local checks for changed code, or push your branch and use GitHub Actions. Leave full suites and builds to CI. Run `make check` locally only at the user's explicit request. Avoid competing with other agents for CPU and memory.
+
+Report what changed, what passed and what remains unverified. Link the PR or commit and any pending CI run. You can hand off with checks pending unless asked to monitor or complete the merge. Distinguish runner shortages from test failures.
+
+## Code and documentation
+
+- Aim for about 500 changed lines per commit including tests, and 400 lines per source file. Exclude generated code, fixtures and mechanical migrations. Explain larger changes in the commit body. Split large files at natural boundaries. Use `make lines` to check size.
+- Before fixing a bug, check sibling agents, platforms, formats and services. Say what you found in the commit and follow the [Twins rules](docs/agents/conventions.md#twins).
+- When code reads, writes, runs or sends something on the user's behalf, update the relevant [security entry](docs/security.md#how-to-add-an-entry) in the same commit.
+- Update reference docs when behavior or usage changes. Inspect renders for new views or material visual changes. Record significant architectural decisions in [an ADR](docs/adr/README.md). Use [GitHub issues](https://github.com/afrase/nushi/issues) for plans and [the roadmap](docs/roadmap.md) for open decisions.
+
+## References
+
+Read the sections relevant to your change. Search long guides by topic.
+
+| Task | Start here |
 | --- | --- |
-| find your way, add a package or file, or cross a layer | [`docs/agents/architecture.md`](docs/agents/architecture.md) |
-| build, run a dev daemon, or use a `make` target | [`docs/development.md`](docs/development.md)'s What you need and Make targets |
-| do any UI work | [`docs/design.md`](docs/design.md), then [`docs/agents/conventions.md`](docs/agents/conventions.md)'s Dart and the UI |
-| add a view | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s A view |
-| add an API call | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s An API call |
-| add a setting | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s A setting |
-| add an app preference | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s An app preference |
-| add an agent kind | [`docs/agents/common-changes.md`](docs/agents/common-changes.md)'s An agent kind |
-| write Go or Dart, or a comment | [`docs/agents/conventions.md`](docs/agents/conventions.md) |
-| name something users see | [`docs/glossary.md`](docs/glossary.md) and [`docs/agents/conventions.md`](docs/agents/conventions.md)'s Comments and words |
-| silence a lint report | [`docs/agents/conventions.md`](docs/agents/conventions.md)'s Lint exclusions |
-| write or run tests | [`docs/agents/testing.md`](docs/agents/testing.md) |
-| change a golden or look at a view | [`docs/agents/testing.md`](docs/agents/testing.md)'s Goldens and Renders, and [`docs/development.md`](docs/development.md)'s Goldens and renders |
-| ship a change people see, a decision, a plan or a vendor fact | [`docs/agents/conventions.md`](docs/agents/conventions.md)'s Docs |
-| add a dependency, or fix Claude's or Codex's Go library | [`docs/development.md`](docs/development.md)'s Dependencies and ACP |
-| read CI or run the tests on Linux or Windows | [`docs/development.md`](docs/development.md)'s CI |
-| try an agent, a TUI or the phone by hand | [`docs/development.md`](docs/development.md)'s Working notes |
-| look up a past decision | [`docs/adr/README.md`](docs/adr/README.md) |
+| Find code or cross layers | [Repository map](docs/agents/architecture.md#repository-map) and [layering](docs/agents/architecture.md#layering) |
+| Add a view, API, setting, preference, agent or integration | [Common changes](docs/agents/common-changes.md) |
+| Write code, comments or docs | [Go](docs/agents/conventions.md#go), [Dart](docs/agents/conventions.md#dart-and-the-ui), [words](docs/agents/conventions.md#comments-and-words), [docs](docs/agents/conventions.md#docs), [lint exclusions](docs/agents/conventions.md#lint-exclusions) |
+| Change UI or labels | [Design](docs/design.md), [glossary](docs/glossary.md) and [goldens and renders](docs/development.md#goldens-and-renders) |
+| Write or run tests | [Testing](docs/agents/testing.md) and [CI](docs/development.md#ci) |
+| Build, run or change dependencies | [Setup](docs/development.md#what-you-need), [targets](docs/development.md#make-targets), [dependencies](docs/development.md#dependencies), [ACP](docs/development.md#acp) and [working notes](docs/development.md#working-notes) |
