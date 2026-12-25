@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/mcp/mcp_actions.dart';
 import 'package:nushi/agents/mcp/mcp_servers.dart';
 import 'package:nushi/controls/controls.dart' show Toggle;
+import 'package:nushi/controls/menu.dart' show Menu, MenuEntry;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -132,6 +133,52 @@ void main() {
     expect(find.text('Log out'), findsNothing);
     await tester.tapAt(Offset.zero);
     await tester.pumpAndSettle();
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Log out is off where it would sign out of another server of '
+      'the name, saying so', (tester) async {
+    MenuEntry logOut(String title) => tester
+        .widget<Menu>(
+          find.descendant(of: _actions(title, 0), matching: find.byType(Menu)),
+        )
+        .entries
+        .firstWhere((e) => e.label == 'Log out');
+
+    McpServer shed(String scope, String state) => McpServer(
+      name: 'shed',
+      scope: scope,
+      configJson: '{"type":"http","url":"https://$scope.example/mcp"}',
+      state: state,
+    );
+    var servers = [shed('user', 'connected'), shed('project', '')];
+    servers.last.untrusted = true;
+    final d = await deshiPage(tester, deshiFake(servers: () => servers));
+    expect(logOut('User').onPick, isNotNull);
+    final untrusted = logOut('Project');
+    expect(untrusted.onPick, isNull);
+    expect(
+      untrusted.tooltip,
+      'Deshi logs out of a project’s server only in a folder it trusts.',
+    );
+
+    servers = [shed('user', '')..shadowed = true, shed('project', 'connected')];
+    await tester.tap(buttonLabeled('Check again'));
+    await tester.pumpAndSettle();
+    expect(logOut('Project').onPick, isNotNull);
+    final hidden = logOut('User');
+    expect(hidden.onPick, isNull);
+    expect(
+      hidden.tooltip,
+      'Log out acts on the Project one of the same name, which is in use here.',
+    );
+
+    // The project's can't be used, so yours is.
+    servers = [shed('user', 'connected'), shed('project', 'failed')];
+    await tester.tap(buttonLabeled('Check again'));
+    await tester.pumpAndSettle();
+    expect(logOut('User').onPick, isNotNull);
+    expect(logOut('Project').onPick, isNull);
     await closeView(tester, d);
   }, variant: onMac);
 

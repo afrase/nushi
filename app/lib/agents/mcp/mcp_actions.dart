@@ -106,6 +106,30 @@ class _McpActionsState extends State<McpActions> {
     return '';
   }
 
+  /// Why Log out can't act on this row, or '' when it can. Deshi's goes by
+  /// name to the server in use in the folder (`Agent.builtIn`), so from
+  /// another row of the name it would sign out of that one. What the other
+  /// agents' own commands do then isn't known (docs/facts).
+  String get _signOutHeld {
+    if (!(knownAgents[list.agent]?.builtIn ?? false)) return '';
+    if (server.untrusted) {
+      return '${agentTitle(list.agent)} logs out of a project’s server only '
+          'in a folder it trusts.';
+    }
+    // A project's that can't be used gives way to yours without hiding it.
+    final broken = server.scope == 'project' && server.state == 'failed';
+    if (!server.shadowed && !broken) return '';
+    final used = list.used
+        .where(
+          (s) =>
+              s.name == server.name && s.scope != server.scope && !s.untrusted,
+        )
+        .firstOrNull;
+    if (used == null) return '';
+    return 'Log out acts on the ${list.groupOf(used.scope).$1} one of the '
+        'same name, which is in use here.';
+  }
+
   Future<void> _login() => _do(
     () => list.daemon.client.loginMcpServer(
       LoginMcpServerRequest(
@@ -211,6 +235,8 @@ class _McpActionsState extends State<McpActions> {
         )
       else if (remote && signInHeld)
         MenuEntry('Log out', tooltip: held)
+      else if (remote && _signOutHeld.isNotEmpty)
+        MenuEntry('Log out', tooltip: _signOutHeld)
       else if (remote)
         MenuEntry(
           'Log out',
