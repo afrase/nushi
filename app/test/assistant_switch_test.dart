@@ -25,7 +25,7 @@ const ValueKey<String> _switch = ValueKey('assistant-switch');
 const ValueKey<String> _menu = ValueKey('assistant-switch-agent');
 const _title = "Switch the assistant's agent";
 const _noConnection =
-    'No connection to a model server. Add one in Settings › Connections';
+    'No model provider yet. Add one in Settings › Model providers';
 
 /// Deshi among [fake]'s agents, without a connection.
 Agent _notReady(FakeDaemon fake) =>

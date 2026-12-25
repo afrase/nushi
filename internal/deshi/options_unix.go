@@ -26,7 +26,8 @@ const (
 
 // options are the chat's: the models of every connection as its server last
 // listed them, those the user typed and the chat's own, and the efforts of
-// the picked one, when its server lists them. No server is asked.
+// the picked one: those its server lists or, when it doesn't say, all that the
+// API has but for those it has refused. No server is asked.
 func (s *session) options() []model.ConfigOption {
 	now := s.chat.Options()
 	models := model.ConfigOption{ID: modelOption, Name: "Model", Category: "model", Type: "select"}
@@ -62,8 +63,8 @@ func (s *session) options() []model.ConfigOption {
 		effort := model.ConfigOption{ID: effortOption, Name: "Effort", Category: "thought_level", Type: "select", Current: cmp.Or(now.Effort, noEffort),
 			Values: []model.ConfigValue{{Value: noEffort, Name: "Server’s default"}}}
 		for _, e := range efforts {
-			if first, n := utf8.DecodeRuneInString(e); n > 0 { // a server's list may hold anything
-				effort.Values = append(effort.Values, model.ConfigValue{Value: e, Name: string(unicode.ToUpper(first)) + e[n:]})
+			if name := effortName(e); name != "" { // a server's list may hold anything
+				effort.Values = append(effort.Values, model.ConfigValue{Value: e, Name: name})
 			}
 		}
 		out = append(out, effort)
@@ -71,8 +72,17 @@ func (s *session) options() []model.ConfigOption {
 	return out
 }
 
-// set puts one option on value. An effort the newly picked model doesn't
-// list goes back to the server's default.
+// effortName is an effort as the user reads it, "" for one without a name.
+func effortName(effort string) string {
+	first, n := utf8.DecodeRuneInString(effort)
+	if n == 0 {
+		return ""
+	}
+	return string(unicode.ToUpper(first)) + effort[n:]
+}
+
+// set puts one option on value. An effort that the newly picked model isn't
+// offered with goes back to the server's default.
 func (s *session) set(ctx context.Context, id, value string) error {
 	o := s.chat.Options()
 	switch id {

@@ -321,7 +321,7 @@ void main() {
         'Keyboard shortcuts',
         'Agents',
         'Agents',
-        'Connections',
+        'Model providers',
         'MCP servers',
         'Skills',
         'Chat history',

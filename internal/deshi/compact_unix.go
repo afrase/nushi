@@ -97,7 +97,7 @@ func (v *view) compacted(n int64, b harness.Compacted) {
 	}
 	title += fmt.Sprintf(", %s to %s tokens", grouped(b.Before), grouped(b.After))
 	v.notice(v.id("k", n), model.NoticeSummary, title, summary(b.Text))
-	v.madeSmaller()
+	v.tellLines()
 	v.count(b.Usage)
 	v.meter(b.After)
 }
@@ -141,8 +141,8 @@ func shrunk(b harness.Shrunk) string {
 	if b.Outputs > 0 {
 		out = append(out, plural(b.Outputs, "older output"))
 	}
-	if len(out) == 0 { // then the library left out nothing but this
-		out = append(out, "the model's earlier thinking")
+	if len(out) == 0 { // then the library left out nothing but this, maybe on a guess
+		return "The request only went through without the model's earlier thinking. The chat goes on without it."
 	}
 	return fmt.Sprintf("The server refused the request (%s). Took %s out of what the agent sees, %s to %s", b.Why, strings.Join(out, " and "), megabytes(b.Before), megabytes(b.After))
 }

@@ -14,22 +14,23 @@ import 'package:nushi/theme/theme.dart';
 // line under it) on the left and its control on the right, at the
 // group's edge.
 
-/// A section of Settings: [title] (with [actions] at the end of its line)
-/// and [children], then any [slivers] (a long list built lazily), in a
-/// column at most [maxWidth] wide, [gutter] from the nav (left-aligned:
-/// centered, a wide window put the content far from the nav it belongs
-/// to); [bottom] stays under it all, outside the scroll. A [head] (a
-/// search field) goes under the title, and the two then stay in view
-/// while the rest scrolls. A [fill] takes the rest of the page's height
-/// under the title in place of a scroll (the settings file's editor),
-/// in the same column, so the title's actions stay where they are. Every
-/// page ends on the right at the corner's [edge], under the right edge of
-/// what sits before Close, and the modal is no wider than a [maxWidth]
-/// column needs, so no page leaves an empty band there.
+/// A section of Settings: [title] (with [actions] at the end of its line and
+/// [about], a line of what the page is, under it) and [children], then any
+/// [slivers] (a long list built lazily), in a column at most [maxWidth] wide,
+/// [gutter] from the nav (left-aligned: centered, a wide window put the content
+/// far from the nav it belongs to); [bottom] stays under it all, outside the
+/// scroll. A [head] (a search field) goes under the title, and the two then
+/// stay in view while the rest scrolls. A [fill] takes the rest of the page's
+/// height under the title in place of a scroll (the settings file's editor), in
+/// the same column, so the title's actions stay where they are. Every page ends
+/// on the right at the corner's [edge], under the right edge of what sits
+/// before Close, and the modal is no wider than a [maxWidth] column needs, so
+/// no page leaves an empty band there.
 class SettingsPage extends StatelessWidget {
   const new({
     required this.title,
     super.key,
+    this.about,
     this.actions = const [],
     this.children = const [],
     this.slivers = const [],
@@ -67,6 +68,7 @@ class SettingsPage extends StatelessWidget {
   static const gutter = 32.0;
 
   final String title;
+  final String? about;
   final List<Widget> actions;
   final List<Widget> children;
   final List<Widget> slivers;
@@ -144,7 +146,10 @@ class SettingsPage extends StatelessWidget {
                     ],
                   );
             return Padding(
-              padding: EdgeInsets.only(bottom: 18, right: closeLess),
+              padding: EdgeInsets.only(
+                bottom: about == null ? 18 : 2,
+                right: closeLess,
+              ),
               child: narrow
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,12 +180,25 @@ class SettingsPage extends StatelessWidget {
             );
           }
 
-          final heading = switch (setting) {
+          final marked = switch (setting) {
             final id? => SettingMarks(
               id: id,
               builder: (_, c, m) => titled(c, m),
             ),
             null => titled(null, null),
+          };
+          final heading = switch (about) {
+            final about? => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                marked,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 18),
+                  child: Text(about, style: theme.ui(t.textMuted)),
+                ),
+              ],
+            ),
+            null => marked,
           };
           if (fill case final body?) {
             return FocusTraversalGroup(
