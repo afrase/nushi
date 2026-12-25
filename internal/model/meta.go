@@ -11,7 +11,8 @@ import (
 // may put any key in it, and objects in it decode as this same type. A
 // key is written and read through one typed pair of functions: Nushi's
 // own keys here (ListedMeta and MessageCount, SentAtMeta and SentAt, MessageIDMeta and MessageID,
-// ForkAfterMeta, ForkNextMeta and NextOfFork, OptionNoteMeta and NoteOfOption), a harness's own key through Keyed and ReadKeyed, an
+// ForkAfterMeta, ForkNextMeta and NextOfFork, OptionNoteMeta and
+// NoteOfOption), a harness's own key through Keyed and ReadKeyed, an
 // agent's keys through its harness's readers (claude's readClaudeCode,
 // codex's readTerminal), two joined by Merged, never by indexing at the
 // call site (tools/go-rules holds it). An alias, so

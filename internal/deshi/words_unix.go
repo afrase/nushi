@@ -78,9 +78,9 @@ var apiNames = map[harness.API]string{harness.APIResponses: "Responses", harness
 
 func apiName(name string) string { return cmp.Or(apiNames[harness.API(name)], name) }
 
-// refusals are how the library ends the server's words when that didn't take the
-// model over any API that it could try: each that was tried, or the one that the
-// user chose. An Error has no field for it.
+// refusals are how the library ends the server's words when no API is left to ask
+// the model over: it names those that were tried, or the one that the user chose.
+// An Error has no field for it.
 var refusals = regexp.MustCompile(` ?\((?:it was asked over ([a-z, ]+), and the API can be chosen for the model or the connection|the API ([a-z]+) is chosen for it)\)$`)
 
 func refusedAPI(e *harness.Error) bool { return refusals.MatchString(e.Message) }

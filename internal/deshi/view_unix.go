@@ -36,8 +36,8 @@ type view struct {
 	summed   bool   // the last one was for a summary, which hasn't come
 
 	// lines are of a request that was made smaller, without the effort or over
-	// another API. The log has them before the reply, whose text is live there by then, so they
-	// are told after that.
+	// another API. The log has them before the reply, whose text is live there
+	// by then, so they are told after that.
 	lines []model.Item
 
 	// at is the event to go back to for each item that Rewind takes.
