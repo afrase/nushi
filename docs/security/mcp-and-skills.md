@@ -21,15 +21,18 @@ Agent configs can store secrets in plain text.
 ### Masking check results and sign-in errors
 
 - **Sends:** For all agents, the daemon masks check results, failure details (including PiG server stderr), check errors and sign-in or sign-out errors.
-- **Limits:** The daemon scans the original text for secret JSON fields, token patterns and values the log hides. The log rule covers `NAME=value`, `NAME: value` and `"key": "value"`, even `keyPath=` and `max_tokens:`. Python's exact `KeyError: 'NAME'` shows only the name.
+- **Limits:** The daemon scans the original text for secret JSON fields, token patterns and values the log hides.
+  - The log rule covers `NAME=value`, `NAME: value` and `"key": "value"`, even `keyPath=` and `max_tokens:`. Python's exact `KeyError: 'NAME'` shows only the name.
   - It masks all matches together, then checks each word on each line as a command argument. The app gets nothing the log mask hides.
   - Where a check or sign-in error specifies fixed log text, the log keeps that text and omits the agent's output.
-- **Not covered:** These rules can miss tokens across lines, bare base64 and JSON inside a JSON string such as `{\"password\": \"…\"}`. The JSON parser sees one string and the name rule misses the escaped key.
+- **Not covered:** These rules can miss tokens across lines, bare base64 and JSON inside a JSON string such as `{\"password\": \"…\"}`.
+  - The JSON parser sees one string and the name rule misses the escaped key.
 - **See:** [`internal/secrets`](../../internal/secrets/).
 
 ### Who may change MCP servers
 
-- **Limits:** Only the desktop app can add, edit, remove or switch servers and sign in or out (`macOnly`). This applies to Claude, Codex, Ante, PiG and Freehand. These changes can configure programs that run as you. Sign-in can open the desktop browser.
+- **Limits:** Only the desktop app can add, edit, remove or switch servers and sign in or out (`macOnly`).
+  - This applies to Claude, Codex, Ante, PiG and Freehand. These changes can configure programs that run as you. Sign-in can open the desktop browser.
   - The phone has no MCP page. Paired devices can list and check servers.
   - The form rejects only empty names and names starting with `-`. Before any command or write, `target` in `features/mcp` checks the agent's naming rules.
   - The daemon rejects changes to read-only scopes and names the file. Older daemons treat Codex project servers this way. The app disables the corresponding ⋯ actions.
@@ -39,16 +42,20 @@ Agent configs can store secrets in plain text.
 
 - **Runs:** `claude mcp list` in the folder without `--bare` to include plugin and claude.ai servers. This can start programs from the folder.
 - **Limits:** Claude's trust check must find nothing untrusted. Otherwise, including on check failure, the list explains why servers remain unchecked. This applies even to paired phones and folders that passed another agent's check.
-  - While Claude runs as the enabled assistant, its own home bypasses this check. Nushi owns that folder and the chat already runs its contents. This includes `~/.nushi/assistant` and the old link in the data folder. See [The assistant](assistant.md#mcp-servers).
+  - While Claude runs as the enabled assistant, its own home bypasses this check.
+  - Nushi owns that folder and the chat already runs its contents. This includes `~/.nushi/assistant` and the old link in the data folder. See [The assistant](assistant.md#mcp-servers).
 - **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [`internal/claudemcp`](../../internal/claudemcp/), [`internal/api/mcp_home.go`](../../internal/api/mcp_home.go).
 
 ### PiG: the health check
 
 - **Runs:** Opening the page runs `pig mcp list --json` for up to two minutes with the same `pig` and environment as chats.
 - **Writes:** When listing an HTTP server, PiG may create `<agent dir>/mcp-auth.json` (`{}`, 0600).
-- **Limits:** Nushi reads `trust.json`. The trust card has no PiG entries. In a trusted folder the check loads the project file and starts every enabled server a chat could start there. It loads no extensions.
-  - Otherwise Nushi runs the check in an empty temporary folder and removes it afterward. No PiG version reads or starts anything from the requested folder in that case. Settings names one folder. A paired device can name any folder.
-  - PiG keeps about 3 KB of server stderr in `error`. Nushi masks it and caps stdout and stderr at 4 MB each. On overflow it shows “pig printed more than 4 MB” without partial output.
+- **Limits:** Nushi reads `trust.json`. The trust card has no PiG entries.
+  - In a trusted folder the check loads the project file and starts every enabled server a chat could start there. It loads no extensions.
+  - Otherwise Nushi runs the check in an empty temporary folder and removes it afterward.
+  - No PiG version reads or starts anything from the requested folder in that case. Settings names one folder. A paired device can name any folder.
+  - PiG keeps about 3 KB of server stderr in `error`. Nushi masks it and caps stdout and stderr at 4 MB each.
+  - On overflow it shows “pig printed more than 4 MB” without partial output.
 - **See:** [ADR 0078](../adr/0078-pi-and-pig-share-a-bridge.md), [`internal/pigmcp`](../../internal/pigmcp/).
 
 ### Ante's MCP servers
@@ -57,10 +64,13 @@ Ante 0.4.1 loads project servers without a trust check or prompt. A repository c
 
 - **Reads:** `$ANTE_HOME/settings.json`, the nearest `.ante/settings.json` outside Ante's own folders and the nearest `.mcp.json`. Each must be a regular JSON file of at most 64 MiB.
 - **Writes:** Only `mcp_servers` in your settings, atomically under Ante's flock, with the same mode.
-  - For projects, Nushi changes `mcp_servers` in the nearest `.ante/settings.json` or `mcpServers` in the shared Claude `.mcp.json` that contains the server. `jsonsettings.EditIn` confines links to the containing folder and preserves the mode and all other bytes.
-  - New project settings use 0644 in a new 0755 `.ante` under the page's folder. Nushi refuses additions before 0.4.1 (no project support) or if that folder belongs to Ante's own settings. The form warns that project environment and header values usually go into version control.
+  - For projects, Nushi changes `mcp_servers` in the nearest `.ante/settings.json` or `mcpServers` in the shared Claude `.mcp.json` that contains the server.
+  - `jsonsettings.EditIn` confines links to the containing folder and preserves the mode and all other bytes.
+  - New project settings use 0644 in a new 0755 `.ante` under the page's folder.
+  - Nushi refuses additions before 0.4.1 (no project support) or if that folder belongs to Ante's own settings. The form warns that project environment and header values usually go into version control.
 - **Runs:** Check runs `ante serve` in an empty temporary folder without a trust card. It starts every server in your settings and skips project servers.
-  - In `$ANTE_HOME`, Nushi probes `ante <group> login --help` to choose `ante auth login` or `ante mcp login --force` on Ante 0.2.15. Login runs as you under `/usr/bin/script`. The Logout API checks support before `ante auth logout`.
+  - In `$ANTE_HOME`, Nushi probes `ante <group> login --help` to choose `ante auth login` or `ante mcp login --force` on Ante 0.2.15.
+  - Login runs as you under `/usr/bin/script`. The Logout API checks support before `ante auth logout`.
 - **Limits:** The command also handles providers. Nushi checks the name against your `mcp_servers` and passes it after `--`. It explains why project login fails. Ante requires the project folder for that login.
   - Ante opens the browser, listens on a local port and stores the token in its own files. Nushi never reads those files.
 - **See:** [ADR 0058](../adr/0058-antes-mcp-servers-in-its-settings.md), [`internal/antemcp`](../../internal/antemcp/).
@@ -68,45 +78,65 @@ Ante 0.4.1 loads project servers without a trust check or prompt. A repository c
 ### Freehand's MCP servers
 
 - **Reads:** `$FREEHAND_HOME/config.json`, following links to a regular file of at most 64 MiB.
-- **Writes:** Like `freehand mcp add`, Nushi updates `mcp_servers`. It waits up to 5 s for Freehand's exclusive flock on `$FREEHAND_HOME/config.lock`, then rereads the file. [Settings writes](#settings-writes) preserve the mode and every other key and server byte for byte in an atomic update.
+- **Writes:** Like `freehand mcp add`, Nushi updates `mcp_servers`. It waits up to 5 s for Freehand's exclusive flock on `$FREEHAND_HOME/config.lock`, then rereads the file.
+  - [Settings writes](#settings-writes) preserve the mode and every other key and server byte for byte in an atomic update.
   - Nushi creates missing `$FREEHAND_HOME` (0700), `config.lock` (0644, like Freehand) and `config.json` (0600). Environment and header values go only into the file. Commands receive no server values.
-- **Runs:** Opening the page runs `freehand mcp tools NAME --json --timeout 15` for up to four servers at once. Each check starts the command or posts to the URL. A command runs as you with the same privileges as in a chat.
+- **Runs:** Opening the page runs `freehand mcp tools NAME --json --timeout 15` for up to four servers at once.
+  - Each check starts the command or posts to the URL. A command runs as you with the same privileges as in a chat.
   - Checks use the chat's `freehand` and environment without `FREEHAND_SESSION`, with `FREEHAND_HOME` pointing to the folder Nushi reads. They need no trust card because they run in an empty temporary folder that Nushi removes afterward.
 - **Limits:** Each process group gets 45 s per server. Nushi kills remaining processes when `freehand` exits. It skips persistent servers because Freehand would start them outside the group.
-  - Nushi discards stdout and reads up to 64 KiB of stderr. Before the `internal/secrets` text mask, it strips server environment and header values of at least 4 characters. It never logs config, values or Freehand output.
-  - Nushi names the file and leaves it alone on invalid JSON or a non-object `mcp_servers`. Names must start with a letter or digit and contain only letters, digits, `.`, `-` or `_`. Adds require a new name. Edits and removals require an existing one.
+  - Nushi discards stdout and reads up to 64 KiB of stderr.
+  - Before the `internal/secrets` text mask, it strips server environment and header values of at least 4 characters. It never logs config, values or Freehand output.
+  - Nushi names the file and leaves it alone on invalid JSON or a non-object `mcp_servers`.
+  - Names must start with a letter or digit and contain only letters, digits, `.`, `-` or `_`. Adds require a new name. Edits and removals require an existing one.
   - Nushi rejects SSE, keys for the wrong transport, empty environment or header names, `=` in names, line breaks in headers and NUL anywhere.
-- **Not covered:** Freehand 0.1.3 `freehand mcp add` and `remove` read before locking. Concurrent terminal commands can overwrite Nushi's changes. Freehand's next write uses the umask for permissions and replaces a linked `config.json` with a regular file.
+- **Not covered:** Freehand 0.1.3 `freehand mcp add` and `remove` read before locking. Concurrent terminal commands can overwrite Nushi's changes.
+  - Freehand's next write uses the umask for permissions and replaces a linked `config.json` with a regular file.
 - **See:** [ADR 0163](../adr/0163-freehands-mcp-servers-in-its-config.md), [`internal/freehandmcp`](../../internal/freehandmcp/), [facts](../facts/freehand.md).
 
 ### Codex's MCP servers
 
 Project settings can affect everyone who uses the repository. The form warns that committing environment or header values can expose tokens.
 
-- **Reads:** The native chat `codex app-server` parses `$CODEX_HOME/config.toml` and project `.codex/config.toml` through `config/read` without starting MCP servers. Lists, checks and the initial change lookup use the chat environment with `CODEX_HOME` set and an empty temporary working folder.
+- **Reads:** The native chat `codex app-server` parses `$CODEX_HOME/config.toml` and project `.codex/config.toml` through `config/read` without starting MCP servers.
+  - Lists, checks and the initial change lookup use the chat environment with `CODEX_HOME` set and an empty temporary working folder.
   - Nushi also reads the original bytes. It follows links to regular files up to 64 MiB. For projects, `jsonsettings.ReadIn` confines links to the project root.
-- **Writes:** Nushi uses `jsonsettings.EditText` for your file (0600 if new). Project writes use `jsonsettings.EditTextIn` under an `os.Root`. Even a link swap cannot redirect the write outside the root. A sibling file replaces the original and keeps its mode. New project files use 0644 in a new 0755 `.codex`.
-  - Additions go to the root file. Nushi uses the nearest folder with a `.git` containing `HEAD`, a `.git` file or a marker in `project_root_markers`. Otherwise it uses the current folder. Other changes go to the file that defines the server between root and current folder.
+- **Writes:** Nushi uses `jsonsettings.EditText` for your file (0600 if new). Project writes use `jsonsettings.EditTextIn` under an `os.Root`. Even a link swap cannot redirect the write outside the root.
+  - A sibling file replaces the original and keeps its mode. New project files use 0644 in a new 0755 `.codex`.
+  - Additions go to the root file. Nushi uses the nearest folder with a `.git` containing `HEAD`, a `.git` file or a marker in `project_root_markers`.
+  - Otherwise it uses the current folder. Other changes go to the file that defines the server between root and current folder.
   - Each change gets a temporary 0700 folder with an empty working folder and a temporary Codex home containing a copy of `config.toml`. Nushi removes them afterward.
   - For your copy, Nushi links regular files that `config/read` resolves inside `$CODEX_HOME`, such as instructions. It excludes folders, `config.toml` and outside files.
-  - A project copy contains only `config.toml`. Other project files could occupy Codex paths such as `hooks.json`, a `.toml` file or `rules/`. Nushi points `-c model_instructions_file` at its own one-line file beside the temporary home to bypass project instructions.
-- **Runs:** On the copy, the same app-server gets only `PATH`, `LANG`, `LC_*`, the launcher's `CODEX_PATH` and `CODEX_MANAGED_*`, temporary `TMPDIR` and `CODEX_HOME`, and `HOME`. Project copies use a temporary home. Your copy keeps your home for `~` expansion. Windows also gets `SystemRoot`, `SystemDrive`, `windir`, `ComSpec`, `PATHEXT`, `TEMP` and `TMP`.
-  - The copy inherits no keys, tokens, proxy settings or SSH agent. For a mise shim, Nushi runs `mise which codex` in an empty folder with the chat environment. It starts the resolved `codex` directly to exclude secrets from mise's `[env]`.
-  - Codex 0.172.0 can treat a project copy as its own config and run provider auth commands or an `[otel]` headers helper at startup. It can send telemetry, run git against a marketplace URL or relocate databases.
+  - A project copy contains only `config.toml`. Other project files could occupy Codex paths such as `hooks.json`, a `.toml` file or `rules/`.
+  - Nushi points `-c model_instructions_file` at its own one-line file beside the temporary home to bypass project instructions.
+- **Runs:** On the copy, the same app-server gets only `PATH`, `LANG`, `LC_*`, the launcher's `CODEX_PATH` and `CODEX_MANAGED_*`, temporary `TMPDIR` and `CODEX_HOME`, and `HOME`.
+  - Project copies use a temporary home. Your copy keeps your home for `~` expansion. Windows also gets `SystemRoot`, `SystemDrive`, `windir`, `ComSpec`, `PATHEXT`, `TEMP` and `TMP`.
+  - The copy inherits no keys, tokens, proxy settings or SSH agent.
+  - For a mise shim, Nushi runs `mise which codex` in an empty folder with the chat environment. It starts the resolved `codex` directly to exclude secrets from mise's `[env]`.
+  - Codex 0.172.0 can treat a project copy as its own config and run provider auth commands or an `[otel]` headers helper at startup.
+  - It can send telemetry, run git against a marketplace URL or relocate databases.
   - Nushi sets `-c features.plugins=false`, all three `otel` exporters to `"none"`, `-c analytics.enabled=false`, `-c model_provider="openai"` and `-c mcp_oauth_credentials_store="file"`. It keeps `sqlite_home` and `log_dir` inside the copy's home. Codex never saves the `-c` layer.
   - Opening the page runs `mcpServerStatus/list` without a thread. It starts your enabled servers and managed servers as you. It skips folder config and project servers, so no trust card applies.
-  - Log in and Log out run `codex mcp login -- NAME` and `codex mcp logout -- NAME` in an empty temporary folder. For project servers they run in the project folder only if `config/read` shows that Codex trusts it through your `config.toml` and loads the file. Otherwise Nushi refuses before login or logout.
+  - Log in and Log out run `codex mcp login -- NAME` and `codex mcp logout -- NAME` in an empty temporary folder.
+  - For project servers they run in the project folder only if `config/read` shows that Codex trusts it through your `config.toml` and loads the file. Otherwise Nushi refuses before login or logout.
 - **Sends:** The masked list goes to the desktop app or a paired device. Server values reach Codex only on stdin. Login and logout get only the name after `--` and an empty input pipe.
-- **Limits:** Nushi serializes changes and finishes each once it starts, within 20 s. Codex writes the copy and reads it back. Only the requested change may differ. If an edit breaks the config, Nushi retries on a fresh copy as removal and addition with the same checks.
-  - For all-CRLF files Nushi restores CRLF if Codex reads back the same change. Otherwise it keeps Codex's output. Under Nushi's shared agent-file write lock, replacement requires the original bytes to match the source of the copy.
-  - Before running a project copy, `codexmcp` checks all top-level keys against `copyKeys` (servers and chat-only settings). For dotted keys and inline tables it checks the first part. Invalid TOML or any other key blocks the change. Errors identify the file and offending key, including `notify`, `otel`, `model_providers`, `marketplaces`, `hooks`, `features` or future keys.
-  - Nushi names the file and refuses duplicate names across project files or paths outside the root-to-folder chain. It rejects a `.codex` that doubles as Codex home and incomplete entries Codex cannot load separately. It also rejects adds or edits that would mix command and URL keys across layers and break trusted folders.
+- **Limits:** Nushi serializes changes and finishes each once it starts, within 20 s. Codex writes the copy and reads it back.
+  - Only the requested change may differ. If an edit breaks the config, Nushi retries on a fresh copy as removal and addition with the same checks.
+  - For all-CRLF files Nushi restores CRLF if Codex reads back the same change. Otherwise it keeps Codex's output.
+  - Under Nushi's shared agent-file write lock, replacement requires the original bytes to match the source of the copy.
+  - Before running a project copy, `codexmcp` checks all top-level keys against `copyKeys` (servers and chat-only settings). For dotted keys and inline tables it checks the first part.
+  - Invalid TOML or any other key blocks the change. Errors identify the file and offending key, including `notify`, `otel`, `model_providers`, `marketplaces`, `hooks`, `features` or future keys.
+  - Nushi names the file and refuses duplicate names across project files or paths outside the root-to-folder chain. It rejects a `.codex` that doubles as Codex home and incomplete entries Codex cannot load separately.
+  - It also rejects adds or edits that would mix command and URL keys across layers and break trusted folders.
   - To protect the tools server in every Codex chat, Nushi allows only removal or enabling for `nushi`. Names allow letters, digits and `-_:@/.`, with no initial `-`.
   - A server needs exactly one command or URL. Nushi rejects SSE, mismatched transport keys, empty environment or header names, `=` in names, line breaks in headers and NUL anywhere.
-  - Nushi kills each app-server process group on exit or 2 s after stdin closes. Checks allow the slowest enabled startup timeout (at least 30 s) plus 15 s, up to 5 min. Login gets 5 min 10 s and logout 1 min.
-  - Logs use fixed text for Codex errors. Config errors name the original file and mask double-quoted values, including the whole key for type errors. Before text masking, checks strip environment, header, helper, client secret and token values of at least 4 characters.
+  - Nushi kills each app-server process group on exit or 2 s after stdin closes.
+  - Checks allow the slowest enabled startup timeout (at least 30 s) plus 15 s, up to 5 min. Login gets 5 min 10 s and logout 1 min.
+  - Logs use fixed text for Codex errors. Config errors name the original file and mask double-quoted values, including the whole key for type errors.
+  - Before text masking, checks strip environment, header, helper, client secret and token values of at least 4 characters.
 - **Not covered:** Codex stores tokens in Keychain or `$CODEX_HOME/.credentials.json`. Nushi neither reads nor removes them. Another writer can lose a change between Nushi's last read and replacement of either file.
-  - A future Codex could act on allowed keys at startup even with a clean environment. Codex 0.172.0 never ran `[mcp_servers]` entries' `command` or `http_headers_helper` for config alone. Your own copy keeps all keys. Overrides cover only observed startup behavior. The real home still runs your usual config.
+  - A future Codex could act on allowed keys at startup even with a clean environment. Codex 0.172.0 never ran `[mcp_servers]` entries' `command` or `http_headers_helper` for config alone.
+  - Your own copy keeps all keys. Overrides cover only observed startup behavior. The real home still runs your usual config.
   - Removal and addition move the entry to the end and drop the preceding comment line. If the daemon dies, the copy remains in its 0700 folder until another change at least 15 minutes later.
 - **See:** [ADR 0171](../adr/0171-codexs-mcp-servers-through-its-own-writer.md), [`internal/codexmcp`](../../internal/codexmcp/), [facts](../facts/codex.md).
 
@@ -127,8 +157,10 @@ Project settings can affect everyone who uses the repository. The form warns tha
 
 ### Claude: the on/off switch
 
-- **Writes:** For project servers Nushi atomically updates only the two MCP lists in `.claude/settings.local.json` and keeps the mode. It may add that file to `.git/info/exclude`. Unlike other `jsonsettings.EditIn` writes, this one rejects every link along the path.
-- **Runs:** For user or local servers Nushi runs `claude -p --bare` in the folder with two control requests on stdin and the name as JSON. Claude updates `~/.claude.json` itself. `--bare` skips folder hooks, helpers and servers.
+- **Writes:** For project servers Nushi atomically updates only the two MCP lists in `.claude/settings.local.json` and keeps the mode.
+  - It may add that file to `.git/info/exclude`. Unlike other `jsonsettings.EditIn` writes, this one rejects every link along the path.
+- **Runs:** For user or local servers Nushi runs `claude -p --bare` in the folder with two control requests on stdin and the name as JSON.
+  - Claude updates `~/.claude.json` itself. `--bare` skips folder hooks, helpers and servers.
 - **See:** [ADR 0021](../adr/0021-claude-config-is-the-mcp-source.md), [`internal/claudemcp`](../../internal/claudemcp/).
 
 ### PiG: writing server config
@@ -153,7 +185,8 @@ A project server can run as anyone who trusts the repository in PiG.
 `internal/jsonsettings` handles agent settings and MCP changes across Claude, Ante, Pi, PiG and Freehand JSON, Codex TOML, omp YAML and opencode JSONC. It also handles Nushi's `User/settings.json`.
 
 - **Writes:** Nushi replaces files atomically, keeps their mode and skips unchanged text. Direct edits preserve every byte outside the affected values or list entries.
-- **Limits:** `jsonsettings.EditText`, also behind `Edit` and `EditCommented`, checks the decoded result. Errors name the file and leave it intact. Nushi rejects invalid formats, broken links, link loops and unwritable folders. Unlike PiG's in-place writes, replacement needs space beside the file.
+- **Limits:** `jsonsettings.EditText`, also behind `Edit` and `EditCommented`, checks the decoded result. Errors name the file and leave it intact.
+  - Nushi rejects invalid formats, broken links, link loops and unwritable folders. Unlike PiG's in-place writes, replacement needs space beside the file.
   - Without the owner write bit, even through a link, Nushi reports `<file> is read-only: Nushi leaves it as it is`. PiG also fails there.
   - Strict agent JSON (`Edit`) rejects comments and trailing commas because agents may fail to reread them. `EditCommented` allows them in Nushi's settings.
   - [Codex's MCP servers](#codexs-mcp-servers) use Codex's own output from a copy. `EditText` for your file and `EditTextIn` for a project (under its root like `EditIn`) require the original bytes to match.
@@ -165,7 +198,8 @@ A project server can run as anyone who trusts the repository in PiG.
 
 Third-party descriptions can contain hidden characters, links or instructions.
 
-- **Limits:** Nushi shows plain text, strips control and bidi characters and renders no Markdown or links. It skips skill folders with control or invisible characters in their names. Listing starts no agent and sends no descriptions to one.
+- **Limits:** Nushi shows plain text, strips control and bidi characters and renders no Markdown or links.
+  - It skips skill folders with control or invisible characters in their names. Listing starts no agent and sends no descriptions to one.
 - **See:** [ADR 0051](../adr/0051-the-skills-manager.md), [`internal/skillfile`](../../internal/skillfile/).
 
 ### Paths the app sends for Delete and Link
@@ -177,7 +211,8 @@ Third-party descriptions can contain hidden characters, links or instructions.
 
 ### Deleting and opening a skill
 
-- **Runs:** Delete moves the skill to the Trash with `/usr/bin/trash` on Mac or `gio trash` from `PATH` on Linux. If Linux lacks gio, Nushi names the missing program and refuses. On Mac, Open uses `open -t` for any file type.
+- **Runs:** Delete moves the skill to the Trash with `/usr/bin/trash` on Mac or `gio trash` from `PATH` on Linux.
+  - If Linux lacks gio, Nushi names the missing program and refuses. On Mac, Open uses `open -t` for any file type.
 - **Limits:** The folder must contain `SKILL.md` and sit directly in your skills folder or a project's `.claude/skills`. Neither the project's `.claude` nor its skills folder can be a link.
   - For a shared skill, Nushi checks the skill and every link before moving anything. For a skill folder that appears as a link, Delete moves the link.
 - **See:** [ADR 0051](../adr/0051-the-skills-manager.md), [`internal/skillfile`](../../internal/skillfile/).
@@ -191,7 +226,8 @@ Third-party descriptions can contain hidden characters, links or instructions.
 ### Project folders
 
 - **Limits:** Project skill deletion, linking and settings writes use the repository's `os.Root`. A folder swap after a check cannot redirect the operation outside the repository.
-  - Claude skill and MCP operations run no git in the folder. Like the trust card, `skillfile.Top` and `git.TrustRoot` find repository and project roots from files. The only `git config --file` call reads the main checkout's config.
+  - Claude skill and MCP operations run no git in the folder.
+  - Like the trust card, `skillfile.Top` and `git.TrustRoot` find repository and project roots from files. The only `git config --file` call reads the main checkout's config.
 - **See:** [`internal/skillfile`](../../internal/skillfile/), [`internal/git/checkout.go`](../../internal/git/checkout.go).
 
 ### Claude's skill and plugin settings
@@ -217,7 +253,8 @@ Third-party descriptions can contain hidden characters, links or instructions.
 - **Limits:** [Settings writes](#settings-writes) follow links to your files, reject locked files and broken links, and skip unchanged switches. If `no_switch` applies, Nushi gives the reason from the list, such as an unreadable file.
   - Pi and PiG write relative project entries (`-skills/<folder>`) only if every other byte stays intact. Links through `.pi` or `.pig` must resolve inside the folder, as for [PiG's `mcp.json`](#pig-writing-server-config).
   - Codex and opencode edits change text directly. Nushi checks that only the requested change affects the decoded result.
-  - opencode adds or removes the entry by skill ID, preserving all other bytes and comments. Nushi never writes unreadable files. If it cannot edit safely, it names the file and entry to add by hand.
+  - opencode adds or removes the entry by skill ID, preserving all other bytes and comments.
+  - Nushi never writes unreadable files. If it cannot edit safely, it names the file and entry to add by hand.
   - omp requires yaml.v3 to reproduce the file unchanged before editing.
 - **See:** [ADR 0052](../adr/0052-skills-for-every-agent-and-the-shared-folder.md), [`internal/codexskills`](../../internal/codexskills/), [`internal/piskills`](../../internal/piskills/), [`internal/anteskills`](../../internal/anteskills/), [`internal/ompskills`](../../internal/ompskills/), [`internal/opencodeskills`](../../internal/opencodeskills/).
 
@@ -247,7 +284,8 @@ Third-party descriptions can contain hidden characters, links or instructions.
 
   - Only policies in your global `opencode.json` and `opencode.jsonc` determine the switch.
 - **Limits:** Nushi scans groups six folders deep, up to 2000 folders per root. It follows internal links except linked groups in project roots.
-  - opencode treats a root with its own `SKILL.md` as one skill. Nushi lists the file even if a linked group of yours also reaches that folder. Delete and Link reject it, protecting the root and all its skills.
+  - opencode treats a root with its own `SKILL.md` as one skill.
+  - Nushi lists the file even if a linked group of yours also reaches that folder. Delete and Link reject it, protecting the root and all its skills.
 - **See:** [ADR 0052](../adr/0052-skills-for-every-agent-and-the-shared-folder.md), [`internal/opencodeskills`](../../internal/opencodeskills/).
 
 ### Antigravity's skill places
