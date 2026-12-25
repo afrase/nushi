@@ -261,11 +261,15 @@ class _QuestionCardState extends State<QuestionCard> {
                         children: [
                           if (q != null && _form.said(q).isNotEmpty)
                             Icon(Icons.check, size: 13, color: t.done),
-                          Text(
-                            q == null ? 'Submit' : q.field.title,
-                            style: theme.ui(
-                              i == _tab ? t.text : t.textSecondary,
-                              size: 12,
+                          Flexible(
+                            child: Text(
+                              q == null ? 'Submit' : q.field.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.ui(
+                                i == _tab ? t.text : t.textSecondary,
+                                size: 12,
+                              ),
                             ),
                           ),
                         ],

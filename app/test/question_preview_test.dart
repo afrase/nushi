@@ -199,6 +199,13 @@ void main() {
     }
   });
 
+  testWidgets('a long title is cut in its tab', (tester) async {
+    final item = fourQuestions()..fields.first.title = longTitle;
+    await _card(tester, item, width: 390);
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.text(longTitle)).right, lessThan(390));
+  });
+
   testWidgets(
     'a question without options is answered in its box, with Return',
     (tester) async {
