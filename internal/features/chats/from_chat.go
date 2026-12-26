@@ -313,11 +313,11 @@ func (s *Service) AgentStates() []model.AgentState {
 }
 
 // StartFrom starts a chat for another chat's agent (chat_new): one that
-// remembers it was started by that chat, under the title and on the model
-// and effort it was given, a model.PickError for one the agent doesn't
+// remembers it was started by that chat, under the title, on the model and
+// effort and in the new worktree it was given, a model.PickError for one the agent doesn't
 // offer or take. It says which model and effort the chat is on.
 func (s *Service) StartFrom(ctx context.Context, n model.ChatStart) (model.ChatStarted, error) {
-	id, err := s.StartOn(ctx, n.Agent, n.Folder, StartOptions{StartedBy: n.StartedBy, Title: n.Title, Model: n.Model, Effort: n.Effort})
+	id, err := s.StartOn(ctx, n.Agent, n.Folder, StartOptions{StartedBy: n.StartedBy, Title: n.Title, Model: n.Model, Effort: n.Effort, Worktree: n.Worktree})
 	if err != nil {
 		return model.ChatStarted{}, err
 	}
@@ -334,10 +334,21 @@ func (s *Service) StartFrom(ctx context.Context, n model.ChatStart) (model.ChatS
 }
 
 // Unstart deletes chat id, which StartFrom started, when its first
-// message was refused: chat_new makes no chat that doesn't start. Its
-// folder and worktrees stay (Delete with no options).
+// message was refused: chat_new makes no chat that doesn't start. The
+// worktree made for it goes too, unless something is in it by now.
 func (s *Service) Unstart(ctx context.Context, id string) error {
-	return s.Delete(ctx, id, nil)
+	c, err := s.listed(id)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	wt := c.record.Worktree
+	c.mu.Unlock()
+	if err := s.Delete(ctx, id, nil); err != nil {
+		return err
+	}
+	s.dropWorktree(wt)
+	return nil
 }
 
 // DropChatMessages takes every queued message from another chat out of

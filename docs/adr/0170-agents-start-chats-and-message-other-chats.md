@@ -31,7 +31,7 @@ An agent can read the other chats (0158) but can't act on them: the user still c
 - Parking a new chat at its trust card: needs a never-started chat state.
 
 ## Amendment (2026-12-22): a new chat's title, model and effort
-`chat_new` takes `title`, `model` and `effort` too. They were left out to keep the surface small, and use showed what that costs. An agent that splits work into chats sends near-identical first messages, so the sidebar rows looked alike; and work that needs a certain model could only be had by the user picking it by hand in each new chat. Mode and worktree stay out: a mode is a right the user gives, and the other reasons above hold.
+`chat_new` takes `title`, `model` and `effort` too. They were left out to keep the surface small, and use showed what that costs. An agent that splits work into chats sends near-identical first messages, so the sidebar rows looked alike; and work that needs a certain model could only be had by the user picking it by hand in each new chat. Mode and worktree stay out: a mode is a right the user gives, and the other reasons above hold (a worktree came with the amendment of 2026-12-26).
 
 - **`title`** is the chat's name from the start, as the user's Rename sets one: one line of 1 to 80 characters, no control or format characters, not starting as Nushi's own words. The schema asks for it; a call without one works, as a session keeps the tool list it read when it started.
 - **`model` and `effort`** name what the agent offers: a value exactly, else a value in any case, with a provider and model joined by a slash as `chats_list` shows them, else the name the agent shows. Part of a name, or a name two values share, is refused, not guessed at. An effort is looked up once the model is on, as its levels are the model's.
@@ -64,3 +64,11 @@ The decision refused a message into any chat held after a stop or a failed turn.
 - **A message of the user's that waits in the held queue**: another chat's would let it go, or pass it.
 
 Else the message goes in and ends the hold. What other chats sent before the failure waits there still and goes first, in order. The loop limits hold as before: a chat that fails each time costs its sender's hops and budget.
+
+## Amendment (2026-12-26): a new chat in a worktree
+`chat_new` takes `worktree` too, which the decision and the amendment of 2026-12-22 left out. Asked to split work over chats that each change the code, an agent could only put them all in one folder.
+
+- True starts the chat as New chat does with its worktree switch: a new worktree under a name of Nushi's, on a branch of its own from the last commit of the folder the chat would else work in. What isn't committed there stays behind.
+- The trust card's check (0023) is of that folder, as when the user starts one. A folder that is no repository, or has no commit, is refused with why, and no chat starts.
+- A first message refused after the start takes the worktree and its branch away with the chat, unless something is in it by then.
+- Mode stays out.

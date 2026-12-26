@@ -44,7 +44,7 @@ const (
 // The tools' refusals, each fixed text.
 var (
 	errSendArgs    = errors.New("chat_send takes id, a chat's id from chats_list; text, the message, 1 to 20,000 characters; and optionally notify, true to be told when its turn ends")
-	errNewArgs     = errors.New("chat_new takes text, the first message, 1 to 20,000 characters; title, a few words that name the chat; and optionally project, a folder or project from chats_list; agent, an agent's name as chats_list shows it; model and effort, ones that agent offers; and notify, true to be told when its turn ends")
+	errNewArgs     = errors.New("chat_new takes text, the first message, 1 to 20,000 characters; title, a few words that name the chat; and optionally project, a folder or project from chats_list; agent, an agent's name as chats_list shows it; model and effort, ones that agent offers; worktree, true for a new worktree; and notify, true to be told when its turn ends")
 	errSendSelf    = errors.New("That is this chat. chat_send sends to other chats.")                                                                            //nolint:revive // shown as it is
 	errSendNoChat  = errors.New("No open chat has this id. chats_list lists them.")                                                                              //nolint:revive // shown as it is
 	errArchived    = errors.New("That chat is archived. Bring it back first with chats_archive, archived false.")                                                //nolint:revive // shown as it is

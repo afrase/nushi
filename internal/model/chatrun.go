@@ -40,10 +40,11 @@ var (
 // ChatStart is a chat chat_new starts: the agent's name, the folder, the
 // chat whose agent asked, and what it asked for, "" for what it didn't: a
 // title, and a model and an effort by a value the agent offers or the name
-// it shows it under.
+// it shows it under. With Worktree it works in a new worktree of the folder.
 type ChatStart struct {
 	Agent, Folder, StartedBy string
 	Title, Model, Effort     string
+	Worktree                 bool
 }
 
 // ChatStarted is the chat a ChatStart made, and the model and effort it is

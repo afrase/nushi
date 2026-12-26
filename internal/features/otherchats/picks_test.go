@@ -34,8 +34,8 @@ func TestChatNewTakesATitleAModelAndAnEffort(t *testing.T) {
 	}
 }
 
-// The schema asks for a title and offers a model and an effort, never a
-// mode or a worktree. A Claude chat's model in chats_list isn't a name the
+// The schema asks for a title and offers a model, an effort and a worktree,
+// never a mode. A Claude chat's model in chats_list isn't a name the
 // model takes, and the description says so.
 func TestChatNewsSchema(t *testing.T) {
 	var schema struct {
@@ -49,7 +49,7 @@ func TestChatNewsSchema(t *testing.T) {
 	if strings.Join(schema.Required, " ") != "text title" {
 		t.Errorf("required %v", schema.Required)
 	}
-	for name, want := range map[string]bool{"title": true, "model": true, "effort": true, "mode": false, "worktree": false} {
+	for name, want := range map[string]bool{"title": true, "model": true, "effort": true, "worktree": true, "mode": false} {
 		if _, ok := schema.Properties[name]; ok != want {
 			t.Errorf("%s listed: %v", name, ok)
 		}
