@@ -22,7 +22,8 @@ import (
 //
 //   - openSide keeps the first side chat open (keepOpenSide).
 //   - dropSides (the chat's agent stopping) keeps it when the daemon itself
-//     stops and when the chat is archived, and else puts it back in
+//     stops, when the chat is archived and when it is deleted (Delete takes it
+//     along, and a delete that fails leaves it), and else puts it back in
 //     Throwaway, to be deleted as before (sidesLeft).
 //   - throwawayLocked forgets it once its id goes to Throwaway or leaves it
 //     (CloseSide, KeepSide, ArchiveSide).
@@ -83,12 +84,12 @@ func unkept(r *model.ChatRecord, ids []string) {
 }
 
 // sidesLeft is dropSides' end: sides went with the chat's agent, ids their
-// sessions, for discard. As the daemon stops, and as the chat is archived,
-// the kept one stays kept, as it is now (as it was kept while it still
+// sessions, for discard. As the daemon stops, and as the chat is archived or
+// deleted, the kept one stays kept, as it is now (as it was kept while it still
 // loads: its mode, picks and fork point aren't on it yet), and isn't
-// discarded: it opens again with the chat. Otherwise, a delete of an
-// archived chat included, it goes back to Throwaway (an open one or one
-// closed by sideIdle) and is discarded with them.
+// discarded: it opens again with the chat, or goes with it (historyOf).
+// Otherwise it goes back to Throwaway (an open one or one closed by
+// sideIdle) and is discarded with them.
 func (s *Service) sidesLeft(c *chat, sides []*chat, ids []string) []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -97,7 +98,7 @@ func (s *Service) sidesLeft(c *chat, sides []*chat, ids []string) []string {
 		return ids
 	}
 	id := k.SessionID
-	if s.ending() || c.record.Archived && !c.halting {
+	if s.ending() || c.record.Archived || c.halting {
 		for _, side := range sides {
 			if side.id == id && !side.isRestoring() {
 				c.noteSideLocked(side, true)
@@ -105,8 +106,6 @@ func (s *Service) sidesLeft(c *chat, sides []*chat, ids []string) []string {
 		}
 		return slices.DeleteFunc(ids, func(s string) bool { return s == id })
 	}
-	// Written in memory even while the chat is being deleted, which reads
-	// Throwaway (saveLocked doesn't store a going chat).
 	c.saveLocked(func(r *model.ChatRecord) {
 		r.Side, r.SidePicks = nil, nil
 		if !slices.Contains(r.Throwaway, id) {

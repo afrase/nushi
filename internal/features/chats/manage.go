@@ -286,11 +286,16 @@ func (s *Service) dropSides(c *chat) []string {
 // chats, throwaway forks) from its history, once the agent they ran on has
 // stopped: one that still runs would write a little of a session back as it
 // ends it (see model.HarnessInfo.Redelete). The chat then forgets them.
-// Close cancels it: the chat's record keeps them for its next open.
+// Close cancels it: the chat's record keeps them for its next open. Of a chat
+// being deleted they are Delete's alone (historyOf), as two agents deleting one
+// session at once can find it in use.
 //
 //nolint:contextcheck // runs on its own, after the request that let the sessions go
 func (s *Service) discard(c *chat, ids []string) {
-	if len(ids) == 0 {
+	c.mu.Lock()
+	going := c.halting && !c.switched // an agent switch leaves c halting for good
+	c.mu.Unlock()
+	if len(ids) == 0 || going {
 		return
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)

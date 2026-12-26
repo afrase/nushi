@@ -222,15 +222,7 @@ func (s *Service) deleteChat(ctx context.Context, chatID string, opts DeleteOpti
 		}
 	}
 	if err == nil && p.History {
-		c.mu.Lock()
-		ids, gone := slices.Clone(c.record.Throwaway), c.sessionGone
-		c.mu.Unlock()
-		for i, sess := range p.Sessions {
-			if !gone || i < len(p.Sessions)-1 { // a session the agent deleted has nothing left to delete
-				ids = append(ids, sess.ID)
-			}
-		}
-		err = s.deleteHistory(ctx, c, ids)
+		err = s.deleteHistory(ctx, c, c.historyOf(p))
 	}
 	if err == nil && p.Scratch != "" {
 		err = os.RemoveAll(p.Scratch)
@@ -258,6 +250,24 @@ func (s *Service) deleteChat(ctx context.Context, chatID string, opts DeleteOpti
 		}
 	}
 	return p, nil
+}
+
+// historyOf is the sessions the agent deletes with the halted chat c: those
+// thrown away, its side chat's, which the chat keeps until it is gone itself,
+// and the chat's own.
+func (c *chat) historyOf(p DeletePlan) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ids := slices.Clone(c.record.Throwaway)
+	if c.record.Side != nil {
+		ids = append(ids, c.record.Side.SessionID)
+	}
+	for i, sess := range p.Sessions {
+		if !c.sessionGone || i < len(p.Sessions)-1 { // a session the agent deleted has nothing left to delete
+			ids = append(ids, sess.ID)
+		}
+	}
+	return ids
 }
 
 // deleted tells the kind the sessions of a chat Delete removed

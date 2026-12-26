@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -72,14 +73,51 @@ func TestAnArchiveKeepsTheSideChat(t *testing.T) {
 	}
 }
 
-// A delete of the archived chat takes its side chat along.
-func TestADeleteOfAnArchivedChatTakesItsSideChat(t *testing.T) {
-	svc, agent, c, side := keptSide(t, true)
-	testcheck.NoErr(t, svc.Archive(c.id, true))
-	testcheck.NoErr(t, svc.Delete(t.Context(), c.id, nil))
-	agent.mu.Lock()
-	defer agent.mu.Unlock()
-	if !slices.Contains(agent.deleted, acp.SessionID(side.id)) {
-		t.Errorf("deleted %v, not the side chat", agent.deleted)
+// A delete takes the chat's side chat along, open or archived with it, and its
+// session is deleted once: a second agent deleting it meanwhile finds it in use.
+func TestADeleteTakesTheSideChatOnce(t *testing.T) {
+	for _, archived := range []bool{false, true} {
+		svc, agent, c, side := keptSide(t, true)
+		if archived {
+			testcheck.NoErr(t, svc.Archive(c.id, true))
+		}
+		testcheck.NoErr(t, svc.Delete(t.Context(), c.id, nil))
+		svc.Close() // what it began in the background has ended
+		n := 0
+		for _, id := range deletedFrom(agent) {
+			if id == acp.SessionID(side.id) {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("archived %v: the side chat's session was deleted %d times", archived, n)
+		}
+	}
+}
+
+// A delete that fails leaves the chat with its side chat, for the user too.
+func TestADeleteThatFailsKeepsTheSideChat(t *testing.T) {
+	for _, archived := range []bool{false, true} {
+		svc, agent, c, side := keptSide(t, true)
+		if archived {
+			testcheck.NoErr(t, svc.Archive(c.id, true))
+		}
+		agent.mu.Lock()
+		agent.deleteErr = errors.New("the oven is off")
+		agent.mu.Unlock()
+		if err := svc.Delete(t.Context(), c.id, nil); err == nil {
+			t.Fatal("the chat went")
+		}
+		agent.mu.Lock()
+		agent.deleteErr = nil
+		agent.mu.Unlock()
+		if archived {
+			testcheck.NoErr(t, svc.Archive(c.id, false))
+		} else {
+			testcheck.NoErr(t, svc.Reopen(c.id))
+		}
+		if back := shownSide(t, svc, c); back == nil || back.id != side.id || !slices.Contains(texts(back), "user:Why four each?") {
+			t.Errorf("archived %v: the side chat didn't come back: %v", archived, back)
+		}
 	}
 }
