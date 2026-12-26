@@ -17,7 +17,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 
 ## A chat's events (read, seen)
 - Events have numbers. `Text`, `Thinking` and `Output` have none and may be missed. `Reply`, `CommandResult` and the rest have one and never are.
-- `History` is the chat as it stands. `Events(n)` is all from n on, then live.
+- `History` is the chat as it stands. `Events(n)` is all from n on, then live. `History` and a new `Events` also show what another program has added.
 - `TurnStarted` has a cause: empty for a message or a `Continue`, a word for a turn it starts itself, when a command in the background ended after a turn that was done. It names the program that runs the turn.
 - `TurnEnded` says done, stopped, refused, length, interrupted or failed, with an error's kind.
 - `Input` gives back the id a message was sent with. The CLI sends none.
@@ -89,7 +89,7 @@ Read at commit `cfd5538`.
 - Each runs in bash, in the chat's folder, in a process group of its own, for 120 s unless the model says another time (an hour at most). After that it goes on in the background, and its end comes as `CommandEnded`.
 - `Stop` ends the turn and the command it waits for, not those in the background. `StopCommand` ends one of those.
 - `Close` ends the turn and every command of the chat: a kill 2 s after the first signal.
-- One left behind by a crash is ended when its chat is next opened, if its process id and start time still match. Its result then says it may or may not have finished. No command is run twice.
+- One left behind by a crash is ended when its chat is next opened, if its process id and start time still match. Its result then says it may or may not have finished. No command is run twice. The process waits until its record is on the disk, so a command that the log doesn't have never ran.
 
 ## Several programs (read)
 - Only one program works in a chat at a time. The others get a `BusyError` with its name. One that left a command running still counts.
@@ -104,7 +104,7 @@ Read at commit `cfd5538`.
 - `Connection.API` is the user's word for all its models and `Models[id].API` for one, which comes first. Empty is automatic: the server's list, then an earlier refusal, then Responses, Messages, Chat Completions. Nothing is sent to find out.
 - An older version saved `api: messages` with every connection. Nobody chose that, so such a one is automatic (seen).
 - `Models` adds those that only the user named to the server's, without a name (seen). `Limits` and `Models` have an entry for each model the user says something of.
-- `SaveConnection` takes the whole connection. Nushi changes the one it read, so what it doesn't show stays: `Headers`, `Extra`, `Reasoning`, `Silence` and a model's efforts (seen).
+- `SaveConnection` takes the whole connection. Nushi changes the one it read, so what it doesn't show stays: `Headers`, `Extra`, `Reasoning`, `Silence` and a model's efforts (seen). `Extra` can't have fields that carry the chat (`messages`, `system`, `input`, `instructions`, `tools`), `model` or `stream`: a connection that has one can't be used until it is taken out.
 - `SetKey` needs a saved connection, so it comes after the save, and it refuses a key with a space, a line break or a character beyond ASCII. Nushi checks for those before it saves. A key store that is locked shows only after it.
 - An address is always needed. One saved without by an older version is Anthropic's, and is written out with the next save.
 - Behind an address that ends in a version (`/v2`) an API's path follows at once, behind any other after `/v1`. The other way is tried if that gives a 404, and what worked is kept. Nushi takes a `/v1` or the path of an API off the end as before, so an address stays the same one (seen).
