@@ -557,6 +557,8 @@ Running servers delay daemon updates. **Restart now** during an update restarts 
 
 Previews wait until the chat is visible. In narrow windows and on the phone, open them manually.
 
+Codex's `visualize` skill makes a page for OpenAI's own app. In Nushi its reply has a link that opens the page. OpenAI's design controls aren't there.
+
 These five agents can also use `preview_list`, `preview_start`, `preview_stop` and `preview_logs`. A server name can contain up to 64 letters, digits or `: _ . -` characters (ADR 0095). Use **Servers** for entries marked **Agent can't name it**. Claude and Codex show the command when asking to start a server. Freehand, OpenCode and Deshi can start one without asking.
 
 ### What agents can read across chats
