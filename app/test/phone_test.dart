@@ -396,6 +396,10 @@ void main() {
     await tester.tap(find.bySemanticsLabel('New chat'));
     await tester.pumpAndSettle();
     await pickRow(tester, 'notes');
+    await tester.ensureVisible(find.textContaining('more agents'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('more agents'));
+    await tester.pumpAndSettle();
     await pickRow(tester, 'Deshi');
     await tester.tap(find.text('Start chat'));
     await tester.pumpAndSettle();

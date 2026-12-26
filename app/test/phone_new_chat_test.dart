@@ -81,6 +81,70 @@ void main() {
     await endPhone(tester, phone);
   });
 
+  group('many agents', () {
+    testWidgets('three show, in their order, then how many more: another '
+        'folder is a tap away with no scroll', (tester) async {
+      final (:size, :insets) = iPhones['390']!;
+      final fake = _fake(manyFolders());
+      expect(fake.agents, hasLength(10));
+      final phone = await openNewChat(tester, fake, size: size, insets: insets);
+      final all = [for (final a in fake.agents) a.title];
+      List<String> shown() => [
+        for (final title in all)
+          if (choice(title).evaluate().isNotEmpty) title,
+      ];
+      expect(shown(), all.take(3));
+      expect(find.text('7 more agents'), findsOne);
+      final other = choice('seeds', '/Users/me/play');
+      expect(other.hitTestable(), findsOne);
+      await tester.tap(other);
+      await tester.pumpAndSettle();
+      expect(barSays(tester), 'Claude in /Users/me/play/seeds');
+
+      await tester.tap(find.text('7 more agents'));
+      await tester.pumpAndSettle();
+      expect(shown(), all);
+      final tops = [for (final t in all) tester.getRect(choice(t)).top];
+      expect(tops, [...tops]..sort());
+      // One picked leaves them all there, where they were.
+      await tester.tap(choice('PiG'));
+      await tester.pumpAndSettle();
+      expect(pickedRows(tester).first, 'PiG');
+      expect(shown(), all);
+      expect(find.textContaining('more agents'), findsNothing);
+      expect([for (final t in all) tester.getRect(choice(t)).top], tops);
+      await endPhone(tester, phone);
+    });
+
+    testWidgets('the one it opens on is among the three', (tester) async {
+      final fake = _fake([
+        chat('p', 'pig', 'Stake the beans', folder: shed),
+        ...inboxChats(),
+      ]);
+      final phone = await openNewChat(tester, fake);
+      expect(pickedRows(tester).first, 'PiG');
+      expect(choice('Claude'), findsOne);
+      expect(choice('Codex'), findsOne);
+      expect(choice('Ante'), findsNothing);
+      // Picking another of them keeps the three.
+      await pickRow(tester, 'Codex');
+      expect(choice('PiG'), findsOne);
+      expect(find.text('7 more agents'), findsOne);
+      await endPhone(tester, phone);
+    });
+
+    testWidgets('four all show', (tester) async {
+      final fake = _fake();
+      fake.agents = fake.agents.take(4).toList();
+      final phone = await openNewChat(tester, fake);
+      expect(find.textContaining('more agents'), findsNothing);
+      for (final a in fake.agents) {
+        expect(choice(a.title), findsOne);
+      }
+      await endPhone(tester, phone);
+    });
+  });
+
   testWidgets('the bar says the folder’s path, or as much of its end as fits, '
       'and all of it to a screen reader', (tester) async {
     final phone = await openNewChat(
@@ -126,7 +190,7 @@ void main() {
     tester,
   ) async {
     final fake = _fake(manyFolders());
-    final phone = await openNewChat(tester, fake);
+    final phone = await openNewChat(tester, fake, size: const Size(320, 568));
     expect(choice('dahlias'), findsNothing);
     await tester.ensureVisible(find.text('3 more folders'));
     await tester.pumpAndSettle();
@@ -202,6 +266,10 @@ void main() {
       expect(start, findsOne);
       expectTextInside(tester, width);
       // Each row can be scrolled to and picked.
+      await tester.ensureVisible(find.text('7 more agents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('7 more agents'));
+      await tester.pumpAndSettle();
       for (final row in ['Deshi', 'dahlias', 'No folder']) {
         await pickRow(tester, row);
         expect(pickedRows(tester), contains(row));

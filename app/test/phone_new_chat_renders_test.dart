@@ -40,6 +40,9 @@ void main() {
         brightness: b,
       );
       await _draw(tester, '390_${b.name}');
+      await tester.tap(find.text('7 more agents'));
+      await tester.pumpAndSettle();
+      await _draw(tester, 'agents_${b.name}');
       await tester.ensureVisible(find.text('3 more folders'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('3 more folders'));

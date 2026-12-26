@@ -66,6 +66,9 @@ class _NewChatScreenState extends State<NewChatScreen> {
   /// The chats there were as this opened, whose last agent is the default.
   late final List<ChatState> _chats = [..._daemon.chats.values];
 
+  /// The agents shown before "more" is asked for, in their own order.
+  List<String> _front = const [];
+
   /// How often [_agent] became another without a tap: a press meant for the
   /// one before doesn't start this one.
   int _changes = 0;
@@ -78,10 +81,15 @@ class _NewChatScreenState extends State<NewChatScreen> {
   ];
   bool _starting = false;
   bool _all = false; // every recent folder shows, as asked
+  bool _allAgents = false;
 
   /// How many of them show at first; one more shows with them, as saying
   /// there's one more takes as much.
   int get _few => _recent.length == 6 ? 6 : 5;
+
+  /// The most agents that all show at first; of more, [_fewAgents] do.
+  static const _mostAgents = 4;
+  static const _fewAgents = 3;
 
   TrustAsk? _asked; // the trust question shown, until answered
   String? _failure; // why the last start failed
@@ -117,7 +125,8 @@ class _NewChatScreenState extends State<NewChatScreen> {
   /// The computer's agents came, or changed.
   void _heard() => setState(_settle);
 
-  /// Takes the agent to start with from the ones offered now.
+  /// Takes the agent to start with, and those in front, from the ones
+  /// offered now. Both stay as they are while they can.
   void _settle() {
     if (_starting) return; // what starts stays shown; again once it ends
     final offered = _offered();
@@ -126,6 +135,14 @@ class _NewChatScreenState extends State<NewChatScreen> {
         : defaultAgent(_daemon, offered, chats: _chats);
     if (to != _agent) _changes++;
     _agent = to;
+    if (offered.length <= _mostAgents) {
+      _front = offered;
+    } else if (_front.length != _fewAgents ||
+        !_front.every(offered.contains) ||
+        !_front.contains(to)) {
+      final first = offered.take(_fewAgents).toList();
+      _front = first.contains(to) ? first : [...first.take(_fewAgents - 1), to];
+    }
   }
 
   /// A folder that brings code of its own asks first, as on the Mac, with
@@ -217,12 +234,33 @@ class _NewChatScreenState extends State<NewChatScreen> {
     },
   );
 
+  /// The row that shows the [count] more [what] there are.
+  Widget _more(int count, String what, VoidCallback onTap) => PhoneRow(
+    key: ValueKey('more $what'),
+    onTap: onTap,
+    minHeight: touch + 4,
+    child: Padding(
+      padding: const EdgeInsets.only(
+        left: PhoneChoice.markWide + PhoneChoice.markGap,
+      ),
+      child: Text(
+        '$count more $what',
+        style: phoneText(context, color: NushiTheme.of(context).t.accentInk),
+      ),
+    ),
+  );
+
   Widget _agents() {
     final agents = agentList.value;
     final offered = [
       for (final a in agents.values)
         if (installed(a)) a,
     ];
+    final shown = [
+      for (final a in offered)
+        if (_allAgents || _front.contains(a.name)) a,
+    ];
+    final more = offered.length - shown.length;
     return PhoneGroup(
       title: 'Agent',
       rows: [
@@ -237,7 +275,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
               ),
             ),
           ),
-        for (final a in offered)
+        for (final a in shown)
           PhoneChoice(
             a.title,
             key: ValueKey(a.name),
@@ -249,6 +287,8 @@ class _NewChatScreenState extends State<NewChatScreen> {
                 ? null
                 : () => setState(() => _agent = _picked = a.name),
           ),
+        if (more > 0)
+          _more(more, 'agents', () => setState(() => _allAgents = true)),
       ],
     );
   }
@@ -285,20 +325,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
       title: 'Folder',
       rows: [
         for (final f in shown) folder(f),
-        if (more > 0)
-          PhoneRow(
-            onTap: () => setState(() => _all = true),
-            minHeight: touch + 4,
-            child: Padding(
-              padding: const EdgeInsets.only(
-                left: PhoneChoice.markWide + PhoneChoice.markGap,
-              ),
-              child: Text(
-                '$more more folders',
-                style: phoneText(context, color: t.accentInk),
-              ),
-            ),
-          ),
+        if (more > 0) _more(more, 'folders', () => setState(() => _all = true)),
         folder(''),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
