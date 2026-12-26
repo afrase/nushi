@@ -125,7 +125,12 @@ class OutputCard extends StatelessWidget {
                 context: context,
                 builder: (_) => _OutputDialog(o),
               ),
-              padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
+              padding: EdgeInsets.fromLTRB(
+                8,
+                5,
+                TouchTargets.of(context) ? RemoveBadge.room : 8,
+                5,
+              ),
               child: row,
             ),
     );
@@ -133,7 +138,10 @@ class OutputCard extends StatelessWidget {
     return Hover(
       builder: (context, {required hover}) => Stack(
         clipBehavior: Clip.none,
-        children: [box, if (hover) RemoveBadge(onRemove)],
+        children: [
+          box,
+          if (hover || TouchTargets.of(context)) RemoveBadge(onRemove),
+        ],
       ),
     );
   }

@@ -87,7 +87,12 @@ class FileCard extends StatelessWidget {
               : plainPath(file.path),
           Container(
             constraints: const BoxConstraints(maxWidth: 240, minHeight: height),
-            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+            padding: EdgeInsets.fromLTRB(
+              6,
+              6,
+              TouchTargets.of(context) ? RemoveBadge.room : 12,
+              6,
+            ),
             decoration: BoxDecoration(
               color: t.lifted,
               borderRadius: BorderRadius.circular(NushiTheme.card),

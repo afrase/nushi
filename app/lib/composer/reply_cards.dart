@@ -8,7 +8,8 @@ import 'package:nushi/theme/theme.dart';
 
 /// The replies waiting in the composer, as small cards, numbered when
 /// there are two or more ([ReplyNumber]): a click opens one to edit its
-/// text, and hovering one shows a button that removes it. [onDone] runs
+/// text, and hovering one shows a button that removes it, which a phone's
+/// always shows. [onDone] runs
 /// when the editing ends (the composer takes the focus back).
 class ReplyCards extends StatelessWidget {
   const new(this.replies, {required this.onDone, super.key});
@@ -70,6 +71,7 @@ class _ReplyCard extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final r = reply;
+    final touch = TouchTargets.of(context);
     return Hover(
       builder: (context, {required hover}) => Stack(
         clipBehavior: Clip.none,
@@ -84,7 +86,12 @@ class _ReplyCard extends StatelessWidget {
             ),
             child: Tap(
               onTap: onTap,
-              padding: const EdgeInsets.fromLTRB(8, 7, 8, 6),
+              padding: EdgeInsets.fromLTRB(
+                8,
+                7,
+                touch ? RemoveBadge.room : 8,
+                6,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -125,7 +132,7 @@ class _ReplyCard extends StatelessWidget {
               ),
             ),
           ),
-          if (hover) RemoveBadge(onRemove),
+          if (hover || touch) RemoveBadge(onRemove),
         ],
       ),
     );

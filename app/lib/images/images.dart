@@ -189,15 +189,44 @@ class Thumbnails extends StatelessWidget {
 /// Each attachment's image, decoded once (the box rebuilds as replies stream).
 final _provider = Expando<ImageProvider>();
 
-/// The small round × on an attachment's top right corner, in a [Stack].
+/// The small round × on an attachment's top right corner, in a [Stack]. On
+/// the phone it's inside the corner, in a finger's target: what's under it
+/// keeps [room] clear at its end, and shows it always, having no pointer.
 class RemoveBadge extends StatelessWidget {
   const new(this.onTap, {super.key});
 
   final VoidCallback onTap;
 
+  /// The width of a phone's × and the gap around it.
+  static const room = 30.0;
+
   @override
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
+    if (TouchTargets.of(context)) {
+      return Positioned(
+        top: 0,
+        right: 0,
+        child: Pressable(
+          tooltip: 'Remove',
+          onTap: onTap,
+          ownTarget: true,
+          builder: (context, look) => Container(
+            width: TouchTargets.size,
+            height: TouchTargets.size,
+            alignment: Alignment.topRight,
+            padding: const EdgeInsets.all(4),
+            child: CircleAvatar(
+              radius: 11, // not a corner: the circle's size
+              backgroundColor: look.pressed
+                  ? Color.alphaBlend(t.pressed, t.segment)
+                  : t.segment,
+              child: Icon(Icons.close, size: 14, color: t.text),
+            ),
+          ),
+        ),
+      );
+    }
     return Positioned(
       top: -6,
       right: -6,
