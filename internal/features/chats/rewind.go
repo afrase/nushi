@@ -161,7 +161,7 @@ func (c *chat) rewind(ctx context.Context, itemID string, r rewindStart) (model.
 		c.emitLocked(model.Event{ChatID: c.id, Config: c.configShownLocked()})
 		c.saveLocked(func(s *model.ChatRecord) {
 			s.Earlier = append(s.Earlier, model.AgentSession{ID: s.SessionID, Folder: s.Folder, Agent: s.Agent})
-			s.SessionID = next
+			s.SessionID, s.Failed = next, false
 			if first { // a chat without messages again
 				s.Title, s.HasMessages = "", false
 			}

@@ -31,3 +31,12 @@ The assistant's schedules ([ADR 0168](0168-the-assistant-one-endless-chat.md)) s
 
 ## Amendment (2026-12-13): chats_activity, while the assistant is on
 The assistant is to say what was done yesterday and what is left, and `chat_read` pages one chat from its end. A third tool, `chats_activity {from, to?}`, joins the set while the assistant is on (listed and callable only then): per chat changed in the window, its prompts sent in it, each turn's last agent message and how it ended, with times, cut to 600 and 1,500 characters, 50 chats and 60,000 characters a call. Archived chats are included, side chats and the caller are not. It reads only Nushi's copies (`chats.Activity`: the copy's heads, then the prompts, replies and notices picked whole), never an agent, and finds, wakes or marks no chat; a chat with no copy gives its record only. Off, nothing changes for anyone who never turns the assistant on.
+
+## Amendment (2026-12-26): archived chats, and what the list says
+An agent asked about older work, or to tidy up the archive, needs to see it, so both tools now take archived chats.
+
+- **`chats_list {archived?, before?}`**: with `archived` true the archived chats alone, latest archived first, 50 at a time, `more` saying there are others. `before`, a time or a date, gives those archived earlier: the next page and "older than a month" in one argument. Each has `archived`, when, to the nanosecond, as one call archives several within a second. A chat archived before Nushi kept the time goes by its last change.
+- **`chat_read` reads an archived chat** from its copy and starts no agent. Side chats still can't be read.
+- **Where a chat has them, the list gives its branch, pull requests, pin, color and `started_here`** (the caller started it).
+- **The state done is `unread` here.** The app's Done means a turn ended that nobody looked at. A model took the word for finished work, so "archive what's finished" would have picked just the chats nobody had read. The app keeps its word.
+- **`failed` is new**: the last turn failed, looked at or not. The chat's record keeps it (`ChatRecord.Failed`), set as each turn ends and cleared by a rewind.

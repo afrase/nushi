@@ -54,18 +54,18 @@ Agents with Nushi's tools can rename any eligible chat, including their own. A m
 
 ### Reading other chats (`chats_list`, `chat_read`)
 
-This beta feature lets Claude, Codex, Freehand, OpenCode and Deshi read open chats across projects. The reading agent's provider receives the text, including unmasked secrets.
+This beta feature lets Claude, Codex, Freehand, OpenCode and Deshi read chats across projects, archived ones too. The reading agent's provider receives the text, including unmasked secrets.
 
-- **Reads:** `chats_list` returns each open chat's ID, title, agent, model, folder, state and last change time.
-  - `chat_read` excludes the caller, archived chats and side chats. The server key identifies the caller (ADR 0043). Side chats act as their parent.
+- **Reads:** `chats_list` returns each chat's ID, title, agent, model, folder, state and last change time, and its branch, pull requests, pin and color. Archived chats come only when asked for, 50 at a time.
+  - `chat_read` excludes the caller and side chats. It reads an archived chat from its copy without starting an agent. The server key identifies the caller (ADR 0043). Side chats act as their parent.
   - Results include user and agent messages and tool titles. They exclude tool inputs, outputs, thoughts, images and files.
   - Nushi reads current state or uses `chats.Transcript` for sleeping or released chats. An inactive chat without a copy returns nothing.
 - **Writes:** Reading never wakes, reopens or marks a chat seen. Logs contain tool, caller and outcome without target IDs, titles or text (ADR 0038).
 - **Limits:** Each page takes up to 40,000 characters starting with the newest entries. If the newest entry alone exceeds that limit, only its end fits.
-  - Calls require the local socket's `/tools/` route. Paired device channels cannot call it. With the assistant on, [`chats_activity` also reads archived chats](assistant.md#other-chats).
+  - Calls require the local socket's `/tools/` route. Paired device channels cannot call it. With the assistant on, [`chats_activity` also reads other chats](assistant.md#other-chats).
 - **Not covered:** Agents can also read transcript files directly. Masking this response alone would leave that access intact.
   - The harness controls approval. These tools have no annotations or Nushi allow rule. Bypass permissions, Codex Full access and "don't ask again" permit silent reads.
-  - Real runs still need to check expected prompts in Codex and nondefault Claude modes. Assume modes that allow silent MCP calls can read all open chats.
+  - Real runs still need to check expected prompts in Codex and nondefault Claude modes. Assume modes that allow silent MCP calls can read all chats.
   - Freehand, OpenCode and Deshi never ask ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md), 2026-12-08 amendment).
   - The tool description and response heading label text as information. Models may still follow instructions from another agent, file, web page or tool output.
 - **See:** [ADR 0158](../adr/0158-an-agent-reads-the-other-chats.md), [ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [ADR 0038](../adr/0038-logs-you-can-debug-from.md), `internal/features/otherchats/`.

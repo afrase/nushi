@@ -138,7 +138,7 @@ func TestTranscriptOfALongCopyPicksWhatIsRead(t *testing.T) {
 	}
 }
 
-// An archived chat, a side chat and an id no chat has can't be read.
+// A side chat and an id no chat has can't be read.
 func TestTranscriptRefuses(t *testing.T) {
 	svc, agent, c, _, _ := lettingGo(t, nil)
 	agent.updates = []acp.SessionUpdate{chunk("m1", "ok")}
@@ -150,10 +150,30 @@ func TestTranscriptRefuses(t *testing.T) {
 			t.Errorf("%s: %v", id, err)
 		}
 	}
+}
+
+// An archived chat is read from its copy, also by a later daemon, and
+// starts no agent.
+func TestTranscriptOfAnArchivedChat(t *testing.T) {
+	svc, agent, c, store, _ := newCopyingChat(t)
+	agent.updates = []acp.SessionUpdate{chunk("m1", "found it")}
+	turn(t, svc, c, "find the bug")
 	testcheck.NoErr(t, svc.Archive(c.id, true))
-	if _, _, err := transcript(svc, c.id); !errors.Is(err, ErrNotReadable) {
-		t.Errorf("archived: %v", err)
+	launches, _, _ := agent.count()
+	read := func(svc *Service) {
+		t.Helper()
+		rec, items, err := transcript(svc, c.id)
+		testcheck.NoErr(t, err)
+		if got := describe(items); !rec.Archived || got != "user:find the bug agent:m1" {
+			t.Errorf("read %q, archived %v", got, rec.Archived)
+		}
+		if now, _, _ := agent.count(); now != launches {
+			t.Errorf("the read started %d agents", now-launches)
+		}
 	}
+	read(svc)
+	svc.Close()
+	read(restartedFromSaved(t, agent, svc, c.id, store))
 }
 
 // Model is the open chat's model option, else the model its record was

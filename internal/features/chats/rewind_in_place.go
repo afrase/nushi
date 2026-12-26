@@ -51,6 +51,7 @@ func (c *chat) rewindInPlace(ctx context.Context, itemID string) (model.Message,
 		c.logLocked().Warn("chat not rewound", "to", itemID, "err", err)
 		return model.Message{}, err
 	}
+	c.saveLocked(func(s *model.ChatRecord) { s.Failed = false }) // the turn that failed is out of it
 	c.logLocked().Info("chat rewound in place", "to", itemID)
 	return msg, nil
 }

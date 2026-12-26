@@ -86,7 +86,7 @@ func TestChatsActivity(t *testing.T) {
 				{Asked: "2026-03-10T09:00:00+09:00", Prompt: "Review the cart's totals", Replied: "2026-03-10T09:04:00+09:00", Reply: "The tax is added twice.", Ended: "done"},
 				{Asked: "2026-03-10T10:00:00+09:00", Prompt: "Fix it", Ended: "failed: the model is overloaded"},
 			}},
-		{ID: "gone", Title: "Archived work", Agent: "Claude", Folder: "/work/blog", Archived: true, State: "idle",
+		{ID: "gone", Title: "Archived work", Agent: "Claude", Folder: "/work/blog", Archived: true, State: "archived",
 			Turns: []activityTurn{{Asked: "2026-03-10T11:30:00+09:00", Prompt: "Tidy the notes", Ended: "stopped"}}},
 		{ID: "old", Title: "Fix the footer", Agent: "Claude", Folder: "/work/blog", State: "asleep", NoCopy: true},
 	}}
@@ -185,8 +185,8 @@ func TestChatsActivityStopsAtItsSize(t *testing.T) {
 	testcheck.NoErr(t, err)
 	got = activityAnswer{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(text), &got))
-	if last := got.Chats[len(got.Chats)-1]; !last.Unread || last.NoCopy || !strings.Contains(got.More, "marked unread are listed without their turns") {
-		t.Errorf("unread %+v, more %q", last, got.More)
+	if last := got.Chats[len(got.Chats)-1]; !last.Skipped || last.NoCopy || !strings.Contains(got.More, "marked skipped are listed without their turns") {
+		t.Errorf("skipped %+v, more %q", last, got.More)
 	}
 }
 

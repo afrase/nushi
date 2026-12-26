@@ -143,7 +143,7 @@ type activityChat struct {
 	Turns    []activityTurn `json:"turns,omitempty"`
 	Untimed  int            `json:"untimed,omitempty"`
 	NoCopy   bool           `json:"no_copy,omitempty"`
-	Unread   bool           `json:"unread,omitempty"` // past the chats one call reads: narrow the window
+	Skipped  bool           `json:"skipped,omitempty"` // past the chats one call reads: narrow the window
 }
 
 // activityTurn is a turn as chats_activity gives it. FromChat is the
@@ -216,7 +216,7 @@ func (s *Set) activity(self string, raw json.RawMessage) (string, error) {
 	case full:
 		out.More = fmt.Sprintf("The answer stops at %d characters: more turns changed in the window. Call chats_activity again with a narrower window, from the last turn shown.", maxActivity)
 	case unread > 0:
-		out.More = "The chats marked unread are listed without their turns: one call reads at most 50 chats. Call chats_activity again with a narrower window."
+		out.More = "The chats marked skipped are listed without their turns: one call reads at most 50 chats. Call chats_activity again with a narrower window."
 	}
 	return marshal(out), nil
 }
@@ -228,7 +228,7 @@ var errActivity = errors.New("Nushi couldn't read what the chats did")
 func (s *Set) activityChat(a model.ChatActivity, z *time.Location) activityChat {
 	r := a.Record
 	c := activityChat{ID: r.ID, Title: title(r), Agent: s.chats.AgentTitle(r.Agent), Folder: r.Folder, Archived: r.Archived,
-		State: stateWord(r, a.Status), Untimed: a.Untimed, NoCopy: !a.Copy && !a.Unread, Unread: a.Unread}
+		State: stateWord(r, a.Status), Untimed: a.Untimed, NoCopy: !a.Copy && !a.Unread, Skipped: a.Unread}
 	if p := r.ProjectFolder(); p != r.Folder {
 		c.Project = p
 	}

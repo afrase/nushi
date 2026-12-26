@@ -241,6 +241,11 @@ func TestATurnsEndSaysHowItEnded(t *testing.T) {
 			if isDone(c) != tc.done {
 				t.Errorf("the chat is done: %v, want %v", isDone(c), tc.done)
 			}
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.record.Failed != (tc.want == model.TurnFailed) {
+				t.Errorf("the record says it failed: %v", c.record.Failed)
+			}
 		})
 	}
 }

@@ -352,9 +352,9 @@ While the assistant is on, Claude, Codex, Freehand, OpenCode and Deshi chats wit
 
 - **Reads:** `chats.Activity` reads only Nushi transcript copies for chats that changed in the time window.
   - It takes prompts in that window, each turn's final reply and outcome. It skips tool inputs and outputs, thoughts, images and files.
-  - Unlike `chat_read`, this includes archived chats. It excludes the caller, side chats and chats hidden while the assistant is off. Without a copy it returns only title, folder and last change.
+  - This includes archived chats. It excludes the caller, side chats and chats hidden while the assistant is off. Without a copy it returns only title, folder and last change.
 - **Writes:** No chat changes, discovery, wakeups, reopens, read marks or events. Logs contain tool, chat and outcome only, excluding window, title and text (ADR 0038).
-- **Sends:** The requesting agent and provider receive unmasked prompts and closing replies, as with `chat_read` for open chats.
+- **Sends:** The requesting agent and provider receive unmasked prompts and closing replies, as with `chat_read`.
 - **Limits:** Up to 600 characters per prompt, 1,500 per reply, 50 chats with matching turns and 60,000 characters per call.
   - Empty results do not count. The scan can reach every chat changed since the window began.
   - No annotations (ADR 0068). Harnesses that ask do so per call. Freehand, OpenCode and Deshi ask nothing.

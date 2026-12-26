@@ -36,17 +36,18 @@ func listTools(t *testing.T, d *daemon, key string) map[string]json.RawMessage {
 }
 
 // One chat's agent lists the other chats and reads one, through the tools
-// server's endpoint as `nushid tools-mcp` calls it: an asleep chat (done:
+// server's endpoint as `nushid tools-mcp` calls it: an asleep chat (unread:
 // no client showed its turn's end) is read from its copy and stays asleep,
-// its session not loaded; the caller, an archived chat and a key the
-// daemon didn't give get nothing, and a paired device's channel has no
-// tools at all.
+// its session not loaded; an archived one is listed when asked for, and
+// read; the caller and a key the daemon didn't give get nothing, and a
+// paired device's channel has no tools at all.
 func TestAgentReadsAnotherChat(t *testing.T) {
 	d := startDaemon(t, t.TempDir(), &acptest.History{})
 	a := open(t, d)
 	caller := a.start(&nushiv1.StartChatRequest{Folder: t.TempDir()})
 	other, _ := asleepChat(t, a, t.TempDir())
 	archived := a.start(&nushiv1.StartChatRequest{Folder: t.TempDir()})
+	a.say(archived, "the oven")
 	must(a.c.ArchiveChat(t.Context(), connect.NewRequest(&nushiv1.ArchiveChatRequest{ChatId: archived, Archived: true})))
 	key := d.tools.Key(tools.Grant{Chat: caller, Agent: "fake"})
 
@@ -71,7 +72,7 @@ func TestAgentReadsAnotherChat(t *testing.T) {
 	}
 
 	text, failed := callTool(t, d, key, "chats_list", map[string]any{})
-	if failed || !strings.Contains(text, `"id":"`+other+`"`) || !strings.Contains(text, `"state":"done"`) ||
+	if failed || !strings.Contains(text, `"id":"`+other+`"`) || !strings.Contains(text, `"state":"unread"`) ||
 		strings.Contains(text, caller) || strings.Contains(text, archived) {
 		t.Errorf("chats_list: %q, failed %v", text, failed)
 	}
@@ -83,7 +84,15 @@ func TestAgentReadsAnotherChat(t *testing.T) {
 	if got := a.get(other); !got.Status.Asleep || len(d.sent.loaded()) != loads {
 		t.Errorf("read, the chat is %v, %d session/loads", got.Status, len(d.sent.loaded())-loads)
 	}
-	for _, id := range []string{caller, archived, "nobody"} {
+	text, failed = callTool(t, d, key, "chats_list", map[string]any{"archived": true})
+	if failed || !strings.Contains(text, `"id":"`+archived+`"`) || !strings.Contains(text, `"state":"archived"`) || strings.Contains(text, other) {
+		t.Errorf("the archived chats: %q, failed %v", text, failed)
+	}
+	text, failed = callTool(t, d, key, "chat_read", map[string]string{"id": archived})
+	if failed || !strings.Contains(text, "the oven") {
+		t.Errorf("the archived chat: %q, failed %v", text, failed)
+	}
+	for _, id := range []string{caller, "nobody"} {
 		if text, failed := callTool(t, d, key, "chat_read", map[string]string{"id": id}); !failed {
 			t.Errorf("%s: read %q", id, text)
 		}
