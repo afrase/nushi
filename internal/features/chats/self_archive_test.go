@@ -270,6 +270,48 @@ func TestAMessageAsTheWishIsCarriedOut(t *testing.T) {
 	}
 }
 
+// A background task that ended in the turn may still get the agent's answer, in
+// a turn of its own. The chat goes once that has ended, or none came in time.
+func TestAChatArchivesItselfAfterTheAnswerToATask(t *testing.T) {
+	for name, rest := range map[string]func(c *chat, q *quiets, release func()){
+		"none came": func(c *chat, q *quiets, release func()) {
+			release()
+			idle(t, c)
+			if isArchived(c) || len(agentNotices(c)) > 0 {
+				t.Errorf("before: archived %v, it says %q", isArchived(c), agentNotices(c))
+			}
+			q.pass()
+		},
+		"it came": func(c *chat, _ *quiets, release func()) {
+			release()
+			idle(t, c)
+			send(c, chunk("m-own", "The command finished: all green."))
+			if !ownTurnOf(c) || isArchived(c) {
+				t.Errorf("own turn %v, archived %v", ownTurnOf(c), isArchived(c))
+			}
+			feed(c, []acp.SessionNotification{ownUsage(t)})
+		},
+		"none came while the turn ran": func(c *chat, q *quiets, release func()) {
+			q.pass()
+			if isArchived(c) {
+				t.Error("archived in the middle of its turn")
+			}
+			release()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent := &fakeAgent{pid: agentPid, gate: make(chan struct{})}
+			svc, c, q := answerChatOf(t, agent)
+			testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Test it, then archive this chat"}, SendIdle))
+			feed(c, []acp.SessionNotification{taskUpdate(taskCompleted[0]), taskUpdate(taskCompleted[1])})
+			testcheck.NoErr(t, svc.ArchiveAtTurnEnd(c.id, false))
+			rest(c, q, agent.release)
+			eventually(t, c, func() bool { return c.record.Archived && c.agent == nil && !c.stopping })
+			testcheck.Wait(t, "its line", func() bool { return slices.Equal(agentNotices(c), []string{selfArchived}) })
+		})
+	}
+}
+
 // A chat that asked to hear of the turn is told that it is done, though the
 // chat it ran in went with it.
 func TestAChatThatArchivesItselfTellsWhoWaits(t *testing.T) {

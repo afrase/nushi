@@ -12,8 +12,10 @@ import (
 // as that turn ends. A turn that ended as done has the chat archived, if the
 // guard still finds nothing that holds it. A failed or stopped turn drops the
 // wish, as does one that a limit or a refusal cut off, and any message of the
-// user's, as they go on with the chat; none of them says a word. The wish is in
-// memory only.
+// user's, as they go on with the chat; none of them says a word. A background
+// task that ended just before may still get the agent's answer, in a turn of its
+// own (answering.go): the wish then stands until that has ended or none came.
+// It is in memory only.
 
 // archiveWish is a chat's wish to be archived as its turn ends, with stop
 // whatever runs or waits there then.
@@ -82,6 +84,9 @@ func (c *chat) wishedLocked(end model.TurnEnd) {
 		return
 	}
 	c.wish, b.wish = w, w // it still stands while the terminals are looked at
+	if c.answeringLocked() && c.kind.tellsOwnEnd() {
+		return // looked at again as the agent's answer has ended, or none came (answering.go)
+	}
 	s.inBackground("archiving a chat", func() {
 		err := s.archive(c.id, b)
 		if err == nil {
