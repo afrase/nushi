@@ -1,6 +1,6 @@
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:nushi/daemon/daemon.dart' show apiVersion, assistantApi;
+import 'package:nushi/daemon/daemon.dart' show apiVersion;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'fake_daemon.dart' show FakeDaemon, chat;
@@ -33,7 +33,7 @@ mixin FakeAssistant {
   List<Agent> get agents;
 
   /// The daemon's API, as Ping answers it: an older daemon's for a test
-  /// of one without the assistant (`assistantApi - 1`).
+  /// of one.
   int api = apiVersion;
 
   /// The assistant as GetAssistant answers it: never turned on until a
@@ -147,14 +147,11 @@ mixin FakeAssistant {
   /// Whether ListChats lists [c]: the assistant's chat only while it's on.
   bool listsChat(Chat c) => !c.assistant || assistant.on;
 
-  /// The fake's answer to one of the assistant's calls, else null. A
-  /// daemon older than [assistantApi] has none of them: the fake then
-  /// refuses them, and fails the test that asks.
+  /// The fake's answer to one of the assistant's calls, else null.
   Object? answerAssistant(Object input) => switch (input) {
     ListMcpServersRequest(:final folder)
         when mcpServersIn.containsKey(folder) =>
       ListMcpServersResponse(servers: mcpServersIn[folder]),
-    _ when api < assistantApi => null,
     GetAssistantRequest() => GetAssistantResponse(
       assistant: assistant,
       instructions: assistant.on ? instructions : '',

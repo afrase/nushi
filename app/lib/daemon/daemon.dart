@@ -252,8 +252,7 @@ class Daemon extends ChangeNotifier {
   /// a list the user sees.
   Iterable<ChatState> get everyChat => [...chats.values, ?assistantChat];
 
-  /// The assistant as the daemon last said (ADR 0168); null before it
-  /// has, and for a daemon below [assistantApi], which has none.
+  /// The assistant as the daemon last said (ADR 0168); null before it has.
   final assistant = ValueNotifier<AssistantState?>(null);
 
   /// The assistant's schedules, the Mac's only: none while it's off.

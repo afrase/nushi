@@ -9,13 +9,10 @@ import 'package:nushi/assistant/assistant_turn_on.dart';
 import 'package:nushi/controls/folder_button.dart' show tildePath;
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
-import 'package:nushi/daemon/app_install.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/daemon/login_item.dart';
-import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/files/files_open.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/assistant_instructions.dart';
 import 'package:nushi/settings/settings.dart' show filesTree;
 import 'package:nushi/settings/settings_rows.dart';
@@ -32,10 +29,7 @@ const offersAbout =
 /// Settings › Assistant (ADR 0168), always listed: the only part of the
 /// assistant there is before Turn on. Off, the paragraph and Turn on…;
 /// on, its agent with Change…, its Offers switch, its home, the Start at
-/// login line while
-/// that's off, its instructions, and Turn off…. A daemon without the
-/// assistant's calls gets the usual words for an older daemon, and Turn
-/// on waits for its restart.
+/// login line while that's off, its instructions, and Turn off….
 class AssistantSection extends StatelessWidget {
   const new({required this.daemon, super.key});
 
@@ -48,7 +42,6 @@ class AssistantSection extends StatelessWidget {
       title: SettingsSection.assistant.title,
       children: [
         switch (daemon.assistant.value) {
-          _ when !daemon.hasAssistant => _OlderDaemon(daemon),
           null => const _Loading(),
           final a when !a.on => _Off(daemon, a),
           final a => _On(daemon, a),
@@ -86,50 +79,6 @@ class _Off extends StatelessWidget {
       ),
     ],
   );
-}
-
-/// The off page with a daemon from before the assistant: Turn on muted,
-/// saying why, and the update bar's restart where the app can do it.
-class _OlderDaemon extends StatelessWidget {
-  const new(this.daemon);
-
-  final Daemon daemon;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = NushiTheme.of(context).t;
-    final answering = daemon.daemonApi > 0;
-    final why = answering
-        ? "Restart Nushi's daemon to turn on the assistant."
-        : "Nushi's daemon isn't answering.";
-    return SettingsGroup(
-      children: [
-        SettingsRow(
-          'Personal assistant',
-          description: assistantAbout,
-          stackBelow: 420,
-          control: Button(
-            key: const ValueKey('assistant-turn-on-open'),
-            label: 'Turn on…',
-            kind: ButtonKind.primary,
-            tooltip: why,
-            onPressed: null,
-          ),
-        ),
-        SettingsRow(
-          why,
-          key: const ValueKey('assistant-older'),
-          description: answering && daemon.updatesWhenIdle
-              ? 'Nushi will update its daemon when the chats are idle.'
-              : null,
-          descriptionColor: t.textMuted,
-          control: answering && native.install.restartsDaemon
-              ? RestartDaemonButton(daemon, label: 'Restart now')
-              : null,
-        ),
-      ],
-    );
-  }
 }
 
 /// The page before the daemon said: the off row's shape.

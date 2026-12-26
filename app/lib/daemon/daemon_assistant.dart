@@ -1,17 +1,9 @@
 part of 'daemon.dart';
 
-/// The daemon's API with the assistant's calls (GetAssistant,
-/// SetAssistant, ListSchedules, SetScheduleOn, RunScheduleNow; ADR 0168):
-/// an older daemon has no assistant, and the app asks it nothing of one.
-const assistantApi = 170;
-
 /// The assistant and its schedules, as the daemon says them: asked for
 /// as each events subscription starts, and again as its two events say
 /// they changed.
 extension DaemonAssistant on Daemon {
-  /// Whether the daemon, as last seen, has the assistant's calls.
-  bool get hasAssistant => daemonApi >= assistantApi;
-
   /// The newest [limit] of the documents the assistant wrote in its
   /// home's `notes/`, newest change first, and how many there are.
   Future<NotesList> listAssistantNotes({int limit = 0}) async {
@@ -22,10 +14,8 @@ extension DaemonAssistant on Daemon {
   }
 
   /// Asks the daemon for the assistant as it stands into [Daemon.assistant],
-  /// and, on the Mac, for its schedules while it's on. Below
-  /// [assistantApi] nothing is asked: there's no assistant.
+  /// and, on the Mac, for its schedules while it's on.
   Future<void> fetchAssistant() async {
-    if (!hasAssistant) return _noAssistant();
     final r = await client.getAssistant(GetAssistantRequest());
     final wasOn = assistant.value?.on ?? false;
     _tookAssistant(
@@ -66,7 +56,7 @@ extension DaemonAssistant on Daemon {
   /// [Daemon.schedules]: the Mac's only, and only while it's on; none
   /// otherwise.
   Future<void> fetchSchedules() async {
-    if (remote || !hasAssistant || !(assistant.value?.on ?? false)) {
+    if (remote || !(assistant.value?.on ?? false)) {
       _noSchedules();
       return;
     }
@@ -250,15 +240,6 @@ extension DaemonAssistant on Daemon {
   void _noSchedules() {
     schedules.value = const [];
     schedulesListed.value = false;
-  }
-
-  /// The daemon has no assistant (it's older than [assistantApi]).
-  void _noAssistant() {
-    assistant.value = null;
-    _noSchedules();
-    _noDreams();
-    todo.sync();
-    _dropAssistantChat();
   }
 
   /// Whether [id] is the assistant's chat, held or not: a list the daemon
