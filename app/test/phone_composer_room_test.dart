@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/composer/completions.dart';
@@ -425,6 +426,25 @@ void main() {
       find.textContaining('mist', findRichText: true).hitTestable(),
       findsOne,
     );
+    // A keyboard's ↓ brings each in sight, and past the last the first.
+    final names = [
+      for (final c
+          in tester.widget<ChoiceList>(find.byType(ChoiceList)).choices)
+        c.label,
+    ];
+    for (final name in [...names.skip(1), names.first]) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      final row = tester.getRect(
+        find.descendant(
+          of: find.byType(ChoiceList),
+          matching: find.textContaining(name, findRichText: true),
+        ),
+      );
+      final shown = tester.getRect(_strip);
+      expect(row.top, greaterThanOrEqualTo(shown.top), reason: name);
+      expect(row.bottom, lessThanOrEqualTo(shown.bottom), reason: name);
+    }
     await write(tester, '');
     expect(find.text('And say what changed').hitTestable(), findsOne);
     await _close(tester, phone);
