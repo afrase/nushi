@@ -1,4 +1,5 @@
 import 'dart:async' show FutureOr;
+import 'dart:math' as math;
 
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/composer_parts.dart' show takesQuestionBack;
@@ -55,6 +56,59 @@ class PhoneWays extends StatelessWidget {
   static const _between = 8.0;
   static const ControlSize _size = ControlSize.touch;
 
+  /// How wide [ways] are in all at [scaler], but for the room at their ends.
+  static double _words(
+    BuildContext context,
+    Iterable<PhoneWay> ways,
+    ControlSize size,
+    TextScaler scaler,
+  ) {
+    final theme = NushiTheme.of(context);
+    // As the button's Text has it, with what that takes from around it.
+    final style = DefaultTextStyle.of(context).style.merge(
+      theme.ui(
+        theme.t.text,
+        size: size.text,
+        weight: MediaQuery.boldTextOf(context) ? .bold : .w500,
+      ),
+    );
+    var all = 0.0;
+    for (final way in ways) {
+      final text = TextPainter(
+        text: TextSpan(text: way.label, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+      )..layout();
+      all += text.width.ceilToDouble();
+      text.dispose();
+    }
+    return all;
+  }
+
+  /// The scale of [ways]' text where they stand beside what's written, with
+  /// [room] for them and the [least] of it; null where they don't fit. No
+  /// larger than their height holds, and where there's little room
+  /// ([tight]) as large as leaves the text its own.
+  static TextScaler? beside(
+    BuildContext context,
+    List<PhoneWay> ways,
+    double room, {
+    required double least,
+    required bool tight,
+  }) {
+    const size = ControlSize.large;
+    if (ways.isEmpty) return null;
+    // One alone stands where the two would, and stays as the other comes.
+    final both = {PhoneWay.now, ...ways};
+    final own = MediaQuery.textScalerOf(context).scale(1);
+    final most = math.min(own, size.height / (size.text * 1.4));
+    final ends = (2 * size.pad + 1 + _between) * both.length;
+    final fits =
+        (room - least - ends) / _words(context, both, size, .noScaling);
+    if (fits >= most) return TextScaler.linear(most);
+    return tight && fits >= 1 ? TextScaler.linear(fits) : null;
+  }
+
   /// How [ways] stand across [width]: their text's scale, the width each
   /// needs, and whether they're one over another.
   static ({TextScaler scaler, List<double> need, bool stacked}) _fit(
@@ -63,36 +117,18 @@ class PhoneWays extends StatelessWidget {
     double width, {
     required bool tight,
   }) {
-    final theme = NushiTheme.of(context);
     final own = MediaQuery.textScalerOf(context);
-    // As the button's Text has it, with what that takes from around it.
-    final style = DefaultTextStyle.of(context).style.merge(
-      theme.ui(
-        theme.t.text,
-        size: _size.text,
-        weight: MediaQuery.boldTextOf(context) ? .bold : .w500,
-      ),
-    );
-    double words(PhoneWay way, TextScaler scaler) {
-      final text = TextPainter(
-        text: TextSpan(text: way.label, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: scaler,
-      )..layout();
-      final wide = text.width;
-      text.dispose();
-      return wide.ceilToDouble();
-    }
-
     final pads = 2 * _size.pad + 1;
     final room = width - _between * (ways.length - 1);
     var scaler = own;
     if (tight && ways.isNotEmpty) {
-      final plain = ways.fold(0.0, (a, w) => a + words(w, .noScaling));
+      final plain = _words(context, ways, _size, .noScaling);
       final fits = (room - (pads + 1) * ways.length) / plain;
       if (fits >= 1 && fits < own.scale(1)) scaler = TextScaler.linear(fits);
     }
-    final need = [for (final w in ways) words(w, scaler) + pads];
+    final need = [
+      for (final w in ways) _words(context, [w], _size, scaler) + pads,
+    ];
     return (
       scaler: scaler,
       need: need,

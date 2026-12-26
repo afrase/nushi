@@ -14,6 +14,7 @@ import 'package:nushi/composer/command_mode.dart';
 import 'package:nushi/composer/completions.dart';
 import 'package:nushi/composer/composer_card.dart';
 import 'package:nushi/composer/composer_field.dart';
+import 'package:nushi/composer/composer_folded.dart';
 import 'package:nushi/composer/composer_parts.dart';
 import 'package:nushi/composer/composer_phone.dart';
 import 'package:nushi/composer/composer_plus.dart';
@@ -146,6 +147,7 @@ class _ComposerState extends State<Composer> {
   late final Attachments _images = _draft.images;
   Timer? _esc; // a first Esc's time to be followed by a second
   bool _built = false; // the box has been built once
+  bool _unfolded = false; // what a phone folds over the box shows, as asked
 
   @override
   void initState() {
@@ -212,13 +214,13 @@ class _ComposerState extends State<Composer> {
 
   bool get _locked => widget.chat.rewinding.value;
 
-  /// Whether any card is on the draft.
-  bool get _cards =>
-      _images.value.isNotEmpty ||
-      _draft.files.value.isNotEmpty ||
-      _draft.replies.value.isNotEmpty ||
-      _draft.outputs.value.isNotEmpty ||
-      _draft.toSubagent.value != null;
+  /// How many cards are on the draft.
+  int get _cards =>
+      _images.value.length +
+      _draft.files.value.length +
+      _draft.replies.value.length +
+      _draft.outputs.value.length +
+      (_draft.toSubagent.value == null ? 0 : 1);
 
   int _replyCount = 0;
 
@@ -550,7 +552,7 @@ class _ComposerState extends State<Composer> {
             // is short on its side, under its keyboard.
             final roomy = !touch && room.maxWidth >= Composer.pickersFrom;
             final choosing = _completions.choices.isNotEmpty && !_locked;
-            final cards = _cards;
+            final cards = _cards > 0;
             final phone = touch
                 ? PhoneRoom.of(
                     context,
@@ -564,9 +566,13 @@ class _ComposerState extends State<Composer> {
                         pinnedPlan(chat.items) != null,
                     cards: cards,
                     choosing: choosing,
+                    waits: chat.waiting,
+                    unfolded: _unfolded,
                   )
                 : null;
             final tight = phone?.tight ?? false;
+            if (!(phone?.folds ?? false)) _unfolded = false;
+            final away = choosing || (phone?.folds ?? false) && !_unfolded;
             final pickers = Pickers(
               options: chat.config,
               picks: ConfigPicks.of(chat),
@@ -715,17 +721,18 @@ class _ComposerState extends State<Composer> {
                     cap: tight || choosing || pinnedPlan(chat.items) != null
                         ? double.infinity
                         : QueuePills.rowsHigh,
-                    fromTop: choosing,
+                    // Asked for, they show from the first too.
+                    fromTop: choosing || _unfolded,
                     give: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Offstage(
                           key: _over,
-                          offstage: choosing,
+                          offstage: away,
                           // Back in the choices' place, under the finger
                           // that picked one.
                           child: Settled(
-                            what: choosing,
+                            what: away,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -753,6 +760,16 @@ class _ComposerState extends State<Composer> {
                           needsModel: _needsModel,
                           onSend: _send,
                           tight: tight,
+                          folded: phone.folds
+                              ? FoldedOver(
+                                  plan: pinnedPlan(chat.items) != null,
+                                  queued: chat.queue.length,
+                                  cards: _cards,
+                                  open: _unfolded,
+                                  onPressed: () =>
+                                      setState(() => _unfolded = !_unfolded),
+                                )
+                              : null,
                         ),
                       ),
                     ),

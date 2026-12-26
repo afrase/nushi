@@ -1,7 +1,9 @@
 import 'dart:async' show FutureOr;
 
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/composer/composer_folded.dart';
 import 'package:nushi/composer/composer_parts.dart';
+import 'package:nushi/composer/composer_room.dart';
 import 'package:nushi/composer/composer_ways.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/settled.dart';
@@ -36,7 +38,12 @@ class PhoneBox extends StatefulWidget {
     required this.onSend,
     super.key,
     this.tight = false,
+    this.folded,
   });
+
+  /// What shows what's folded over the box, by the +, where it is
+  /// ([PhoneRoom.folds]).
+  final Widget? folded;
 
   /// Whether the screen has little room for it (`PhoneRoom.tight`).
   final bool tight;
@@ -64,13 +71,30 @@ class PhoneBox extends StatefulWidget {
   @override
   State<PhoneBox> createState() => _PhoneBoxState();
 
-  /// Whether a box [width] wide has the words of what's written beside it.
-  static bool beside(BuildContext context, double width) =>
-      width >= MediaQuery.textScalerOf(context).scale(_besideFrom);
+  /// The scale of the words of [ways] beside what's written in a box
+  /// [width] wide, any phone's on its side, where a line under the text
+  /// would cost the most; null where they go under it. [folded] as there's
+  /// a button for what is.
+  static TextScaler? beside(
+    BuildContext context,
+    List<PhoneWay> ways,
+    double width, {
+    required bool tight,
+    required bool folded,
+  }) => PhoneWays.beside(
+    context,
+    ways,
+    width -
+        PhoneRoom.edges -
+        2 * TouchTargets.size -
+        (folded ? FoldedOver.wide : 0),
+    least: MediaQuery.textScalerOf(context).scale(_leastText),
+    tight: tight,
+  );
 
-  /// The narrowest that has, for text at its own size: any phone's on its
-  /// side, where a line under the text would cost the most.
-  static const _besideFrom = 440.0;
+  /// The least of the text's line with words beside it, for text at its own
+  /// size: a word or two.
+  static const _leastText = 90.0;
 
   /// The text's size.
   static const textSize = 14.0;
@@ -110,8 +134,15 @@ class _PhoneBoxState extends State<PhoneBox> {
       height: line,
       child: Center(child: button),
     );
-    final beside = PhoneBox.beside(context, width);
     final ways = _ways = PhoneWay.of(chat, written: written);
+    final scaler = PhoneBox.beside(
+      context,
+      ways,
+      width,
+      tight: widget.tight,
+      folded: widget.folded != null,
+    );
+    final beside = scaler != null;
     final sends = !chat.busy && (written || !chat.canStop);
     // Where the buttons are: the last line goes up as the words come under
     // it, and down again onto their place as they go.
@@ -127,8 +158,16 @@ class _PhoneBoxState extends State<PhoneBox> {
               what: what,
               child: slot(widget.plus),
             ),
+            if (widget.folded case final folded?)
+              SizedBox(
+                key: const ValueKey('folded'),
+                height: line,
+                child: Center(
+                  child: Settled(came: pop, child: folded),
+                ),
+              ),
             Expanded(key: const ValueKey('field'), child: widget.field),
-            if (beside)
+            if (scaler != null)
               for (final way in ways)
                 Padding(
                   key: ValueKey(way),
@@ -136,10 +175,14 @@ class _PhoneBoxState extends State<PhoneBox> {
                   child: SizedBox(
                     height: line,
                     child: Center(
-                      child: ControlScale.large(
-                        child: Settled(
-                          what: what,
-                          child: Enter.pop(play: pop, child: way.button(_go)),
+                      child: MediaQuery(
+                        data: MediaQuery.of(context)
+                            .copyWith(textScaler: scaler),
+                        child: ControlScale.large(
+                          child: Settled(
+                            what: what,
+                            child: Enter.pop(play: pop, child: way.button(_go)),
+                          ),
                         ),
                       ),
                     ),

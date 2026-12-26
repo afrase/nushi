@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/composer/completions.dart';
 import 'package:nushi/composer/composer.dart';
+import 'package:nushi/composer/composer_folded.dart';
 import 'package:nushi/composer/composer_plus.dart';
 import 'package:nushi/composer/composer_room.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -29,6 +30,13 @@ final Finder _queue = find.widgetWithText(Button, 'Queue');
 final Finder _stopAndSend = find.widgetWithText(Button, 'Stop and send');
 
 typedef _Screen = ({Size size, EdgeInsets insets, double scale, double keys});
+
+extension on _Screen {
+  /// Whether not even a row of what's over the box has room, with what says
+  /// the agent waits.
+  bool folds({required bool waits}) =>
+      waits && scale == 2 && size.width > size.height;
+}
 
 const _small = Size(320, 568);
 const _side = Size(844, 390);
@@ -62,6 +70,24 @@ const Map<String, _Screen> _screens = {
     insets: _sideInsets,
     scale: 1.6,
     keys: 203,
+  ),
+  'its side at 2 over the keyboard': (
+    size: _side,
+    insets: _sideInsets,
+    scale: 2,
+    keys: 203,
+  ),
+  'a narrower side at 2 over the keyboard': (
+    size: Size(740, 360),
+    insets: _sideInsets,
+    scale: 2,
+    keys: 190,
+  ),
+  'a small side at 2 over the keyboard': (
+    size: Size(667, 375),
+    insets: EdgeInsets.zero,
+    scale: 2,
+    keys: 200,
   ),
   'its side at 1.6': (size: _side, insets: _sideInsets, scale: 1.6, keys: 0),
 };
@@ -138,7 +164,7 @@ Future<void> _backTo(WidgetTester tester, Finder to) async {
     );
     await tester.pumpAndSettle();
   }
-  expect(to.hitTestable(), findsOne);
+  expect(to.hitTestable(), findsWidgets);
 }
 
 void main() {
@@ -158,6 +184,12 @@ void main() {
         await attachAll(tester, phone);
         await write(tester, _draft);
         await _keyboard(tester, phone, on.keys);
+        if (on.scale == 2 && on.size == _side) {
+          final at = waits ? 'waiting' : 'busy';
+          await render(tester, find.byType(PhoneApp), 'chat_box_side_x2_$at');
+        }
+
+        final folds = on.folds(waits: waits);
 
         // A line of the chat at least, at the size it's read in.
         final line =
@@ -181,9 +213,41 @@ void main() {
 
         // The rest is a scroll away, all of it.
         final cards = find.byTooltip('Remove');
+        final folded = find.byType(FoldedOver);
+        expect(folded, folds ? findsOne : findsNothing);
+        if (folds) {
+          expect(cards.hitTestable(), findsNothing);
+          expect(
+            find.byTooltip('Show 2 queued messages and 3 attachments'),
+            findsOne,
+          );
+          _reached(tester, folded);
+          await tester.tap(folded);
+          await settled(tester);
+          if (on.size == _side) {
+            await render(tester, find.byType(PhoneApp), 'chat_box_unfolded');
+          }
+          expect(_shows(tester), greaterThan(0));
+          expect(find.text('Waiting for you').hitTestable(), findsOne);
+          for (final b in [_queue, _stopAndSend, _stop, folded]) {
+            _reached(tester, b);
+          }
+        }
+        if (folds) {
+          // From the first, the cards under them.
+          expect(find.text(fernQueue().first.text).hitTestable(), findsOne);
+          await tester.drag(_strip, const Offset(0, -900));
+          await tester.pumpAndSettle();
+        }
+        await _backTo(tester, cards);
         await _backTo(tester, find.text(fernQueue().first.text));
-        expect(cards, findsWidgets);
         expect(asked(fake).sent, isEmpty);
+        if (folds) {
+          await tester.tap(folded);
+          await settled(tester);
+          expect(cards.hitTestable(), findsNothing);
+          expect(_shows(tester), greaterThanOrEqualTo(line));
+        }
         await _close(tester, phone);
       });
     }

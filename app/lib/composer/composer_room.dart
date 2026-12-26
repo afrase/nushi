@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
+import 'package:nushi/composer/composer_folded.dart';
 import 'package:nushi/composer/composer_phone.dart';
 import 'package:nushi/composer/composer_ways.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -11,10 +12,12 @@ import 'package:nushi/flutter_ui.dart';
 /// about. The text and what sends or stops it come first. The messages
 /// queued and the cards on the draft scroll in what's left of its share,
 /// a row at least, and where there's little of it ([tight]) both do in one
-/// strip over the box, and the agent's options are behind the +.
+/// strip over the box, and the agent's options are behind the +. Where not
+/// even a row of it fits ([folds]), a button in the box shows it.
 class PhoneRoom {
   const new _({
     required this.tight,
+    required this.folds,
     required this.lines,
     required this.most,
     required this.box,
@@ -24,7 +27,9 @@ class PhoneRoom {
   /// [ways], what's offered under the text; [options], whether the agent
   /// has any; [over], whether anything stands over the box, and [cards],
   /// whether any are on the draft; [choosing], whether the commands or
-  /// files show, which are what's wanted then.
+  /// files show, which are what's wanted then; [waits], whether the agent
+  /// waits on the user, which the screen says over the composer;
+  /// [unfolded], whether what [folds] shows all the same, as asked.
   factory of(
     BuildContext context,
     double height, {
@@ -34,33 +39,65 @@ class PhoneRoom {
     required bool over,
     required bool cards,
     required bool choosing,
+    required bool waits,
+    required bool unfolded,
   }) {
-    final tight =
-        height / MediaQuery.textScalerOf(context).scale(1) < _tightUnder;
+    final scaler = MediaQuery.textScalerOf(context);
+    final tight = height / scaler.scale(1) < _tightUnder;
+    final line = PhoneBox.textHeight(context);
+    final first = PhoneBox.lineHeight(context) - line;
+    double under({required bool folded}) =>
+        ways.isEmpty ||
+            PhoneBox.beside(
+                  context,
+                  ways,
+                  width,
+                  tight: tight,
+                  folded: folded,
+                ) !=
+                null
+        ? 0
+        : PhoneWays.gap +
+              PhoneWays.height(context, ways, width - edges, tight: tight);
+    // What's left of it over a box with [lines] of text: a line of the chat
+    // at least, over what says it waits on the user.
+    double left(int lines, double under) =>
+        height - outside - edges - under - first - lines * line;
+    final chat = line + (waits ? scaler.scale(_status) + 6 : 0);
+    final strip = over || cards && tight;
+    final folds =
+        tight &&
+        strip &&
+        !choosing &&
+        left(1, under(folded: false)) < chat + row;
+    final above = strip && !(folds && !unfolded);
+    final foot = under(folded: folds);
     final share = choosing
         ? 0.85
         : tight
         ? 0.6
         : 0.72;
-    final under = ways.isEmpty || PhoneBox.beside(context, width)
-        ? 0.0
-        : PhoneWays.gap +
-              PhoneWays.height(context, ways, width - _edges, tight: tight);
-    final strip = options && !tight ? TouchTargets.size : 0.0;
-    final most = math.max(0, height * share - outside - strip).toDouble();
+    final most = folds && unfolded
+        // A line of text and a row, and no more of the chat's than that.
+        ? edges + foot + first + line + row
+        : math.max(
+            0,
+            height * share -
+                outside -
+                (options && !tight ? TouchTargets.size : 0),
+          );
     // Two places that scroll, or in a tight one the same for both.
     final inBox = cards && !tight;
-    final above = over || cards && tight;
     final box = most - (above ? row : 0);
-    final line = PhoneBox.textHeight(context);
-    final first = PhoneBox.lineHeight(context) - line;
-    final fit = (box - _edges - under - (inBox ? row : 0) - first) / line;
+    final fit = (box - edges - foot - (inBox ? row : 0) - first) / line;
     final wanted = (height * 0.35 / line).floor().clamp(2, _mostLines);
+    final two = !above && !inBox && left(2, foot) >= chat;
     return PhoneRoom._(
       tight: tight,
-      lines: math.min(wanted, fit.floor()).clamp(above || inBox ? 1 : 2, 6),
-      most: most,
-      box: box - _edges,
+      folds: folds,
+      lines: math.min(wanted, fit.floor()).clamp(two ? 2 : 1, _mostLines),
+      most: most.toDouble(),
+      box: box.toDouble() - edges,
     );
   }
 
@@ -70,17 +107,24 @@ class PhoneRoom {
 
   static const _mostLines = 6;
 
+  /// A line of what says how the turn goes, for text at its own size.
+  static const _status = 17.0;
+
   /// The room around the composer: its own gutters, and the 6 under it.
   static const outside = 14.0;
 
-  /// The box's padding and its edge.
-  static const double _edges = 2 * (6 + 1);
+  /// The box's padding and its edge, both sides.
+  static const double edges = 2 * (6 + 1);
 
   /// The least of what scrolls that shows: a queued row and the gap by it.
   static const double row = TouchTargets.size + 6;
 
   /// Whether there's little room.
   final bool tight;
+
+  /// Whether there's none for what's over the box, with a line of the chat:
+  /// it's behind a button in the box then ([FoldedOver]).
+  final bool folds;
 
   /// The lines the text grows to; past them it scrolls.
   final int lines;
