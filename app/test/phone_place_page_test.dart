@@ -2,6 +2,7 @@
 // request, whatever comes of it, and the chat at its latest without it.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -103,4 +104,103 @@ void main() {
     expect(r.pages, hasLength(1));
     await endPhone(tester, r.phone);
   });
+
+  // What comes above the place is one row: the list's top is near as it's
+  // put back, and stays near as its height changes.
+  Future<(Reading, String, double)> nearTop(WidgetTester tester) async {
+    final r = await readChat(tester);
+    await r.letGo(atTop: true);
+    final id = r.place;
+    r.paged.items
+      ..insertAll(r.paged.items.indexWhere((it) => it.id == r.place), [
+        ..._reads(60),
+        agentSays('next', 'Next bed.'),
+      ])
+      ..addAll(longChat('n', turns: 12));
+    return (r, id, -1.0);
+  }
+
+  final asks = <String, Future<void> Function(Reading)>{
+    'scrolled up': (r) => r.up(0.5),
+    'pulled at its top': (r) async {
+      transcriptScroll(r.tester).jumpTo(0);
+      await r.tester.pumpAndSettle();
+      await r.up(0.5);
+    },
+  };
+  for (final MapEntry(key: how, value: ask) in asks.entries) {
+    testWidgets('put back near the top of what its page brought, it asks for '
+        'no other until it is $how', (tester) async {
+      final (r, id, at) = await nearTop(tester);
+      await r.opensAt(id, at);
+      expect(r.pages.single.through, isNotEmpty);
+      expect(
+        transcriptScroll(tester).extentBefore,
+        lessThan(transcriptScroll(tester).viewportDimension),
+      );
+      await r.keyboard(336);
+      await r.keyboard(0);
+      r.moreTurns();
+      await tester.pumpAndSettle();
+      r.streams('\n\nThe hedge is next.');
+      await tester.pump(const Duration(seconds: 5));
+      expect(r.down(id), moreOrLessEquals(at, epsilon: 1));
+      expect(r.pages, hasLength(1), reason: 'none of its own');
+
+      await ask(r);
+      expect(r.pages.length, greaterThan(1));
+      expect(r.pages.skip(1).map((p) => p.through), everyElement(isEmpty));
+      await endPhone(tester, r.phone);
+    });
+  }
+
+  testWidgets('shown at its latest without its place, what it has shorter '
+      'than the screen, it asks for more only as it is pulled', (tester) async {
+    final r = await readChat(tester);
+    await r.letGo();
+    r.paged
+      ..reach = 24
+      ..items.addAll(_reads(300));
+    await tester.tap(find.text(chatTitle));
+    await r.showsLatest();
+    expect(transcriptScroll(tester).maxScrollExtent, 0);
+    await r.keyboard(336);
+    await r.keyboard(0);
+    expect(r.pages.single.through, isNotEmpty);
+    await r.up(0.5);
+    expect(r.pages.length, greaterThan(1));
+    expect(r.pages.last.through, isEmpty);
+    await endPhone(tester, r.phone);
+  });
+
+  testWidgets('its page failed, a tap on the earlier items asks for '
+      'more', (tester) async {
+    final r = await readChat(tester);
+    await r.letGo();
+    r.paged
+      ..fail = true
+      ..items.addAll(_reads(300));
+    await tester.tap(find.text(chatTitle));
+    await r.showsLatest();
+    expect(r.pages, hasLength(1));
+    r.paged.fail = false;
+    await tester.tap(find.textContaining('earlier items'));
+    await tester.pumpAndSettle();
+    expect(r.pages.length, greaterThan(1));
+    expect(r.pages.last.through, isEmpty);
+    await endPhone(tester, r.phone);
+  });
 }
+
+/// [n] files read one after another: one row.
+List<Item> _reads(int n) => [
+  for (var i = 0; i < n; i++)
+    Item(
+      id: 'read$i',
+      kind: ItemKind.ITEM_KIND_TOOL_CALL,
+      toolKind: 'read',
+      title: 'Read beds/bed_$i.md',
+      paths: ['beds/bed_$i.md'],
+      status: 'completed',
+    ),
+];

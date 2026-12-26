@@ -103,6 +103,7 @@ Opening a chat left scrolled up can read part of its history without a tap, to s
 
 - **Reads:** One `GetChatItems` for that chat, through the item last at the top. Only when the chat's ordinary snapshot lacks that item.
 - **Limits:** One request per opening. It isn't retried after a failure, a lost link or an answer without the item. The chat then opens at its latest.
+  - It's the only automatic history request of such an opening. The usual one near the top of the list waits until you scroll up, pull at the top, go to a pin or a match, or tap the earlier items, even when what loaded is shorter than the screen.
   - The daemon returns 2,000 items at most, plus its usual reach back for a subagent's call. The phone drops an answer without the item.
   - The place is an item ID, an offset and a count. The phone holds it in memory only and writes nothing new to IndexedDB. A reload forgets it.
 - **Not covered:** The call shows a paired phone nothing it couldn't already read by scrolling up.

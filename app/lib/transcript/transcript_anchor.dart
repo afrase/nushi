@@ -61,6 +61,17 @@ final class TranscriptAnchor {
   /// reader moves on ([touched]).
   ScrollAnchor? _early;
 
+  /// Whether the phone's list, put back at an anchor, asks for no page
+  /// before on its own: near its top as it's placed, or as its height
+  /// changes there, isn't the reader going up. Until they do ([pagesOn]),
+  /// the one page the anchor may take is all an opening asks for.
+  bool get holdsPages => _holdsPages;
+  bool _holdsPages = false;
+
+  /// The reader goes up in the list, or somewhere else in it: it pages as
+  /// ever.
+  void pagesOn() => _holdsPages = false;
+
   /// Whether the list is being put back at an anchor, unseen till then.
   bool get placing => _anchor != null;
 
@@ -77,6 +88,7 @@ final class TranscriptAnchor {
     if (inRun || kept == null || chat.waiting) return false;
     _follower.hold();
     _anchor = kept;
+    _holdsPages = _daemon.remote;
     return true;
   }
 
@@ -110,9 +122,17 @@ final class TranscriptAnchor {
     );
   }
 
-  /// The reader pressed or scrolled the list, or sent it to a pin or a
-  /// find's match: wherever that leaves it, no snapshot takes it back.
+  /// The reader pressed or scrolled the list, or a find's match took it
+  /// elsewhere: wherever that leaves it, no snapshot takes it back.
   void touched() => _early = null;
+
+  /// The reader picked a pin: the list goes there, not back to the anchor,
+  /// if it was still on its way to it.
+  void picked() {
+    touched();
+    pagesOn();
+    if (placing && _follower.scroll.hasClients) _latest();
+  }
 
   /// The chat is built with [entries] laid out: a snapshot that came since
   /// the list was put back on what the chat still had may hold the anchor

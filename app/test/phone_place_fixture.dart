@@ -8,6 +8,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/transcript/items.dart' show ItemView;
 import 'package:nushi/transcript/jump_chip.dart';
+import 'package:nushi/transcript/scroll_anchor.dart';
 import 'package:nushi/transcript/transcript.dart';
 
 import 'fake_daemon.dart';
@@ -111,6 +112,9 @@ class Reading {
     return (id, down(id)!);
   }
 
+  /// The item whose entry the chat's place is kept by.
+  String get place => keptAnchor[phone.daemon!.chats['c']!]!.item;
+
   /// How far down the list [id]'s message or step is, whatever the screen
   /// around the list does; null while it isn't built.
   double? down(String id) {
@@ -180,9 +184,15 @@ class Reading {
   }
 
   /// Leaves the chat three screens up, let go for others: where it was
-  /// read, no request counted yet.
-  Future<(String, double)> letGo() async {
+  /// read, no request counted yet; [atTop], a message's first line at the
+  /// list's top.
+  Future<(String, double)> letGo({bool atTop = false}) async {
     await up(3);
+    if (atTop) {
+      final p = transcriptScroll(tester);
+      p.jumpTo(p.pixels + line.$2 + 1);
+      await tester.pumpAndSettle();
+    }
     final read = line;
     await back();
     for (var i = 0; i < Daemon.keptChats; i++) {

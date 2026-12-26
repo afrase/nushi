@@ -33,6 +33,7 @@ import 'package:nushi/transcript/items.dart';
 import 'package:nushi/transcript/jump_chip.dart';
 import 'package:nushi/transcript/message_pins.dart';
 import 'package:nushi/transcript/plan_view.dart';
+import 'package:nushi/transcript/pull_physics.dart';
 import 'package:nushi/transcript/rail.dart';
 import 'package:nushi/transcript/speaker_line.dart';
 import 'package:nushi/transcript/step_menu.dart';
@@ -254,6 +255,7 @@ class _TranscriptState extends State<Transcript> {
     if (n is ScrollUpdateNotification && n.depth == 0 && !_follower.jumping) {
       _typedTo = false;
       _anchor.touched();
+      if ((n.scrollDelta ?? 0) < 0) _anchor.pagesOn();
     }
     // At the top the list can't move, so a drag up there is no scroll.
     if (n is OverscrollNotification && n.depth == 0 && n.overscroll < 0) {
@@ -261,6 +263,7 @@ class _TranscriptState extends State<Transcript> {
     }
     if (near != null &&
         !_typedTo &&
+        !_anchor.holdsPages &&
         near.extentBefore < near.viewportDimension) {
       _nearTop();
     }
@@ -365,20 +368,23 @@ class _TranscriptState extends State<Transcript> {
     }
   }
 
-  /// The user scrolled to within a screen of the top: the page before.
   /// The user scrolls up with the list at its top, where no scroll tells
-  /// of it: where a typed find left the list no longer holds back the page
-  /// before.
+  /// of it: where a typed find or a kept place left the list no longer
+  /// holds back the page before.
   void _pulledUp() {
-    if (!_typedTo) return;
+    if (!_typedTo && !_anchor.holdsPages) return;
     final scroll = _follower.scroll;
     if (!scroll.hasClients) return;
     final p = scroll.position;
     if (p.pixels > p.minScrollExtent) return;
     _typedTo = false;
+    _anchor
+      ..touched()
+      ..pagesOn();
     _nearTop();
   }
 
+  /// The user scrolled to within a screen of the top: the page before.
   /// Not while the list fills in (its top isn't built yet).
   /// What shows stays put as items come in above it.
   void _nearTop() {
@@ -702,11 +708,15 @@ class _TranscriptState extends State<Transcript> {
 
   /// The list's physics: a selection's edge off screen scrolls it, but
   /// not while the Vim keys select. One object always, so the mode coming
-  /// and going never swaps the scroll position.
+  /// and going never swaps the scroll position. The phone's can be pulled
+  /// for the page before while it asks for none itself.
   late final ScrollPhysics? _physics = switch (_vim) {
-    final vim? => TranscriptScrollPhysics(vim.on),
-    null => null,
+    final vim? => TranscriptScrollPhysics(vim.on, parent: _pull),
+    null => _pull,
   };
+  late final ScrollPhysics? _pull = widget.items == null && widget.daemon.remote
+      ? PullPhysics(() => _anchor.holdsPages)
+      : null;
 
   /// Opens the chat where it was left, scrolled up, unless it needs you:
   /// in this run by its distance from the bottom, else at the anchor kept
@@ -854,8 +864,10 @@ class _TranscriptState extends State<Transcript> {
     _marks.pick(mark);
     if (find.asked == _shownAsk) return;
     _shownAsk = find.asked;
-    _anchor.touched();
     if (mark != null) {
+      _anchor
+        ..touched()
+        ..pagesOn();
       // Typing loads nothing (ADR 0144): a match it goes to near the top
       // of what's loaded isn't the user scrolling there for more.
       _typedTo = !find.stepped;
@@ -1002,7 +1014,7 @@ class _TranscriptState extends State<Transcript> {
   /// Goes to the message of [id] from the pins' menu, or to the chat's
   /// start for '': first the pages up to it, if it isn't loaded.
   Future<void> _pick(String id) async {
-    _anchor.touched();
+    _anchor.picked();
     if (widget.items == null) {
       await widget.daemon.loadOlder(
         widget.chat,

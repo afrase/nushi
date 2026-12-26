@@ -9,6 +9,7 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/transcript/jump_chip.dart';
+import 'package:nushi/transcript/rail.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -168,6 +169,23 @@ void main() {
     await r.runs();
     expect(r.down(id), moreOrLessEquals(at, epsilon: 1));
     expect(find.byType(JumpChip), findsOne);
+    await endPhone(tester, r.phone);
+  });
+
+  testWidgets('a pin picked meanwhile is gone to, and stays', (tester) async {
+    final r = await readChat(tester);
+    await r.letGo();
+    final page = await r.opensHeld();
+    r.phone.daemon!.chats['c']!.pinnedMessages = ['n-a10'];
+    r.streams('.');
+    await r.runs(2);
+    expect(r.seen, isFalse);
+    tester.widget<Rail>(find.byType(Rail)).onPick('n-a10');
+    await r.runs(4);
+    page.complete();
+    await tester.pumpAndSettle(const Duration(milliseconds: 16));
+    expect(r.seen, isTrue);
+    expect(r.down('n-a10'), inInclusiveRange(0, 40));
     await endPhone(tester, r.phone);
   });
 }
