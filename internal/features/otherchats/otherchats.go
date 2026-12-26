@@ -38,6 +38,7 @@ type Chats interface {
 	Activity(from, to time.Time, skip string, yield func(model.ChatActivity) bool) error
 	Rename(id, name string) error // as the user's Rename (chat_rename)
 	Sender
+	Keeper // chats_archive (several.go)
 }
 
 // Sender is what chat_send and chat_new need of the chats (send.go,
@@ -74,8 +75,9 @@ func (s *Set) Use(c Chats) { s.chats = c }
 func (*Set) Instructions(tools.Grant) string { return "" }
 
 // Tools is chats_list and chat_read, chats_activity while the assistant
-// is on (activityOn), chat_rename (rename.go), and chat_send and chat_new while the setting lets
-// agents message chats (messageChatsOn; ADR 0170). The reads carry no
+// is on (activityOn), chat_rename (rename.go), chats_archive (archive.go;
+// ADR 0174), and chat_send and chat_new while the setting lets agents
+// message chats (messageChatsOn; ADR 0170). The reads carry no
 // annotations, as Nushi's other tools don't (ADR 0068's reason): a
 // readOnlyHint could let a harness run them unasked, and where a harness
 // asks (Claude, Codex), its ask is the one gate before another chat's
@@ -84,8 +86,8 @@ func (*Set) Instructions(tools.Grant) string { return "" }
 // One that never asks (MCPInCode: Freehand, OpenCode) runs them all
 // unasked (ADR 0068's amendment of 2026-12-08). A hidden session
 // (tools.Grant.Hidden: the assistant's dream, a commit message's fork)
-// gets neither of the two, nor chat_rename: nobody sees it call them, and
-// its mode may ask nothing.
+// gets the reads alone: nobody sees it call the others, and its mode may ask
+// nothing.
 func (s *Set) Tools(g tools.Grant) []tools.Tool {
 	if s.chats == nil {
 		return nil
@@ -102,7 +104,7 @@ func (s *Set) Tools(g tools.Grant) []tools.Tool {
 		set = append(set, activityListed())
 	}
 	if !g.Hidden {
-		set = append(set, renameListed())
+		set = append(set, renameListed(), archiveListed())
 	}
 	if s.messageChatsOn() && !g.Hidden {
 		set = append(set, sendListed(), newListed(s.readyTitles()))
@@ -121,10 +123,10 @@ var (
 	errTool     = errors.New("no such tool")
 )
 
-// Call runs one of the tools for the chat g names; none but chat_rename
-// ever takes that chat itself. chats_activity while the assistant is off,
-// chat_send and chat_new with the setting off, and all three that write
-// for a hidden session, are no tools.
+// Call runs one of the tools for the chat g names; none but chat_rename and
+// chats_archive ever takes that chat itself. chats_activity while the
+// assistant is off, chat_send and chat_new with the setting off, and all
+// that write for a hidden session, are no tools.
 func (s *Set) Call(ctx context.Context, g tools.Grant, tool string, raw json.RawMessage) (string, error) {
 	switch tool {
 	case listTool:
@@ -145,6 +147,10 @@ func (s *Set) Call(ctx context.Context, g tools.Grant, tool string, raw json.Raw
 	case renameTool:
 		if !g.Hidden {
 			return s.rename(g, raw)
+		}
+	case archiveTool:
+		if !g.Hidden {
+			return s.archive(ctx, g, raw)
 		}
 	case sendTool:
 		if s.messageChatsOn() && !g.Hidden {

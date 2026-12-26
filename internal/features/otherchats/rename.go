@@ -24,7 +24,6 @@ const renameTool = "chat_rename"
 var (
 	errRenameArgs      = errors.New("chat_rename takes title, the chat's new title, and optionally id, a chat's id from chats_list")
 	errRenameNoChat    = errors.New("No open chat has this id. chats_list lists them; side chats can't be renamed.") //nolint:revive // shown as it is
-	errRenameArchived  = errors.New("That chat is archived. Only an open chat can be renamed.")                      //nolint:revive // shown as it is
 	errRenameAssistant = errors.New("The assistant's chat keeps its name.")                                          //nolint:revive // shown as it is
 	errRenameFailed    = errors.New("Nushi couldn't rename that chat.")                                              //nolint:revive // shown as it is
 )
@@ -72,7 +71,7 @@ func (s *Set) rename(g tools.Grant, raw []byte) (string, error) {
 	case records[i].Assistant:
 		return "", errRenameAssistant
 	case records[i].Archived:
-		return "", errRenameArchived
+		return "", errArchived
 	}
 	own, cut := ownTitle(records[i].Title)
 	name, err := titleOf(args.Title)

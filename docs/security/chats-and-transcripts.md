@@ -52,6 +52,20 @@ Agents with Nushi's tools can rename any eligible chat, including their own. A m
   - MCP annotations describe a nondestructive local action. Even prompting modes may skip approval. Freehand, OpenCode and Deshi never ask.
 - **See:** [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)'s amendment of 2026-12-22, `internal/features/otherchats/rename.go`, `title.go`.
 
+### Archiving chats (`chats_archive`)
+
+Agents with Nushi's tools can archive chats and bring them back, their own included. Instructions an agent reads could make it archive chats nobody asked it to.
+
+- **Writes:** The chat record is marked archived and loses its pin and unread mark. A line in the chat names the chat that asked. An empty scratch folder is removed, as with your own Archive.
+- **Runs:** Archiving ends the chat's agent and terminals. Chats brought back stay asleep where they can.
+- **Limits:** A call takes 1 to 20 chats and begins no further chat after 90 seconds.
+  - A chat where something runs or waits is left alone unless `stop` is true. Then its turn, background work, terminals and queued messages of chats and schedules end.
+  - The assistant's chat can't be archived. Side chats aren't targets. Hidden sessions lack the tool.
+  - A chat archives itself only after its turn ended as done. Any message of yours before that keeps it open.
+  - Logs contain chat ids and outcomes, without titles or what held a chat.
+- **Not covered:** `chats.agentsMessageChats` does not control it, and nothing counts calls. MCP annotations describe a nondestructive local action, so even prompting modes may skip approval. Freehand, OpenCode and Deshi never ask.
+- **See:** [ADR 0174](../adr/0174-an-agent-archives-and-deletes-chats.md), `internal/features/otherchats/archive.go`, `several.go`, `internal/features/chats/by_agent.go`, `self_archive.go`.
+
 ### Reading other chats (`chats_list`, `chat_read`)
 
 This beta feature lets Claude, Codex, Freehand, OpenCode and Deshi read chats across projects, archived ones too. The reading agent's provider receives the text, including unmasked secrets.
