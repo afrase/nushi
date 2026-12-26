@@ -42,7 +42,8 @@ class ChatDone {
   /// Its last answer hadn't been looked at.
   final bool unread;
 
-  /// It is the calling chat, which goes as its turn ends.
+  /// It changes as a turn ends: the calling chat, which is archived then, or
+  /// one whose new model or effort waits for that.
   final bool later;
 
   /// The arguments whose values before it gives: those that changed.

@@ -27,12 +27,20 @@ import (
 // end in its chance, and is gone with a daemon restart, which ends the
 // turn it waited on too.
 
+// pendingChange is the value that waits for an option. chatOnly says another
+// chat's agent, or the chat's own, asked for it (chats_update): it is that
+// chat's pick alone, not what new chats start on.
+type pendingChange struct {
+	value    string
+	chatOnly bool
+}
+
 // configShownLocked is the chat's options as clients see them: each with
 // the change that waits for it.
 func (c *chat) configShownLocked() []model.ConfigOption {
 	out := slices.Clone(c.config)
 	for i := range out {
-		out[i].Pending = c.pending[out[i].ID]
+		out[i].Pending = c.pending[out[i].ID].value
 	}
 	return out
 }
@@ -46,14 +54,14 @@ func (c *chat) currentLocked(id string) string {
 	return ""
 }
 
-// waitLocked makes value the change that waits for option id, logging why
+// waitLocked makes to the change that waits for option id, logging why
 // it waits, and tries it at once in case the chat has become free.
-func (c *chat) waitLocked(id, value string, why error) {
+func (c *chat) waitLocked(id string, to pendingChange, why error) {
 	if c.pending == nil {
-		c.pending = map[string]string{}
+		c.pending = map[string]pendingChange{}
 	}
-	c.pending[id] = value
-	c.logLocked().Info("option change waits", "option", id, "value", value, "why", why)
+	c.pending[id] = to
+	c.logLocked().Info("option change waits", "option", id, "value", to.value, "why", why)
 	c.configChangedLocked()
 	c.pendingChanceLocked()
 }
@@ -68,26 +76,27 @@ func (c *chat) rewaited(id, value string) bool {
 	switch {
 	case !ok:
 		return false
-	case value == waiting:
+	case value == waiting.value:
+		c.pending[id] = pendingChange{value: value} // an agent's is the user's too now
 	case value == c.currentLocked(id):
 		delete(c.pending, id)
 		c.logLocked().Info("option change dropped", "option", id)
 		c.configChangedLocked()
 	default:
-		c.pending[id] = value
+		c.pending[id] = pendingChange{value: value}
 		c.logLocked().Info("option change waits", "option", id, "value", value, "why", "replaced")
 		c.configChangedLocked()
 	}
 	return true
 }
 
-// waitsOnRefusal makes option id's change to value wait, and says so,
+// waitsOnRefusal makes option id's change wait, and says so,
 // when the agent refused it (err) while it works: a turn of the user's or
 // its own, running as it was pressed (worked) or still. A turn that ended
 // as the refusal came leaves the change to its chance, which comes at
 // once. A value it has no such option or value for (invalid params) and
 // an agent that ended are refused as ever.
-func (c *chat) waitsOnRefusal(id, value string, worked bool, err error) bool {
+func (c *chat) waitsOnRefusal(id string, to pendingChange, worked bool, err error) bool {
 	if e, ok := errors.AsType[*acp.Error](err); ok && e.Code == acp.ErrorCodeInvalidParams || errors.Is(err, acp.ErrClosed) {
 		return false
 	}
@@ -96,7 +105,7 @@ func (c *chat) waitsOnRefusal(id, value string, worked bool, err error) bool {
 	if configIndex(c.config, id) < 0 || c.agent == nil || !worked && c.op != opTurn && c.op != opApply && !c.ownTurn {
 		return false
 	}
-	c.waitLocked(id, value, err)
+	c.waitLocked(id, to, err)
 	return true
 }
 
@@ -147,7 +156,7 @@ func (c *chat) pendingChanceLocked() bool {
 	}
 	if v, ok := c.pending[ultracodeID]; ok && c.agent == nil && !c.busyLocked() && !c.opening {
 		delete(c.pending, ultracodeID)
-		c.storeUltracodeLocked(v == "true", false)
+		c.storeUltracodeLocked(v.value == "true", false)
 	}
 	var ids []string
 	if c.agentFreeLocked() {
@@ -191,26 +200,26 @@ func (c *chat) pendingChanceLocked() bool {
 func (s *Service) applyPending(c *chat, ids []string) {
 	for _, id := range ids {
 		c.mu.Lock()
-		value, ok := c.pending[id]
+		to, ok := c.pending[id]
 		c.mu.Unlock()
 		if !ok {
 			continue
 		}
 		var err error
 		if id == ultracodeID {
-			err = s.applyUltracode(c, value == "true")
+			err = s.applyUltracode(c, to.value == "true")
 		} else {
-			err = s.applyOption(c, id, value)
+			err = s.applyOption(c, id, to)
 		}
 		c.mu.Lock()
-		if c.pending[id] == value {
+		if c.pending[id] == to {
 			delete(c.pending, id)
 		}
 		if err != nil {
-			c.logLocked().Warn("a waiting option change failed", "option", id, "value", value, "err", err)
-			c.noticeLocked(model.NoticeError, c.changeWordsLocked(id, value)+": "+ErrorWords(err))
+			c.logLocked().Warn("a waiting option change failed", "option", id, "value", to.value, "err", err)
+			c.noticeLocked(model.NoticeError, c.changeWordsLocked(id, to.value)+": "+ErrorWords(err))
 		} else {
-			c.logLocked().Info("a waiting option change made", "option", id, "value", value)
+			c.logLocked().Info("a waiting option change made", "option", id, "value", to.value)
 		}
 		c.configChangedLocked()
 		c.mu.Unlock()
@@ -225,11 +234,11 @@ func (s *Service) applyPending(c *chat, ids []string) {
 	c.deliverLocked()
 }
 
-// applyOption sets option id to value on the chat's session, as a press
+// applyOption makes the change to option id on the chat's session, as a press
 // does once the chat takes it.
-func (s *Service) applyOption(c *chat, id, value string) error {
+func (s *Service) applyOption(c *chat, id string, to pendingChange) error {
 	c.mu.Lock()
-	agent, sid, same := c.agent, c.sid, c.currentLocked(id) == value
+	agent, sid, same := c.agent, c.sid, c.currentLocked(id) == to.value
 	c.mu.Unlock()
 	switch {
 	case agent == nil:
@@ -237,10 +246,14 @@ func (s *Service) applyOption(c *chat, id, value string) error {
 	case same:
 		return nil
 	}
-	if err := c.setConfig(s.ctx, agent, sid, id, value); err != nil {
+	if err := c.setConfig(s.ctx, agent, sid, id, to.value); err != nil {
 		return err
 	}
-	return s.configSet(c, id, value)
+	if to.chatOnly {
+		c.picked(id, to.value)
+		return nil
+	}
+	return s.configSet(c, id, to.value)
 }
 
 // applyUltracode turns the chat's Ultracode on or off and opens its

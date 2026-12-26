@@ -176,16 +176,45 @@ func TestPickFor(t *testing.T) {
 	}
 }
 
-// An agent that changes nothing in a turn holds the chat then, and nothing
-// waits for the turn's end. A chat whose agent can't start holds too.
+// An agent that changes nothing in a turn has the pick wait for the turn's end,
+// as the user's does, and it is still the chat's alone. The value the chat is
+// on takes it back, and the user's own press makes it theirs.
+func TestPickForWaitsForTheTurn(t *testing.T) {
+	modes := &memModes{}
+	svc, agent, c := busyChat(t, modes)
+	got, err := svc.PickFor(t.Context(), c.id, "", "high")
+	if err != nil || got != (model.ChatPicks{Effort: "low", Later: true}) || pendingOf(c, "effort") != "high" {
+		t.Errorf("was %+v, %v; %q waits", got, err, pendingOf(c, "effort"))
+	}
+	got, err = svc.PickFor(t.Context(), c.id, "", "low")
+	if err != nil || got != (model.ChatPicks{Effort: "low"}) || pendingOf(c, "effort") != "" {
+		t.Errorf("taken back: was %+v, %v; %q waits", got, err, pendingOf(c, "effort"))
+	}
+	_, err = svc.PickFor(t.Context(), c.id, "", "high")
+	testcheck.NoErr(t, err)
+	agent.release()
+	eventually(t, c, func() bool { return len(c.pending) == 0 && !c.busyLocked() })
+	if now, pick := effortOf(c); now != "high" || pick != "high" || (*modes)["claude/effort"] != "" {
+		t.Errorf("on %q, picked %q, remembered %v", now, pick, *modes)
+	}
+
+	modes = &memModes{}
+	svc, agent, c = busyChat(t, modes)
+	_, err = svc.PickFor(t.Context(), c.id, "", "high")
+	testcheck.NoErr(t, err)
+	testcheck.NoErr(t, svc.SetConfig(t.Context(), c.id, "effort", "high"))
+	agent.release()
+	eventually(t, c, func() bool { return len(c.pending) == 0 && !c.busyLocked() })
+	if (*modes)["claude/effort"] != "high" {
+		t.Errorf("the user's press isn't remembered: %v", *modes)
+	}
+}
+
+// A value the agent doesn't offer is refused in a turn as well, and a chat whose
+// agent can't start holds.
 func TestPickForAChatThatCant(t *testing.T) {
 	svc, agent, c := busyChat(t, &memModes{})
-	_, err := svc.PickFor(t.Context(), c.id, "spelt", "high")
-	wantHeld(t, err, "its agent doesn't change that while it works")
-	if got := pendingOf(c, "model"); got != "" {
-		t.Errorf("%q waits", got)
-	}
-	_, err = svc.PickFor(t.Context(), c.id, "barley", "")
+	_, err := svc.PickFor(t.Context(), c.id, "barley", "")
 	if p, ok := errors.AsType[*model.PickError](err); !ok || p.Why != model.PickNotOffered {
 		t.Errorf("a model it doesn't offer: %v", err)
 	}

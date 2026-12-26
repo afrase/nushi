@@ -125,8 +125,9 @@ func (c *chat) pickAsked(ctx context.Context, o opened, opts StartOptions, picks
 // pickNamed sets the session's option of category to the value name names,
 // and returns the option's id and that value; a model.PickError when the
 // agent has no such option, offers no such value or several, or doesn't
-// go on it. An agent that quits, or a start out of time, is an error of
-// its own: neither is the agent's word on the pick.
+// go on it (PickRefused, with the id and the value too). An agent that quits,
+// or a start out of time, is an error of its own: neither is the agent's word
+// on the pick.
 func (c *chat) pickNamed(ctx context.Context, o opened, category, name string) (id, value string, err error) {
 	if category == modelCategory {
 		if err := c.awaitModel(ctx, o.agent, name); err != nil {
@@ -136,22 +137,22 @@ func (c *chat) pickNamed(ctx context.Context, o opened, category, name string) (
 	c.mu.Lock()
 	opt, on := c.optionLocked(category), c.optionLocked(modelCategory).Current
 	c.mu.Unlock()
-	refused := func(why model.PickWhy, offered []model.ConfigValue, err error) (string, string, error) {
+	refused := func(why model.PickWhy, offered []model.ConfigValue, err error) error {
 		e := &model.PickError{Effort: category == effortCategory, Why: why, Model: shownModel(on), Err: err}
 		for _, v := range offered {
 			v.Value = shownModel(v.Value)
 			e.Offered = append(e.Offered, v)
 		}
-		return "", "", e
+		return e
 	}
 	found := named(opt.Values, name)
 	switch {
 	case len(opt.Values) == 0:
-		return refused(model.PickNoOption, nil, nil)
+		return "", "", refused(model.PickNoOption, nil, nil)
 	case len(found) == 0:
-		return refused(model.PickNotOffered, opt.Values, nil)
+		return "", "", refused(model.PickNotOffered, opt.Values, nil)
 	case len(found) > 1:
-		return refused(model.PickAmbiguous, found, nil)
+		return "", "", refused(model.PickAmbiguous, found, nil)
 	}
 	value = found[0].Value
 	if opt.Current == value {
@@ -161,13 +162,13 @@ func (c *chat) pickNamed(ctx context.Context, o opened, category, name string) (
 		if ctx.Err() != nil || errors.Is(err, acp.ErrClosed) {
 			return "", "", withWhy(o.agent, err)
 		}
-		return refused(model.PickRefused, opt.Values, err)
+		return opt.ID, value, refused(model.PickRefused, opt.Values, err)
 	}
 	c.mu.Lock()
 	now := c.currentLocked(opt.ID)
 	c.mu.Unlock()
 	if now != value {
-		return refused(model.PickRefused, opt.Values, errors.New("it stayed on "+shownModel(now)))
+		return opt.ID, value, refused(model.PickRefused, opt.Values, errors.New("it stayed on "+shownModel(now)))
 	}
 	return opt.ID, value, nil
 }

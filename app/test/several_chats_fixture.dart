@@ -152,7 +152,8 @@ Item putOnOpus() => chatCall(
   },
 );
 
-/// Three pinned and colored, one of them only pinned.
+/// Three pinned and put on another model: one once its turn ends, one of them
+/// only pinned.
 Item changedThree() => chatCall(
   'three',
   'chats_update',
@@ -166,13 +167,14 @@ Item changedThree() => chatCall(
       for (final id in ['price', 'rye'])
         said(id, {
           'was': {'pinned': false, 'model': 'sonnet'},
+          if (id == 'rye') 'later': true,
         }),
       said('oven', {
         'was': {'pinned': false},
       }),
     ],
     'left': [
-      said('oven', {'why': "its agent doesn't change that while it works"}),
+      said('oven', {'why': "its agent couldn't start"}),
     ],
   },
 );

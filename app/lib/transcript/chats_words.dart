@@ -40,13 +40,14 @@ String _names(List<String> names) => names.length <= _most
     ? names.join(', ')
     : '${names.take(_most).join(', ')} and ${names.length - _most} more';
 
-/// The chats [call] is about: those it changed now, once it has answered,
-/// the unread first, else those it names, [ChatNames.own] when it names
-/// none. Each with the title its answer gave.
+/// The chats [call] is about: those it changed, once it has answered, the
+/// unread first, but for the calling chat it archives later; else those it
+/// names, [ChatNames.own] when it names none. Each with the title its answer
+/// gave.
 List<(String, String)> chatsOf(ChatsCall call, ChatNames names) {
   final done = [
     for (final c in call.done)
-      if (!c.later) c,
+      if (!c.later || call.tool == 'chats_update') c,
   ];
   return done.isNotEmpty
       ? [
@@ -217,6 +218,11 @@ List<String> chatsNotes(ChatsCall call, ChatNames names) {
     for (final c in done)
       if (c.unread && !c.later) names.of(c.id, c.title),
   ];
+  final waits = [
+    if (call.tool == 'chats_update')
+      for (final c in done)
+        if (c.later) names.of(c.id, c.title),
+  ];
   final files = done.fold(0, (n, c) => n + c.files);
   final homes = done.where((c) => c.files > 0).length;
   final went = switch ((done.length, homes)) {
@@ -237,7 +243,11 @@ List<String> chatsNotes(ChatsCall call, ChatNames names) {
   return [
     if (changes.length > 1)
       capital(changes.map((c) => _listed(c, Said.did)).join(', ')),
-    if (done.any((c) => c.later) && !archivesItself(call, names))
+    if (waits.isNotEmpty && done.length == 1)
+      'The model or effort changes when its turn ends'
+    else if (waits.isNotEmpty)
+      'Model or effort changes when the turn ends: ${_names(waits)}'
+    else if (done.any((c) => c.later) && !archivesItself(call, names))
       'Archives this chat when the turn ends',
     if (unread.isNotEmpty)
       switch ((done.length, deleted)) {

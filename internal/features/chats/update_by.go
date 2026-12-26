@@ -5,8 +5,6 @@ import (
 	"errors"
 	"time"
 
-	acp "github.com/afrase/acp-go/unstable"
-
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -68,10 +66,10 @@ func (c *chat) stopByLocked(by model.FromChat) (<-chan struct{}, error) {
 // PickFor puts a chat on the model and the effort named, each "" to leave it,
 // for an agent, and gives what it was on. A sleeping chat wakes for it. They are the
 // chat's own picks: unlike the user's (configSet), new chats with its agent
-// don't start on them. One the agent doesn't offer is a model.PickError. What
-// the chat can't take now is a model.ChatHeldError, and nothing waits for it
-// (pending.go), as the caller is told and can ask again. The model can have
-// changed when the effort was refused.
+// don't start on them. One the agent doesn't offer is a model.PickError, and what
+// keeps the chat from being asked a model.ChatHeldError. One the agent refuses
+// because it works waits for that to end, as the user's does (pending.go). The
+// model can have changed when the effort was refused.
 func (s *Service) PickFor(ctx context.Context, chatID, modelName, effort string) (model.ChatPicks, error) {
 	c, err := s.awakeChat(ctx, chatID)
 	if err != nil {
@@ -91,13 +89,15 @@ func (s *Service) PickFor(ctx context.Context, chatID, modelName, effort string)
 	}
 	var was model.ChatPicks
 	if modelName != "" {
-		if err := c.pickFor(ctx, o, modelCategory, modelName, worked); err != nil {
+		if was.Later, err = c.pickFor(ctx, o, modelCategory, modelName, worked); err != nil {
 			return was, err
 		}
 		was.Model = before.Model
 	}
 	if effort != "" {
-		err = c.pickFor(ctx, o, effortCategory, effort, worked)
+		var later bool
+		later, err = c.pickFor(ctx, o, effortCategory, effort, worked)
+		was.Later = was.Later || later
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -113,20 +113,29 @@ func (c *chat) picksNowLocked() model.ChatPicks {
 }
 
 // pickFor puts session o on the value of category that name names, and keeps
-// it as the chat's pick. worked says a turn ran as it was asked: an agent that
-// changes nothing in a turn (Freehand) refuses for that, not for the value.
-func (c *chat) pickFor(ctx context.Context, o opened, category, name string, worked bool) error {
+// it as the chat's pick. worked says a turn ran as it was asked: later says the
+// agent refused for that, so the pick waits.
+func (c *chat) pickFor(ctx context.Context, o opened, category, name string, worked bool) (later bool, err error) {
 	id, value, err := c.pickNamed(ctx, o, category, name)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if p, ok := errors.AsType[*model.PickError](err); ok && p.Why == model.PickRefused && (worked || c.worksLocked()) {
-		if e, ok := errors.AsType[*acp.Error](p.Err); !ok || e.Code != acp.ErrorCodeInvalidParams {
-			return stays("its agent doesn't change that while it works")
-		}
+	if p, ok := errors.AsType[*model.PickError](err); ok && p.Why == model.PickRefused &&
+		c.waitsOnRefusal(id, pendingChange{value: value, chatOnly: true}, worked, p.Err) {
+		return true, nil
 	}
 	if err != nil {
-		return err
+		return false, err
+	}
+	c.picked(id, value)
+	return false, nil
+}
+
+// picked keeps option id's value, now set, as the chat's own pick, in place of
+// one that waited.
+func (c *chat) picked(id, value string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.pending[id]; ok {
+		delete(c.pending, id)
+		c.configChangedLocked()
 	}
 	c.saveLocked(func(r *model.ChatRecord) { r.Picks = withPick(r.Picks, id, value) })
-	return nil
 }

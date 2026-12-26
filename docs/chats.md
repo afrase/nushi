@@ -587,7 +587,7 @@ Ask an agent to tidy up, for example "archive the bakery chats whose pull reques
 - `chat_rename` changes an open chat's title, including the sender's.
 - `chats_archive` archives chats or brings them back. Chats it brings back stay asleep where possible. A chat can also archive itself once its turn finishes. It stays open if the turn fails, is stopped or reaches a limit, or if you send a message first.
 - **`chats_delete` deletes chats for good.** It takes what **Delete…** takes, including the scratch folder and its files. Worktrees and branches stay, and the agent gets their paths. A chat can't delete itself.
-- `chats_update` pins and colors chats, changes their model or effort, or stops their turn. A new model or effort applies to that chat only and wakes it if asleep. A chat can't stop its own turn.
+- `chats_update` pins and colors chats, changes their model or effort, or stops their turn. A new model or effort applies to that chat only and wakes it if asleep. Freehand and Deshi take it once their turn ends. A chat can't stop its own turn.
 
 The last three take up to 20 chats per call. Renames and updates need an open chat. `chats_archive` and `chats_delete` leave a chat alone while something runs or waits there, and tell the agent why. To end that work too, say so. The agent then calls with `stop`. A message of yours that waits stays in an archived chat and goes with a deleted one.
 

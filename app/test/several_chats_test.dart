@@ -55,7 +55,8 @@ void main() {
     expect(_row(changedThree()), [
       'Changed 3 chats',
       'Pinned, put on opus',
-      "Only in part: Oven timer (its agent doesn't change that while it works)",
+      'Model or effort changes when the turn ends: Rye test',
+      "Only in part: Oven timer (its agent couldn't start)",
     ]);
     expect(_row(failedArchive()), ['Archive a chat']);
   });
@@ -106,6 +107,26 @@ void main() {
     expect(_row(it), [
       'Stopped Oven timer',
       "Only in part: Oven timer (Nushi couldn't color it)",
+    ]);
+  });
+
+  test('a model that waits for the turn to end says so', () {
+    final it = chatCall(
+      't',
+      'chats_update',
+      {'model': 'opus'},
+      result: {
+        'changed': [
+          said('tidy', {
+            'was': {'model': 'sonnet'},
+            'later': true,
+          }),
+        ],
+      },
+    );
+    expect(_row(it), [
+      'Put Shop tidy on opus',
+      'The model or effort changes when its turn ends',
     ]);
   });
 

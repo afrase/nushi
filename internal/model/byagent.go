@@ -15,8 +15,12 @@ type ByAgent struct {
 var ChatColors = []string{"blue", "teal", "violet", "amber", "rust", "magenta", "slate", "green"}
 
 // ChatPicks are the model and the effort a chat was on before an agent changed
-// them, as people read them, each "" where it didn't change.
-type ChatPicks struct{ Model, Effort string }
+// them, as people read them, each "" where it didn't change. Later says a
+// change waits for the turn that runs there to end.
+type ChatPicks struct {
+	Model, Effort string
+	Later         bool
+}
 
 // ChatHeldError is why a chat an agent asked to change, archive, bring back or
 // delete stays as it is: something runs or waits there, or it is so already. Why is

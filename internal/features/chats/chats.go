@@ -232,8 +232,8 @@ type chat struct {
 	asking       map[string]int                  // the tool calls a permission prompt is pending for, by id: untimed meanwhile (call_times.go)
 	questions    map[string]chan<- []model.Field // questions by item id, for the answer (nil: declined)
 	config       []model.ConfigOption
-	pending      map[string]string // option changes that wait for the chat to take them, by option id (pending.go)
-	applying     bool              // the waiting changes are being put on its session (opApply)
+	pending      map[string]pendingChange // option changes that wait for the chat to take them, by option id (pending.go)
+	applying     bool                     // the waiting changes are being put on its session (opApply)
 	commands     []model.Command
 	opening      bool                       // a session is being opened; its id isn't known yet
 	early        []*acp.SessionNotification // what came before its id did (SessionUpdate)

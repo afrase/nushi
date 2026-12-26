@@ -122,7 +122,7 @@ func (s *Service) setConfig(ctx context.Context, chatID, id, value string, wait 
 	}
 	switch {
 	case settling != nil && wait && configIndex(c.config, id) >= 0:
-		c.waitLocked(id, value, settling)
+		c.waitLocked(id, pendingChange{value: value}, settling)
 		c.mu.Unlock()
 		return nil
 	case settling != nil:
@@ -134,7 +134,7 @@ func (s *Service) setConfig(ctx context.Context, chatID, id, value string, wait 
 	}
 	c.mu.Unlock()
 	if err := c.setConfig(ctx, agent, sid, id, value); err != nil {
-		if wait && c.waitsOnRefusal(id, value, worked, err) {
+		if wait && c.waitsOnRefusal(id, pendingChange{value: value}, worked, err) {
 			return nil
 		}
 		return err

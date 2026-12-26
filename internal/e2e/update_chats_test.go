@@ -50,3 +50,19 @@ func TestAChatChangesAnother(t *testing.T) {
 		t.Errorf("a model it isn't offered: %s, failed %v", text, failed)
 	}
 }
+
+// A chat puts itself on another model, which Deshi takes only between turns: the
+// change waits for the turn's end, and the next turn runs on it.
+func TestAChatChangesItsOwnModel(t *testing.T) {
+	b := newBakery(t, fake.Reply{toNushi("chats_update", `{"model":"Oat","effort":"high"}`)}, fake.Reply{fake.Text("Done.")}, fake.Reply{fake.Text("Baked.")})
+	b.server.SetModels(fake.Model{ID: "rye-1", Name: "Rye", Adaptive: true, Efforts: []string{"low", "high"}}, fake.Model{ID: "oat-1", Name: "Oat", Adaptive: true, Efforts: []string{"low", "high"}})
+	must(b.c.TestConnection(t.Context(), connect.NewRequest(&nushiv1.TestConnectionRequest{Name: "oven"})))
+	b.say(b.id, "Put yourself on Oat at high effort")
+	if row := b.find(b.id, "chats_update"); row.Status != "completed" || !strings.Contains(row.Text, `"later":true`) {
+		t.Errorf("its row is %v", row)
+	}
+	b.say(b.id, "Bake it")
+	if sent := b.model(); !strings.Contains(sent, `"model":"oat-1"`) || !strings.Contains(sent, `"effort":"high"`) {
+		t.Errorf("the model got %s", sent)
+	}
+}

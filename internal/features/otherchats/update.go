@@ -44,7 +44,7 @@ func updateListed() tools.Tool {
 	return tools.Tool{Name: updateTool, Annotations: &tools.Annotations{IdempotentHint: true}, Description: "Pins, unpins or colors Nushi chats, changes their model or effort, " +
 		"or stops their running turn, as the user can. Use it when the user asks. ids are chats from chats_list, 20 at most; left out, this chat. " +
 		"model and effort are named as for chat_new and are that chat's alone; a sleeping chat wakes for them. " +
-		"Returns what changed, with was, the values before, and what was left alone and why.",
+		"Returns what changed, with was, the values before, later where a model or effort waits for the turn there to end, and what was left alone and why.",
 		InputSchema: tools.Schema(idsSchema("Chats' ids, from chats_list; this chat when left out.") +
 			fmt.Sprintf(`,"pinned":{"type":"boolean","description":"True pins at the bottom of Pinned, false unpins."},`+
 				`"color":{"type":"string","enum":["%s"],"description":"The color the sidebar shows; none takes it off."},`+
@@ -75,11 +75,13 @@ func (a updateArgs) good() bool {
 
 func (a updateArgs) picks() bool { return a.Model != nil || a.Effort != nil }
 
-// updatedChat is a chat chats_update changed, and what it was.
+// updatedChat is a chat chats_update changed, and what it was. Later says its
+// new model or effort waits for the running turn's end.
 type updatedChat struct {
 	ID    string   `json:"id"`
 	Title string   `json:"title"`
 	Was   *wasLike `json:"was,omitempty"`
+	Later bool     `json:"later,omitempty"`
 }
 
 // wasLike is what a chat was before, by the arguments that put it back; an
@@ -136,7 +138,7 @@ func (s *Set) update(ctx context.Context, g tools.Grant, raw json.RawMessage) (s
 func (s *Set) updateOne(ctx context.Context, args updateArgs, r model.ChatRecord, by model.FromChat) (updatedChat, bool, error) {
 	var was wasLike
 	var whys []string
-	changed := false
+	changed, later := false, false
 	note := func(err error, failed string) bool {
 		if err = whyLeft(err, r.ID, failed); err != nil {
 			whys = append(whys, err.Error())
@@ -166,11 +168,11 @@ func (s *Set) updateOne(ctx context.Context, args updateArgs, r model.ChatRecord
 	}
 	if args.picks() {
 		picks, err := s.chats.PickFor(ctx, r.ID, trimmed(args.Model), trimmed(args.Effort))
-		was.Model, was.Effort = picks.Model, picks.Effort
+		was.Model, was.Effort, later = picks.Model, picks.Effort, picks.Later
 		changed = changed || picks != model.ChatPicks{}
 		note(s.pickWhy(err, r.Agent), "Nushi couldn't change its model or effort")
 	}
-	out := updatedChat{ID: r.ID, Title: title(r)}
+	out := updatedChat{ID: r.ID, Title: title(r), Later: later}
 	if was != (wasLike{}) {
 		out.Was = &was
 	}

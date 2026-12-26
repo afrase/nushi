@@ -140,14 +140,14 @@ func TestAFailedTurnWithAWaitingChangeIsMended(t *testing.T) {
 func TestARefusalAsTheTurnEndsStillWaits(t *testing.T) {
 	_, agent, c := newChat(t, effortSession, &memModes{})
 	refused := &acp.Error{Code: -32000, Message: "Cannot change model or effort while a prompt is running."}
-	if !c.waitsOnRefusal("effort", "high", true, refused) {
+	if !c.waitsOnRefusal("effort", pendingChange{value: "high"}, true, refused) {
 		t.Fatal("refused, not waiting")
 	}
 	eventually(t, c, func() bool { return len(c.pending) == 0 && !c.busyLocked() })
 	if got := agent.stepsSoFar(); !slices.Equal(got, []string{`set effort="high"`}) || first(effortOf(c)) != "high" {
 		t.Errorf("steps %q, effort %q", got, first(effortOf(c)))
 	}
-	if c.waitsOnRefusal("effort", "medium", false, refused) {
+	if c.waitsOnRefusal("effort", pendingChange{value: "medium"}, false, refused) {
 		t.Error("a refusal with no turn at the press waits")
 	}
 }
@@ -159,11 +159,11 @@ func TestOnlyAChangeAtTheTurnsEndHoldsSteering(t *testing.T) {
 	_, c, _ := answerChat(t) // its background command runs
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.pending = map[string]string{ultracodeID: "true"}
+	c.pending = map[string]pendingChange{ultracodeID: {value: "true"}}
 	if c.pendingAtTurnEndLocked() {
 		t.Error("an Ultracode held by background work holds steering")
 	}
-	c.pending["model"] = "sonnet"
+	c.pending["model"] = pendingChange{value: "sonnet"}
 	if !c.pendingAtTurnEndLocked() {
 		t.Error("a model change doesn't hold steering")
 	}

@@ -63,6 +63,16 @@ func TestChatsUpdate(t *testing.T) {
 	}
 }
 
+// A model that waits for the turn's end is a change, marked as later.
+func TestChatsUpdateLater(t *testing.T) {
+	s, f := sendSet()
+	f.was = model.ChatPicks{Model: "sonnet", Later: true}
+	text, err := callAs(t, s, caller, updateTool, `{"model":"opus"}`)
+	if want := `{"changed":[{"id":"caller","title":"Plan the release","was":{"model":"sonnet"},"later":true}]}`; err != nil || text != want {
+		t.Errorf("answered\n%s, %v\nwant\n%s", text, err, want)
+	}
+}
+
 // A change that fails doesn't keep the others from being made: the chat is
 // among the changed ones, and among those left alone with what failed.
 func TestChatsUpdateInPart(t *testing.T) {
