@@ -112,6 +112,9 @@ func (c *chat) tell(session string, e model.AgentEvent) {
 	if c.probeTold(session, e) {
 		return
 	}
+	if listed, ok := e.(model.CommandsListed); ok && c.listedEarly(session, listed) {
+		return
+	}
 	to := c.route(acp.SessionID(session))
 	if to == nil {
 		return
@@ -130,6 +133,22 @@ func (c *chat) tell(session string, e model.AgentEvent) {
 		e = call
 	}
 	to.applyLocked(e)
+}
+
+// listedEarly keeps the commands of a session that is still being opened for
+// useLocked: a new one has no id yet, and an open that fails leaves the chat
+// with what it had.
+func (c *chat) listedEarly(session string, listed model.CommandsListed) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if to, _ := c.routeLocked(acp.SessionID(session)); !c.opening || to != nil && (to != c || c.agent != nil) {
+		return false // no session is being opened, or this one is a side chat's or runs on the agent before
+	}
+	if c.earlyListed == nil {
+		c.earlyListed = map[string][]model.Command{}
+	}
+	c.earlyListed[session] = append([]model.Command{}, listed.Commands...) // never nil: it may have told that it has none
+	return true
 }
 
 // maskCall is keepRaw for a call that comes as an item, its Input the raw

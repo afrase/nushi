@@ -31,7 +31,8 @@ type inside struct {
 	goes    chan struct{} // a Continue came
 	free    chan error    // each Free's answer
 	history model.HistoryTold
-	last    *inside // the one opened last, for a fork or a move
+	lists   []model.Command // told of each session it opens, before the answer
+	last    *inside         // the one opened last, for a fork or a move
 }
 
 // busyError says another program works in the session.
@@ -82,7 +83,30 @@ func (a *inside) Continue(context.Context, acp.SessionID) (func(context.Context)
 
 func (a *inside) Free(context.Context, acp.SessionID) error { return <-a.free }
 
+func (a *inside) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
+	resp, err := a.proc.NewSession(ctx, req)
+	if err == nil {
+		a.list(resp.SessionID)
+	}
+	return resp, err
+}
+
+func (a *inside) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
+	resp, err := a.proc.ForkSession(ctx, req)
+	if err == nil {
+		a.list(resp.SessionID)
+	}
+	return resp, err
+}
+
+func (a *inside) list(id acp.SessionID) {
+	if a.lists != nil {
+		a.in(string(id), model.CommandsListed{Commands: a.lists})
+	}
+}
+
 func (a *inside) LoadSession(_ context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
+	a.list(req.SessionID)
 	a.in(string(req.SessionID), a.history)
 	return &acp.LoadSessionResponse{}, nil
 }
@@ -101,7 +125,7 @@ func insideChatOf(t *testing.T, as func(*inside) Agent) (*Service, *inside, *cha
 	open := func(tell func(string, model.AgentEvent), ask Ask, _ *slog.Logger) (Agent, error) {
 		b := a
 		if a.last != nil { // the first may still be read from
-			b = &inside{ends: a.ends, refuse: a.refuse, cancels: a.cancels, went: a.went, goes: a.goes, free: a.free, history: a.history}
+			b = &inside{ends: a.ends, refuse: a.refuse, cancels: a.cancels, went: a.went, goes: a.goes, free: a.free, history: a.history, lists: a.lists}
 		}
 		a.last = b
 		b.proc = &proc{&fakeAgent{steerable: true}, make(chan struct{})}

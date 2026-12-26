@@ -16,7 +16,7 @@ Every agent so far is a program of its own that speaks the Agent Client Protocol
 - **Try again and Continue go on without a new message** (`ContinueTurn`), so the prompt isn't in the chat twice.
 - **It goes back in place** (`Rewinder`): to before a message of the user's, or to after a step of its own. No fork, no new session, no process ended. The way back is a rewind to the line that says it went back, which is why nothing asks before. A Stop's take-back is the same call.
 - **The transcript follows the history after each of these too.** After a compaction, a rewind, a fork or a move the agent tells its history again, with the ids that are gone, and the chat is what it says. Nothing is cut or copied by Nushi's own reckoning.
-- **`/compact` is a turn without a message** (`Compacter`). The line of the summary comes from the history. When a request fails in a way that may mean the chat is too long, the notice offers the way that asks no model.
+- **`/compact` is a turn without a message** (`Compacter`). The chat puts it first in every list of commands the agent tells, in place of one of the agent's by that name. The line of the summary comes from the history. When a request fails in a way that may mean the chat is too long, the notice offers the way that asks no model.
 - **A commit message is one question** (`Asker`), with no fork, mode or session to delete.
 - **No sleep.** An idle chat holds no process and no history in memory, so there is nothing to save.
 - **When the daemon stops, a running turn isn't cancelled**, it is closed. The history then says it was interrupted, not that the user stopped it, and Continue is offered.

@@ -234,6 +234,7 @@ type chat struct {
 	commands     []model.Command
 	opening      bool                       // a session is being opened; its id isn't known yet
 	early        []*acp.SessionNotification // what came before its id did (SessionUpdate)
+	earlyListed  map[string][]model.Command // the commands an agent in the daemon told while it is being opened, by session (tell)
 	usage        model.Usage
 	record       model.ChatRecord
 	ultracode    atomic.Bool           // record.Ultracode, read where mu isn't held

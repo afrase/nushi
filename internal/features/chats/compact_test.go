@@ -1,9 +1,12 @@
 package chats
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
+
+	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
@@ -46,6 +49,90 @@ func TestCompactInPlace(t *testing.T) {
 	idle(t, c)
 	if !slices.Equal(a.compacts, []string{"the oven's heat", "", "plain"}) {
 		t.Errorf("it was asked %q", a.compacts)
+	}
+}
+
+// The commands the agent tells keep /compact, which a skill of that name
+// doesn't replace or double: in a new chat, whose agent tells them before the
+// session has an id, when they change, and in one reopened or forked.
+func TestCompactStaysBesideTheAgentsCommands(t *testing.T) {
+	lists := []model.Command{{Name: "glaze"}, {Name: "compact", Description: "Presses a cake"}}
+	var last *goesBack
+	svc, _, c, _ := insideChatOf(t, func(a *inside) Agent {
+		a.lists = lists
+		last = &goesBack{inside: a}
+		return last
+	})
+	want := func(c *chat, when string, more ...model.Command) {
+		t.Helper()
+		all := append([]model.Command{compactCommand}, more...)
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if got := c.commandsLocked(); !slices.Equal(got, all) {
+			t.Errorf("%s it offers %+v, want %+v", when, got, all)
+		}
+		if got := svc.remembered.Commands("inside"); !slices.Equal(got, all) {
+			t.Errorf("%s the next chat would offer %+v, want %+v", when, got, all)
+		}
+	}
+	glaze, proof := model.Command{Name: "glaze"}, model.Command{Name: "proof", Hint: "[page]"}
+	want(c, "new,", glaze)
+	last.tell(model.CommandsListed{Commands: []model.Command{glaze, proof}})
+	want(c, "after a change,", glaze, proof)
+	last.tell(model.CommandsListed{Commands: []model.Command{}})
+	want(c, "with every skill off,")
+
+	lists = []model.Command{proof}
+	testcheck.NoErr(t, svc.Reload(c.id))
+	eventually(t, c, func() bool { return c.agent != nil && !c.busyLocked() })
+	want(c, "reopened,", proof)
+
+	lists = []model.Command{}
+	testcheck.NoErr(t, svc.Reload(c.id))
+	eventually(t, c, func() bool { return c.agent != nil && !c.busyLocked() })
+	want(c, "reopened with none,")
+	last.tell(model.CommandsListed{Commands: []model.Command{proof}})
+
+	lists = nil // it tells them later
+	testcheck.NoErr(t, svc.Reload(c.id))
+	eventually(t, c, func() bool { return c.agent != nil && !c.busyLocked() })
+	want(c, "reopened with nothing told,", proof)
+
+	last.bake(t, svc, c)
+	last.ends <- nil
+	idle(t, c)
+	lists = []model.Command{glaze, proof}
+	id, err := svc.ForkAsChat(t.Context(), c.id, "")
+	testcheck.NoErr(t, err)
+	want(svc.opened(id), "forked,", glaze, proof)
+}
+
+// coldOven is an inside that tells its commands and then fails to reopen.
+type coldOven struct{ *inside }
+
+func (a coldOven) LoadSession(_ context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
+	a.list(req.SessionID)
+	return nil, errors.New("the oven is cold")
+}
+
+// A chat whose session doesn't open keeps the commands it had, and an agent
+// that can't compact offers only its own.
+func TestCommandsToldByAnOpenThatFails(t *testing.T) {
+	lists := []model.Command{{Name: "glaze"}}
+	svc, a, c, _ := insideChatOf(t, func(a *inside) Agent {
+		a.lists = lists
+		return coldOven{a}
+	})
+	a.bake(t, svc, c)
+	a.ends <- nil
+	idle(t, c)
+	lists = []model.Command{{Name: "proof"}}
+	testcheck.NoErr(t, svc.Reload(c.id))
+	eventually(t, c, func() bool { return c.reopenFailed && !c.busyLocked() })
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !slices.Equal(c.commands, []model.Command{{Name: "glaze"}}) || c.earlyListed != nil {
+		t.Errorf("it offers %+v, and holds %+v", c.commands, c.earlyListed)
 	}
 }
 

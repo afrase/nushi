@@ -3,6 +3,7 @@ package chats
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -30,8 +31,41 @@ type TooLong interface {
 	TooLong()
 }
 
-// compactCommand is what a Compacter's chats offer.
+// compactCommand is what a Compacter's chats offer, beside what it lists.
 var compactCommand = model.Command{Name: "compact", Description: "Sum up the chat so far, to make room", Hint: "[what to keep]"}
+
+// withCompactLocked is listed, the commands the agent lists, with /compact
+// first if it is a Compacter. One of its own by that name goes: /compact never
+// reaches the agent.
+func (c *chat) withCompactLocked(listed []model.Command) []model.Command {
+	if _, ok := c.agent.(Compacter); !ok {
+		return listed
+	}
+	out := []model.Command{compactCommand}
+	for _, cmd := range listed {
+		if !isCompact(cmd) {
+			out = append(out, cmd)
+		}
+	}
+	return out
+}
+
+func isCompact(cmd model.Command) bool {
+	return strings.TrimPrefix(cmd.Name, "/") == compactCommand.Name
+}
+
+// offerCompactLocked takes listed, what a new agent told while its session
+// was being opened. A Compacter that told nothing yet offers /compact beside
+// what the chat had.
+func (c *chat) offerCompactLocked(listed []model.Command) {
+	_, compacts := c.agent.(Compacter)
+	switch {
+	case listed != nil:
+		c.commandsListedLocked(listed)
+	case compacts && !slices.ContainsFunc(c.commands, isCompact):
+		c.commandsListedLocked(c.commands)
+	}
+}
 
 // compactsLocked says m is /compact for a Compacter, with its hint. One with
 // files or images is a message like any other.
