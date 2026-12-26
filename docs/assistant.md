@@ -134,7 +134,7 @@ A red error replaces **When** if the file is invalid. The schedule won't run unt
 
 ### Change or run a schedule
 
-Open **Schedules** and select a row. **On**, **Run late if missed** and **Once a day** write directly to the file. Use **Save** for changes to the name, time or task. **Delete…** removes a schedule, except for [Memory consolidation](#memory-consolidation). Older daemons open the file in **Files** instead.
+Open **Schedules** and select a row. **On**, **Run late if missed** and **Once a day** write directly to the file. Use **Save** for changes to the name, time or task. **Delete…** removes a schedule, except for [Memory consolidation](#memory-consolidation).
 
 Enabling a schedule or changing its time doesn't replay earlier times. Editing only the task preserves a due run. For file edits, Nushi counts from the previous scan, adjusted for sleep. A file written at 08:59:40 can still run at 09:00.
 
