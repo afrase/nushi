@@ -3,6 +3,7 @@
 // composer, the transcript and every text field keep clear of it.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/keyboard.dart';
@@ -190,6 +191,24 @@ void main() {
     await endPhone(tester, phone);
   });
 
+  testWidgets('a failure showing stays as the keyboard comes and goes', (
+    tester,
+  ) async {
+    final (phone, platform) = await _app(tester, const Size(390, 763));
+    showFailure(
+      Toasts.maybeOf(tester.element(find.text('Chats'))),
+      'the link dropped',
+    );
+    await tester.pumpAndSettle();
+    for (final visible in [427.0, 763.0]) {
+      _visualViewport(platform, 763, visible);
+      await tester.pumpAndSettle();
+      expect(find.text('the link dropped'), findsOne);
+      expect(tester.getRect(find.byType(ToastLine)).bottom, lessThan(visible));
+    }
+    await endPhone(tester, phone, wait: const Duration(seconds: 9));
+  });
+
   testWidgets('New chat: the folder field scrolls above the keyboard', (
     tester,
   ) async {
@@ -199,6 +218,9 @@ void main() {
     await tester.pumpAndSettle();
     final field = find.byType(TextField);
     expect(tester.getRect(field).bottom, greaterThan(400), reason: 'low');
+    await tester.ensureVisible(field); // under the agents and the folders
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).bottom, greaterThan(400), reason: 'still');
     await tester.tap(field);
     await tester.pump();
     _visualViewport(platform, size.height, 400);

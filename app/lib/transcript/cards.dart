@@ -12,6 +12,7 @@ import 'package:nushi/motion/motion.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/chat_tools.dart';
+import 'package:nushi/transcript/opened_asks.dart';
 import 'package:nushi/transcript/tool_parts.dart';
 import 'package:nushi/web/web_views.dart' show webEmbedded;
 
@@ -353,21 +354,25 @@ class _PermissionCardState extends State<PermissionCard> {
           // (ADR 0153).
           ValueListenableBuilder(
             valueListenable: _answering,
-            builder: (context, answering, _) => _Options([
-              for (final (i, o) in item.options.indexed)
-                Button(
-                  label: o.name,
-                  runningLabel: o.name, // kept, a spinner beside it
-                  kind: i == 0 ? ButtonKind.primary : ButtonKind.secondary,
-                  onPressed: answering
-                      ? null
-                      : () => _answering.run(
-                          context,
-                          () => widget.onAnswer(o.id),
-                        ),
-                  whole: true, // a phone shows all it allows
-                ),
-            ]),
+            builder: (context, answering, _) => _Options(
+              came: OpenedAsks.came(context, item.id),
+              what: [item.id, for (final o in item.options) o.id].join(' '),
+              [
+                for (final (i, o) in item.options.indexed)
+                  Button(
+                    label: o.name,
+                    runningLabel: o.name, // kept, a spinner beside it
+                    kind: i == 0 ? ButtonKind.primary : ButtonKind.secondary,
+                    onPressed: answering
+                        ? null
+                        : () => _answering.run(
+                            context,
+                            () => widget.onAnswer(o.id),
+                          ),
+                    whole: true, // a phone shows all it allows
+                  ),
+              ],
+            ),
           )
         else
           Text(
@@ -384,16 +389,26 @@ class _PermissionCardState extends State<PermissionCard> {
 /// button's height, so an answer that says much reads whole and a thumb
 /// never lands between two.
 class _Options extends StatelessWidget {
-  const new(this.buttons);
+  const new(this.buttons, {required this.came, required this.what});
 
   final List<Widget> buttons;
+
+  /// Whether the prompt came to a chat already open ([OpenedAsks]).
+  final bool came;
+
+  /// Which prompt they answer, and how it can be.
+  final Object what;
 
   @override
   Widget build(BuildContext context) => TouchTargets.of(context)
       ? ControlScale(
           size: ControlSize.touch,
-          // What's under them (the message box, the keyboard) moves them.
+          // What's under them (the message box, the keyboard) moves them. A
+          // prompt that comes while the chat is read comes under a finger
+          // that meant something else; one the chat opened with doesn't.
           child: Settled(
+            came: came,
+            what: what,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,

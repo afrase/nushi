@@ -160,12 +160,7 @@ void main() {
     final phone = await _phoneNewChat(tester, fake);
     expect(find.text('No agent is installed on your computer.'), findsOne);
     expect(find.text('Claude'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Start'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Start'));
+    await tester.tap(find.text('Start chat'));
     await tester.pumpAndSettle();
     expect(fake.started, isEmpty);
     await endPhone(tester, phone);

@@ -10,18 +10,27 @@ extension DaemonStart on Daemon {
   /// [action]): when the folder brings code for it to run that nobody trusted,
   /// [trustAsk] shows it and this waits for "Start anyway", which the
   /// daemon remembers, or Cancel. An agent that leaves such code out by
-  /// itself may start without it, and then nothing is remembered.
-  Future<bool> _mayRun(String folder, TrustFor action, String agent) async {
+  /// itself may start without it, and then nothing is remembered. [by] asks
+  /// in the card's place.
+  Future<bool> _mayRun(
+    String folder,
+    TrustFor action,
+    String agent, [
+    StartFor? by,
+  ]) async {
+    bool left() => by != null && !by.wanted();
     if (folder.isEmpty) return true;
     while (true) {
       final check = await client.checkFolder(
         CheckFolderRequest(folder: folder, agent: agent),
       );
+      if (left()) return false;
       if (check.runs.isEmpty) return true;
       final ask = TrustAsk(folder, action, check.runs, agent);
       // The phone's chat screen has no trust card (ADR 0153).
       if (remote && action == TrustFor.move) throw TrustOnComputer(ask);
-      final start = await _ask(ask);
+      final start = await (by?.ask ?? _ask)(ask);
+      if (left()) return false;
       // A folder without a key is for this start only.
       if (!start || ask.without || check.key.isEmpty) return start;
       try {
@@ -29,7 +38,7 @@ extension DaemonStart on Daemon {
           TrustFolderRequest(folder: folder, agent: agent, key: check.key),
         );
         trustGiven.value = (agent, trustGiven.value.$2 + 1);
-        return true;
+        return !left();
       } on connect.ConnectException catch (e) {
         if (e.code != connect.Code.aborted) rethrow; // changed: look again
       }
@@ -62,56 +71,60 @@ extension DaemonStart on Daemon {
   /// A pull request's head that brings code
   /// of its own asks too, once the daemon has checked it out (ADR 0023).
   /// Gives the new chat's id, shown or not, or null when the trust card
-  /// said no.
-  Future<String?> startChat(String folder, String agent, {IssueChat? issue}) =>
-      _starting(folder, agent, TrustFor.start, () async {
-        StartChatResponse resp;
-        try {
-          var shown = '';
-          while (true) {
-            resp = await client.startChat(
-              StartChatRequest(
-                agent: agent,
-                folder: folder,
-                worktree: issue?.worktree ?? false,
-                jiraSite: issue?.github == null ? issue?.site : null,
-                jiraKey: issue?.github == null ? issue?.key : null,
-                github: issue?.github,
-                branch:
-                    issue != null &&
-                        issue.worktree &&
-                        folder.isNotEmpty &&
-                        issue.github?.pull != true
-                    ? issue.branch
-                    : null,
-                headRunsKey: shown,
-              ),
-            );
-            if (resp.headRuns.isEmpty) break;
-            final pull = issue?.github;
-            final ask = TrustAsk(
-              resp.headFolder,
-              TrustFor.start,
-              resp.headRuns,
-              agent,
-              shownAs: pull == null ? null : 'Pull request #${pull.number}',
-            );
-            if (!await _ask(ask)) return null;
-            shown = resp.headRunsKey;
-          }
-        } on connect.ConnectException catch (e) {
-          if (refusedFor(e, 'agent_start')) {
-            cantStart[agent] = _startWhy(e) ?? e.message;
-          }
-          rethrow;
-        }
-        cantStart.remove(agent);
-        final chat = chats[resp.chatId] ??= ChatState(resp.chatId, folder);
-        // Now, not at its event, which may come later: what's written in its
-        // box from here on is kept.
-        drafts?.attach(chat);
-        return resp.chatId;
-      });
+  /// said no. [by] is the screen it's for, when that asks on its own.
+  Future<String?> startChat(
+    String folder,
+    String agent, {
+    IssueChat? issue,
+    StartFor? by,
+  }) => _starting(folder, agent, TrustFor.start, by: by, () async {
+    StartChatResponse resp;
+    try {
+      var shown = '';
+      while (true) {
+        resp = await client.startChat(
+          StartChatRequest(
+            agent: agent,
+            folder: folder,
+            worktree: issue?.worktree ?? false,
+            jiraSite: issue?.github == null ? issue?.site : null,
+            jiraKey: issue?.github == null ? issue?.key : null,
+            github: issue?.github,
+            branch:
+                issue != null &&
+                    issue.worktree &&
+                    folder.isNotEmpty &&
+                    issue.github?.pull != true
+                ? issue.branch
+                : null,
+            headRunsKey: shown,
+          ),
+        );
+        if (resp.headRuns.isEmpty) break;
+        final pull = issue?.github;
+        final ask = TrustAsk(
+          resp.headFolder,
+          TrustFor.start,
+          resp.headRuns,
+          agent,
+          shownAs: pull == null ? null : 'Pull request #${pull.number}',
+        );
+        if (!await (by?.ask ?? _ask)(ask)) return null;
+        shown = resp.headRunsKey;
+      }
+    } on connect.ConnectException catch (e) {
+      if (refusedFor(e, 'agent_start')) {
+        cantStart[agent] = _startWhy(e) ?? e.message;
+      }
+      rethrow;
+    }
+    cantStart.remove(agent);
+    final chat = chats[resp.chatId] ??= ChatState(resp.chatId, folder);
+    // Now, not at its event, which may come later: what's written in its
+    // box from here on is kept.
+    drafts?.attach(chat);
+    return resp.chatId;
+  });
 
   /// Opens [session], one of [agent]'s sessions that isn't a chat, as a
   /// chat in [asked] (its own folder for ''), and shows it.
@@ -140,16 +153,18 @@ extension DaemonStart on Daemon {
     String folder,
     String agent,
     TrustFor why,
-    Future<String?> Function() body,
-  ) async {
+    Future<String?> Function() body, {
+    StartFor? by,
+  }) async {
     starting = folder;
     startingAgent = agent;
     _changed();
     try {
-      if (!await _mayRun(folder, why, agent)) return null;
+      if (!await _mayRun(folder, why, agent, by)) return null;
       final before = _place;
       final id = await body();
-      if (id != null && _place == before && trustAsk == null) select(id);
+      final stays = _place == before && trustAsk == null;
+      if (id != null && stays && (by?.wanted() ?? true)) select(id);
       return id;
     } finally {
       starting = null;

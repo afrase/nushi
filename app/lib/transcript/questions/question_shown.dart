@@ -105,6 +105,7 @@ extension _QuestionShown on _QuestionCardState {
           bar: bar,
           shown: picked.isNotEmpty,
           skip: phone ? _skip() : null,
+          came: _came,
           written: _form.written(q),
           send: _answer(
             'Send',
@@ -125,7 +126,10 @@ extension _QuestionShown on _QuestionCardState {
     );
     return [
       for (final q in _qs) reviewLine(theme, q.field.title, _form.answered(q)),
-      if (TouchTargets.of(context)) PhoneFoot([submit]) else submit,
+      if (TouchTargets.of(context))
+        PhoneFoot([submit], came: _came)
+      else
+        submit,
     ];
   }
 }

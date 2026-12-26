@@ -184,7 +184,9 @@ class _HoverState extends State<Hover> {
 /// A dialog: [title], [content] [width] wide (460 unless a form needs
 /// more), and its [actions], at the right unless [actionsAlignment] says
 /// otherwise, large (ADR 0122). [onClose] puts a × at the title's end, as
-/// Claude desktop's dialogs that are lists to manage have.
+/// Claude desktop's dialogs that are lists to manage have. [tight], for a
+/// phone with little height, is nearly the screen's size, its title scrolling
+/// with [content].
 Widget nushiDialog(
   String title,
   Widget content,
@@ -192,8 +194,11 @@ Widget nushiDialog(
   VoidCallback? onClose,
   MainAxisAlignment? actionsAlignment,
   double width = 460,
+  bool tight = false,
   // design: the one AlertDialog, which every other dialog is.
 }) => AlertDialog(
+  scrollable: tight,
+  insetPadding: tight ? const EdgeInsets.all(8) : null,
   title: onClose == null
       ? Text(title)
       : Row(
