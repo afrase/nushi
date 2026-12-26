@@ -253,6 +253,7 @@ class _Stop extends StatelessWidget {
             height: 11,
             decoration: BoxDecoration(
               color: color,
+              // not a corner: the drawn square's soft edge, as an icon's
               borderRadius: BorderRadius.circular(2),
             ),
           ),
