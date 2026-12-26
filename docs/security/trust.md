@@ -198,6 +198,17 @@ Before Claude starts, the card checks the folder for settings that could run cod
   - Nushi checks pull request chats again in the new worktree before startup. A fork head ignores earlier trust. "Start anyway" covers only the commit on the card.
 - **See:** [ADR 0023](../adr/0023-warn-before-a-folder-runs-code.md) and its amendment, [`internal/claudetrust`](../../internal/claudetrust).
 
+### The trust question on the phone
+
+New chat on the phone asks in a dialog of its own before a folder's code runs. The dialog comes where Start chat was pressed.
+
+- **Limits:**
+  - The answers that start ignore a finger for 350 ms after the dialog comes, so a second tap on Start chat approves nothing. Cancel, keys and screen readers are never held.
+  - The question and its answer belong to the start that asked. After you leave the screen, a late folder check asks, trusts and starts nothing, and another New chat never shows it.
+  - The dialog shows every command whole and scrolls to the last.
+- **Not covered:** Leaving after the phone sent the start doesn't undo it. The chat is created but not opened.
+- **See:** `app/lib/phone/trust_dialog.dart`, `StartFor` in `app/lib/agents/trust_ask.dart`.
+
 ### Ante bridge
 
 - **Runs:** `nushid ante-acp` runs `ante serve --stdio`. The bridge uses `ante catalog` and `ante auth list --json` to list available providers.

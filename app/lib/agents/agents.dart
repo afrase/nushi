@@ -82,11 +82,16 @@ String lastAgent(Iterable<ChatState> chats) {
 /// The agent a new chat's dialog picks among [offered], on the Mac and the
 /// phone alike: the last used ([lastAgent]) if it's ready and didn't fail
 /// to start in this run ([Daemon.cantStart]), else the first that is,
-/// else the last used anyway (or the first offered); '' when none is.
-String defaultAgent(Daemon d, List<String> offered) {
+/// else the last used anyway (or the first offered); '' when none is. Last
+/// used among [chats], for a dialog that keeps to those there as it opened.
+String defaultAgent(
+  Daemon d,
+  List<String> offered, {
+  Iterable<ChatState>? chats,
+}) {
   bool ok(String a) =>
       (knownAgents[a]?.ready ?? false) && !d.cantStart.containsKey(a);
-  final last = lastAgent(d.chats.values);
+  final last = lastAgent(chats ?? d.chats.values);
   final picked = offered.contains(last) ? last : offered.firstOrNull ?? '';
   if (picked.isEmpty || ok(picked)) return picked;
   return offered.where(ok).firstOrNull ?? picked;

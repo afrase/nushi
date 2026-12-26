@@ -106,7 +106,8 @@ VoidCallback? _show(
 /// dialog), ADR 0128. On the Mac and Linux a toast comes down from the
 /// top, centred under the main area's header where a [ToastAnchor] says;
 /// with none (no main area yet) under where its header would be. On the
-/// phone ([atBottom]) it comes up from the bottom, near the thumb.
+/// phone ([atBottom]) it comes up from the bottom, near the thumb, or over
+/// the bar there that has a [ToastAnchor] on top.
 class ToastHost extends StatefulWidget {
   const new({required this.child, super.key, this.atBottom = false});
 
@@ -314,7 +315,7 @@ class Toasts extends State<ToastHost> with SingleTickerProviderStateMixin {
       ),
       child: IgnorePointer(
         ignoring: _going,
-        child: _ToastCard(
+        child: ToastCard(
           key: toast.key,
           failed: toast.failed,
           child: toast.line,
@@ -324,6 +325,24 @@ class Toasts extends State<ToastHost> with SingleTickerProviderStateMixin {
     return LayoutBuilder(
       builder: (context, box) {
         if (bottom) {
+          if (_anchorWidth case final wide?) {
+            return Stack(
+              children: [
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  width: wide,
+                  child: CompositedTransformFollower(
+                    link: anchor,
+                    targetAnchor: Alignment.topCenter,
+                    followerAnchor: Alignment.bottomCenter,
+                    offset: const Offset(0, -ToastHost.margin),
+                    child: card,
+                  ),
+                ),
+              ],
+            );
+          }
           final mq = MediaQuery.of(context);
           return Stack(
             children: [
@@ -365,7 +384,9 @@ class Toasts extends State<ToastHost> with SingleTickerProviderStateMixin {
 
 /// Where the window's toasts show: the top of the box it's laid out as,
 /// whose width is a toast's (`NoticesPlace` puts it under the header and
-/// the bars, inside the main area). Nothing without [Toasts] above it.
+/// the bars, inside the main area). On the phone they end there, over a bar
+/// whose button a failure would hide (New chat's). Nothing without [Toasts]
+/// above it.
 class ToastAnchor extends StatefulWidget {
   const new({super.key});
 
@@ -446,8 +467,8 @@ class _Toast {
 /// A toast's card: the lifted fill (the failure's soft fill when
 /// [failed]), a hairline and the float's shadow, the app's text, said to
 /// VoiceOver as it comes.
-class _ToastCard extends StatelessWidget {
-  const new({required this.child, required this.failed, super.key});
+class ToastCard extends StatelessWidget {
+  const new({required this.child, super.key, this.failed = false});
 
   final Widget child;
   final bool failed;

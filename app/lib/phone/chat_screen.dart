@@ -25,7 +25,9 @@ import 'package:nushi/preview/preview.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/file_links.dart' show fileLinkRefusal;
 import 'package:nushi/transcript/jump_chip.dart';
+import 'package:nushi/transcript/opened_asks.dart';
 import 'package:nushi/transcript/transcript.dart';
+import 'package:nushi/transcript/transcript_loading.dart' show awaitsTranscript;
 import 'package:nushi/transcript/turn_status.dart';
 
 export 'package:nushi/phone/transcript_skeleton.dart' show TranscriptSkeleton;
@@ -352,6 +354,10 @@ class _Body extends StatefulWidget {
 class _BodyState extends State<_Body> {
   bool _skeleton = false; // the skeleton showed
 
+  /// The prompts there were as the transcript first showed. Kept here, as
+  /// an empty chat's transcript goes while the chat loads again.
+  Set<String>? _asks;
+
   @override
   Widget build(BuildContext context) {
     final chat = widget.chat;
@@ -365,6 +371,7 @@ class _BodyState extends State<_Body> {
         ],
       );
     }
-    return widget.transcript(_skeleton);
+    if (!awaitsTranscript(chat)) _asks ??= OpenedAsks.of(chat);
+    return OpenedAsks(ids: _asks, child: widget.transcript(_skeleton));
   }
 }

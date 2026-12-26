@@ -13,6 +13,7 @@ import 'package:nushi/keys/keys.dart';
 import 'package:nushi/spelling/spell_check.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/cards.dart';
+import 'package:nushi/transcript/opened_asks.dart';
 import 'package:nushi/transcript/questions/question_answered.dart';
 import 'package:nushi/transcript/questions/question_form.dart';
 import 'package:nushi/transcript/questions/question_parts.dart';
@@ -261,7 +262,7 @@ class _QuestionCardState extends State<QuestionCard> {
                     Expanded(child: CardTitle(asks, icon: Icons.help_outline)),
                     // Of all the questions, so not under the one shown; one
                     // question's is beside its Send ([PickFoot]).
-                    if (_many) Settled(child: _skip()),
+                    if (_many) Settled(came: _came, child: _skip()),
                   ],
                 )
               else
@@ -298,6 +299,9 @@ class _QuestionCardState extends State<QuestionCard> {
       ),
     );
   }
+
+  /// Whether it came to a phone's chat already open.
+  bool get _came => OpenedAsks.came(context, widget.item.id);
 
   Widget _skip() => _answer('Skip', () => widget.onAnswer(null));
 

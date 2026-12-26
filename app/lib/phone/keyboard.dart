@@ -83,16 +83,20 @@ class _KeyboardInsetState extends State<KeyboardInset> {
   Widget build(BuildContext context) {
     final bottom = widget.inset.value;
     final mq = MediaQuery.of(context);
-    if (bottom <= mq.viewInsets.bottom) return widget.child;
+    // Around the child either way: with the MediaQuery there only over the
+    // keyboard, all under it (the toast showing, a press under way) would be
+    // built anew as the keyboard comes and goes.
     return MediaQuery(
-      data: mq.copyWith(
-        viewInsets: mq.viewInsets.copyWith(bottom: bottom),
-        // What the keyboard covers needs no padding (the framework's own
-        // rule for view insets).
-        padding: mq.padding.copyWith(
-          bottom: math.max(0, mq.padding.bottom - bottom),
-        ),
-      ),
+      data: bottom <= mq.viewInsets.bottom
+          ? mq
+          : mq.copyWith(
+              viewInsets: mq.viewInsets.copyWith(bottom: bottom),
+              // What the keyboard covers needs no padding (the framework's
+              // own rule for view insets).
+              padding: mq.padding.copyWith(
+                bottom: math.max(0, mq.padding.bottom - bottom),
+              ),
+            ),
       child: widget.child,
     );
   }

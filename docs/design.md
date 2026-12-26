@@ -233,7 +233,7 @@ A distinct `runningLabel` such as "Saving…" appears immediately after a small 
 | `KeyCapButton` (`controls_keys.dart`) | Editable shortcut. `KeyCapLook` supports `key`, `chosen`, `none` ("None") and `listening` ("Press keys…"). Use `ring` for focus or listening. Omit `onTap` for fixed keys. | `KeyCap` beside actions |
 | `Toggle` | Solid `accent` track when on. Use `Toggle.offTrack` at half muted strength when off. Keep the knob in `onAccent`. | Avoid Material `Switch`. |
 | `SettingsSwitch` | On/off setting backed by `Toggle`. Use `run` for a call. | |
-| `nushiDialog` (`widgets.dart`) | Dialog with 460-wide content and large actions at the right. Set `width` for forms. `onClose` adds ×. | Avoid a local `AlertDialog`. |
+| `nushiDialog` (`widgets.dart`) | Dialog with 460-wide content and large actions at the right. Set `width` for forms. `onClose` adds ×. `tight` lets the title scroll with the rest, for a phone with little height. | Avoid a local `AlertDialog`. |
 | `confirm` | Yes or no. With `destructive`, focus Cancel. | |
 | `askText` (`ask_text.dart`) | One text field and an optional note. `check` keeps the dialog open on error. | |
 | `cardBox`, `floatBox`, `framed` (`theme.dart`) | Card, floating surface and image frame respectively | Avoid outlines on ordinary boxes. |
@@ -261,7 +261,7 @@ Open one picker at a time (`picker.dart`). Its shortcut closes it. Another picke
 
 Leave `Menu.gap` (4) below or above the opener (`above`), including a custom `MenuAnchor`. Leave 8 above `aboveOf`. Open context menus at the pointer and submenus to the side. Capture `PressPlace` when the menu opens. Return the Future from `onPick` through `runAction`. For `row` or `controls` actions, use `guard:` or close the menu before starting work.
 
-Use `ToastHost` above dialogs and Settings. Centre a desktop toast over the visible transcript or view, 8 below headers and bars. Limit width to 420 and keep 8 clear at the edges. Use `lifted` with a hairline and `floatShadows`. Phone toasts span the bottom.
+Use `ToastHost` above dialogs and Settings. Centre a desktop toast over the visible transcript or view, 8 below headers and bars. Limit width to 420 and keep 8 clear at the edges. Use `lifted` with a hairline and `floatShadows`. Phone toasts span the bottom, or end over a bar that has a `ToastAnchor` on top (New chat's), so none covers its button. A failure of a screen's own that can be long is a `ToastCard` in the screen (`StartFailure`).
 
 - Give each toast a close button. Use a compact primary `Button` for actions. A notice lasts 4 seconds. `replace` replaces the current notice.
 - `SlowToast` shows a `leading` spinner after `Waits.slow` until completion. Hide it behind a picker or dialog the call opened. Closing it dismisses only the notice.
@@ -280,7 +280,7 @@ On the phone `SpeakerLine` names the agent once a turn, above its first entry af
 
 - Keep + and what sends or stops apart at the ends of the text, each in a `TouchTargets.size` slot centred on the last line. Show Send faint until there is something to send. Show Stop in its place while a turn runs.
 - Write out what a draft can do while a turn runs: **Queue** (or **Send instead**) on the accent, **Stop and send** beside it. They go under the text at `ControlSize.touch`, one over another where the labels don't fit. A box with room for both and a word or two of the text (a phone on its side) has them beside it, by their measured widths.
-- Wrap buttons that can come under a finger meant for others in `Settled` (`controls/settled.dart`): the box's, the queue's rows, the draft's cards, a prompt's answers. It watches where they are on the page, so whatever moved them (a card gone, the keyboard) counts, but not the finger's own scroll. They ignore a finger for `Settled.wait` after the last move, with Reduce Motion too, so the second of two taps never does another thing. Key each button by what it does, so a press held as they change does what was pressed or nothing. Put one `Settled` around all the buttons that can take each other's place, there before they come: one that comes with its button doesn't know that another was there.
+- Wrap buttons that can come under a finger meant for others in `Settled` (`controls/settled.dart`): the box's, the queue's rows, the draft's cards, a prompt's answers. It watches where they are on the page, so whatever moved them (a card gone, the keyboard) counts, but not the finger's own scroll. They ignore a finger for `Settled.wait` after the last move, with Reduce Motion too, so the second of two taps never does another thing. Key each button by what it does, so a press held as they change does what was pressed or nothing. Buttons that come to a page already there, and can be under a finger as they do, start deaf (`came: true`): a waiting prompt's or question's that wasn't there as the chat's screen first showed it (`OpenedAsks`), whether said live or found after a lost connection. One the chat opened with takes a tap at once. Put one `Settled` around all the buttons that can take each other's place, there before they come: one that comes with its button doesn't know that another was there.
 - Keep the field in one place in the tree as buttons come and go. A tap on anything of the box keeps the keyboard.
 - Hints are short: "Message Claude" when idle, "Queue a message" during a turn.
 - Share what's between the title and the keyboard with the chat (`PhoneRoom`): at least a line of the chat always shows, and a tap on it puts the keyboard away. The composer takes under three quarters of it, or under two thirds where there's little (below 260 at the text's own size). The commands and files may take more while they show.
@@ -291,6 +291,18 @@ On the phone `SpeakerLine` names the agent once a turn, above its first entry af
 - With little room large text on **Stop and send** and **Queue** is as large as fits one line. Never cut a label.
 - Queued messages are rows as wide as the box with **Send now** in words where it fits. Past two and a half rows they scroll.
 - A card on the draft always shows its ×, as a phone has no pointer (`Removable`). The × has `TouchTargets.size` of the card to itself, at its end. The rest of the card opens what it holds, to its edge. A narrow picture is as wide as a finger's target.
+
+### The phone's groups
+
+New chat and Settings are `PhoneGroup`s (`phone/groups.dart`): rows on one `raised` card with `panel` corners, hairlines between them, their heading over it. On a phone's side they stay `PhoneGroup.widest` wide in the middle.
+
+- Pick one of a group's rows with `PhoneChoice`: a mark, the label, its detail under it, both whole. The picked row has the `selected` fill and a check. Keep the check's room on the others.
+- New chat has the agents first, then the folders. It opens on the last used of each. Up to four agents all show. Of more, show three in their order, the one it opened on among them, then how many more there are, so another folder is in reach without a scroll. Asked for, they all show and stay. Show five folders with their paths, then how many more there are, No folder and a field for another path. The folders in sight always include the one it opened on.
+- **Start chat** stays under the lists and over the keyboard (`StartBar`), with what it would start in words, as the picked rows may be out of sight. That is the agent "in" the folder's path, on one line. A path too long for it keeps its end after `…/`, and a screen reader has all of it. What it says is what starts: the agent stays the one shown until it's tapped or the computer's agents change, and then a press on its way starts nothing. On a phone's side both are on one line.
+- Why a start failed shows over the lists, above Start chat (`StartFailure`). It scrolls in the room there is with its × beside it, and goes with the next start or the screen. It takes no other toast along.
+- What a folder runs is asked in a `TrustDialog`. It comes where Start chat was, so its ways on start deaf to a finger (`Settled`). Cancel doesn't. What runs scrolls over the buttons with its thumb in sight (`ThumbScroll`), or with the buttons at its end where there's little room.
+- Settings has what it's paired with first, a long value under its label and whole (the key is there to compare). Notifications is a group of its own. Forget is apart at the end, in red.
+- New chat is a screen, not a sheet: the browser's back follows screens (`PhoneHistory`).
 
 ### Transcript cards
 
