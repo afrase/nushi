@@ -181,11 +181,13 @@ void main() {
       ('its side', Size(812, 375), 1.0, false),
       ('320, typing', Size(320, 568), 1.0, true),
     ]) {
-      testWidgets('the ${many ? 'option the keys are on' : 'pick the keys move'}'
-          ' is in sight, a touch scrolls nothing: $name', (tester) async {
+      final what = many ? 'option the keys are on' : 'pick the keys move';
+      testWidgets('the $what is in sight, a touch scrolls nothing: $name', (
+        tester,
+      ) async {
         final names = [
           for (var i = 0; i < 14; i++)
-            'Bed $i${i.isOdd ? ', by the north window past the tall pots' : ''}',
+            i.isOdd ? 'Bed $i, by the north window past the pots' : 'Bed $i',
         ];
         final (phone, fake) = await openFern(
           tester,
