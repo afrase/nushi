@@ -182,6 +182,17 @@ func TestAnAgentArchivesAQuietChat(t *testing.T) {
 	eventually(t, p.cb, func() bool { return p.cb.agent != nil && !p.cb.record.Archived }) // no copy: it reopens
 }
 
+// A git step on the chat's folder, such as a branch switch, holds it no more than
+// it holds the user's own Archive.
+func TestAGitStepHoldsNoArchive(t *testing.T) {
+	p := newChatPair(t, Options{})
+	release, err := holdFolder(switching, mustBeQuiet("it works"), p.ca, p.cb)
+	testcheck.NoErr(t, err)
+	defer release()
+	testcheck.NoErr(t, p.svc.Archive(p.ca.id, true))
+	testcheck.NoErr(t, p.svc.ArchiveBy(p.cb.id, tidy(false)))
+}
+
 // A message sent as an agent archives the chat is never cut off: either it
 // holds the chat, or it is refused by an archived one.
 func TestAMessageAndAnAgentsArchiveAtOnce(t *testing.T) {

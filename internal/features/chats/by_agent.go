@@ -122,8 +122,6 @@ func (c *chat) mayGoLocked(b *byAgent) error {
 		return nil
 	case b.wish != nil && c.wish != b.wish:
 		return errWishDropped
-	case c.folder != "":
-		return stays("its " + c.folder)
 	case c.halting:
 		return errGoing
 	case b.Stop:
