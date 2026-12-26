@@ -169,6 +169,11 @@ class Tokens {
   /// nothing. A pane's fill, a third of the way to the text's color.
   Color get faint => Color.lerp(base, text.withValues(alpha: 1), 0.3)!;
 
+  /// The wash behind a group of what needs the user (the phone's Needs you
+  /// card): [base] half way to [needsSoft], so a mark or a count filled
+  /// with [needsSoft] still shows on it.
+  Color get needsWash => Color.lerp(base, needsSoft, 0.5)!;
+
   /// A skeleton's fill on [surface] (`Skeleton`, content on its way): the
   /// surface stepped toward the text by [skeletonStep] of lightness, so it
   /// shows alike on any fill of any theme (a card's [raised], a pane's

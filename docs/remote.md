@@ -43,8 +43,13 @@ To disconnect, choose **Settings › Forget this Mac** on the phone. This remove
 
 ### Using it
 
-The [assistant](assistant.md) appears first when enabled, followed by chats that need you and then pinned chats. You can start a chat, answer prompts, queue messages, stop a turn or choose **Stop and send**.
+The [assistant](assistant.md) appears first when enabled. **Needs you** follows, with one line of what each chat asks. Tap a chat there to open it and answer. Below it, **Recent** lists every other chat, last active first, and **Pinned** lists the pinned ones in the order you set on the computer.
 
+In a chat you can answer prompts, queue messages, stop a turn or choose **Stop and send**.
+
+- Tap the magnifying glass to find a chat by title, project or agent. It searches the listed chats on the phone, not their messages.
+- The bar at the bottom shows whether your computer is connected. Tap it for **Settings**, or tap **New chat**.
+- "Waiting for your answer" in place of the question means your computer runs an older Nushi. Opening the chat still shows the question.
 - Scroll up for older messages. Tap **↓** for the latest. Amber means the agent needs you. Scrolling keeps the keyboard open. Tap the transcript to dismiss it.
 - Open **⋯** for the folder, branch, model and chat actions, including **Stop** for background work. The assistant lacks **Rename**, **Fork**, **Pin** and **Archive**.
 - For an expired chat, choose **New chat here**. The old chat stays read-only. Use the computer for moves that require folder approval.

@@ -36,7 +36,15 @@ final List<Chat> _chats = [
     'codex',
     'Review the Noise channel',
     age: 5,
-    status: ChatStatus(busy: true, started: _started, waiting: true),
+    status: ChatStatus(
+      busy: true,
+      started: _started,
+      waiting: true,
+      pending: PendingAsk(
+        kind: PendingAsk_Kind.KIND_QUESTION,
+        label: 'Which part should I review first?',
+      ),
+    ),
   ),
   chat('c', 'claude', 'Web Push from the daemon', age: 30)..done = true,
   chat(
@@ -132,17 +140,18 @@ void main() {
   for (final b in Brightness.values) {
     final name = b.name;
 
-    testWidgets('the chats, grouped by folder, with their states ($name)', (
-      tester,
-    ) async {
-      final phone = await openPhoneList(tester, b);
-      expect(find.text('working'), findsOneWidget);
-      expect(find.text('needs you'), findsOneWidget);
-      expect(find.text('done'), findsOneWidget);
-      expect(find.text('asleep'), findsOneWidget);
-      await checkView(tester, find.byType(PhoneApp), 'phone_chats_$name');
-      await endPhone(tester, phone);
-    });
+    testWidgets(
+      'the chats: those that need you, then the rest with their states ($name)',
+      (tester) async {
+        final phone = await openPhoneList(tester, b);
+        expect(find.text('working'), findsOneWidget);
+        expect(find.text('Needs you'), findsOneWidget);
+        expect(find.text('done'), findsOneWidget);
+        expect(find.text('asleep'), findsOneWidget);
+        await checkView(tester, find.byType(PhoneApp), 'phone_chats_$name');
+        await endPhone(tester, phone);
+      },
+    );
 
     testWidgets('a chat with its question card ($name)', (tester) async {
       final fake = FakeDaemon(_chats)

@@ -1,211 +1,260 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/chats/chat.dart';
-import 'package:nushi/chats/chat_colors.dart';
-import 'package:nushi/chats/status.dart';
-import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/slide_list.dart';
+import 'package:nushi/motion/slides.dart';
 import 'package:nushi/phone/chat_screen.dart';
 import 'package:nushi/phone/connection_bar.dart';
+import 'package:nushi/phone/inbox.dart';
+import 'package:nushi/phone/inbox_parts.dart';
+import 'package:nushi/phone/inbox_rows.dart';
 import 'package:nushi/phone/new_chat_screen.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/settings_screen.dart';
 import 'package:nushi/phone/ui.dart';
-import 'package:nushi/sidebar/assistant_row.dart' show assistantIcon;
-import 'package:nushi/sidebar/sidebar_view.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// The chats, grouped by folder as the Mac's sidebar has them, each with
-/// what it's doing: the assistant's first while it's on (ADR 0168), as
-/// the Mac's sidebar has its row at the top; those that need you in a
-/// group of their own next, so one is never at the bottom of a long list,
-/// then the pinned ones (the daemon keeps them), as the Mac's Pinned has
-/// them.
-class ChatsScreen extends StatelessWidget {
+export 'package:nushi/phone/inbox_rows.dart' show ChatRow;
+
+/// The phone's home: the chats as an inbox. The assistant's is first while
+/// it's on (ADR 0168), then a card of those that need you, each with what
+/// it asks, so one is never at the bottom of a long list; then the rest,
+/// as Recent (the last touched first) or Pinned (the daemon's order). At
+/// the bottom, by the thumb, the computer it's paired with and New chat.
+///
+/// It stays under what it opens, so the search, the tab and the place
+/// read to are as they were on Back.
+class ChatsScreen extends StatefulWidget {
   const new(this.phone, {super.key});
 
   final Phone phone;
 
   @override
-  Widget build(BuildContext context) {
-    final daemon = phone.daemon!;
-    return _NeedsYou(
-      daemon,
-      builder: (context, needs) {
-        // Its chat while the assistant says it's on; never once it's off.
-        final assistant = (daemon.assistant.value?.on ?? false)
-            ? daemon.assistantChat
-            : null;
-        final pinned = [
-          for (final c in pinnedChats(daemon))
-            if (!needs.contains(c)) c,
-        ];
-        final groups = {
-          for (final MapEntry(:key, :value) in chatGroups(daemon).entries)
-            if (value.where((c) => !needs.contains(c)).toList() case final rest
-                when rest.isNotEmpty)
-              key: rest,
-        };
-        return PhoneScreen(
-          title: 'Chats',
-          actions: [
-            PhoneIcon(
-              Icons.add,
-              label: 'New chat',
-              onTap: daemon.connected
-                  ? () => newPhoneChat(context, phone)
-                  : null,
-            ),
-            PhoneIcon(
-              Icons.settings_outlined,
-              label: 'Settings',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => SettingsScreen(phone)),
-              ),
-            ),
-          ],
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ConnectionBar(phone),
-              OldDaemonBar(phone),
-              UpdateBar(phone),
-              Expanded(
-                child:
-                    assistant == null &&
-                        groups.isEmpty &&
-                        needs.isEmpty &&
-                        pinned.isEmpty
-                    // "No chats" only once the list has come: connected
-                    // comes first, and said then it showed for a moment
-                    // before the chats did. Until it comes, a spinner; the
-                    // link down, the bar above says so.
-                    ? Center(
-                        child: daemon.chatsListed
-                            ? Text(
-                                'No chats',
-                                style: phoneText(
-                                  context,
-                                  color: NushiTheme.of(context).t.textMuted,
-                                ),
-                              )
-                            : daemon.connected
-                            ? const PhoneSpinner()
-                            : null,
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.only(bottom: 24),
-                        children: [
-                          _Sections(
-                            [
-                              // A heading would say its row's word again.
-                              if (assistant != null)
-                                (
-                                  const ValueKey(#assistant),
-                                  const SizedBox(height: 8),
-                                  [assistant],
-                                ),
-                              if (needs.isNotEmpty)
-                                (
-                                  const ValueKey(#needs),
-                                  const PhoneHeading('Needs you'),
-                                  needs,
-                                ),
-                              if (pinned.isNotEmpty)
-                                (
-                                  const ValueKey(#pinned),
-                                  const PhoneHeading('Pinned'),
-                                  pinned,
-                                ),
-                              for (final MapEntry(key: folder, value: chats)
-                                  in groups.entries)
-                                (ValueKey(folder), _Folder(folder), chats),
-                            ],
-                            row: (c) => ChatRow(
-                              c,
-                              key: ValueKey(c.id),
-                              assistant: c == assistant,
-                              onTap: () => openPhoneChat(context, phone, c),
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  State<ChatsScreen> createState() => _ChatsScreenState();
 }
 
-/// Builds with the chats that need you (a permission prompt or a
-/// question), the newest first, again when the daemon's list changes or a
-/// chat starts or stops needing you (not at each streamed chunk).
-class _NeedsYou extends StatefulWidget {
-  const new(this.daemon, {required this.builder});
-
-  final Daemon daemon;
-  final Widget Function(BuildContext context, List<ChatState> needs) builder;
-
-  @override
-  State<_NeedsYou> createState() => _NeedsYouState();
-}
-
-class _NeedsYouState extends State<_NeedsYou> {
-  final _chats = <ChatState>{};
-  List<ChatState> _needs = const [];
+class _ChatsScreenState extends State<ChatsScreen> {
+  final _query = TextEditingController();
+  final _field = FocusNode();
+  final _scroll = ScrollController();
+  InboxTab _tab = InboxTab.recent;
+  bool _searching = false;
+  String _asked = ''; // the query the list was last built for
+  double _before = 0; // where the list was as the search began
 
   @override
   void initState() {
     super.initState();
-    widget.daemon.addListener(_relisted);
-    _follow();
+    _query.addListener(_typed);
   }
 
   @override
   void dispose() {
-    widget.daemon.removeListener(_relisted);
-    for (final c in _chats) {
-      c.look.removeListener(_changed);
-    }
+    _query.dispose();
+    _field.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  /// The list changed: follow its chats, and build.
-  void _relisted() => setState(_follow);
-
-  void _follow() {
-    final now = widget.daemon.chats.values.toSet();
-    for (final c in _chats.difference(now)) {
-      c.look.removeListener(_changed);
-    }
-    for (final c in now.difference(_chats)) {
-      c.look.addListener(_changed);
-    }
-    _chats
-      ..clear()
-      ..addAll(now);
-    _needs = _waiting();
+  /// Another query is another list: from its top, and the whole list from
+  /// where it was.
+  void _typed() {
+    final now = _query.text.trim();
+    if (now == _asked) return;
+    if (_asked.isEmpty && _scroll.hasClients) _before = _scroll.offset;
+    setState(() => _asked = now);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final to = _asked.isEmpty ? _before : 0.0;
+      _scroll.jumpTo(to.clamp(0, _scroll.position.maxScrollExtent));
+    });
   }
 
-  void _changed() {
-    final needs = _waiting();
-    if (listEquals(needs, _needs)) return;
-    setState(() => _needs = needs);
+  void _close() {
+    _field.unfocus();
+    _query.clear();
+    setState(() => _searching = false);
   }
 
-  List<ChatState> _waiting() => [
-    for (final c in widget.daemon.chats.values)
-      if (!c.archived && c.phase == ChatPhase.waiting) c,
-  ]..sort((a, b) => b.created.compareTo(a.created));
+  /// Opens [chat]. The field lets go first, or Back would bring the
+  /// keyboard up again.
+  void _open(ChatState chat) {
+    _field.unfocus();
+    unawaited(openPhoneChat(context, widget.phone, chat));
+  }
+
+  void _settings() {
+    _field.unfocus();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => SettingsScreen(widget.phone)),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _needs);
+  Widget build(BuildContext context) {
+    final phone = widget.phone;
+    final daemon = phone.daemon!;
+    // Over the keyboard, the matches need the room the bar takes.
+    final typing = _searching && MediaQuery.viewInsetsOf(context).bottom > 0;
+    return InboxBuilder(
+      daemon: daemon,
+      query: _asked,
+      builder: (context, inbox) => PhoneScreen(
+        title: 'Chats',
+        large: true,
+        actions: [
+          if (!_searching)
+            PhoneIcon(
+              Icons.search,
+              label: 'Search chats',
+              onTap: () => setState(() => _searching = true),
+            ),
+          PhoneIcon(
+            Icons.settings_outlined,
+            label: 'Settings',
+            onTap: _settings,
+          ),
+        ],
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BarSlide(
+              child: _searching
+                  ? InboxSearch(
+                      controller: _query,
+                      focusNode: _field,
+                      onClose: _close,
+                    )
+                  : null,
+            ),
+            ConnectionBar(phone),
+            OldDaemonBar(phone),
+            UpdateBar(phone),
+            Expanded(
+              child: inbox.isEmpty
+                  ? Center(child: _none(context, daemon))
+                  : ListView(
+                      controller: _scroll,
+                      padding: const EdgeInsets.only(bottom: 24),
+                      children: [_sections(context, inbox)],
+                    ),
+            ),
+          ],
+        ),
+        bottom: typing
+            ? null
+            : InboxBar(
+                connected: daemon.connected,
+                onDevice: _settings,
+                onNew: daemon.connected
+                    ? () => newPhoneChat(context, phone)
+                    : null,
+              ),
+      ),
+    );
+  }
+
+  /// What shows with nothing listed. "No chats" only once the list has
+  /// come: connected comes first, and said then it showed for a moment
+  /// before the chats did. Until it comes, a spinner; the link down, the
+  /// bar above says so.
+  Widget? _none(BuildContext context, Daemon daemon) {
+    if (!daemon.chatsListed) {
+      return daemon.connected ? const PhoneSpinner() : null;
+    }
+    return _muted(context, _asked.isEmpty ? 'No chats' : 'No matching chats');
+  }
+
+  Widget _muted(BuildContext context, String text) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: phoneText(
+      context,
+      size: 15,
+      color: NushiTheme.of(context).t.textMuted,
+    ),
+  );
+
+  /// The list's sections: one, or a row, that comes grows in, one that
+  /// goes fades and folds ([SlideList]), so a chat that starts needing you
+  /// leaves the list and comes into the card, which grows in with it and
+  /// folds once none does. With Reduce Motion they come and go at once.
+  /// Another query's matches, and the other tab's chats, show at once.
+  Widget _sections(BuildContext context, Inbox inbox) {
+    final rest = inbox.rest(_tab);
+    final sections = [
+      if (inbox.assistant case final a?)
+        ChatRow(
+          a,
+          key: const ValueKey(#assistant),
+          assistant: true,
+          onTap: () => _open(a),
+        ),
+      if (inbox.needs case final needs when needs.isNotEmpty)
+        NeedsCard(
+          key: const ValueKey(#needs),
+          count: needs.length,
+          rows: _rows(
+            needs,
+            (c) => NeedsRow(
+              c,
+              twin: inbox.twins[c.home] ?? '',
+              onTap: () => _open(c),
+            ),
+          ),
+        ),
+      Column(
+        key: const ValueKey(#rest),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InboxTabs(tab: _tab, onPick: (tab) => setState(() => _tab = tab)),
+          KeyedSubtree(
+            key: ValueKey(_tab),
+            child: _rows(
+              rest,
+              (c) => ChatRow(
+                c,
+                pin: _tab == InboxTab.recent,
+                twin: inbox.twins[c.home] ?? '',
+                onTap: () => _open(c),
+              ),
+            ),
+          ),
+          if (rest.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
+              child: _muted(context, _noRest(inbox)),
+            ),
+        ],
+      ),
+    ];
+    return SlideList<Object>(
+      key: ValueKey(_asked),
+      count: sections.length,
+      item: (i, _) => sections[i],
+    );
+  }
+
+  Widget _rows(List<ChatState> chats, Widget Function(ChatState chat) row) =>
+      SlideList<Object>(
+        count: chats.length,
+        item: (i, _) => Lined(
+          key: ValueKey(chats[i].id),
+          first: i == 0,
+          child: row(chats[i]),
+        ),
+      );
+
+  /// Why the tab is empty under a list that isn't.
+  String _noRest(Inbox inbox) => switch (_tab) {
+    _ when _asked.isNotEmpty =>
+      _tab == InboxTab.pinned ? 'No matching pinned chats' : 'No other matches',
+    .pinned when inbox.needs.any((c) => c.pin > 0) => 'No other pinned chats',
+    .pinned => 'No pinned chats',
+    .recent => 'No other chats',
+  };
 }
 
 /// Opens [chat] on its own screen; the daemon knows it shows, so no push
@@ -235,116 +284,4 @@ Future<void> openPhoneChat(
   }
   d?.selectedId = null;
   unawaited(phone.view(null));
-}
-
-/// The list's sections, each a heading and its chats' rows ([row]): a
-/// section or a row that comes grows in, one that goes fades and folds
-/// ([SlideList]), so a chat that starts needing you leaves its project
-/// and comes into "Needs you", which grows in with it and folds once
-/// none does. With Reduce Motion they come and go at once.
-class _Sections extends StatelessWidget {
-  const new(this.sections, {required this.row});
-
-  final List<(Key, Widget, List<ChatState>)> sections;
-  final Widget Function(ChatState chat) row;
-
-  @override
-  Widget build(BuildContext context) => SlideList<Object>(
-    count: sections.length,
-    item: (i, _) {
-      final (key, heading, chats) = sections[i];
-      return Column(
-        key: key,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          heading,
-          SlideList<Object>(count: chats.length, item: (j, _) => row(chats[j])),
-        ],
-      );
-    },
-  );
-}
-
-class _Folder extends StatelessWidget {
-  const new(this.folder);
-
-  final String folder;
-
-  @override
-  Widget build(BuildContext context) {
-    final (name, parent) = folder.isEmpty
-        ? ('No folder', '')
-        : folderParts(folder);
-    return PhoneHeading(name, detail: parent);
-  }
-}
-
-/// A chat in the list: its state, its agent, its title, and its state in
-/// a word, as the Mac says it ([phaseWord]); its color a chip before that
-/// word ([ColorChip]), as on the Mac, which is where one is set. The
-/// assistant's chat ([assistant]) shows its icon and its name, as its row
-/// in the Mac's sidebar does.
-class ChatRow extends StatelessWidget {
-  const new(
-    this.chat, {
-    required this.onTap,
-    super.key,
-    this.assistant = false,
-  });
-
-  final ChatState chat;
-  final VoidCallback onTap;
-
-  /// Whether [chat] is the assistant's (ADR 0168).
-  final bool assistant;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = NushiTheme.of(context).t;
-    return ListenableBuilder(
-      listenable: chat.look, // not at each streamed chunk
-      builder: (context, _) {
-        final (word, color) = phaseWord(chat.phase, t);
-        return PhoneRow(
-          onTap: onTap,
-          child: Row(
-            children: [
-              ChatDot(chat: chat, sparks: true),
-              const SizedBox(width: 10),
-              if (assistant)
-                // An agent mark's size, so the titles line up.
-                Icon(
-                  assistantIcon,
-                  size: 14,
-                  color: recedes(chat) ? recededColor(t) : t.textSecondary,
-                )
-              else
-                AgentMark(
-                  chat.agent,
-                  color: recedes(chat) ? recededColor(t) : null,
-                ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  assistant ? 'Assistant' : chat.shownTitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  // Asleep, it recedes, as on the Mac.
-                  style: recedes(chat)
-                      ? recededTitle(phoneText(context), t)
-                      : phoneText(context),
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (chat.color case final c?) ...[
-                ColorChip(c),
-                const SizedBox(width: 8),
-              ],
-              Text(word, style: phoneText(context, color: color, size: 13)),
-            ],
-          ),
-        );
-      },
-    );
-  }
 }

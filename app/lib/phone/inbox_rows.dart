@@ -1,0 +1,287 @@
+import 'package:nushi/agents/agent_mark.dart';
+import 'package:nushi/chats/chat.dart';
+import 'package:nushi/chats/chat_colors.dart';
+import 'package:nushi/chats/status.dart';
+import 'package:nushi/controls/folder_button.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/phone/inbox.dart';
+import 'package:nushi/phone/ui.dart';
+import 'package:nushi/sidebar/assistant_row.dart' show assistantIcon;
+import 'package:nushi/text/path_name.dart';
+import 'package:nushi/theme/theme.dart';
+
+/// Whether the screen has little room for its text's size (a small phone,
+/// or large text): a row's state then goes under its title.
+bool _narrow(BuildContext context) {
+  final mq = MediaQuery.of(context);
+  return mq.size.width / mq.textScaler.scale(1) < 300;
+}
+
+/// A chat in the list: its agent's mark, its title over its project, and
+/// its state, the dot and the word the Mac has for it ([phaseWord]); its
+/// color a chip before them ([ColorChip]), as on the Mac, which is where
+/// one is set. The assistant's chat ([assistant]) shows its icon and its
+/// name, as its row in the Mac's sidebar does, and what it asks.
+class ChatRow extends StatelessWidget {
+  const new(
+    this.chat, {
+    required this.onTap,
+    super.key,
+    this.assistant = false,
+    this.pin = false,
+    this.twin = '',
+  });
+
+  final ChatState chat;
+  final VoidCallback onTap;
+
+  /// Whether [chat] is the assistant's (ADR 0168).
+  final bool assistant;
+
+  /// Whether a pinned chat says so (Recent, which has both).
+  final bool pin;
+
+  /// What tells its project from another of its name ([Inbox.twins]).
+  final String twin;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = NushiTheme.of(context).t;
+    return ListenableBuilder(
+      listenable: chat.look, // not at each streamed chunk
+      builder: (context, _) {
+        final asleep = recedes(chat);
+        final title = phoneText(context, size: 15, weight: FontWeight.w500);
+        final small = asleep ? recededColor(t) : t.textSecondary;
+        final narrow = _narrow(context);
+        final state = _State(chat);
+        final under = assistant
+            ? chat.needsYou
+                  ? _line(context, askWords(chat), size: 12)
+                  : null
+            : Row(
+                children: [
+                  if (pin && chat.pin > 0) ...[
+                    Icon(
+                      Icons.push_pin,
+                      size: 12,
+                      color: small,
+                      semanticLabel: 'Pinned',
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Flexible(
+                    child: _Project(chat, twin: twin, color: small),
+                  ),
+                ],
+              );
+        return PhoneRow(
+          onTap: onTap,
+          minHeight: touch + 20,
+          vertical: 10,
+          child: Row(
+            children: [
+              _Mark(chat, fill: t.raised, assistant: assistant),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      assistant ? 'Assistant' : chat.shownTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      // Asleep, it recedes, as on the Mac.
+                      style: asleep ? recededTitle(title, t) : title,
+                    ),
+                    if (under != null) ...[const SizedBox(height: 2), under],
+                    if (narrow) ...[const SizedBox(height: 4), state],
+                  ],
+                ),
+              ),
+              if (!narrow) ...[const SizedBox(width: 10), state],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A chat that needs the user, on the Needs you card: its project, its
+/// title and a line of what it asks ([askWords]). It only opens the chat,
+/// where the prompt is answered.
+class NeedsRow extends StatelessWidget {
+  const new(this.chat, {required this.onTap, super.key, this.twin = ''});
+
+  final ChatState chat;
+  final VoidCallback onTap;
+
+  /// [ChatRow.twin].
+  final String twin;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = NushiTheme.of(context).t;
+    return ListenableBuilder(
+      listenable: chat.look,
+      builder: (context, _) {
+        final (icon, kind) = _kind(chat);
+        return PhoneRow(
+          onTap: onTap,
+          minHeight: touch + 20,
+          vertical: 12,
+          child: Row(
+            children: [
+              _Mark(chat, fill: t.base),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          icon,
+                          size: 14,
+                          color: t.needs,
+                          semanticLabel: kind,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: _Project(
+                            chat,
+                            twin: twin,
+                            color: t.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      chat.shownTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: phoneText(
+                        context,
+                        size: 15,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    _line(context, askWords(chat), size: 13),
+                  ],
+                ),
+              ),
+              if (chat.color case final c?) ...[
+                const SizedBox(width: 10),
+                ColorChip(c),
+              ],
+              if (!_narrow(context)) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_right, size: 18, color: t.needs),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// The icon of what [chat] asks, and its name to a screen reader.
+  static (IconData, String?) _kind(ChatState chat) {
+    if (!chat.waiting) return (Icons.error_outline, null);
+    return switch (chat.pendingAsk?.kind) {
+      PendingAsk_Kind.KIND_PERMISSION => (Icons.shield_outlined, 'Permission'),
+      PendingAsk_Kind.KIND_QUESTION => (Icons.help_outline, 'Question'),
+      _ => (Icons.help_outline, null),
+    };
+  }
+}
+
+/// One line of [text] under a row's title, cut at its end.
+Widget _line(BuildContext context, String text, {required double size}) => Text(
+  text,
+  maxLines: 1,
+  overflow: TextOverflow.ellipsis,
+  style: phoneText(
+    context,
+    size: size,
+    color: NushiTheme.of(context).t.textSecondary,
+  ),
+);
+
+/// A chat's color, its dot and its state in a word.
+class _State extends StatelessWidget {
+  const new(this.chat);
+
+  final ChatState chat;
+
+  @override
+  Widget build(BuildContext context) {
+    final (word, color) = phaseWord(chat.phase, NushiTheme.of(context).t);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (chat.color case final c?) ...[
+          ColorChip(c),
+          const SizedBox(width: 8),
+        ],
+        ChatDot(chat: chat, sparks: true),
+        const SizedBox(width: 5),
+        Text(word, style: phoneText(context, color: color, size: 13)),
+      ],
+    );
+  }
+}
+
+/// A chat's agent's mark on a disc of [fill]; the assistant's icon.
+class _Mark extends StatelessWidget {
+  const new(this.chat, {required this.fill, this.assistant = false});
+
+  static const _disc = 36.0;
+  static const _mark = 20.0;
+
+  final ChatState chat;
+  final Color fill;
+  final bool assistant;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = NushiTheme.of(context).t;
+    final asleep = recedes(chat) ? recededColor(t) : null;
+    return Container(
+      width: _disc,
+      height: _disc,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+      child: assistant
+          ? Icon(assistantIcon, size: _mark, color: asleep ?? t.textSecondary)
+          : AgentMark(chat.agent, size: _mark, color: asleep),
+    );
+  }
+}
+
+/// The project a chat is in, by its folder's name, after what tells it
+/// from another of that name ([twin]).
+class _Project extends StatelessWidget {
+  const new(this.chat, {required this.twin, required this.color});
+
+  final ChatState chat;
+  final String twin;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = phoneText(context, size: 12, color: color);
+    return PathName(
+      twin.isEmpty || twin.endsWith('/') ? twin : '$twin/',
+      folderParts(chat.home, scratch: chat.scratch).$1,
+      style: style,
+      parentStyle: style,
+    );
+  }
+}
