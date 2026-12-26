@@ -70,6 +70,7 @@ func (a *Agent) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*ac
 	}
 	id := acp.SessionID(chat.Info().ID)
 	s.serve(id, a.ask, req.MCPServers)
+	s.tellCommands()
 	return &acp.NewSessionResponse{SessionID: id, ConfigOptions: asACP(s.options())}, nil
 }
 
@@ -80,6 +81,7 @@ func (a *Agent) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*ac
 func (a *Agent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
 	id := string(req.SessionID)
 	if s, err := a.session(req.SessionID); err == nil {
+		defer s.tellCommands() // once show is free
 		s.show.Lock()
 		defer s.show.Unlock()
 		s.serve(req.SessionID, a.ask, req.MCPServers)
@@ -97,6 +99,7 @@ func (a *Agent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*
 		return nil, err
 	}
 	s.serve(req.SessionID, a.ask, req.MCPServers)
+	s.tellCommands()
 	return &acp.LoadSessionResponse{ConfigOptions: asACP(s.options())}, nil
 }
 

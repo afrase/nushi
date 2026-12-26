@@ -31,6 +31,7 @@ type session struct {
 	log  *slog.Logger
 	tell func(model.AgentEvent)
 	asks chan string // has the id of a call to ask's row while it is shown and no question came of it yet
+	menu menu
 
 	// view is what is shown, under show: its timers show output too. It is
 	// never taken while mu is held, nor by what the chat calls with its own
@@ -199,11 +200,14 @@ func (s *session) took(e harness.Event) {
 	began, foreign := s.began(e)
 	s.shown(e, began, foreign)
 	switch b := e.Body.(type) {
+	case harness.TurnStarted:
+		s.listCommands(true)
 	case harness.TurnEnded:
 		s.show.Lock()
 		long := s.view.tooLong()
 		s.show.Unlock()
 		s.endTurn(b, long)
+		s.listCommands(false) // it may have written a skill
 	case harness.OptionsChanged:
 		if b.Refused != "" || b.Moved != "" { // which counts for the other chats too
 			s.host.relist()
