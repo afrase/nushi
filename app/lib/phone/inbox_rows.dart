@@ -29,7 +29,7 @@ class ChatRow extends StatelessWidget {
     super.key,
     this.assistant = false,
     this.pin = false,
-    this.twin = '',
+    this.before = '',
   });
 
   final ChatState chat;
@@ -41,8 +41,8 @@ class ChatRow extends StatelessWidget {
   /// Whether a pinned chat says so (Recent, which has both).
   final bool pin;
 
-  /// What tells its project from another of its name ([Inbox.twins]).
-  final String twin;
+  /// What goes before its project's name ([Inbox.before]).
+  final String before;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +72,7 @@ class ChatRow extends StatelessWidget {
                     const SizedBox(width: 4),
                   ],
                   Flexible(
-                    child: _Project(chat, twin: twin, color: small),
+                    child: _Project(chat, before: before, color: small),
                   ),
                 ],
               );
@@ -115,13 +115,13 @@ class ChatRow extends StatelessWidget {
 /// prompt is answered. Once the chat no longer needs the user the row goes,
 /// and as it fades it still says why it was there.
 class NeedsRow extends StatefulWidget {
-  const new(this.chat, {required this.onTap, super.key, this.twin = ''});
+  const new(this.chat, {required this.onTap, super.key, this.before = ''});
 
   final ChatState chat;
   final VoidCallback onTap;
 
-  /// [ChatRow.twin].
-  final String twin;
+  /// [ChatRow.before].
+  final String before;
 
   @override
   State<NeedsRow> createState() => _NeedsRowState();
@@ -133,7 +133,7 @@ class _NeedsRowState extends State<NeedsRow> {
 
   @override
   Widget build(BuildContext context) {
-    final NeedsRow(:chat, :twin) = widget;
+    final NeedsRow(:chat, :before) = widget;
     final t = NushiTheme.of(context).t;
     return ListenableBuilder(
       listenable: chat.look,
@@ -166,7 +166,7 @@ class _NeedsRowState extends State<NeedsRow> {
                         Flexible(
                           child: _Project(
                             chat,
-                            twin: twin,
+                            before: before,
                             color: t.textSecondary,
                           ),
                         ),
@@ -268,19 +268,19 @@ class _Mark extends StatelessWidget {
 }
 
 /// The project a chat is in, by its folder's name, after what tells it
-/// from another of that name ([twin]).
+/// from another of that name ([before]).
 class _Project extends StatelessWidget {
-  const new(this.chat, {required this.twin, required this.color});
+  const new(this.chat, {required this.before, required this.color});
 
   final ChatState chat;
-  final String twin;
+  final String before;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
     final style = phoneText(context, size: 12, color: color);
     return PathName(
-      twin.isEmpty || twin.endsWith('/') ? twin : '$twin/',
+      before,
       folderParts(chat.home, scratch: chat.scratch).$1,
       style: style,
       parentStyle: style,

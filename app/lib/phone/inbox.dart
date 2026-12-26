@@ -23,48 +23,36 @@ class Inbox {
     required this.twins,
   });
 
-  /// [daemon]'s chats that match [query] ([_matches]).
-  factory of(Daemon daemon, {String query = ''}) {
-    final terms = query.toLowerCase().split(RegExp(r'\s+'))
-      ..removeWhere((w) => w.isEmpty);
-    // Its chat while the assistant says it's on; never once it's off.
-    final assistant = (daemon.assistant.value?.on ?? false)
-        ? daemon.assistantChat
-        : null;
+  factory of(Daemon daemon) {
     final live = [
       for (final c in daemon.chats.values)
         if (!c.archived) c,
-    ];
-    final shown = [
-      for (final c in live)
-        if (_matches(c, terms)) c,
     ]..sort(_newest);
     return ._(
-      assistant:
-          assistant != null &&
-              _hasAll(['Assistant', agentTitle(assistant.agent)], terms)
-          ? assistant
-          : null,
+      assistant: assistantOf(daemon),
       needs: [
-        for (final c in shown)
+        for (final c in live)
           if (c.needsYou) c,
       ],
       recent: [
-        for (final c in shown)
+        for (final c in live)
           if (!c.needsYou) c,
       ],
       pinned: [
         for (final c in pinnedChats(daemon))
-          if (!c.needsYou && _matches(c, terms)) c,
+          if (!c.needsYou) c,
       ],
-      // Of every chat, not those that match: a name stays the same as the
-      // user types.
       twins: twinParents({
         for (final c in live)
           if (!c.scratch) c.home,
       }),
     );
   }
+
+  /// [daemon]'s assistant's chat while the assistant says it's on; never
+  /// once it's off.
+  static ChatState? assistantOf(Daemon daemon) =>
+      (daemon.assistant.value?.on ?? false) ? daemon.assistantChat : null;
 
   final ChatState? assistant;
 
@@ -86,6 +74,35 @@ class Inbox {
   };
 
   bool get isEmpty => assistant == null && needs.isEmpty && recent.isEmpty;
+
+  /// Its chats that match [query] ([_matches]), in the same order; itself
+  /// for an empty one.
+  Inbox matching(String query) {
+    final terms = query.toLowerCase().split(RegExp(r'\s+'))
+      ..removeWhere((w) => w.isEmpty);
+    if (terms.isEmpty) return this;
+    List<ChatState> those(List<ChatState> chats) => [
+      for (final c in chats)
+        if (_matches(c, terms)) c,
+    ];
+    return ._(
+      assistant: switch (assistant) {
+        final a? when _hasAll(['Assistant', agentTitle(a.agent)], terms) => a,
+        _ => null,
+      },
+      needs: those(needs),
+      recent: those(recent),
+      pinned: those(pinned),
+      twins: twins,
+    );
+  }
+
+  /// What a chat's row says before its project's name ('' for nothing):
+  /// what tells it from another of that name, as the path it is.
+  String before(ChatState c) => switch (c.scratch ? null : twins[c.home]) {
+    null || '' => '',
+    final twin => twin.endsWith('/') ? twin : '$twin/',
+  };
 
   /// The last touched first; those touched at once, as they came, so two
   /// never trade places between builds.
@@ -143,9 +160,11 @@ enum NeedsWhy {
       : checks;
 }
 
-/// Builds with [daemon]'s [Inbox] for [query], again when the daemon's
-/// list changes, or a chat's look does in a way that changes the lists
-/// (not at each streamed chunk; a row follows its own chat).
+/// Builds with [daemon]'s [Inbox], all of it and what of it matches
+/// [query]: again when the daemon tells of a change, or a chat changes in
+/// a way that moves it in the lists or finds it. The lists are sorted then
+/// alone: not for the rest of what a chat's look tells (a row follows its
+/// own chat), nor at each letter typed.
 class InboxBuilder extends StatefulWidget {
   const new({
     required this.daemon,
@@ -163,57 +182,94 @@ class InboxBuilder extends StatefulWidget {
 }
 
 class _InboxBuilderState extends State<InboxBuilder> {
-  final _chats = <ChatState>{};
-  late Inbox _inbox;
+  /// The chats followed, each with what its place came from ([_place]) and
+  /// how to stop.
+  final _chats = <ChatState, ({Object place, VoidCallback listener})>{};
+  ChatState? _assistant;
+  late Inbox _all;
+  late Inbox _shown;
+
+  /// What puts a chat where it is in the lists, and what finds it.
+  static Object _place(ChatState c) => (
+    c.archived,
+    c.needsYou,
+    c.pin,
+    c.updated,
+    c.created,
+    c.shownTitle,
+    c.agent,
+    c.home,
+    c.scratch,
+  );
 
   @override
   void initState() {
     super.initState();
-    widget.daemon.addListener(_relisted);
+    widget.daemon.addListener(_told);
     _follow();
+    _sort();
   }
 
   @override
   void didUpdateWidget(InboxBuilder old) {
     super.didUpdateWidget(old);
     if (old.daemon != widget.daemon) {
-      old.daemon.removeListener(_relisted);
-      widget.daemon.addListener(_relisted);
+      old.daemon.removeListener(_told);
+      widget.daemon.addListener(_told);
+      _follow();
+      _sort();
+    } else if (old.query != widget.query) {
+      _shown = _all.matching(widget.query);
     }
-    _follow();
   }
 
   @override
   void dispose() {
-    widget.daemon.removeListener(_relisted);
-    for (final c in _chats) {
-      c.look.removeListener(_changed);
+    widget.daemon.removeListener(_told);
+    for (final MapEntry(key: c, value: v) in _chats.entries) {
+      c.look.removeListener(v.listener);
     }
     super.dispose();
   }
 
-  /// The list changed, or the link did: follow its chats, and build.
-  void _relisted() => setState(_follow);
+  /// The daemon's list changed, or the link did, which the screen shows.
+  void _told() => setState(() {
+    if (_follow()) _sort();
+  });
 
-  void _follow() {
+  /// Follows the chats there are now; whether they aren't the ones it did.
+  bool _follow() {
     final now = widget.daemon.chats.values.toSet();
-    for (final c in _chats.difference(now)) {
-      c.look.removeListener(_changed);
+    final assistant = Inbox.assistantOf(widget.daemon);
+    var changed = assistant != _assistant;
+    _assistant = assistant;
+    for (final c in _chats.keys.toSet().difference(now)) {
+      c.look.removeListener(_chats.remove(c)!.listener);
+      changed = true;
     }
-    for (final c in now.difference(_chats)) {
-      c.look.addListener(_changed);
+    for (final c in now) {
+      if (_chats.containsKey(c)) continue;
+      void listener() => _moved(c);
+      c.look.addListener(listener);
+      _chats[c] = (place: _place(c), listener: listener);
+      changed = true;
     }
-    _chats
-      ..clear()
-      ..addAll(now);
-    _inbox = .of(widget.daemon, query: widget.query);
+    return changed;
   }
 
-  void _changed() {
-    final now = Inbox.of(widget.daemon, query: widget.query);
-    if (now != _inbox) setState(() => _inbox = now);
+  void _moved(ChatState c) {
+    final (:place, :listener) = _chats[c]!;
+    final now = _place(c);
+    if (now == place) return;
+    _chats[c] = (place: now, listener: listener);
+    setState(_sort);
+  }
+
+  void _sort() {
+    _all = .of(widget.daemon);
+    _shown = _all.matching(widget.query);
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _inbox);
+  Widget build(BuildContext context) => widget.builder(context, _shown);
 }

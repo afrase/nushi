@@ -6,6 +6,7 @@ import 'package:nushi/chats/chat.dart' show ChatPhase;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chat_screen.dart';
+import 'package:nushi/phone/inbox.dart';
 import 'package:nushi/phone/inbox_parts.dart';
 import 'package:nushi/phone/inbox_rows.dart';
 import 'package:nushi/phone/new_chat_screen.dart';
@@ -28,6 +29,15 @@ Future<void> _tab(WidgetTester tester, String name) async {
   await tester.tap(find.text(name));
   await tester.pumpAndSettle();
 }
+
+ScrollableState _list(WidgetTester tester) => tester.state(
+  find
+      .descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      )
+      .first,
+);
 
 /// Sends the chat `ask` [status] alone, as the daemon does as it changes.
 Future<void> _status(
@@ -251,16 +261,9 @@ void main() {
     ]);
     final phone = await _start(tester, fake);
     await _tab(tester, 'Pinned');
-    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
     await tester.pumpAndSettle();
-    final list = tester.state<ScrollableState>(
-      find
-          .descendant(
-            of: find.byType(ListView),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
+    final list = _list(tester);
     final read = list.position.pixels;
     expect(read, greaterThan(500));
 
@@ -280,6 +283,85 @@ void main() {
     expect(list.position.pixels, read);
     // The Pinned tab still: no row says it's pinned.
     expect(find.byIcon(Icons.push_pin), findsNothing);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('of a thousand chats only the rows by the screen are built, '
+      'as they scroll, are searched and change', (tester) async {
+    final fake = FakeDaemon([
+      for (var i = 0; i < 1000; i++)
+        // Some titles take two lines, so rows differ in height.
+        chat(
+          'c$i',
+          'claude',
+          'Row $i${i % 3 == 0 ? ' of the beds' * 4 : ''}',
+          age: i,
+        ),
+    ]);
+    final phone = await _start(tester, fake);
+    final rows = find.byType(ChatRow, skipOffstage: false);
+    void few(String when) =>
+        expect(rows.evaluate().length, inInclusiveRange(1, 30), reason: when);
+    few('at first');
+    final list = _list(tester);
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -700));
+      await tester.pump();
+      few('scrolled');
+    }
+    await tester.pumpAndSettle();
+    final read = list.position.pixels;
+    final top = restShown(tester).first;
+    expect(read, greaterThan(3000));
+
+    // One far above changes: what's read stays where it is.
+    await sendChat(tester, fake, fake.chats[2]..title = 'Another title');
+    expect(list.position.pixels, read);
+    few('changed');
+
+    await searchFor(tester, 'row 9');
+    expect(list.position.pixels, 0);
+    few('searched');
+    await tester.tap(find.bySemanticsLabel('Close search'));
+    await tester.pumpAndSettle();
+    expect(list.position.pixels, read);
+    expect(restShown(tester).first, top);
+    few('back');
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('the lists are made again for what moves or finds a chat, not '
+      'for the rest of its look', (tester) async {
+    final phone = await _start(tester, FakeDaemon(inboxChats()));
+    final daemon = phone.daemon!;
+    final made = <Inbox>[];
+    await tester.pumpWidget(
+      InboxBuilder(
+        daemon: daemon,
+        query: '',
+        builder: (context, inbox) {
+          made.add(inbox);
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+    final chat = daemon.chats['run']!;
+    expect(made, hasLength(1));
+    chat.status(ChatStatus(busy: true, canFork: true, background: 2));
+    chat.look.notifyListeners();
+    await tester.pump();
+    expect(made, hasLength(1));
+    // The link's word comes through, with the same lists.
+    daemon.listChanged();
+    await tester.pump();
+    expect(made, hasLength(2));
+    expect(made.last, same(made.first));
+    chat
+      ..title = 'Water the moss'
+      ..look.notifyListeners();
+    await tester.pump();
+    expect(made, hasLength(3));
+    expect(made.last, isNot(same(made.first)));
     await endPhone(tester, phone);
   });
 

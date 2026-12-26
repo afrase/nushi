@@ -42,7 +42,8 @@ class _ChatsScreenState extends State<ChatsScreen> {
   InboxTab _tab = InboxTab.recent;
   bool _searching = false;
   String _asked = ''; // the query the list was last built for
-  double _before = 0; // where the list was as the search began
+  // Where the list was as the search began, and on which tab.
+  (InboxTab, double) _before = (InboxTab.recent, 0);
 
   @override
   void initState() {
@@ -63,12 +64,15 @@ class _ChatsScreenState extends State<ChatsScreen> {
   void _typed() {
     final now = _query.text.trim();
     if (now == _asked) return;
-    if (_asked.isEmpty && _scroll.hasClients) _before = _scroll.offset;
+    if (_asked.isEmpty && _scroll.hasClients) _before = (_tab, _scroll.offset);
     setState(() => _asked = now);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
-      final to = _asked.isEmpty ? _before : 0.0;
-      _scroll.jumpTo(to.clamp(0, _scroll.position.maxScrollExtent));
+      final (tab, read) = _before;
+      final to = _asked.isEmpty && _tab == tab ? read : 0.0;
+      // Not kept within the list's length, which is a guess until the rows
+      // there are laid out: the scroll comes back from past its end itself.
+      _scroll.jumpTo(to);
     });
   }
 
@@ -132,15 +136,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
             ConnectionBar(phone),
             OldDaemonBar(phone),
             UpdateBar(phone),
-            Expanded(
-              child: inbox.isEmpty
-                  ? Center(child: _none(context, daemon))
-                  : ListView(
-                      controller: _scroll,
-                      padding: const EdgeInsets.only(bottom: 24),
-                      children: [_sections(context, inbox)],
-                    ),
-            ),
+            Expanded(child: _list(context, daemon, inbox)),
           ],
         ),
         bottom: typing
@@ -177,13 +173,67 @@ class _ChatsScreenState extends State<ChatsScreen> {
     ),
   );
 
-  /// The list's sections: one, or a row, that comes grows in, one that
-  /// goes fades and folds ([SlideList]), so a chat that starts needing you
-  /// leaves the list and comes into the card, which grows in with it and
-  /// folds once none does. With Reduce Motion they come and go at once.
-  /// Another query's matches, and the other tab's chats, show at once.
-  Widget _sections(BuildContext context, Inbox inbox) {
+  /// The list, in one scroll: the assistant's row and the card of those
+  /// that need you, the tabs, and the chosen tab's rows, only those near
+  /// the screen built, however many there are.
+  Widget _list(BuildContext context, Daemon daemon, Inbox inbox) {
     final rest = inbox.rest(_tab);
+    final at = {for (final (i, c) in rest.indexed) c.id: i};
+    return CustomScrollView(
+      controller: _scroll,
+      slivers: [
+        if (inbox.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: _none(context, daemon)),
+          )
+        else ...[
+          SliverToBoxAdapter(child: _top(inbox)),
+          SliverToBoxAdapter(
+            child: InboxTabs(
+              tab: _tab,
+              onPick: (tab) => setState(() => _tab = tab),
+            ),
+          ),
+          SliverList.builder(
+            key: ValueKey(_tab),
+            itemCount: rest.length,
+            // A chat that moves in the list keeps its row.
+            findChildIndexCallback: (key) =>
+                at[(key as ValueKey<String>).value],
+            itemBuilder: (context, i) {
+              final c = rest[i];
+              return Lined(
+                key: ValueKey(c.id),
+                first: i == 0,
+                child: ChatRow(
+                  c,
+                  pin: _tab == InboxTab.recent,
+                  before: inbox.before(c),
+                  onTap: () => _open(c),
+                ),
+              );
+            },
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: rest.isEmpty
+                  ? const EdgeInsets.fromLTRB(16, 28, 16, 24)
+                  : const EdgeInsets.only(bottom: 24),
+              child: rest.isEmpty ? _muted(context, _noRest(inbox)) : null,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The assistant's row and the card of those that need you: few, so all
+  /// built, and with motion ([SlideList]). One that starts needing you
+  /// grows in, the card with the first, and one that no longer does fades
+  /// and folds, the card with the last; at once with Reduce Motion, and
+  /// for another query's matches.
+  Widget _top(Inbox inbox) {
     final sections = [
       if (inbox.assistant case final a?)
         ChatRow(
@@ -196,39 +246,19 @@ class _ChatsScreenState extends State<ChatsScreen> {
         NeedsCard(
           key: const ValueKey(#needs),
           count: needs.length,
-          rows: _rows(
-            needs,
-            (c) => NeedsRow(
-              c,
-              twin: inbox.twins[c.home] ?? '',
-              onTap: () => _open(c),
-            ),
-          ),
-        ),
-      Column(
-        key: const ValueKey(#rest),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InboxTabs(tab: _tab, onPick: (tab) => setState(() => _tab = tab)),
-          KeyedSubtree(
-            key: ValueKey(_tab),
-            child: _rows(
-              rest,
-              (c) => ChatRow(
-                c,
-                pin: _tab == InboxTab.recent,
-                twin: inbox.twins[c.home] ?? '',
-                onTap: () => _open(c),
+          rows: SlideList<Object>(
+            count: needs.length,
+            item: (i, _) => Lined(
+              key: ValueKey(needs[i].id),
+              first: i == 0,
+              child: NeedsRow(
+                needs[i],
+                before: inbox.before(needs[i]),
+                onTap: () => _open(needs[i]),
               ),
             ),
           ),
-          if (rest.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
-              child: _muted(context, _noRest(inbox)),
-            ),
-        ],
-      ),
+        ),
     ];
     return SlideList<Object>(
       key: ValueKey(_asked),
@@ -236,16 +266,6 @@ class _ChatsScreenState extends State<ChatsScreen> {
       item: (i, _) => sections[i],
     );
   }
-
-  Widget _rows(List<ChatState> chats, Widget Function(ChatState chat) row) =>
-      SlideList<Object>(
-        count: chats.length,
-        item: (i, _) => Lined(
-          key: ValueKey(chats[i].id),
-          first: i == 0,
-          child: row(chats[i]),
-        ),
-      );
 
   /// Why the tab is empty under a list that isn't.
   String _noRest(Inbox inbox) => switch (_tab) {
