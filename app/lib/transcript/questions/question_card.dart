@@ -74,6 +74,10 @@ class _QuestionCardState extends State<QuestionCard> {
   /// where they are only then, having no keys as a rule.
   bool _keyed = false;
 
+  /// The options' rows, by question and option, for the one the keys go to
+  /// to be brought in sight ([_QuestionKeys._reveal]).
+  final _rows = <(int, int), GlobalKey>{};
+
   /// Takes the phone's keys' place away, for a finger's touch or as the
   /// keys go elsewhere.
   void _unkey() {

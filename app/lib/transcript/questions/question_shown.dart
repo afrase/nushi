@@ -49,6 +49,7 @@ extension _QuestionShown on _QuestionCardState {
       for (final (n, o) in f.options.indexed)
         QuestionOption(
           o,
+          key: _rows[(_tab, n)] ??= GlobalKey(),
           digit: n < 9 ? '${n + 1}' : null,
           many: many,
           picked: picked.contains(o.id),

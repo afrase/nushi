@@ -9,6 +9,7 @@ import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/transcript/questions/question_parts.dart';
 import 'package:nushi/transcript/questions/question_pick_bar.dart';
 import 'package:nushi/transcript/questions/question_tabs.dart';
+import 'package:nushi/transcript/transcript.dart' show Transcript;
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -63,6 +64,13 @@ String? _at(WidgetTester tester) {
   expect(rings, findsNWidgets(at.length));
   return at.isEmpty ? null : at.single;
 }
+
+List<String> _pickedNames(WidgetTester tester) => [
+  for (final w in tester.widgetList<QuestionOption>(
+    find.byType(QuestionOption),
+  ))
+    if (w.picked) w.option.name,
+];
 
 /// The options picked, as the card draws them and a screen reader hears.
 Set<String> _picked(WidgetTester tester) {
@@ -164,6 +172,114 @@ void main() {
     expect(fake.calls.whereType<AnswerQuestionRequest>(), isEmpty);
     await endPhone(tester, phone);
   });
+
+  // More options than a phone shows at once, some of several lines.
+  for (final many in [true, false]) {
+    for (final (name, size, scale, typing) in const [
+      ('390', Size(390, 844), 1.0, false),
+      ('320, large text', Size(320, 568), 2.0, false),
+      ('its side', Size(812, 375), 1.0, false),
+      ('320, typing', Size(320, 568), 1.0, true),
+    ]) {
+      testWidgets('the ${many ? 'option the keys are on' : 'pick the keys move'}'
+          ' is in sight, a touch scrolls nothing: $name', (tester) async {
+        final names = [
+          for (var i = 0; i < 14; i++)
+            'Bed $i${i.isOdd ? ', by the north window past the tall pots' : ''}',
+        ];
+        final (phone, fake) = await openFern(
+          tester,
+          c: fernChat(status: fernWaits()),
+          items: [
+            ...fernItems().take(6),
+            Item(
+              id: 'q',
+              kind: ItemKind.ITEM_KIND_QUESTION,
+              status: 'pending',
+              fields: [
+                Field(
+                  id: 'question_0',
+                  title: 'Beds',
+                  description: 'Which beds should the timer water?',
+                  type: many
+                      ? FieldType.FIELD_TYPE_CHOICES
+                      : FieldType.FIELD_TYPE_CHOICE,
+                  options: [
+                    for (final (i, n) in names.indexed)
+                      Option(id: '$i', name: n),
+                  ],
+                ),
+              ],
+            ),
+          ],
+          size: size,
+          scale: scale,
+        );
+        if (typing) {
+          phone.platform.keyboard.value = 260;
+          await tester.pumpAndSettle();
+        }
+        final list = find
+            .descendant(
+              of: find.byType(Transcript),
+              matching: find.byType(SingleChildScrollView),
+            )
+            .first;
+        double at() => tester
+            .state<ScrollableState>(
+              find.descendant(of: list, matching: find.byType(Scrollable)),
+            )
+            .position
+            .pixels;
+        void inSight(int i) {
+          final row = tester.getRect(_option(names[i]));
+          final seen = tester.getRect(list);
+          expect(row.top, greaterThanOrEqualTo(seen.top - 0.5), reason: '$i');
+          if (row.height < seen.height) {
+            expect(row.bottom, lessThanOrEqualTo(seen.bottom + 0.5));
+          }
+        }
+
+        var still = 0;
+        for (final key in [
+          for (var i = 0; i < 15; i++) LogicalKeyboardKey.arrowDown,
+          for (var i = 0; i < 15; i++) LogicalKeyboardKey.arrowUp,
+        ]) {
+          final was = at();
+          await _key(tester, key);
+          final on = tester
+              .widgetList<QuestionOption>(find.byType(QuestionOption))
+              .toList()
+              .indexWhere((w) => w.at);
+          expect(on, isNonNegative);
+          inSight(on);
+          if (at() == was) still++;
+        }
+        if (name == '390') {
+          expect(still, greaterThan(8), reason: 'none in sight scrolls');
+        }
+        if (many) expect(_pickedNames(tester), isEmpty);
+
+        // The first one showing in part: a finger picks it where it is.
+        final row = _option(names[2]);
+        await tester.ensureVisible(row);
+        final seen = tester.getRect(list);
+        await tester.dragFrom(
+          seen.center,
+          Offset(0, seen.top - tester.getRect(row).center.dy - 20),
+        );
+        await tester.pumpAndSettle();
+        final was = at();
+        await tester.tapAt(Offset(tester.getRect(row).center.dx, seen.top + 6));
+        await tester.pumpAndSettle();
+        expect(at(), was);
+        expect(_pickedNames(tester), hasLength(1));
+        expect(fake.calls.whereType<AnswerQuestionRequest>(), isEmpty);
+        phone.platform.keyboard.value = 0;
+        await endPhone(tester, phone);
+      });
+    }
+  }
 
   testWidgets('Tab and Return go on, nothing sent before the review’s', (
     tester,
