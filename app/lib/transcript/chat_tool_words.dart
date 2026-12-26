@@ -9,20 +9,33 @@ import 'package:nushi/chats/go_to_chat.dart';
 import 'package:nushi/controls/folder_button.dart' show folderParts;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/transcript/chats_call.dart';
+import 'package:nushi/transcript/chats_words.dart';
 import 'package:nushi/transcript/tool_parts.dart';
 
-/// What the rows of Nushi's chat tools say, by tool: done, doing, and
-/// asked to do or failed, as [serverVerbs] do for the dev servers.
+/// What the rows of Nushi's chat tools for one chat say, by tool: done,
+/// doing, and asked to do or failed, as [serverVerbs] do for the dev
+/// servers. Those for several have theirs in chats_words.dart.
 const chatVerbs = {
   'chat_send': ('Messaged', 'Messaging', 'Message'),
   'chat_new': ('Started a chat in', 'Starting a chat in', 'Start a chat in'),
   'chat_rename': ('Renamed', 'Renaming', 'Rename'),
 };
 
+/// The words of [it], a call of a tool that changes several chats, as one
+/// of [chatVerbs] by its status.
+Said _saidOf(Item it) => switch (it.status) {
+  'failed' => Said.tried,
+  'pending' || 'in_progress' => Said.doing,
+  _ => Said.did,
+};
+
 /// Which of Nushi's chat tools [it] calls ('chat_send'); null for any
 /// other call.
 String? chatTool(Item it) =>
-    it.mcpServer == nushiServer && chatVerbs.containsKey(it.mcpTool)
+    it.mcpServer == nushiServer &&
+        (chatVerbs.containsKey(it.mcpTool) ||
+            ChatsCall.tools.contains(it.mcpTool))
     ? it.mcpTool
     : null;
 
@@ -45,6 +58,18 @@ class ChatToolLinks {
       daemon.everyChat.where((c) => c.side.value?.id == chatId).firstOrNull;
 }
 
+/// What names the chats of a call for several, by [links].
+ChatNames chatNames(ChatToolLinks? links) => links == null
+    ? ChatNames((_) => null)
+    : ChatNames(
+        (id) =>
+            links.daemon.chatOf(id) == null && !links.daemon.isAssistantChat(id)
+            ? null
+            : plainPath(chatTitleOf(links.daemon, id)),
+        self: links.chatId,
+        own: links.own?.id ?? links.chatId,
+      );
+
 /// A field of a chat tool's result, the JSON the daemon answers with
 /// (`{"status":"sent","title":…}`, `{"id":…,"project":…}`); null while
 /// it hasn't come, for a refusal's text, or one cut short.
@@ -64,11 +89,28 @@ String? _result(Item it, String key) {
 /// The chat a chat tool's call reached: `chat_send`'s `id`, the chat
 /// `chat_new` started or `chat_rename` renamed once its result says it;
 /// null before that.
-String? chatToolTarget(Item it) => switch (chatTool(it)) {
-  'chat_send' => toolArgument(it, 'id'),
-  'chat_new' || 'chat_rename' => _result(it, 'id'),
-  _ => null,
-};
+String? chatToolTarget(Item it, {ChatToolLinks? links}) =>
+    switch (chatTool(it)) {
+      _ when links != null && ChatsCall.of(it) != null => _oneChat(
+        ChatsCall.of(it)!,
+        it,
+        links,
+      ),
+      'chat_send' => toolArgument(it, 'id'),
+      'chat_new' || 'chat_rename' => _result(it, 'id'),
+      _ => null,
+    };
+
+/// The one chat a call for several ([ChatsCall]) names or changed, for its
+/// row's link; null for more than one, for the chat the row is in, and for
+/// one it deleted.
+String? _oneChat(ChatsCall call, Item it, ChatToolLinks links) {
+  if (call.tool == 'chats_delete' && it.status == 'completed') return null;
+  final names = chatNames(links);
+  final chats = chatsOf(call, names);
+  final id = chats.length == 1 ? chats.single.$1 : '';
+  return id.isEmpty || id == names.self ? null : id;
+}
 
 /// The project a `chat_new` starts its chat in, by its folder's name: its
 /// `project`, else the folder its result says, else [home]'s; null when
@@ -99,6 +141,10 @@ String? chatToolProject(Item it, {String home = '', bool ask = false}) {
   ChatToolLinks? links,
   bool ask = false,
 }) {
+  if (ChatsCall.of(it) case final call?) {
+    final (head, title, _) = chatsRow(call, _saidOf(it), chatNames(links));
+    return (head, title);
+  }
   final tool = chatTool(it)!;
   final (did, doing, tried) = chatVerbs[tool]!;
   final verb = switch (it.status) {
@@ -137,6 +183,14 @@ String? chatToolProject(Item it, {String home = '', bool ask = false}) {
   return (title.isEmpty ? head : '$head:', title);
 }
 
+/// What a chat tool's row says after the chat's title: the color or the
+/// model `chats_update` gave it ("Put Price labels" "on opus"); '' for
+/// the others.
+String chatToolTail(Item it) => switch (ChatsCall.of(it)) {
+  final call? => chatsRow(call, _saidOf(it), chatNames(null)).$3,
+  null => '',
+};
+
 /// The chat a `chat_rename` that hasn't answered is for, by its title now;
 /// "a chat" or "this chat" when the app has none, or it's already [to].
 String _renaming(Item it, ChatToolLinks? links, String to) {
@@ -162,8 +216,22 @@ String? chatToolPicks(Item it) {
 
 /// A chat tool's row's words as one line, a new chat's model and effort
 /// before its title: for its run's line, a find and a permission prompt
-/// ([ask]).
+/// ([ask]), which for many chats has a line for each.
 String chatToolLine(Item it, {ChatToolLinks? links, bool ask = false}) {
+  if (ChatsCall.of(it) case final call?) {
+    final names = chatNames(links);
+    if (ask) {
+      // Answered, the card has one line.
+      final whole = chatsAsk(call, names);
+      return it.status == 'pending' ? whole : whole.split('\n').first;
+    }
+    final (head, title, tail) = chatsRow(call, _saidOf(it), names);
+    return [
+      head,
+      if (title.isNotEmpty) title,
+      if (tail.isNotEmpty) tail,
+    ].join(' ');
+  }
   final (head, title) = chatToolWords(it, links: links, ask: ask);
   final picks = chatToolPicks(it);
   if (title.isEmpty) return picks == null ? head : '$head $picks';

@@ -85,15 +85,21 @@ String? showUrl(Item it) => isShow(it) ? toolArgument(it, 'url') : null;
 /// A string argument of a call to one of Nushi's tools, from its input
 /// (inside `arguments` on Codex), its unprintable characters marked; null
 /// when it hasn't come, was cut short, or is empty.
-String? toolArgument(Item it, String key) {
-  if (it.input.isEmpty) return null;
+String? toolArgument(Item it, String key) => switch (toolArguments(it)[key]) {
+  final String value when value.isNotEmpty => plainPath(value),
+  _ => null,
+};
+
+/// Every argument of such a call, as they came; none when they haven't
+/// come or were cut short.
+Map<String, Object?> toolArguments(Item it) {
+  if (it.input.isEmpty) return const {};
   try {
     final input = jsonDecode(it.input);
     final args = input is Map ? input['arguments'] ?? input : null;
-    final value = args is Map ? args[key] : null;
-    return value is String && value.isNotEmpty ? plainPath(value) : null;
+    return args is Map<String, Object?> ? args : const {};
   } on FormatException {
-    return null;
+    return const {};
   }
 }
 
