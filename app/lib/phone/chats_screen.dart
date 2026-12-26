@@ -35,6 +35,10 @@ class ChatsScreen extends StatefulWidget {
   State<ChatsScreen> createState() => _ChatsScreenState();
 }
 
+/// The height, for text at its own size, from which the bars stay under
+/// the header: any upright iPhone, and most with the keyboard up.
+const _roomy = 400.0;
+
 class _ChatsScreenState extends State<ChatsScreen> {
   final _query = TextEditingController();
   final _field = FocusNode();
@@ -100,8 +104,15 @@ class _ChatsScreenState extends State<ChatsScreen> {
   Widget build(BuildContext context) {
     final phone = widget.phone;
     final daemon = phone.daemon!;
+    final mq = MediaQuery.of(context);
     // Over the keyboard, the matches need the room the bar takes.
-    final typing = _searching && MediaQuery.viewInsetsOf(context).bottom > 0;
+    final typing = _searching && mq.viewInsets.bottom > 0;
+    // Read here, above the screen's Scaffold, whose body has the keyboard
+    // taken out.
+    final roomy =
+        (mq.size.height - (typing ? mq.viewInsets.bottom : 0)) /
+            mq.textScaler.scale(1) >=
+        _roomy;
     return InboxBuilder(
       daemon: daemon,
       query: _asked,
@@ -133,10 +144,23 @@ class _ChatsScreenState extends State<ChatsScreen> {
                     )
                   : null,
             ),
-            ConnectionBar(phone),
-            OldDaemonBar(phone),
-            UpdateBar(phone),
-            Expanded(child: _list(context, daemon, inbox)),
+            if (roomy) _bars(),
+            Expanded(
+              child: _list(
+                context,
+                daemon,
+                inbox,
+                // Typing there, what's found comes first: only that the
+                // link is down, in a line, until the keyboard goes.
+                bars: roomy
+                    ? null
+                    : !typing
+                    ? _bars()
+                    : daemon.connected
+                    ? null
+                    : const NotConnected(),
+              ),
+            ),
           ],
         ),
         bottom: typing
@@ -151,6 +175,18 @@ class _ChatsScreenState extends State<ChatsScreen> {
       ),
     );
   }
+
+  /// What the link, the daemon's age and an update say, under the header;
+  /// where there's little room ([_roomy]), at the top of the list, so they
+  /// scroll away and never leave it none.
+  Widget _bars() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ConnectionBar(widget.phone),
+      OldDaemonBar(widget.phone),
+      UpdateBar(widget.phone),
+    ],
+  );
 
   /// What shows with nothing listed. "No chats" only once the list has
   /// come: connected comes first, and said then it showed for a moment
@@ -176,12 +212,18 @@ class _ChatsScreenState extends State<ChatsScreen> {
   /// The list, in one scroll: the assistant's row and the card of those
   /// that need you, the tabs, and the chosen tab's rows, only those near
   /// the screen built, however many there are.
-  Widget _list(BuildContext context, Daemon daemon, Inbox inbox) {
+  Widget _list(
+    BuildContext context,
+    Daemon daemon,
+    Inbox inbox, {
+    Widget? bars,
+  }) {
     final rest = inbox.rest(_tab);
     final at = {for (final (i, c) in rest.indexed) c.id: i};
     return CustomScrollView(
       controller: _scroll,
       slivers: [
+        if (bars != null) SliverToBoxAdapter(child: bars),
         if (inbox.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,

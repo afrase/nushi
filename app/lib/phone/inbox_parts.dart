@@ -246,6 +246,38 @@ class InboxSearch extends StatelessWidget {
   );
 }
 
+/// That the link is down, in one line: over a search's matches where
+/// there's no room for the connection's bar, nor for [InboxBar], which
+/// says it otherwise.
+class NotConnected extends StatelessWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = NushiTheme.of(context).t;
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off_outlined, size: 14, color: t.textSecondary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Not connected',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: phoneText(context, size: 12, color: t.textSecondary),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The bar at the bottom of the chats, by the thumb: the computer this
 /// phone is paired with and whether it's connected, which opens Settings
 /// ([onDevice]), and New chat, off while there's no link ([onNew] null).

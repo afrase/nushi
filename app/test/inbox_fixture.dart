@@ -26,6 +26,12 @@ ChatStatus waits() => ChatStatus(
 /// [c] last touched [ago].
 Chat touched(Chat c, Duration ago) => c..updatedUnixMs = msAgo(ago);
 
+/// The chats on an ordinary day: [inboxChats] with nothing waiting.
+List<Chat> dailyChats() => [
+  for (final c in inboxChats())
+    if (c.status.waiting) c..status = ChatStatus() else c,
+];
+
 List<Chat> inboxChats() => [
   touched(
     chat(
