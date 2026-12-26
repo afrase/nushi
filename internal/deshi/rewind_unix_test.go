@@ -107,8 +107,8 @@ func TestRewind(t *testing.T) {
 	g.back(sid, "m-1")
 	g.want(line)
 	unfinished(false)
-	if last, ok := g.all()[len(g.all())-1].(model.UsageTold); !ok || last.Used != 0 {
-		t.Errorf("the meter was told %+v, %v", last, ok)
+	if used, ok := last[model.UsageTold](g); !ok || used.Used != 0 {
+		t.Errorf("the meter was told %+v, %v", used, ok)
 	}
 }
 

@@ -56,13 +56,14 @@ func isCompact(cmd model.Command) bool {
 
 // offerCompactLocked takes listed, what a new agent told while its session
 // was being opened. A Compacter that told nothing yet offers /compact beside
-// what the chat had.
+// what the chat had, unless it is among what the chat offers till then
+// (commandsLocked).
 func (c *chat) offerCompactLocked(listed []model.Command) {
 	_, compacts := c.agent.(Compacter)
 	switch {
 	case listed != nil:
 		c.commandsListedLocked(listed)
-	case compacts && !slices.ContainsFunc(c.commands, isCompact):
+	case compacts && !slices.ContainsFunc(c.commandsLocked(), isCompact):
 		c.commandsListedLocked(c.commands)
 	}
 }

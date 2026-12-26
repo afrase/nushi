@@ -13,8 +13,6 @@ import (
 
 // menu is what a chat was told of the skills that /name loads.
 type menu struct {
-	telling sync.Mutex // held from a look at the files till the chat is told
-
 	mu      sync.Mutex
 	due     bool // a look is asked for
 	looking bool // a goroutine does it
@@ -24,10 +22,8 @@ type menu struct {
 }
 
 // tellCommands tells the chat the commands as the files are now, unless it has
-// them. It is not called with show held, as the files may be slow to read.
+// them. Only listCommands calls it, one at a time.
 func (s *session) tellCommands() {
-	s.menu.telling.Lock()
-	defer s.menu.telling.Unlock()
 	list, err := s.commands()
 	if err != nil {
 		s.log.Warn("deshi's skills can't be read", "err", err) // and none can be used
@@ -47,7 +43,7 @@ func (s *session) tellCommands() {
 }
 
 // listCommands is tellCommands in the background, so that a slow disk holds up no
-// event. Of calls that come while it looks, one more look follows. begins says
+// event and no chat that is being opened. Of calls that come while it looks, one more look follows. begins says
 // that a turn does: a list told before may have been dropped, if the chat had
 // another session then.
 func (s *session) listCommands(begins bool) {

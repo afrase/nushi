@@ -107,6 +107,20 @@ func TestCompactStaysBesideTheAgentsCommands(t *testing.T) {
 	want(svc.opened(id), "forked,", glaze, proof)
 }
 
+// The next chat of an agent that tells its commands late offers what the last one
+// had until then, and doesn't forget it.
+func TestCommandsToldLate(t *testing.T) {
+	svc, a, c := goesBackChat(t)
+	want := []model.Command{compactCommand, {Name: "proof"}}
+	a.tell(model.CommandsListed{Commands: want[1:]})
+	next := startChat(t, svc, t.TempDir())
+	next.mu.Lock()
+	defer next.mu.Unlock()
+	if got := next.commandsLocked(); !slices.Equal(got, want) || !slices.Equal(svc.remembered.Commands(c.kind.Name), want) {
+		t.Errorf("it offers %+v", got)
+	}
+}
+
 // coldOven is an inside that tells its commands and then fails to reopen.
 type coldOven struct{ *inside }
 

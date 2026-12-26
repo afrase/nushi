@@ -3,6 +3,7 @@
 package deshi
 
 import (
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -66,9 +67,10 @@ func TestTheSkillsAChatOffers(t *testing.T) {
 	g.skill("weigh", "Weigh it.", "user-invocable: false")
 	g.skill("water", "Water it.", "disable-model-invocation: true")
 	sid := g.chat()
-	listed, _ := g.all()[0].(model.CommandsListed)
+	g.untilMenu("prune water")
+	listed, _ := last[model.CommandsListed](g)
 	if len(listed.Commands) != 2 || listed.Commands[0] != (model.Command{Name: "prune", Description: "About prune.", Hint: "[the bed]"}) || listed.Commands[1].Name != "water" {
-		t.Fatalf("a new chat was told %+v", g.all()[0])
+		t.Fatalf("a new chat was told %+v", listed)
 	}
 
 	g.clear()
@@ -94,18 +96,14 @@ func TestTheSkillsAChatOffers(t *testing.T) {
 	if _, err := g.ForkSession(t.Context(), &acp.ForkSessionRequest{SessionID: sid, Cwd: g.folder}); err != nil {
 		t.Fatal(err)
 	}
-	if all := g.menus(); len(all) != 1 || all[0] != "mulch prune water" {
-		t.Errorf("a fork was told %q", all)
-	}
+	g.untilMenu("mulch prune water")
 	testcheck.NoErr(t, g.Stop(30*time.Second))
 	g.clear()
 	g.open()
 	if _, err := g.LoadSession(t.Context(), &acp.LoadSessionRequest{SessionID: sid}); err != nil {
 		t.Fatal(err)
 	}
-	if all := g.menus(); len(all) != 1 || all[0] != "mulch prune water" {
-		t.Errorf("a chat opened again was told %q", all)
-	}
+	g.untilMenu("mulch prune water")
 }
 
 // Each session is told its own commands: also one that the assistant's chat goes on
@@ -134,4 +132,50 @@ func TestARefusedSkillLeavesTheMenu(t *testing.T) {
 		t.Error("it was sent")
 	}
 	g.untilMenu("")
+}
+
+// A session opens before its commands are known: a disk that doesn't answer keeps no
+// chat from being read.
+func TestASessionOpensWithoutTheCommands(t *testing.T) {
+	g := newGarden(t)
+	g.skill("prune", "Cut above a bud.")
+	opened, told := make(chan struct{}), make(chan bool, 9)
+	a, err := g.host.Open(environ, func(_ string, e model.AgentEvent) {
+		if _, ok := e.(model.CommandsListed); !ok {
+			return
+		}
+		select {
+		case <-opened:
+			told <- true
+		case <-time.After(5 * time.Second):
+			told <- false
+		}
+	}, nil, slog.New(slog.DiscardHandler))
+	testcheck.NoErr(t, err)
+	t.Cleanup(func() { testcheck.NoErr(t, a.Stop(30*time.Second)) })
+	for name, open := range map[string]func(acp.SessionID) (acp.SessionID, error){
+		"made": func(acp.SessionID) (acp.SessionID, error) {
+			s, err := a.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: g.folder})
+			return s.SessionID, err
+		},
+		"opened": func(sid acp.SessionID) (acp.SessionID, error) {
+			_, err := a.LoadSession(t.Context(), &acp.LoadSessionRequest{SessionID: sid})
+			return sid, err
+		},
+		"forked": func(sid acp.SessionID) (acp.SessionID, error) {
+			s, err := a.ForkSession(t.Context(), &acp.ForkSessionRequest{SessionID: sid, Cwd: g.folder})
+			return s.SessionID, err
+		},
+	} {
+		sid := g.chat()
+		testcheck.NoErr(t, g.Stop(30*time.Second))
+		opened = make(chan struct{})
+		_, err := open(sid)
+		testcheck.NoErr(t, err)
+		close(opened)
+		if !<-told {
+			t.Errorf("a chat that is %s waits for its commands", name)
+		}
+		g.open()
+	}
 }
