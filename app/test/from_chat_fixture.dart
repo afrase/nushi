@@ -252,7 +252,9 @@ List<Item> renamingItems() => [
     'chat_rename',
     {'id': 'gone', 'title': 'Oven timer, 2025'},
     status: 'failed',
-    result: 'That chat is archived. Only an open chat can be renamed.',
+    result:
+        'That chat is archived. Bring it back first with chats_archive, '
+        'archived false.',
   ),
   agentSays('m3', 'That one is archived. Last, the menu.'),
   chatCall('t4', 'chat_rename', {

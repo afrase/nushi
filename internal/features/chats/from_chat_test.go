@@ -141,8 +141,8 @@ func (c *chat) queueCopy() []model.Message {
 	return slices.Clone(c.queue)
 }
 
-// A chat the user stopped, or whose turn failed, takes no message from
-// another chat until the user writes there.
+// A chat the user stopped takes no message from another chat until the user
+// writes there. One whose turn failed takes it (chat_goes_on_test.go).
 func TestAMessageFromAChatIsRefusedIntoAStoppedChat(t *testing.T) {
 	p := newChatPair(t, Options{})
 	p.b.gate = make(chan struct{})
@@ -161,15 +161,6 @@ func TestAMessageFromAChatIsRefusedIntoAStoppedChat(t *testing.T) {
 		t.Fatalf("after the user wrote: %v", err)
 	}
 	idle(t, p.cb)
-
-	p.b.mu.Lock()
-	p.b.turnErr = errors.New("the model is overloaded")
-	p.b.mu.Unlock()
-	testcheck.NoErr(t, p.svc.Prompt(t.Context(), p.cb.id, model.Message{Text: "again"}, SendIdle))
-	idle(t, p.cb)
-	if _, err := p.svc.PromptFrom(t.Context(), p.cb.id, p.from(false), "Update the seed list."); !errors.Is(err, ErrChatStopped) {
-		t.Errorf("into a chat whose turn failed: %v", err)
-	}
 }
 
 // A message that comes after the user's Stop, while the stopped turn
@@ -582,6 +573,34 @@ func TestStartFromRemembersTheChat(t *testing.T) {
 	defer c.mu.Unlock()
 	if c.record.StartedBy != p.ca.id || c.record.Agent != "b" {
 		t.Errorf("record = %+v", c.record)
+	}
+}
+
+// In a new worktree it is made of the folder. Taken back as its first message
+// was refused, it leaves neither chat nor worktree, but one that holds
+// something by then stays.
+func TestStartFromInAWorktree(t *testing.T) {
+	for _, held := range []bool{false, true} {
+		p := newChatPair(t, Options{})
+		wts := &addingWorktrees{dir: t.TempDir()}
+		p.svc.worktrees = wts
+		made, err := p.svc.StartFrom(t.Context(), model.ChatStart{Agent: "b", Folder: t.TempDir(), StartedBy: p.ca.id, Worktree: true})
+		testcheck.NoErr(t, err)
+		rec, err := p.svc.Session(made.ID)
+		testcheck.NoErr(t, err)
+		if rec.Worktree == nil || rec.Folder != rec.Worktree.Path || !strings.HasPrefix(rec.Folder, wts.dir) {
+			t.Fatalf("record = %+v", rec)
+		}
+		if held {
+			p.svc.worktrees = stateWorktrees{state: model.WorktreeState{Changed: 1}}
+		}
+		testcheck.NoErr(t, p.svc.Unstart(t.Context(), made.ID))
+		if _, err := p.svc.Session(made.ID); err == nil {
+			t.Error("the chat stays")
+		}
+		if gone := slices.Equal(wts.removed, []string{rec.Folder}); gone == held {
+			t.Errorf("held %v: removed %q", held, wts.removed)
+		}
 	}
 }
 

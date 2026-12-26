@@ -26,21 +26,21 @@ func newListed(ready []string) tools.Tool {
 	if len(ready) > 0 {
 		now = "Ready now: " + strings.Join(ready, ", ") + "."
 	}
-	return tools.Tool{Name: newTool, Annotations: hinted, Description: "Starts a new Nushi chat with a first message, which its agent gets as a turn of its own. " +
+	return tools.Tool{Name: newTool, Annotations: hinted, Description: "Starts a new Nushi chat with a first message, its agent's first turn. " +
 		"Use it when the user asks for a new chat, or to split work off into one. " +
-		"project is a folder or project from chats_list, one that has an open chat; by default this chat's own folder, its worktree included " +
-		"(required from the assistant's chat or a scratch chat). agent is an agent's name as chats_list shows it; by default this chat's own. " +
-		now + " title names the chat in the user's sidebar. " +
-		"model and effort are the new chat's alone; left out, it runs on that agent's remembered ones, and always in its remembered mode. " +
-		"chats_list shows the models other chats run on, a Claude chat's by its full id where model takes the short name (opus, not claude-opus-5-5). A model or effort the agent doesn't offer is refused, with the list of those it does, and starts no chat. " +
-		"The other agent gets the text as written, after a tag naming this chat, and nothing else, so write a complete request. " +
-		"notify works as chat_send's. Returns the new chat's id, and the model and effort it runs on where known, once its session has opened and the message went, in a few seconds.",
+		"project is a folder or project of an open chat from chats_list; by default this chat's own folder, its worktree included " +
+		"(required from the assistant's chat or a scratch chat). worktree true gives it a new worktree and branch from that folder's last commit. agent is an agent's name as chats_list shows it; by default this chat's own. " + now +
+		" model and effort are the new chat's alone; left out, that agent's remembered ones, and always its remembered mode. " +
+		"One the agent doesn't offer is refused with the list of those it does, and starts no chat. For Claude give the short model name (opus), not the full id chats_list shows. " +
+		"The other agent gets only the text, after a tag naming this chat, so write a complete request. " +
+		"notify works as chat_send's. Returns the chat's id, model and effort.",
 		InputSchema: tools.Schema(fmt.Sprintf(`"text":{"type":"string","minLength":1,"maxLength":%d,"description":"The first message."},`+
 			`"title":{"type":"string","minLength":1,"maxLength":%d,"description":"The new chat's title: a few words, what sets this chat apart first, as the sidebar cuts a long one short. Chats started for parts of one job each name their part."},`+
 			`"project":{"type":"string","maxLength":%d,"description":"A folder or project from chats_list; this chat's folder when left out."},`+
 			`"agent":{"type":"string","maxLength":%d,"description":"An agent's name as chats_list shows it; this chat's agent when left out."},`+
 			`"model":{"type":"string","maxLength":%d,"description":"A model that agent offers, by its id or its name in full as its own list has it; for Claude the short one, such as opus. Only when the user or the task asks for one; the agent's remembered model when left out."},`+
 			`"effort":{"type":"string","maxLength":%d,"description":"A reasoning effort that model offers, such as low or high; the remembered one when left out."},`+
+			`"worktree":{"type":"boolean","description":"True starts it in a new worktree on a branch of its own."},`+
 			`"notify":{"type":"boolean","description":"True to get a turn of this chat's own once the new chat's turn has ended."}`, maxMessage, maxTitle, maxFolder, maxAgent, maxModel, maxEffort), "text", "title")}
 }
 
@@ -59,13 +59,14 @@ func (s *Set) readyTitles() []string {
 // call without one works: a session that listed the tool before it had
 // one doesn't know it.
 type newArgs struct {
-	Text    string  `json:"text"`
-	Title   *string `json:"title"`
-	Project string  `json:"project"`
-	Agent   string  `json:"agent"`
-	Model   string  `json:"model"`
-	Effort  string  `json:"effort"`
-	Notify  bool    `json:"notify"`
+	Text     string  `json:"text"`
+	Title    *string `json:"title"`
+	Project  string  `json:"project"`
+	Agent    string  `json:"agent"`
+	Model    string  `json:"model"`
+	Effort   string  `json:"effort"`
+	Worktree bool    `json:"worktree"`
+	Notify   bool    `json:"notify"`
 }
 
 // bounded says no argument is longer than any it could name; the text and
@@ -94,7 +95,7 @@ func (e startError) Logged() string { return "the chat's session didn't open" }
 // newChat is chat_new for the chat g names.
 func (s *Set) newChat(ctx context.Context, g tools.Grant, raw []byte) (string, error) {
 	var args newArgs
-	if err := tools.Decode(raw, &args, "text", "title", "project", "agent", "model", "effort", "notify"); err != nil || !args.bounded() {
+	if err := tools.Decode(raw, &args, "text", "title", "project", "agent", "model", "effort", "worktree", "notify"); err != nil || !args.bounded() {
 		return "", errNewArgs
 	}
 	if err := textRefused(args.Text, errNewArgs); err != nil {
@@ -137,7 +138,7 @@ func (s *Set) newChat(ctx context.Context, g tools.Grant, raw []byte) (string, e
 	start, cancel := context.WithTimeout(context.WithoutCancel(ctx), startWithin)
 	defer cancel()
 	made, err := s.chats.StartFrom(start, model.ChatStart{Agent: agent.Name, Folder: folder, StartedBy: g.Chat,
-		Title: name, Model: strings.TrimSpace(args.Model), Effort: strings.TrimSpace(args.Effort)})
+		Title: name, Model: strings.TrimSpace(args.Model), Effort: strings.TrimSpace(args.Effort), Worktree: args.Worktree})
 	pick, refused := errors.AsType[*model.PickError](err)
 	switch {
 	case errors.Is(err, model.ErrRestarting):

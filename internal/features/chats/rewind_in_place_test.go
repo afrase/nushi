@@ -96,6 +96,9 @@ func TestRewindInPlace(t *testing.T) {
 	a.ends <- errors.New("no flour")
 	idle(t, c)
 	wantShown(t, c, "U Bake|A Baked.|U Bake|A Baked too.|N The turn failed: no flour")
+	if !c.record.Failed {
+		t.Error("its last turn doesn't count as failed")
+	}
 
 	first := []model.Item{{ID: bread, Kind: model.UserMessage, Text: "Bake", Rewindable: true}, {ID: "r2", Kind: model.AgentMessage, Text: "Baked.", Rewindable: true}}
 	a.history = model.HistoryTold{Items: append(slices.Clone(first), rewoundLine), Gone: []string{cake, "r5"}}
@@ -104,6 +107,9 @@ func TestRewindInPlace(t *testing.T) {
 		t.Errorf("it gave back %+v, %v", m, err)
 	}
 	wantShown(t, c, "U Bake|A Baked.|N Rewound")
+	if c.record.Failed {
+		t.Error("its last turn still counts as failed")
+	}
 	if c.sid != "s1" || len(c.record.Earlier) != 0 {
 		t.Errorf("it is on session %s, after %v", c.sid, c.record.Earlier)
 	}

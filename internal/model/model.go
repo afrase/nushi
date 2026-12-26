@@ -107,6 +107,10 @@ type ChatRecord struct {
 	// chat state done. A client showing it clears it, and so does
 	// archiving. Kept under its old name, Unseen.
 	Done bool `json:"Unseen,omitempty"`
+	// Failed says the chat's last turn failed, seen or not, as chats_list
+	// tells other agents. The next turn's end sets it anew, and a rewind
+	// clears it.
+	Failed bool `json:",omitempty"`
 	// Pin is the chat's place among the pinned chats, from 1 (the top); 0
 	// when it isn't pinned. Archiving unpins.
 	Pin int `json:",omitempty"`

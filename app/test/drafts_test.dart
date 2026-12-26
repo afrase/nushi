@@ -22,13 +22,14 @@ import 'harness.dart';
 const _wait = Duration(milliseconds: 500);
 
 /// The app on a fake daemon with chats "c" and "d", keeping its drafts in
-/// [dir], and chat "c"'s box.
+/// [dir], and chat "c"'s box; "c" is [archived] or not.
 Future<(FakeDaemon, Daemon, Drafts)> _app(
   WidgetTester tester,
-  Directory dir,
-) async {
+  Directory dir, {
+  bool archived = false,
+}) async {
   final fake = FakeDaemon([
-    Chat(id: 'c', folder: '/x', agent: 'claude'),
+    Chat(id: 'c', folder: '/x', agent: 'claude', archived: archived),
     Chat(id: 'd', folder: '/x', agent: 'claude'),
   ]);
   final drafts = Drafts(DraftFiles(dir.path));
@@ -115,28 +116,45 @@ void main() {
     await _close(tester, d);
   });
 
-  testWidgets('archiving or deleting a chat removes its draft', (tester) async {
+  testWidgets('an archived chat keeps its draft, also across a restart, '
+      'and a deleted one loses it', (tester) async {
     final dir = tempDir('drafts');
     final json = File('${dir.path}/drafts.json');
+    EventsResponse told({required bool archived}) => EventsResponse(
+      chatId: 'c',
+      chat: Chat(id: 'c', folder: '/x', agent: 'claude', archived: archived),
+    );
     final (fake, d, drafts) = await _app(tester, dir);
     d.chats['c']!.draft.text.text = 'for c';
     d.chats['d']!.draft.text.text = 'for d';
     await tester.pump(_wait);
     expect(drafts.ids, {'c', 'd'});
-    fake.emit(
-      EventsResponse(
-        chatId: 'c',
-        chat: Chat(id: 'c', folder: '/x', agent: 'claude', archived: true),
-      ),
-    );
+    fake.emit(told(archived: true));
+    await tester.pump(_wait);
+    expect(drafts.ids, {'c', 'd'});
+    fake.emit(told(archived: false));
     await tester.pump();
-    expect(drafts.ids, {'d'});
-    expect(json.readAsStringSync(), isNot(contains('for c')));
+    expect(d.chats['c']!.draft.text.text, 'for c');
     fake.emit(EventsResponse(chatId: 'd', removed: true));
     await tester.pump();
-    expect(drafts.ids, isEmpty);
-    expect(json.existsSync(), isFalse);
+    expect(json.readAsStringSync(), isNot(contains('for d')));
+    fake.emit(told(archived: true));
+    await tester.pump(_wait);
     await _close(tester, d);
+
+    // The app starts while the chat is archived.
+    final (fake2, d2, drafts2) = await _app(tester, dir, archived: true);
+    await drafts2.loaded;
+    fake2.emit(told(archived: false));
+    await tester.pump();
+    expect(d2.chats['c']!.draft.text.text, 'for c');
+    fake2
+      ..emit(told(archived: true))
+      ..emit(EventsResponse(chatId: 'c', removed: true));
+    await tester.pump();
+    expect(drafts2.ids, isEmpty);
+    expect(json.existsSync(), isFalse);
+    await _close(tester, d2);
   });
 
   testWidgets("an empty draft isn't written", (tester) async {

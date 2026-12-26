@@ -267,7 +267,8 @@ func TestOtherChatsAndRestored(t *testing.T) {
 		t.Fatalf("the section after Working is %q", other[:min(len(other), 40)])
 	}
 	section, _, _ := strings.Cut(other, "\n## ")
-	for _, want := range []string{"chats_activity", `"what did I do yesterday"`, "\"what is\n  left\"", "chat_read"} {
+	section = strings.Join(strings.Fields(section), " ") // wherever its lines break
+	for _, want := range []string{"chats_activity", `"what did I do yesterday"`, `"what is left"`, "chat_read"} {
 		if !strings.Contains(section, want) {
 			t.Errorf("Other chats doesn't say %q", want)
 		}

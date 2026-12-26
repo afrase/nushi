@@ -256,6 +256,20 @@ func TestChatNew(t *testing.T) {
 	}
 }
 
+// With worktree it is asked for a new one of the folder it would work in, and
+// the folder is what the user must have trusted.
+func TestChatNewInAWorktree(t *testing.T) {
+	s, f := sendSet()
+	_, err := callAs(t, s, tools.Grant{Chat: "review"}, newTool, `{"text":"hi","agent":"Claude","worktree":true}`)
+	testcheck.NoErr(t, err)
+	if want := (model.ChatStart{Agent: "claude", Folder: "/work/shop-wt/cart", StartedBy: "review", Worktree: true}); f.asked != want {
+		t.Errorf("asked for %+v", f.asked)
+	}
+	if _, err = callAs(t, s, caller, newTool, `{"text":"hi","project":"/work/blog","agent":"Codex","worktree":true}`); err == nil || !strings.Contains(err.Error(), "nobody trusted it") {
+		t.Errorf("of a folder nobody trusted: %v", err)
+	}
+}
+
 // A chat whose first message is refused once it started (the setting
 // turned off meanwhile, a restart) is deleted: chat_new leaves no chat
 // that didn't start.
@@ -279,7 +293,7 @@ func TestChatNewRefuses(t *testing.T) {
 		want       string
 	}{
 		{"no text", `{"project":"/work/shop"}`, caller, nil, errNewArgs.Error()},
-		{"a key it doesn't take", `{"text":"hi","worktree":true}`, caller, nil, errNewArgs.Error()},
+		{"a key it doesn't take", `{"text":"hi","branch":"rye"}`, caller, nil, errNewArgs.Error()},
 		{"a mode", `{"text":"hi","mode":"bypass"}`, caller, nil, errNewArgs.Error()},
 		{"a model too long", `{"text":"hi","model":"` + strings.Repeat("m", maxModel+1) + `"}`, caller, nil, errNewArgs.Error()},
 		{"an effort too long", `{"text":"hi","effort":"` + strings.Repeat("m", maxEffort+1) + `"}`, caller, nil, errNewArgs.Error()},

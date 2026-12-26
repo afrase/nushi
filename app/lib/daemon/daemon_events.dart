@@ -237,12 +237,8 @@ extension DaemonEvents on Daemon {
       keepFileTabs(this, chat);
       putBackLook(this, chat);
     }
-    // An archived chat's draft goes; one unarchived is followed again.
-    if (c.archived) {
-      drafts?.forget(c.id);
-    } else {
-      drafts?.attach(chat);
-    }
+    // An archived chat's too: it is there again once unarchived (ADR 0062).
+    drafts?.attach(chat);
     chat.take(c);
     if (c.hasStatus()) _sideBack(chat, c.status);
     // The sidebar (not the phone's list) keeps its folder as a project,

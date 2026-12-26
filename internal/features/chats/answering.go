@@ -94,5 +94,8 @@ func (c *chat) answerQuietPassed(gen int) {
 	}
 	c.logLocked().Info("no answer to a background task came", "after", answerQuiet)
 	c.answeredLocked()
+	if c.started.IsZero() && !c.ownTurn { // else the turn's end does
+		c.wishedLocked(model.TurnDone)
+	}
 	c.pendingChanceLocked() // an Ultracode that waited for the answer (pending.go)
 }

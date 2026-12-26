@@ -103,7 +103,7 @@ func (c *chat) holdLocked() (own, side string) {
 	switch {
 	case c.waitsLocked():
 		return "needs you", "a side chat needs you"
-	case c.busyLocked() || !c.started.IsZero() || c.ownTurn || c.answeringLocked() || c.steering || c.sendingNow > 0 || len(c.probes) > 0:
+	case c.worksLocked():
 		return "working", "a side chat is working"
 	case len(c.queue) > 0:
 		return "a message queued", "a side chat has a message queued"
@@ -112,4 +112,10 @@ func (c *chat) holdLocked() (own, side string) {
 	default:
 		return c.inBackgroundLocked(), "a side chat is in background"
 	}
+}
+
+// worksLocked says the chat's agent works, or is about to: a turn, a step on
+// its session, a message on its way or a question of Nushi's to it.
+func (c *chat) worksLocked() bool {
+	return c.busyLocked() || !c.started.IsZero() || c.ownTurn || c.answeringLocked() || c.steering || c.sendingNow > 0 || len(c.probes) > 0
 }

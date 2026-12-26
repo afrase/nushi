@@ -25,6 +25,8 @@ type fakeChats struct {
 	activity []model.ChatActivity
 	windows  [][2]time.Time
 	sending  // chat_send's and chat_new's (send_test.go)
+	keeping  // chats_archive's (archive_test.go)
+	changing // chats_update's (update_test.go)
 }
 
 func (f *fakeChats) List() ([]model.ChatRecord, error)      { return f.records, nil }
@@ -36,7 +38,7 @@ func (f *fakeChats) AgentTitle(name string) string {
 func (f *fakeChats) Transcript(id, before string, want, yield func(model.Item) bool) (model.ChatRecord, error) {
 	f.reads = append(f.reads, id)
 	for _, r := range f.records {
-		if r.ID == id && !r.Archived {
+		if r.ID == id {
 			for it := range newest(f.items[id], before) {
 				if want(it) && !yield(it) {
 					break
@@ -45,7 +47,7 @@ func (f *fakeChats) Transcript(id, before string, want, yield func(model.Item) b
 			return r, nil
 		}
 	}
-	return model.ChatRecord{}, errors.New("no open chat has this id")
+	return model.ChatRecord{}, errors.New("no chat has this id")
 }
 
 // someChats are a calling chat, an Ante chat in a worktree, an asleep
@@ -78,32 +80,9 @@ func call(t *testing.T, s *Set, tool, args string) (string, error) {
 	return s.Call(t.Context(), tools.Grant{Chat: "caller", Agent: "claude"}, tool, json.RawMessage(args))
 }
 
-// chats_list lists every chat but the caller and the archived, newest
-// change first, each with its agent, model, folder, project and state in
-// the app's words.
-func TestChatsList(t *testing.T) {
-	s := &Set{}
-	s.Use(someChats())
-	text, err := call(t, s, listTool, `{}`)
-	testcheck.NoErr(t, err)
-	var got struct{ Chats []listed }
-	testcheck.NoErr(t, json.Unmarshal([]byte(text), &got))
-	want := []listed{
-		{ID: "review", Title: "Cart review", Agent: "Ante", Model: "neon", Folder: "/work/shop-wt/cart", Project: "/work/shop", State: "working", Updated: "2026-03-04T11:00:00Z"},
-		{ID: "fresh", Title: "", Agent: "Claude", Folder: "/work/blog", State: "new", Updated: "2026-03-04T10:00:00Z"},
-		{ID: "old", Title: "Fix the footer", Agent: "Claude", Folder: "/work/blog", State: "asleep", Updated: "2026-03-04T09:00:00Z"},
-	}
-	if testcheck.JSON(t, got.Chats) != testcheck.JSON(t, want) {
-		t.Errorf("listed\n%s\nwant\n%s", text, testcheck.JSON(t, want))
-	}
-	if _, err := call(t, s, listTool, `{"all":true}`); err == nil {
-		t.Error("an argument was taken")
-	}
-}
-
 // chat_read reads another chat's messages and tool titles under a heading
-// that says it is information; the caller itself, an archived chat and an
-// unknown id are refused, without asking for their transcript.
+// that says it is information, an archived chat's too; the caller itself
+// and an unknown id are refused, without asking for their transcript.
 func TestChatRead(t *testing.T) {
 	f := someChats()
 	s := &Set{}
@@ -120,13 +99,17 @@ func TestChatRead(t *testing.T) {
 		t.Errorf("a tool call's output in\n%s", text)
 	}
 	f.reads = nil
-	for _, args := range []string{`{"id":"caller"}`, `{"id":"gone"}`, `{"id":"nobody"}`, `{}`, `{"id":"review","path":"x"}`, `{"id":"review","before":"item-9"}`} {
+	for _, args := range []string{`{"id":"caller"}`, `{"id":"nobody"}`, `{}`, `{"id":"review","path":"x"}`, `{"id":"review","before":"item-9"}`} {
 		if text, err := call(t, s, readTool, args); err == nil {
 			t.Errorf("%s: read %q", args, text)
 		}
 	}
 	if len(f.reads) != 1 || f.reads[0] != "review" { // only the before that names nothing
 		t.Errorf("transcripts read: %q", f.reads)
+	}
+	f.items["gone"] = []model.Item{{ID: "item-1", Kind: model.AgentMessage, Text: "The footer is done."}}
+	if text, err := call(t, s, readTool, `{"id":"gone"}`); err != nil || !strings.Contains(text, `"Archived work" (Claude, archived)`) || !strings.Contains(text, "The footer is done.") {
+		t.Errorf("an archived chat: %q, %v", text, err)
 	}
 	if text, err := call(t, s, readTool, `{"id":"fresh"}`); err != nil || !strings.HasSuffix(text, "It has no messages yet.") {
 		t.Errorf("a new chat: %q, %v", text, err)
@@ -175,7 +158,9 @@ func TestToolsListed(t *testing.T) {
 	s.UseDeps(Deps{MessageChats: func() bool { return false }})                // chat_send's and chat_new's: send_test.go
 	b, err := json.Marshal(s.Tools(tools.Grant{Chat: "caller", Hidden: true})) // without chat_rename: rename_test.go
 	testcheck.NoErr(t, err)
-	want := `[{"name":"chats_list","description":"` + s.Tools(tools.Grant{})[0].Description + `","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},` +
+	want := `[{"name":"chats_list","description":"` + s.Tools(tools.Grant{})[0].Description + `","inputSchema":{"type":"object","properties":{` +
+		`"archived":{"type":"boolean","description":"True for the archived chats."},` +
+		`"before":{"type":"string","maxLength":64,"description":"Archived chats only: an RFC 3339 time, such as the archived of the last one given, or a date YYYY-MM-DD for that day's start."}},"additionalProperties":false}},` +
 		`{"name":"chat_read","description":"` + s.Tools(tools.Grant{})[1].Description + `","inputSchema":{"type":"object","properties":{` +
 		`"id":{"type":"string","maxLength":128,"description":"The chat's id, from chats_list."},` +
 		`"before":{"type":"string","maxLength":128,"description":"To read older text: the before value an earlier chat_read of this chat gave."}},` +

@@ -99,11 +99,11 @@ Nushi supplies its own MCP server to Claude, Codex, Freehand and OpenCode sessio
 | Open a preview | [`show`](adr/0068-an-agent-opens-a-preview.md) |
 | Read, comment on or move the linked issue | [Jira tools](jira.md#the-agents-tools) |
 | Find and read other chats | `chats_list`, `chat_read` |
-| Rename a chat | `chat_rename` |
+| [Change chats](chats.md#what-agents-can-change-across-chats) | `chat_rename`, `chats_archive`, `chats_delete`, `chats_update` |
 | Message or start chats when you allow agents to message chats | `chat_send`, `chat_new` |
 | With the assistant on | `chats_activity` for a time range. Outside the assistant's own chat, `todo_add` adds one to-do item. |
 
-**Freehand, OpenCode and Deshi can use these tools without asking.** A preview can open immediately. Reading another chat can send its contents to the model provider.
+**Freehand, OpenCode and Deshi can use these tools without asking.** A preview can open immediately. Reading another chat can send its contents to the model provider. A chat deleted with `chats_delete` can't be restored.
 
 Freehand calls tools through `bash`, for example `freehand mcp call nushi show …`. OpenCode runs a script through `execute` and shows individual calls only after it finishes.
 

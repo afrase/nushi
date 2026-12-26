@@ -76,8 +76,8 @@ func (s *Service) prompt(ctx context.Context, chatID string, m model.Message, ho
 // promptAs is prompt for the user's message, or with sched a run's (a
 // schedule's, PromptScheduled; another chat's, PromptFrom): never
 // steered. A schedule's is never held and never ahead of the held queue;
-// another chat's is refused into a held chat (ErrChatStopped). It says
-// whether the message went to the agent at once.
+// another chat's is refused into one that is the user's to go on with
+// (refusesRunLocked). It says whether the message went to the agent at once.
 func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, how Send, sched *promptRun) (bool, error) {
 	if n := size(m); n > model.MaxAgentMessage-64<<10 {
 		return false, fmt.Errorf("the message is too large (%d MB including images). Keep it under %d MB", n>>20, model.MaxAgentMessage>>20)
@@ -159,15 +159,22 @@ func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *promptRu
 	case c.busyLocked():
 		return false, errors.New("the agent is still working on the last prompt")
 	}
+	if sched == nil {
+		c.wish = nil // the user goes on with the chat (self_archive.go)
+	}
 	// Taken: its uploads are saved now, under the lock, and nothing refuses
 	// it after them.
 	if err := s.saveUploadsLocked(c, &m); err != nil {
 		return false, err
 	}
+	behind := c.letGoForLocked(sched, how)
 	switch {
-	case sched != nil && queue:
+	case sched != nil && (queue || behind):
 		m.ID = rand.Text()
 		c.queueRunLocked(m, sched)
+		if behind {
+			c.deliverLocked()
+		}
 	case sched != nil:
 		c.sendRunLocked(m, sched)
 		return true, nil
@@ -292,8 +299,8 @@ func (c *chat) startTurnLocked(prompt []acp.ContentBlock, start turnStart) {
 	c.started, c.done, c.sent, c.heldBefore, c.held = time.Now(), done, sent, c.held, false
 	c.clock.start(c.started)
 	// The turn's first item is its prompt, just added.
-	c.turnFrom, c.stopped, c.steerFailed = max(len(c.items)-1, 0), false, false
-	c.promptTold, c.compacting = true, false
+	c.turnFrom, c.stopped, c.stoppedBy, c.steerFailed = max(len(c.items)-1, 0), false, nil, false
+	c.promptTold, c.compacting, c.wish = true, false, nil
 	c.commandTurn = c.commandPromptLocked()
 	c.chain = chain{budget: &model.ChatBudget{}} // a turn of its own (from_chat.go); a run's sets its sender's after
 	c.endOwnTurnLocked(model.NotEnded, "")       // the prompt supersedes the agent's own turn
@@ -448,9 +455,16 @@ var stopNotices = map[string]string{
 	model.NoticeMaxTurnRequests: "The agent stopped: it reached its limit of requests in one turn",
 }
 
-// stopNoticeLocked says how a turn stopped, for a reason that needs it.
+// stopNoticeLocked says how a turn stopped, for a reason that needs it. Such a
+// turn isn't finished, whatever its verdict, so the chat's wish to be archived
+// goes (self_archive.go).
 func (c *chat) stopNoticeLocked(reason string) {
-	if text := stopNotices[reason]; text != "" {
+	text := stopNotices[reason]
+	if reason == model.NoticeCancelled && c.stoppedBy != nil {
+		text = stoppedByText(*c.stoppedBy)
+	}
+	if text != "" {
+		c.wish = nil
 		c.noticeLocked(reason, text)
 	}
 }
@@ -529,18 +543,13 @@ func (c *chat) run(ctx context.Context, agent Agent, req *acp.PromptRequest, sta
 	// ended: whoever reads it then reads them.
 	c.copyLocked(true)
 	c.turnEndedLocked(end, failure, quiet)
-	// A stopped or failed turn holds the queue until the next one ends: one
-	// the user stopped even when the agent ended it as the stop came. A
-	// schedule's turn leaves a held queue held, and so does a command the
-	// agent ran itself (Claude's /compact, /autocompact from the Context
-	// card), which counts no tokens: it isn't the user going on. Its
-	// prompt says it is one: an agent on a server that reports no tokens
-	// (Pi's or Ante's, which answer a zero count) counts none for a
-	// message either. One that the daemon asks for (compact.go) counts
-	// them, and is no message all the same.
 	held := c.runEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
-	c.held = end != model.TurnDone && !back || held || c.heldBefore && (c.compacting || c.commandTurn && used != nil && noTokens(used))
+	if !c.stopping && !c.halting { // else what waits in the queue ends by it too
+		c.endedBy = ""
+	}
+	c.holdAfterTurnLocked(end, back, held, used)
 	c.compacting = false
+	c.wishedLocked(end)
 	c.deliverLocked()
 	c.goesOnLocked()
 	c.idleAfterTurnLocked()

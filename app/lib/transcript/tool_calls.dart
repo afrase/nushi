@@ -89,8 +89,8 @@ const _showPageKind = ToolKind(
 /// are [serverVerbs]'.
 const _serverKind = ToolKind(Icons.dns_outlined, 'used', 'server tool');
 
-/// A call to one of Nushi's chat tools (ADR 0170); its row's words are
-/// [chatVerbs]'.
+/// A call to one of Nushi's chat tools (ADR 0170, 0174); its row's words
+/// are chat_tool_words.dart's.
 const _chatKind = ToolKind(chatIcon, 'used', 'chat tool');
 
 /// A question to the user that has no card; its row's words are
@@ -432,7 +432,8 @@ class ToolCallView extends StatelessWidget {
       [if (images) ...it.images],
       refs,
       _withNotes(
-        chatToolRefused(it) || chatToolPicks(it) != null ? it : null,
+        chatToolNoted(it) ? it : null,
+        links,
         StepMenu(
           it,
           steps,
@@ -588,14 +589,19 @@ class ToolCallView extends StatelessWidget {
 
 /// A row, with the notes of a chat tool's call ([noted]) under it, where
 /// its title starts.
-Widget _withNotes(Item? noted, Widget row) => noted == null
+Widget _withNotes(Item? noted, ChatToolLinks? links, Widget row) =>
+    noted == null
     ? row
     : Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 4,
         children: [
           row,
-          ChatToolNotes(noted, indent: Collapsible.side + _iconRoom),
+          ChatToolNotes(
+            noted,
+            indent: Collapsible.side + _iconRoom,
+            links: links,
+          ),
         ],
       );
 

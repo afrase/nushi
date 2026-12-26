@@ -13,8 +13,8 @@ import (
 // sent.
 
 // ErrNotReadable is a chat another chat's agent can't read: none has the
-// id, or it is archived or a side chat.
-var ErrNotReadable = errors.New("no open chat has this id")
+// id, or it is a side chat.
+var ErrNotReadable = errors.New("no chat has this id")
 
 // AgentTitle is the agent of that name as people read it ("Claude"), or
 // the name when Nushi doesn't know it.
@@ -56,7 +56,8 @@ const pickBatch = 64
 // that names no item gives none. yield runs with the chat held and mustn't
 // call s. While its items are let go, they are read from its copy (want
 // sees each as headsLocked has it) a batch at a time from the end, so a
-// reader that stops reads about what it took, and never held. A chat
+// reader that stops reads about what it took, and never held. An archived
+// chat is read the same way, and starts no agent either. A chat
 // found here for the first time since the daemon started is found as an
 // app's look finds it (find), not reopened; one with no copy then has no
 // items to give until its agent replays them, which only a reopen does.
@@ -67,7 +68,7 @@ func (s *Service) Transcript(id, before string, want, yield func(model.Item) boo
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.parent != nil || c.record.Archived {
+	if c.parent != nil {
 		return model.ChatRecord{}, ErrNotReadable
 	}
 	rec := c.record.Clone() // the caller's, read after the chat is let go

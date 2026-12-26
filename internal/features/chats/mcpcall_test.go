@@ -1,7 +1,12 @@
 package chats
 
 import (
+	"context"
+	"encoding/json"
+	"strings"
 	"testing"
+
+	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/model"
 )
@@ -45,6 +50,42 @@ func TestAReadOfAChatIsNoShowOrWrite(t *testing.T) {
 			MCPServer: ToolsServer, MCPTool: tool, Input: `{"id":"chat-1"}`}
 		if isShow(it) || isPreviewStart(it) || isServerTool(it) || len(writtenBy([]model.Item{it})) > 0 {
 			t.Errorf("%s read as a show, a dev server's call or a write", tool)
+		}
+	}
+}
+
+// The card of an ask for one of Nushi's tools has the call's input, by
+// which it names the chats: Claude's from the ask, Codex's from the call
+// it is for. A call without arguments differs from one whose arguments
+// aren't known.
+func TestANushiToolsAskHasItsInput(t *testing.T) {
+	_, _, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	c.mu.Lock()
+	c.addLocked(model.Item{ID: "codex", Kind: model.ToolCall, Title: "mcp.nushi.chats_delete", MCPServer: ToolsServer, MCPTool: "chats_delete", Input: `{"arguments":{"ids":["rye"]}}`})
+	c.mu.Unlock()
+	for _, tt := range []struct {
+		call acp.ToolCallUpdate
+		want string
+	}{
+		{acp.ToolCallUpdate{ToolCallID: "a", Title: "mcp__nushi__chats_delete", RawInput: json.RawMessage(`{"ids":["bun"]}`)}, "bun"},
+		{acp.ToolCallUpdate{ToolCallID: "codex"}, "rye"},
+		{acp.ToolCallUpdate{ToolCallID: "b", Title: "mcp__nushi__chat_send", RawInput: json.RawMessage(`{"id":"bun","text":"Hi"}`)}, "bun"},
+		{acp.ToolCallUpdate{ToolCallID: "c", Title: "mcp__nushi__chats_archive", RawInput: json.RawMessage(` {} `)}, "{}"},
+		{acp.ToolCallUpdate{ToolCallID: "d", Title: "mcp__nushi__chats_archive"}, ""},
+	} {
+		ctx, cancel := context.WithCancel(t.Context())
+		go func() {
+			_, _ = c.RequestPermission(ctx, &acp.RequestPermissionRequest{SessionID: "s1", ToolCall: tt.call,
+				Options: []acp.PermissionOption{{OptionID: "yes", Name: "Yes", Kind: "allow_once"}}})
+		}()
+		eventually(t, c, func() bool { return len(c.waiting) == 1 })
+		c.mu.Lock()
+		got := c.items[len(c.items)-1].Input
+		c.mu.Unlock()
+		cancel()
+		eventually(t, c, func() bool { return len(c.waiting) == 0 })
+		if tt.want == "" && got != "" || !strings.Contains(got, tt.want) {
+			t.Errorf("%s: the card's input is %q, want %q", tt.call.ToolCallID, got, tt.want)
 		}
 	}
 }

@@ -57,7 +57,7 @@
 - **Writes:** Nushi stores drafts in clear text in `drafts.json` and `drafts/`. Files use mode 0600 inside the 0700 data folder.
   - Drafts include text, file mentions, attachment paths, quoted reply cards and images.
   - A focus chat draft also includes the To do note and chat ID.
-- **Limits:** Sending the message, removing the chat or archiving it clears the draft.
+- **Limits:** Sending the message or deleting the chat clears the draft. An archived chat keeps its draft until then.
 - **See:** [ADR 0062](../adr/0062-drafts-kept-on-disk.md).
 
 ### The app's log lines

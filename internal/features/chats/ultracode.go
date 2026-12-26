@@ -42,7 +42,7 @@ func (s *Service) setUltracode(ctx context.Context, c *chat, on, wait bool) erro
 	if running && !c.restartFreeLocked() {
 		busy := errors.New("Ultracode changes once the agent is done: no turn, background task or side chat running")
 		if wait {
-			c.waitLocked(ultracodeID, strconv.FormatBool(on), busy)
+			c.waitLocked(ultracodeID, pendingChange{value: strconv.FormatBool(on)}, busy)
 			busy = nil
 		}
 		c.mu.Unlock()

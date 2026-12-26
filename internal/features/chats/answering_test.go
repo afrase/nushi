@@ -17,7 +17,13 @@ import (
 // an ended task are held in q.
 func answerChat(t *testing.T) (*Service, *chat, *quiets) {
 	t.Helper()
-	agent, q := &fakeAgent{pid: agentPid}, &quiets{}
+	return answerChatOf(t, &fakeAgent{pid: agentPid})
+}
+
+// answerChatOf is answerChat with the agent given.
+func answerChatOf(t *testing.T, agent *fakeAgent) (*Service, *chat, *quiets) {
+	t.Helper()
+	q := &quiets{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch}}, Options{Timing: Timing{AnswerAfter: q.after}})
 	t.Cleanup(svc.Close)

@@ -29,7 +29,10 @@ func (pickRefusedError) Logged() string {
 	return "the new chat's agent can't start on the model or effort asked for"
 }
 
-func (e pickRefusedError) Error() string {
+func (e pickRefusedError) Error() string { return "No chat was started: " + e.words() }
+
+// words is why, for a chat that isn't being started too (chats_update).
+func (e pickRefusedError) words() string {
 	what, whose := "model", e.agent
 	if e.Effort {
 		what = "effort"
@@ -40,16 +43,16 @@ func (e pickRefusedError) Error() string {
 	var said string
 	switch e.Why {
 	case model.PickNoOption:
-		return fmt.Sprintf("No chat was started: %s offers no choice of %s. Leave %[2]s out.", whose, what)
+		return fmt.Sprintf("%s offers no choice of %s. Leave %[2]s out.", whose, what)
 	case model.PickNeeded:
 		said = fmt.Sprintf("no model is picked for %s. Name one as model.", e.agent)
 		if len(e.Offered) == 0 { // its servers were never asked
-			return fmt.Sprintf("No chat was started: no model is picked for %s, and it knows of none. Ask the user to pick one in a chat with it.", e.agent)
+			return fmt.Sprintf("no model is picked for %s, and it knows of none. Ask the user to pick one in a chat with it.", e.agent)
 		}
 	case model.PickNotOffered:
 		said = fmt.Sprintf("%s doesn't offer that %s.", whose, what)
 	case model.PickAmbiguous:
-		return fmt.Sprintf("No chat was started: %s has more than one %s of that name. Use one of these ids: %s.", whose, what, offered(e.Offered))
+		return fmt.Sprintf("%s has more than one %s of that name. Use one of these ids: %s.", whose, what, offered(e.Offered))
 	case model.PickRefused:
 		said = fmt.Sprintf("%s didn't go on that %s", whose, what)
 		if e.Err != nil {
@@ -57,7 +60,7 @@ func (e pickRefusedError) Error() string {
 		}
 		said += "."
 	}
-	return fmt.Sprintf("No chat was started: %s It offers: %s.", said, offered(e.Offered))
+	return fmt.Sprintf("%s It offers: %s.", said, offered(e.Offered))
 }
 
 // offered lists values by id, each with the name the agent shows it under

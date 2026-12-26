@@ -65,79 +65,136 @@ func (s *Service) Session(id string) (model.ChatRecord, error) {
 
 // Archive stops a chat's agent and marks the chat archived, and removes its
 // scratch folder if it is empty (clearScratch); its transcript stays
-// readable until the daemon restarts. Unarchiving (archived false) reopens
-// it through session/load, which replays the transcript, in its scratch
-// folder made again; a side or focus chat of the assistant's chat stays
-// archived (errAssistantSide).
+// readable until the daemon restarts, and its side chat is kept
+// (sidesLeft). Unarchiving (archived false) reopens it through session/load,
+// which replays the transcript, in its scratch folder made again; a side or
+// focus chat of the assistant's chat stays archived (errAssistantSide).
 func (s *Service) Archive(chatID string, archived bool) error {
+	if archived {
+		return s.archive(chatID, nil)
+	}
 	c, err := s.stored(chatID)
 	if err != nil {
 		return err
 	}
-	if !archived {
-		if err := s.staysArchived(c); err != nil {
-			return err
-		}
-	}
-	c.mu.Lock()
-	if archived && c.record.Assistant {
-		c.mu.Unlock()
-		return ErrAssistant
-	}
-	if archived {
-		c.yieldAheadLocked()
-	}
-	if archived && c.sessionOpLocked() {
-		err := c.sessionOpErrLocked()
-		c.mu.Unlock()
+	if err := s.staysArchived(c); err != nil {
 		return err
 	}
-	if !archived && c.record.Archived {
-		c.outlived, c.reopenFailed, c.asleep, c.sessionGone = false, false, false, false // it reopens (its replay merged with the copy), and says again
-	}
-	c.saveLocked(func(s *model.ChatRecord) {
-		s.Archived, s.Done = archived, s.Done && !archived
-		if archived {
-			s.Pin = 0
-			if !c.record.Archived {
-				s.ArchivedAt = time.Now()
-			}
-		} else {
-			s.ArchivedAt = time.Time{}
-			s.SideOf = nil // a chat of its own now, no longer one Undo brings back
-		}
-	})
-	c.logLocked().Info("chat archived", "archived", archived)
+	c.mu.Lock()
+	c.unarchiveLocked()
 	c.mu.Unlock()
-	if archived {
-		s.stop(c)
-		s.clearScratch(c)
-	}
 	_, err = s.open(chatID)
 	return err
 }
 
-// halt stops a chat's agent for good, before the chat goes. The chat
-// doesn't reopen until it is forgotten, or unhalted if it stays.
-func (s *Service) halt(chatID string) (*chat, error) {
+// archive is Archive for the user (b nil), or for an agent, whose guard
+// (by_agent.go) is asked in the hold that marks the chat.
+func (s *Service) archive(chatID string, b *byAgent) error {
+	c, err := s.stored(chatID)
+	if err != nil {
+		return err
+	}
+	s.lookOutside(b, chatID)
+	c.mu.Lock()
+	switch {
+	case c.record.Assistant:
+		err = ErrAssistant
+	case b != nil && c.record.Archived:
+		err = errArchivedAlready
+	default:
+		err = c.mayGoLocked(b)
+	}
+	if err != nil {
+		c.mu.Unlock()
+		return err
+	}
+	c.archiveLocked(b)
+	c.mu.Unlock()
+	s.putAway(c, b)
+	return nil
+}
+
+// archiveLocked marks the chat archived and its agent stopping, together:
+// nothing from its queue starts before putAway stops the agent.
+func (c *chat) archiveLocked(b *byAgent) {
+	c.wish, c.stopping, c.archiving = nil, true, true
+	if b != nil {
+		c.endedBy = b.From.ID
+		if !c.started.IsZero() && !c.stopped { // else the user's own stop winds down
+			c.stoppedBy = &b.From
+		}
+	}
+	c.saveLocked(func(r *model.ChatRecord) {
+		if !r.Archived {
+			r.ArchivedAt = time.Now()
+		}
+		r.Archived, r.Done, r.Pin = true, false, 0
+	})
+	c.logLocked().Info("chat archived", "archived", true, "by", b.asker())
+}
+
+// unarchiveLocked marks the chat open again: a chat of its own now, no longer
+// one Undo brings back (SideOf). It reopens, its replay merged with the copy,
+// and what kept its agent from running may be said again.
+func (c *chat) unarchiveLocked() {
+	if c.record.Archived {
+		c.outlived, c.reopenFailed, c.asleep, c.sessionGone = false, false, false, false
+	}
+	c.saveLocked(func(r *model.ChatRecord) {
+		r.Archived, r.ArchivedAt, r.SideOf = false, time.Time{}, nil
+	})
+	c.logLocked().Info("chat archived", "archived", false)
+}
+
+// putAway ends what runs in a chat just marked archived. For an agent's
+// archive it also tells the chats that wait on it, and writes who did it.
+func (s *Service) putAway(c *chat, b *byAgent) {
+	s.stop(c)
+	if b != nil {
+		c.mu.Lock()
+		c.tellLeftLocked()
+		if c.record.Archived { // else brought back while its agent stopped
+			c.archivedByLocked(b)
+		}
+		c.mu.Unlock()
+	}
+	s.clearScratch(c)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.archiving = false
+	s.reopenLocked(c) // brought back while its agent stopped
+}
+
+// halt stops a chat's agent for good, before the chat goes: for the user
+// (b nil), or for an agent whose guard (by_agent.go) is asked in the hold that
+// marks the chat going. The chat doesn't reopen until it is forgotten, or
+// unhalted if it stays.
+func (s *Service) halt(chatID string, b *byAgent) (*chat, error) {
 	c, err := s.stored(chatID)
 	if err != nil {
 		return nil, err
 	}
+	s.lookOutside(b, chatID)
 	c.mu.Lock()
-	c.yieldAheadLocked()
-	switch {
-	case c.sessionOpLocked():
-		err := c.sessionOpErrLocked()
+	err = c.mayGoLocked(b)
+	if err == nil && c.halting { // a delete, or an archived side chat brought back
+		err = errors.New("the chat is already going")
+	}
+	if err != nil {
 		c.mu.Unlock()
 		return nil, err
-	case c.halting: // a delete, or an archived side chat brought back
-		c.mu.Unlock()
-		return nil, errors.New("the chat is already going")
 	}
-	c.halting = true
+	c.wish, c.halting = nil, true
+	if b != nil {
+		c.endedBy = b.From.ID
+	}
 	c.mu.Unlock()
 	s.stop(c)
+	if b != nil {
+		c.mu.Lock()
+		c.tellLeftLocked()
+		c.mu.Unlock()
+	}
 	return c, nil
 }
 
@@ -232,11 +289,16 @@ func (s *Service) dropSides(c *chat) []string {
 // chats, throwaway forks) from its history, once the agent they ran on has
 // stopped: one that still runs would write a little of a session back as it
 // ends it (see model.HarnessInfo.Redelete). The chat then forgets them.
-// Close cancels it: the chat's record keeps them for its next open.
+// Close cancels it: the chat's record keeps them for its next open. Of a chat
+// being deleted they are Delete's alone (historyOf), as two agents deleting one
+// session at once can find it in use.
 //
 //nolint:contextcheck // runs on its own, after the request that let the sessions go
 func (s *Service) discard(c *chat, ids []string) {
-	if len(ids) == 0 {
+	c.mu.Lock()
+	going := c.halting && !c.switched // an agent switch leaves c halting for good
+	c.mu.Unlock()
+	if len(ids) == 0 || going {
 		return
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)

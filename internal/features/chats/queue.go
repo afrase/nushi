@@ -37,6 +37,26 @@ func (c *chat) deliverLocked() {
 	}
 }
 
+// holdAfterTurnLocked holds the queue as a turn has ended, or lets it go; back is a
+// message that another took up, so no turn ran, and held a queue that the
+// turn's run leaves held.
+//
+// A stopped or failed turn holds the queue until the next one ends: one
+// the user stopped even when the agent ended it as the stop came. A
+// schedule's turn leaves a held queue held, and so does a command the
+// agent ran itself (Claude's /compact, /autocompact from the Context
+// card), which counts no tokens: it isn't the user going on. Its
+// prompt says it is one: an agent on a server that reports no tokens
+// (Pi's or Ante's, which answer a zero count) counts none for a
+// message either. One that the daemon asks for (compact.go) counts
+// them, and is no message all the same. What leaves the queue held leaves
+// the user's stop standing too (userStopped).
+func (c *chat) holdAfterTurnLocked(end model.TurnEnd, back, held bool, used *acp.Usage) {
+	held = held || c.heldBefore && (c.compacting || c.commandTurn && used != nil && noTokens(used))
+	c.held = end != model.TurnDone && !back || held
+	c.userStopped = end == model.TurnStopped && !back && c.stoppedBy == nil || held && c.userStopped
+}
+
 // ownPromptLocked says m, of the queue, is never steered but starts a turn of
 // its own: a run's (a schedule's, another chat's), or one that makes the chat
 // shorter.
@@ -119,7 +139,7 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 		case taken:
 			// The user wrote into the turn: what its agent sends now is a
 			// round of the user's, as a turn of theirs is (from_chat.go).
-			c.chain = chain{budget: &model.ChatBudget{}}
+			c.chain, c.wish = chain{budget: &model.ChatBudget{}}, nil
 			continue
 		case c.indexLocked(id) < 0:
 			return // taken back (Stop) meanwhile: it is in the box

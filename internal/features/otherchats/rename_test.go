@@ -101,7 +101,7 @@ func TestChatRenameRefuses(t *testing.T) {
 		{"an id too long", `{"id":"` + strings.Repeat("a", maxID+1) + `","title":"Rye"}`, caller, errRenameArgs},
 		{"a key it doesn't take", `{"id":"old","title":"Rye","archive":true}`, caller, errRenameArgs},
 		{"no such chat, or a side chat", `{"id":"fork1","title":"Rye"}`, caller, errRenameNoChat},
-		{"an archived chat", `{"id":"gone","title":"Rye"}`, caller, errRenameArchived},
+		{"an archived chat", `{"id":"gone","title":"Rye"}`, caller, errArchived},
 		{"the assistant's chat", `{"id":"` + assistantRecord.ID + `","title":"Rye"}`, caller, errRenameAssistant},
 		{"the assistant itself", `{"title":"Rye"}`, tools.Grant{Chat: assistantRecord.ID}, errRenameAssistant},
 	} {

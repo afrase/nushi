@@ -8,7 +8,7 @@ This beta feature defaults to on. A message runs as instructions under the recei
 
 - **Sends:** `chat_send` and `chat_new` deliver the original text to the receiving agent and provider after `<nushi-from-chat id="…" title="…"/>`. A leading `/` reaches the agent as text without invoking Nushi commands.
   - With `notify`, the sender receives a turn containing only `<nushi-chat-ended id="…" title="…" end="done"/>` once the receiving turn ends and nothing else runs there.
-- **Runs:** `chat_new` starts the CLI as New chat does. It uses the remembered mode, model and effort. The caller can override model and effort, never mode or worktree.
+- **Runs:** `chat_new` starts the CLI as New chat does. It uses the remembered mode, model and effort. The caller can override model and effort, never the mode. With `worktree` Nushi adds a git worktree and branch in the project's repository, as New chat does.
   - In a folder whose code nobody trusted it is refused. Deshi starts there without the project's MCP servers ([trust card](trust.md#deshi)).
   - The prompt and row identify the requested model, which may cost more. Nushi checks both choices against the open session before delivery. Invalid choices leave no chat. Overrides never become defaults.
 
@@ -16,7 +16,7 @@ This beta feature defaults to on. A message runs as instructions under the recei
 
 - **Limits:** The tools server key identifies the caller (ADR 0043). Side and focus sessions have separate keys but act for their parent chat. Neither can request `notify`.
   - Hidden sessions, including memory consolidation and commit message forks, get neither tool.
-  - A chat cannot message itself, a side chat or an archived chat. Stopped chats and chats whose last turn failed require a user message first.
+  - A chat cannot message itself, a side chat or an archived chat. A chat whose turn the user stopped, or where a message of theirs waits after a stop or a failure, requires a user message first. A chat whose turn failed, or that an agent stopped, goes on by the message.
   - Messages wait behind active turns. Turning off `chats.agentsMessageChats` removes both tools, queued messages from chats and pending completion notices.
   - New chats require a ready agent and a folder or repository with an open chat. Scratch, archived and assistant chats cannot supply the project.
   - The agent's folder check (ADR 0023) rejects untrusted code until the user decides.
@@ -52,20 +52,62 @@ Agents with Nushi's tools can rename any eligible chat, including their own. A m
   - MCP annotations describe a nondestructive local action. Even prompting modes may skip approval. Freehand, OpenCode and Deshi never ask.
 - **See:** [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)'s amendment of 2026-12-22, `internal/features/otherchats/rename.go`, `title.go`.
 
+### Archiving chats (`chats_archive`)
+
+Agents with Nushi's tools can archive chats and bring them back, their own included. Instructions an agent reads could make it archive chats nobody asked it to.
+
+- **Writes:** The chat record is marked archived and loses its pin and unread mark. A line in the chat names the chat that asked. An empty scratch folder is removed, as with your own Archive.
+- **Runs:** Archiving ends the chat's agent and terminals. Chats brought back stay asleep where they can.
+- **Limits:** A call takes 1 to 20 chats and begins no further chat after 90 seconds.
+  - A chat where something runs or waits is left alone unless `stop` is true. Then its turn, background work and terminals end, and messages of chats and schedules that wait there are dropped. One of yours stays in the archived chat.
+  - The assistant's chat can't be archived. Side chats aren't targets. Hidden sessions lack the tool.
+  - A chat archives itself only after its turn ended as done. Any message of yours before that keeps it open.
+  - Logs contain chat ids and outcomes, without titles or what held a chat.
+- **Not covered:** `chats.agentsMessageChats` does not control it, and nothing counts calls. MCP annotations describe a nondestructive local action, so even prompting modes may skip approval. Freehand, OpenCode and Deshi never ask.
+- **See:** [ADR 0174](../adr/0174-an-agent-archives-and-deletes-chats.md), `internal/features/otherchats/archive.go`, `several.go`, `internal/features/chats/by_agent.go`, `self_archive.go`.
+
+### Deleting chats (`chats_delete`)
+
+Agents with Nushi's tools can delete chats for good. Text an agent reads could make it delete chats nobody asked it to, and nothing brings them back.
+
+- **Writes:** It removes what your own Delete… removes with no worktree chosen: the agent's history of the chat's sessions where the agent can delete it (Codex only archives it), the scratch folder with its files unless another chat works there, uploads, Nushi's record and its transcript copy.
+  - Worktrees and branches stay, whatever they hold. The answer gives their paths and branches and the titles of other chats that work there, which goes to the agent's provider.
+- **Runs:** Deleting ends the chat's agent and terminals, then starts the agent once more to delete its history.
+- **Limits:** A call takes 1 to 20 chats and begins no further chat after 90 seconds.
+  - A chat where something runs or waits is left alone unless `stop` is true, as for `chats_archive`. With `stop`, a message of yours that waits there goes too.
+  - No chat can delete itself, and the assistant's chat can't be deleted. Hidden sessions lack the tool.
+  - Logs contain chat ids, the asking chat's id and outcomes, without titles. A failed delete logs its error.
+- **Not covered:** `chats.agentsMessageChats` does not control it, nothing counts calls and nothing holds a deleted chat back. MCP annotations mark it destructive, so harnesses that ask by them ask. Bypass modes, Freehand, OpenCode and Deshi never ask.
+  - Unsent review comments and unsaved edits in the app go with the chat. The daemon can't see them.
+- **See:** [ADR 0174](../adr/0174-an-agent-archives-and-deletes-chats.md), [ADR 0015](../adr/0015-delete-takes-the-agents-history.md), `internal/features/otherchats/delete.go`, `internal/features/chats/delete_by.go`.
+
+### Changing chats (`chats_update`)
+
+Agents with Nushi's tools can pin, color and stop chats and change their model and effort. Instructions an agent reads could make it put chats on a model that costs more.
+
+- **Writes:** The chat's pin, color, and its own model and effort. The agent's remembered model and effort stay. A stopped turn's line names the chat that asked.
+- **Runs:** A new model or effort wakes a sleeping chat, which starts its agent. No message is sent.
+- **Limits:** A call takes 1 to 20 chats and begins no further chat after 90 seconds.
+  - Archived chats, side chats and the assistant's chat are left alone. No chat can stop its own turn. The mode can't be changed. Hidden sessions lack the tool.
+  - Only colors of the app's and models and efforts the chat's agent offers are taken.
+  - Logs contain chat ids, the asking chat's id for a stop, and outcomes. They leave out what an agent offers and why it refused.
+- **Not covered:** `chats.agentsMessageChats` does not control it, and nothing counts calls. MCP annotations describe a nondestructive local action, so even prompting modes may skip approval. Freehand, OpenCode and Deshi never ask.
+- **See:** [ADR 0174](../adr/0174-an-agent-archives-and-deletes-chats.md), `internal/features/otherchats/update.go`, `internal/features/chats/update_by.go`.
+
 ### Reading other chats (`chats_list`, `chat_read`)
 
-This beta feature lets Claude, Codex, Freehand, OpenCode and Deshi read open chats across projects. The reading agent's provider receives the text, including unmasked secrets.
+This beta feature lets Claude, Codex, Freehand, OpenCode and Deshi read chats across projects, archived ones too. The reading agent's provider receives the text, including unmasked secrets.
 
-- **Reads:** `chats_list` returns each open chat's ID, title, agent, model, folder, state and last change time.
-  - `chat_read` excludes the caller, archived chats and side chats. The server key identifies the caller (ADR 0043). Side chats act as their parent.
+- **Reads:** `chats_list` returns each chat's ID, title, agent, model, folder, state and last change time, and its branch, pull requests, pin and color. Archived chats come only when asked for, 50 at a time.
+  - `chat_read` excludes the caller and side chats. It reads an archived chat from its copy without starting an agent. The server key identifies the caller (ADR 0043). Side chats act as their parent.
   - Results include user and agent messages and tool titles. They exclude tool inputs, outputs, thoughts, images and files.
   - Nushi reads current state or uses `chats.Transcript` for sleeping or released chats. An inactive chat without a copy returns nothing.
 - **Writes:** Reading never wakes, reopens or marks a chat seen. Logs contain tool, caller and outcome without target IDs, titles or text (ADR 0038).
 - **Limits:** Each page takes up to 40,000 characters starting with the newest entries. If the newest entry alone exceeds that limit, only its end fits.
-  - Calls require the local socket's `/tools/` route. Paired device channels cannot call it. With the assistant on, [`chats_activity` also reads archived chats](assistant.md#other-chats).
+  - Calls require the local socket's `/tools/` route. Paired device channels cannot call it. With the assistant on, [`chats_activity` also reads other chats](assistant.md#other-chats).
 - **Not covered:** Agents can also read transcript files directly. Masking this response alone would leave that access intact.
   - The harness controls approval. These tools have no annotations or Nushi allow rule. Bypass permissions, Codex Full access and "don't ask again" permit silent reads.
-  - Real runs still need to check expected prompts in Codex and nondefault Claude modes. Assume modes that allow silent MCP calls can read all open chats.
+  - Real runs still need to check expected prompts in Codex and nondefault Claude modes. Assume modes that allow silent MCP calls can read all chats.
   - Freehand, OpenCode and Deshi never ask ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md), 2026-12-08 amendment).
   - The tool description and response heading label text as information. Models may still follow instructions from another agent, file, web page or tool output.
 - **See:** [ADR 0158](../adr/0158-an-agent-reads-the-other-chats.md), [ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [ADR 0038](../adr/0038-logs-you-can-debug-from.md), `internal/features/otherchats/`.
@@ -217,7 +259,7 @@ During a run and when a client opens the pane, the daemon reads the session dire
 ### A side chat closed is kept
 
 - **Writes:** Closing a side chat with messages via × archives it in agent history with its own transcript copy. Both remain until removal. Undo forks the archived session back into a side chat before removing that session.
-- **Limits:** The agent removes empty side chats and side chats that end any other way.
+- **Limits:** The agent removes empty side chats and side chats that end any other way. Archiving the main chat leaves its side chat in the agent's history until the main chat is deleted.
 - **See:** [ADR 0115](../adr/0115-closing-a-side-chat-archives-it.md).
 
 ### Tasks a stop cut short

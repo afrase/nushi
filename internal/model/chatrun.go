@@ -32,7 +32,7 @@ func (b *ChatBudget) Take(limit int) bool { return b.used.Add(1) <= int64(limit)
 // daemon rests for a restart (chats.Rest).
 var (
 	ErrRestarting      = errors.New("the daemon is restarting into a newer build: the message goes once it's back")
-	ErrChatStopped     = errors.New("the chat was stopped, or its last turn failed: it takes messages from other chats once the user writes there")
+	ErrChatStopped     = errors.New("the user stopped the chat, or a message of theirs waits there: it takes messages from other chats once they write there")
 	ErrChatMessagesOff = errors.New("agents don't message other chats: the setting is off")
 	ErrNoSuchChat      = errors.New("no open chat has this id")
 )
@@ -40,10 +40,11 @@ var (
 // ChatStart is a chat chat_new starts: the agent's name, the folder, the
 // chat whose agent asked, and what it asked for, "" for what it didn't: a
 // title, and a model and an effort by a value the agent offers or the name
-// it shows it under.
+// it shows it under. With Worktree it works in a new worktree of the folder.
 type ChatStart struct {
 	Agent, Folder, StartedBy string
 	Title, Model, Effort     string
+	Worktree                 bool
 }
 
 // ChatStarted is the chat a ChatStart made, and the model and effort it is

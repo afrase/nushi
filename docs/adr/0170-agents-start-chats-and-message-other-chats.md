@@ -1,13 +1,13 @@
 # 0170. Agents start chats and message other chats
 
-Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat; `chat_rename`). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
+Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat; `chat_rename`) and 2026-12-26 (a turn an agent ended). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
 
 ## Context
 An agent can read the other chats (0158) but can't act on them: the user still copies a brief from the assistant into a project chat, or opens a chat by hand for work an agent split off. The request: let agents start chats and send messages to other chats, the assistant included, while keeping loops, fan-out and forged marks out.
 
 ## Decision
 - **Two tools in the same set** (`internal/features/otherchats`): `chat_send {id, text, notify?}` and `chat_new {text, project?, agent?, notify?}`. Both return at once; neither waits for a turn. `chats_list` already gives ids, agents and folders.
-- **A message is a turn of its own**, sent as a schedule's is: a bare `<nushi-from-chat id="…" title="…"/>` text block, then the other agent's words as written, never through Nushi's own commands. Never steered into a running turn (steering drops the tag), never ahead of a held queue, refused into a chat the user stopped or whose last turn failed until the user writes there. It leaves the chat's Updated alone until its turn ends. The item carries `FromChat` (API 180), read back from the tag on a replay; Send now keeps it. `chattext` heads it `From chat "<title>"`, never User.
+- **A message is a turn of its own**, sent as a schedule's is: a bare `<nushi-from-chat id="…" title="…"/>` text block, then the other agent's words as written, never through Nushi's own commands. Never steered into a running turn (steering drops the tag), never ahead of a held queue, refused into a chat the user stopped or whose last turn failed until the user writes there (a failed one takes it since the amendment of 2026-12-26). It leaves the chat's Updated alone until its turn ends. The item carries `FromChat` (API 180), read back from the tag on a replay; Send now keeps it. `chattext` heads it `From chat "<title>"`, never User.
 - **Who sends**: the chat the key was made for. A side or focus session's key is its own (`tools.Grant.Side`): its calls are its chat's, `notify` is refused there, and side chats can't be messaged. Nushi's own sessions that nobody sees (a hidden turn, the assistant's dream; a commit message's fork) have a key of their own too (`tools.Grant.Hidden`) that lists neither tool: nobody would see the call, and the dream's mode asks nothing.
 - **notify**: once the receiving chat settles after the turn (no turn, own turn, queue, question, running subagent or workflow), a done or failed turn, or a failed reopen, sends the sender a turn of its own holding only `<nushi-chat-ended id title end/>`, through the same path. A stop, an unqueue or the chat closing tells nothing. The sender reads the answer with `chat_read`.
 - **Guards, in memory**: a hop limit, the 10th message in a row refused (a user's or a schedule's turn is hop 0, and so is a turn the user writes into; an ended turn takes the hop of the turn that sent the message), and a budget of 100 `chat_new` and `chat_send` calls per request (everything that follows from one user or schedule turn). Text of 1 to 20,000 characters that doesn't start with `<nushi-` or `[Nushi]` (what a replay takes off a message's start) and holds none of Claude's own tags (what its replay takes out anywhere), so a replay shows the message as it was sent. Self-sends refused. Refusals are fixed text; the log has tool, caller and outcome, and chat ids, never text or titles.
@@ -31,7 +31,7 @@ An agent can read the other chats (0158) but can't act on them: the user still c
 - Parking a new chat at its trust card: needs a never-started chat state.
 
 ## Amendment (2026-12-22): a new chat's title, model and effort
-`chat_new` takes `title`, `model` and `effort` too. They were left out to keep the surface small, and use showed what that costs. An agent that splits work into chats sends near-identical first messages, so the sidebar rows looked alike; and work that needs a certain model could only be had by the user picking it by hand in each new chat. Mode and worktree stay out: a mode is a right the user gives, and the other reasons above hold.
+`chat_new` takes `title`, `model` and `effort` too. They were left out to keep the surface small, and use showed what that costs. An agent that splits work into chats sends near-identical first messages, so the sidebar rows looked alike; and work that needs a certain model could only be had by the user picking it by hand in each new chat. Mode and worktree stay out: a mode is a right the user gives, and the other reasons above hold (a worktree came with the amendment of 2026-12-26).
 
 - **`title`** is the chat's name from the start, as the user's Rename sets one: one line of 1 to 80 characters, no control or format characters, not starting as Nushi's own words. The schema asks for it; a call without one works, as a session keeps the tool list it read when it started.
 - **`model` and `effort`** name what the agent offers: a value exactly, else a value in any case, with a provider and model joined by a slash as `chats_list` shows them, else the name the agent shows. Part of a name, or a name two values share, is refused, not guessed at. An effort is looked up once the model is on, as its levels are the model's.
@@ -51,3 +51,24 @@ A third tool, `chat_rename {title, id?}`, sets a chat's title as the user's Rena
 - The answer gives the new title and the old one, so a rename can be put back. A chat's own title can be one the rules refuse (Codex titles a session with its whole first prompt): it is told on one line cut to 80 characters, and given back takes the name off, so the chat's own title shows again, whole. A name the user typed has no limit and is told whole; one past 80 characters only the user can put back.
 - Every session has it but a hidden one, whatever `chats.agentsMessageChats` says: it sends no agent anything, so neither the switch nor the hop limit and budget apply.
 - Its annotations say what it does: `destructiveHint` and `openWorldHint` false, `idempotentHint` true. `readOnlyHint` stays out, as it writes. A harness that asks only before a destructive or open-world call may run it unasked.
+
+## Amendment (2026-12-26): a turn that another agent ended
+A stop, an unqueue and a chat closing tell the sender nothing, as the user did it and knows. Since [0174](0174-an-agent-archives-and-deletes-chats.md) an agent can end a turn too, by stopping the turn, or by archiving or deleting the chat with `stop`. The chat that asked to be told would then wait for good, so it gets its `<nushi-chat-ended/>` with `failed`, also for a message whose turn hadn't begun. The chat whose agent did it isn't told of its own doing.
+
+`chat_send` and `chat_rename` refuse an archived chat by naming the way back: `chats_archive` with `archived` false.
+
+## Amendment (2026-12-26): into a failed chat, and one an agent stopped
+The decision refused a message into any chat held after a stop or a failed turn. The user presses Continue or Try again there, and an agent asked to get a chat going had no way to. So only what is the user's to go on with refuses now:
+
+- **The user's own stop of a turn**, until they go on with the chat. A turn the agent itself ended as cancelled counts as one, since a prompt the user turned down ends so. A schedule's turn in between changes nothing. A stop by an agent ([0174](0174-an-agent-archives-and-deletes-chats.md)) isn't one.
+- **A message of the user's that waits in the held queue**: another chat's would let it go, or pass it.
+
+Else the message goes in and ends the hold. What other chats sent before the failure waits there still and goes first, in order. The loop limits hold as before: a chat that fails each time costs its sender's hops and budget.
+
+## Amendment (2026-12-26): a new chat in a worktree
+`chat_new` takes `worktree` too, which the decision and the amendment of 2026-12-22 left out. Asked to split work over chats that each change the code, an agent could only put them all in one folder.
+
+- True starts the chat as New chat does with its worktree switch: a new worktree under a name of Nushi's, on a branch of its own from the last commit of the folder the chat would else work in. What isn't committed there stays behind.
+- The trust card's check (0023) is of that folder, as when the user starts one. A folder that is no repository, or has no commit, is refused with why, and no chat starts.
+- A first message refused after the start takes the worktree and its branch away with the chat, unless something is in it by then.
+- Mode stays out.

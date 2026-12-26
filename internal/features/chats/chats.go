@@ -107,6 +107,9 @@ type Terminals interface {
 	Within(dir string) bool
 	// CloseChat ends a chat's terminals.
 	CloseChat(chatID string)
+	// Running says which terminals run a program now, each its chat and
+	// "running <program>".
+	Running() []model.Hold
 }
 
 // UseTerminals tells the chats about the terminals, which need the chats
@@ -229,8 +232,8 @@ type chat struct {
 	asking       map[string]int                  // the tool calls a permission prompt is pending for, by id: untimed meanwhile (call_times.go)
 	questions    map[string]chan<- []model.Field // questions by item id, for the answer (nil: declined)
 	config       []model.ConfigOption
-	pending      map[string]string // option changes that wait for the chat to take them, by option id (pending.go)
-	applying     bool              // the waiting changes are being put on its session (opApply)
+	pending      map[string]pendingChange // option changes that wait for the chat to take them, by option id (pending.go)
+	applying     bool                     // the waiting changes are being put on its session (opApply)
 	commands     []model.Command
 	opening      bool                       // a session is being opened; its id isn't known yet
 	early        []*acp.SessionNotification // what came before its id did (SessionUpdate)
@@ -355,6 +358,21 @@ type chat struct {
 	chain   chain
 	ended   []endedTurn
 	telling int
+
+	// endedBy is the chat whose agent archives, deletes or stops this one,
+	// while that ends what runs here: whoever else waits for a turn of it is
+	// told (from_chat.go). stoppedBy is the chat whose agent stopped the last
+	// turn (update_by.go), nil when the user did, and userStopped says the
+	// user's stop of a turn still stands: they haven't gone on with the chat,
+	// so it takes no message from another (refusesRunLocked). wish is the
+	// chat's own wish to be archived as its turn ends (self_archive.go).
+	// archiving says an archive still ends what runs here: its side chat is
+	// kept (sidesLeft), though the chat was brought back meanwhile.
+	endedBy     string
+	stoppedBy   *model.FromChat
+	userStopped bool
+	wish        *archiveWish
+	archiving   bool
 
 	// mending says a roll of the assistant's chat after a failure is under
 	// way (assistant_mend.go): no second one begins meanwhile; again is

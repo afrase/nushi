@@ -397,6 +397,7 @@ func (s *Service) watch(c *chat, agent Agent) {
 func (c *chat) orphanLocked(stopped bool) {
 	c.pokeWorkflowsLocked() // they went with the agent
 	c.answeredLocked()      // no answer can come now
+	c.wish = nil            // nor the end of one (self_archive.go)
 	for i, it := range c.items {
 		running := callRunning(it.Status) || it.Subagent != nil && it.Subagent.State == model.RunRunning
 		if it.Kind == model.ToolCall && running {

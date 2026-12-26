@@ -141,6 +141,7 @@ Manual sorting works within projects. Global sorts also affect **Archived**, whi
 Use **⇅** on a project to override the sidebar sort or choose **Sidebar’s sort** to restore it. Overrides live in `sidebar.projectSorts` by folder, with `"ascending"` for the alternate direction ([ADR 0120](adr/0120-each-project-sorts-its-own-way.md)).
 
 - **⌘D** toggles a pin. Archiving or moving a chat to a custom section unpins it. Removing a section returns chats to their regular groups.
+- An archived chat keeps its unsent draft and its [side chat](#side-chats) until you delete it.
 - The phone shares pins and colors. Forks and saved or archived side chats inherit the color.
 
 ### Projects and tiles
@@ -244,7 +245,7 @@ Press **⇧⌘B** to ask a question in a separate conversation with the current 
 
 After two minutes without an open window, the side chat stops running. It can reopen with the main chat after an update, including its draft ([ADR 0027](adr/0027-what-lives-only-in-memory.md)). If the parent is asleep, **⇧⌘B** wakes it. If the agent lost the session, Nushi archives the conversation when possible.
 
-Archiving, deleting, manually sleeping, reloading or moving the main chat ends its side chat. An assistant [focus chat](assistant.md#focus-chats) uses the same space. **Close and open** stops the previous chat before replacing it. Reopen a focus chat from its task.
+Deleting, manually sleeping, reloading or moving the main chat ends its side chat. Archiving stops the side chat and keeps it. It opens again once you unarchive the main chat. An assistant [focus chat](assistant.md#focus-chats) uses the same space. **Close and open** stops the previous chat before replacing it. Reopen a focus chat from its task.
 
 ### Reply to selected text
 
@@ -565,22 +566,36 @@ These five agents can also use `preview_list`, `preview_start`, `preview_stop` a
 
 Claude, Codex, Freehand, OpenCode and Deshi have two beta tools for other chats ([security](security/chats-and-transcripts.md), [ADR 0158](adr/0158-an-agent-reads-the-other-chats.md)).
 
-- `chats_list` lists open chats across projects with ID, title, agent, model, folder, state and last change. It excludes the requesting chat, archived chats and side chats.
-- `chat_read` reads the latest 40,000 characters and can request older text. It includes messages and tool titles, excluding tool inputs, results, thoughts and images. It neither wakes a sleeping chat nor marks it seen.
+- `chats_list` lists open chats across projects with ID, title, agent, model, folder, state and last change, plus any branch, pull requests, pin and color. On request it lists archived chats instead, 50 at a time. It excludes the requesting chat and side chats. The state `unread` means a turn ended that you haven't looked at. `failed` means the last turn failed.
+- `chat_read` reads the latest 40,000 characters and can request older text. It includes messages and tool titles, excluding tool inputs, results, thoughts and images. It neither wakes a sleeping chat nor marks it seen. It reads an archived chat from [Nushi's copy](#history).
 
 **The requesting agent and its provider receive the text, including any secrets you typed.** Another chat can contain misleading instructions. Claude and Codex use their own prompts. Freehand, OpenCode and Deshi can read without asking. Enabling the [assistant](assistant.md#other-chats) also makes its conversation and activity tools available.
 
 ### Messages between chats
 
-Disable **Settings › General › Chats › Agents can message chats** to block `chat_send` and `chat_new`. This also drops pending messages from other chats. It leaves reads and renames available ([security](security/chats-and-transcripts.md#messaging-other-chats-chat_send-chat_new), [ADR 0170](adr/0170-agents-start-chats-and-message-other-chats.md)).
+Disable **Settings › General › Chats › Agents can message chats** to block `chat_send` and `chat_new`. This also drops pending messages from other chats. The other chat tools stay available ([security](security/chats-and-transcripts.md#messaging-other-chats-chat_send-chat_new), [ADR 0170](adr/0170-agents-start-chats-and-message-other-chats.md)).
 
-- `chat_send` gives another open chat its own turn. A busy chat queues it behind the current turn. A stopped or failed chat requires your input first.
-- `chat_new` starts a chat in the sender's folder or another project with an open chat. It uses a ready agent and remembered settings. The sender can specify a supported model and effort without changing your defaults. An unsupported choice or untrusted folder prevents startup.
-- `chat_rename` changes an open chat's title, including the sender's. It can't rename an archived chat or the assistant. A rename may happen without a prompt.
+- `chat_send` gives another open chat its own turn. A busy chat queues it behind the current turn. It is refused after you stop a turn there, or while a message of yours waits there after a stop or failure, until you write in that chat. A chat that failed, or that another agent stopped, takes it and goes on.
+- `chat_new` starts a chat in the sender's folder or another project with an open chat. It uses a ready agent and remembered settings. The sender can specify a supported model and effort without changing your defaults. It can also ask for a new worktree, on a branch from that folder's last commit. An unsupported choice or untrusted folder prevents startup.
 
 Click **From** to open the sender. A received message can't be rewound, recalled with ↑ or returned to your draft by **Stop**. With `notify`, the sender gets a new turn once the recipient finishes its work. It can read the answer with `chat_read`.
 
 Nushi limits consecutive exchanges to 10 until you send a message or a schedule runs. A single request allows at most 100 messages and new chats combined. Agent permission settings apply. Freehand, OpenCode and Deshi can act without asking.
+
+### What agents can change across chats
+
+Ask an agent to tidy up, for example "archive the bakery chats whose pull request is merged". These tools act at once, as your own clicks do ([security](security/chats-and-transcripts.md#archiving-chats-chats_archive), [ADR 0174](adr/0174-an-agent-archives-and-deletes-chats.md)).
+
+- `chat_rename` changes an open chat's title, including the sender's.
+- `chats_archive` archives chats or brings them back. Chats it brings back stay asleep where possible. A chat can also archive itself once its turn finishes. It stays open if the turn fails, is stopped or reaches a limit, or if you send a message first.
+- **`chats_delete` deletes chats for good.** It takes what **Delete…** takes, including the scratch folder and its files. Codex archives its own history instead, and the answer says so. Worktrees and branches stay, and the agent gets their paths. A chat can't delete itself.
+- `chats_update` pins and colors chats, changes their model or effort, or stops their turn. A new model or effort applies to that chat only and wakes it if asleep. Freehand and Deshi take it once their turn ends. A chat can't stop its own turn.
+
+The last three take up to 20 chats per call. Renames and updates need an open chat. `chats_archive` and `chats_delete` leave a chat alone while something runs or waits there, and tell the agent why. To end that work too, say so. The agent then calls with `stop`. A message of yours that waits stays in an archived chat and goes with a deleted one.
+
+The chat shows who archived it or stopped its turn, such as "Archived by “Shop tidy”." No agent can change the assistant's chat this way.
+
+**Archiving, renaming and updating may happen without a prompt.** `chats_delete` is marked as destructive, so an agent that goes by that mark asks first in modes that prompt. Freehand, OpenCode and Deshi never ask.
 
 ### Links and images
 

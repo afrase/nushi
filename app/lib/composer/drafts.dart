@@ -246,7 +246,8 @@ final class Drafts {
     if (_kept[chat.id]?.remove('side') != null) _changed(chat);
   }
 
-  /// Stops following chat [id] and drops its draft (deleted or archived).
+  /// Stops following chat [id] and drops its draft (deleted; one
+  /// archived keeps it).
   void forget(String id) {
     if (_attached.remove(id) case (final chat, final changed)?) {
       _detach(chat, changed);

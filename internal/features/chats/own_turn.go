@@ -112,17 +112,21 @@ func (c *chat) endOwnTurnLocked(end model.TurnEnd, failure string) {
 	switch {
 	case end == model.NotEnded:
 		c.statusChangedLocked()
-	case c.kind.transcript == nil && !c.kind.inProcess():
+	case !c.kind.tellsOwnEnd():
 		if c.endCallsLocked() {
 			c.copyLocked(true)
 		}
 		c.statusChangedLocked()
 	default:
 		c.turnEndedLocked(end, failure, false)
+		c.wishedLocked(end)
 		c.pendingChanceLocked() // a waiting change, as statusChangedLocked gives the others (pending.go)
 	}
 	c.tellEndedLocked() // a turn another chat asked to hear of, once its own turn ended too
 }
+
+// tellsOwnEnd says the agent's own turns end with a verdict.
+func (k *kind) tellsOwnEnd() bool { return k.transcript != nil || k.inProcess() }
 
 // beginOwnTurnLocked starts the agent's own turn, unless one runs. It ends
 // with the usage_update that ends the turn, the agent's word (toldTurnLocked)

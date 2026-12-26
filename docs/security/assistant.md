@@ -87,7 +87,7 @@ Memory consolidation runs unattended. In a mode that asks nothing, tools can act
 - **Writes:** The chat record tracks the session under `Throwaway` until the agent deletes it at turn end, as for side chats. After a crash, the next open handles deletion.
 - **Limits:** Only consolidation can request this turn. No API exposes it. Nushi checks the assistant chat record before creating a session and rejects project chats.
   - Nushi cancels permission requests and declines questions. No timeout applies. The caller's context can cancel the turn. A restart blocks new runs and waits for active ones.
-  - A separate tool key excludes `chat_send`, `chat_new` and `chat_rename` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). This prevents text in day files from silently directing those chat actions. Commit message forks get the same restrictions.
+  - A separate tool key excludes `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete` and `chats_update` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). This prevents text in day files from silently directing those chat actions. Commit message forks get the same restrictions.
 - **Not covered:** The prompt and home files can still direct the agent to use any tool its mode allows.
 - **See:** [ADR 0007](../adr/0007-harness-owns-permissions.md) and [ADR 0079](../adr/0079-stage-and-commit-from-changes.md)'s amendments of 2026-12-13, `internal/features/chats/hidden.go`.
 
@@ -120,7 +120,7 @@ Memory consolidation runs unattended. In a mode that asks nothing, tools can act
   - No automatic retry follows Stop, queue removal, Run now or a crash after the turn began.
   - `schedules/dream.md` runs at its time or later when a day file grew and the chat is idle. Only one consolidation runs at a time. Restarts wait for it.
 - **Not covered:** Anyone with write access to the home can schedule unattended actions as you. A project chat can also message the assistant through `chat_send` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)).
-  - Instructions say neither a scheduled turn nor `<nushi-from-chat/>` authorizes schedule or setup changes. Only user requests should trigger `chat_send`, `chat_new` or `chat_rename`. A model that follows relayed instructions anyway could schedule work.
+  - Instructions say neither a scheduled turn nor `<nushi-from-chat/>` authorizes schedule or setup changes, and `<nushi-from-chat/>` no archiving or deleting. Only user requests should trigger `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete` or `chats_update`. A model that follows relayed instructions anyway could schedule work or delete chats.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/schedule/`.
 
 ## Home and instructions
@@ -352,9 +352,9 @@ While the assistant is on, Claude, Codex, Freehand, OpenCode and Deshi chats wit
 
 - **Reads:** `chats.Activity` reads only Nushi transcript copies for chats that changed in the time window.
   - It takes prompts in that window, each turn's final reply and outcome. It skips tool inputs and outputs, thoughts, images and files.
-  - Unlike `chat_read`, this includes archived chats. It excludes the caller, side chats and chats hidden while the assistant is off. Without a copy it returns only title, folder and last change.
+  - This includes archived chats. It excludes the caller, side chats and chats hidden while the assistant is off. Without a copy it returns only title, folder and last change.
 - **Writes:** No chat changes, discovery, wakeups, reopens, read marks or events. Logs contain tool, chat and outcome only, excluding window, title and text (ADR 0038).
-- **Sends:** The requesting agent and provider receive unmasked prompts and closing replies, as with `chat_read` for open chats.
+- **Sends:** The requesting agent and provider receive unmasked prompts and closing replies, as with `chat_read`.
 - **Limits:** Up to 600 characters per prompt, 1,500 per reply, 50 chats with matching turns and 60,000 characters per call.
   - Empty results do not count. The scan can reach every chat changed since the window began.
   - No annotations (ADR 0068). Harnesses that ask do so per call. Freehand, OpenCode and Deshi ask nothing.
