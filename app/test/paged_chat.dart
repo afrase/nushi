@@ -18,6 +18,10 @@ class PagedChat {
   final List<Item> items;
   final asked = <Object>[];
   bool fail = false;
+
+  /// The most items a page that reaches back to one holds, the daemon's
+  /// maxThrough; as few as a page's limit, it's a daemon before API 137.
+  int reach = 2000;
   Completer<void>? hold;
   Completer<void>? holdFind;
 
@@ -76,7 +80,7 @@ class PagedChat {
       final at = items.indexWhere((it) => it.id == r.through);
       if (at < 0) throw ConnectException(Code.notFound, 'no such item');
       if (at < start) {
-        start = _start(end, end - max(0, max(at - n, end - 2000)));
+        start = _start(end, end - max(0, max(at - n, end - reach)));
       }
     }
     return GetChatItemsResponse(items: items.sublist(start, end), older: start);

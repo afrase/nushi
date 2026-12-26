@@ -121,6 +121,19 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('on the Mac an anchor further up than one page reaches is '
+      'paged to until it comes', (tester) async {
+    final paged = _chat(turns: 60)..reach = 150;
+    const item = 'c-u3';
+    chatLooks.value = {'c': const KeptLook(anchor: ScrollAnchor(item, 12, 0))};
+    whereYouWere.value = const Where(chat: 'c');
+
+    final (d, _) = await _launch(tester, paged);
+    expect(paged.pages.length, greaterThan(1));
+    expect(anchorOf(d.chats['c']!)!.item, item);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('an anchor gone since (a rewind) opens at the end', (
     tester,
   ) async {

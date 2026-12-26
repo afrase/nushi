@@ -51,9 +51,10 @@ final class TranscriptAnchor {
   final void Function() changed;
 
   /// Where the list is to be put back, while it fills in and pages to
-  /// there; and whether a page was asked for it.
+  /// there; and which of the chat's snapshots older items were asked of for
+  /// it ([ChatState.snapshots]), once they were.
   ScrollAnchor? _anchor;
-  bool _paged = false;
+  int? _asked;
 
   /// Whether the list is being put back at an anchor, unseen till then.
   bool get placing => _anchor != null;
@@ -105,10 +106,11 @@ final class TranscriptAnchor {
   }
 
   /// Puts the list back at the anchor once its entry is laid out, unseen
-  /// until then: paging to it if it's above what's loaded, once. Gone
-  /// (the chat was rewound past it) or drawn no longer (its scheduled turn
-  /// stayed quiet, a question took its call's place), the list opens at
-  /// its bottom.
+  /// until then: paging to it if it's above what's loaded, once, and on
+  /// the phone by one request at most, so a chat that went on for long
+  /// meanwhile shows soon. Not reached by it, gone (the chat was rewound
+  /// past it) or drawn no longer (its scheduled turn stayed quiet, a
+  /// question took its call's place), the list opens at its bottom.
   void afterLayout() {
     if (_anchor == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -129,19 +131,31 @@ final class TranscriptAnchor {
         _follower.hold(to.clamp(p.minScrollExtent, p.maxScrollExtent));
         return;
       }
-      if (!chat.loaded || chat.olderLoad != null) return; // on its way
+      if (!chat.loaded) return; // on its way
+      // So is a page, unless the chat was loaded again since it was asked
+      // for (the link was lost): it brings nothing then, if it ever ends.
+      final lost = _asked != null && _asked != chat.snapshots;
+      if (chat.olderLoad != null && !lost) return;
       final has = chat.items.any((it) => it.id == a.item);
       // Above what's built while it fills in: the next frames build it.
       if (has && !l.whole) return;
-      if (!has && !_paged && chat.older > 0) {
-        _paged = true;
+      if (!has && _asked == null && chat.older > 0) {
+        _asked = chat.snapshots;
         unawaited(
           _daemon
-              .loadOlder(chat, through: [a.item], reach: true)
+              .loadOlder(
+                chat,
+                through: [a.item],
+                reach: true,
+                once: _daemon.remote,
+              )
               .whenComplete(changed),
         );
         return;
       }
+      // There before it's seen, and before a scroll still going asks for
+      // the page before.
+      _follower.hold(_follower.scroll.position.maxScrollExtent);
       _anchor = null;
       changed();
       _follower.follow();
