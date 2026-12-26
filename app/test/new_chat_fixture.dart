@@ -125,16 +125,11 @@ Future<void> pickRow(
 
 /// What the bar at the bottom says it would start.
 String barSays(WidgetTester tester) => tester
-    .widget<Text>(
-      find.descendant(
-        of: find.byType(StartBar),
-        matching: find.byWidgetPredicate(
-          (w) => w is Text && w.textSpan != null,
-        ),
-      ),
+    .widgetList<Text>(
+      find.descendant(of: find.byType(StartBar), matching: find.byType(Text)),
     )
-    .textSpan!
-    .toPlainText();
+    .first
+    .data!;
 
 /// The New chat screen shows.
 Finder get newChatShown => find.byType(NewChatScreen);

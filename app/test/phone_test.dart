@@ -367,7 +367,7 @@ void main() {
     // The New chat screen, its folder first, and picked.
     expect(find.text('Folder'), findsOne);
     expect(pickedRows(tester), ['Claude', 'nushi']);
-    expect(barSays(tester), 'Claude in nushi  /Users/me');
+    expect(barSays(tester), 'Claude in /Users/me/nushi');
     expect(
       tester.getRect(choice('nushi')).top,
       lessThan(tester.getRect(choice('No folder')).top),

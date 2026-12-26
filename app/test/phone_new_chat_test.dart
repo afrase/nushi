@@ -46,7 +46,7 @@ void main() {
     final fake = _fake();
     final phone = await openNewChat(tester, fake);
     expect(pickedRows(tester), ['Claude', 'shed']);
-    expect(barSays(tester), 'Claude in shed  /Users/me');
+    expect(barSays(tester), 'Claude in /Users/me/shed');
     expect(
       tester.getRect(find.text('Agent')).top,
       lessThan(tester.getRect(find.text('Folder')).top),
@@ -72,10 +72,37 @@ void main() {
     await pickRow(tester, 'seeds', '/Users/me/play');
     await pickRow(tester, 'Codex');
     expect(pickedRows(tester), ['Codex', 'seeds']);
-    expect(barSays(tester), 'Codex in seeds  /Users/me/play');
+    expect(barSays(tester), 'Codex in /Users/me/play/seeds');
     await _start(tester);
     expect(fake.started.single.agent, 'codex');
     expect(fake.started.single.folder, shop);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('the bar says the folder’s path, or as much of its end as fits, '
+      'and all of it to a screen reader', (tester) async {
+    final phone = await openNewChat(
+      tester,
+      _fake(),
+      size: const Size(320, 568),
+    );
+    for (final (path, says) in [
+      ('/Users/me/shed/', '/Users/me/shed'),
+      ('/', '/'),
+      ('/Users/me/work/clients/orchard/north/seeds', '…/orchard/north/seeds'),
+      (
+        '/Users/me/greenhouse-heating-and-ventilation-controls',
+        'greenhouse-heating-and-ventilation-controls',
+      ),
+    ]) {
+      await tester.enterText(find.byType(TextField), path);
+      await tester.pumpAndSettle();
+      expect(barSays(tester), 'Claude in $says');
+      final whole = path.length > 1 && path.endsWith('/')
+          ? path.substring(0, path.length - 1)
+          : path;
+      expect(find.bySemanticsLabel('Claude in $whole'), findsOne);
+    }
     await endPhone(tester, phone);
   });
 
@@ -108,7 +135,7 @@ void main() {
     await tester.ensureVisible(find.text('Agent'));
     await tester.pumpAndSettle();
     expect(choice('dahlias').hitTestable(), findsNothing);
-    expect(barSays(tester), 'Claude in dahlias  /Users/me/plots');
+    expect(barSays(tester), 'Claude in /Users/me/plots/dahlias');
     await _start(tester);
     expect(fake.started.single.folder, '/Users/me/plots/dahlias');
     await endPhone(tester, phone);
@@ -129,7 +156,7 @@ void main() {
     await tester.enterText(find.byType(TextField), ' /Users/me/orchard ');
     await tester.pumpAndSettle();
     expect(pickedRows(tester), ['Claude'], reason: 'no row, but the path');
-    expect(barSays(tester), 'Claude in orchard  /Users/me');
+    expect(barSays(tester), 'Claude in /Users/me/orchard');
     // A row takes over from the path, and puts the keyboard away.
     await pickRow(tester, 'No folder');
     expect(

@@ -298,7 +298,7 @@ New chat and Settings are `PhoneGroup`s (`phone/groups.dart`): rows on one `rais
 
 - Pick one of a group's rows with `PhoneChoice`: a mark, the label, its detail under it, both whole. The picked row has the `selected` fill and a check. Keep the check's room on the others.
 - New chat has the agents first, then the folders. It opens on the last used of each. Show five folders with their paths, then how many more there are, No folder and a field for another path. The folders in sight always include the one it opened on.
-- **Start chat** stays under the lists and over the keyboard (`StartBar`), with what it would start in words, as the picked rows may be out of sight. On a phone's side both are on one line.
+- **Start chat** stays under the lists and over the keyboard (`StartBar`), with what it would start in words, as the picked rows may be out of sight. That is the agent "in" the folder's path, on one line. A path too long for it keeps its end after `…/`, and a screen reader has all of it. On a phone's side both are on one line.
 - Settings has what it's paired with first, a long value under its label and whole (the key is there to compare). Notifications is a group of its own. Forget is apart at the end, in red.
 - New chat is a screen, not a sheet: the browser's back follows screens (`PhoneHistory`).
 
