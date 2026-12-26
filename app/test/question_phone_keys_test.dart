@@ -187,7 +187,7 @@ void main() {
       ) async {
         final names = [
           for (var i = 0; i < 14; i++)
-            i.isOdd ? 'Bed $i, by the north window past the pots' : 'Bed $i',
+            if (i.isOdd) 'Bed $i, by the window past the pots' else 'Bed $i',
         ];
         final (phone, fake) = await openFern(
           tester,
