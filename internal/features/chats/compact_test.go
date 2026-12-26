@@ -157,6 +157,23 @@ func TestACompactionThatNeverBegan(t *testing.T) {
 	}
 }
 
+// A skill that a Compacter lists is no command that it runs itself: a message with
+// one lets a held queue go, also where the model's server counts no tokens.
+func TestAMessageWithASkillLetsTheHeldQueueGo(t *testing.T) {
+	svc, a, c := goesBackChat(t)
+	a.tell(model.CommandsListed{Commands: []model.Command{{Name: "proof"}}})
+	a.used = &acp.Usage{}
+	a.bake(t, svc, c)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "/compact"}, SendQueue)) // never steered in
+	a.ends <- errors.New("no oven")
+	eventually(t, c, func() bool { return !c.busyLocked() && c.held && len(c.queue) == 1 })
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "/proof the rye page"}, SendIdle))
+	a.ends <- nil
+	eventually(t, c, func() bool { return c.compacting && len(c.queue) == 0 })
+	a.ends <- nil
+	idle(t, c)
+}
+
 type tooLongError struct{ error }
 
 func (tooLongError) TooLong() {}

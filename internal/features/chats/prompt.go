@@ -541,8 +541,13 @@ func (c *chat) run(agent Agent, req *acp.PromptRequest, start turnStart, n *note
 
 // commandPromptLocked says the turn's prompt, its first item, is one of
 // the agent's commands (slashCommand), or /compact or /autocompact, which
-// the Context card sends whether the agent lists them or not.
+// the Context card sends whether the agent lists them or not. What a Compacter
+// lists are skills, which go to its model as any message does: its own command is no
+// prompt (compacting).
 func (c *chat) commandPromptLocked() bool {
+	if _, ok := c.agent.(Compacter); ok {
+		return false
+	}
 	if c.turnFrom >= len(c.items) || c.items[c.turnFrom].Kind != model.UserMessage {
 		return false
 	}

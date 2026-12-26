@@ -33,6 +33,7 @@ type inside struct {
 	history model.HistoryTold
 	lists   []model.Command // told of each session it opens, before the answer
 	last    *inside         // the one opened last, for a fork or a move
+	used    *acp.Usage      // of each turn
 }
 
 // busyError says another program works in the session.
@@ -68,7 +69,7 @@ func (a *inside) Cancel(ctx context.Context, n *acp.CancelNotification) error {
 func (a *inside) turn(ctx context.Context) (*acp.PromptResponse, error) {
 	select {
 	case err := <-a.ends:
-		return &acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, err
+		return &acp.PromptResponse{StopReason: acp.StopReasonEndTurn, Usage: a.used}, err
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-a.done:
