@@ -98,7 +98,7 @@ func (s *Service) sidesLeft(c *chat, sides []*chat, ids []string) []string {
 		return ids
 	}
 	id := k.SessionID
-	if s.ending() || c.record.Archived || c.halting {
+	if s.ending() || c.record.Archived || c.archiving || c.halting {
 		for _, side := range sides {
 			if side.id == id && !side.isRestoring() {
 				c.noteSideLocked(side, true)

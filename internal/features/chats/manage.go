@@ -117,7 +117,7 @@ func (s *Service) archive(chatID string, b *byAgent) error {
 // archiveLocked marks the chat archived and its agent stopping, together:
 // nothing from its queue starts before putAway stops the agent.
 func (c *chat) archiveLocked(b *byAgent) {
-	c.wish, c.stopping = nil, true
+	c.wish, c.stopping, c.archiving = nil, true, true
 	if b != nil {
 		c.endedBy = b.From.ID
 		if !c.started.IsZero() && !c.stopped { // else the user's own stop winds down
@@ -153,12 +153,15 @@ func (s *Service) putAway(c *chat, b *byAgent) {
 	if b != nil {
 		c.mu.Lock()
 		c.tellLeftLocked()
-		c.archivedByLocked(b)
+		if c.record.Archived { // else brought back while its agent stopped
+			c.archivedByLocked(b)
+		}
 		c.mu.Unlock()
 	}
 	s.clearScratch(c)
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.archiving = false
 	s.reopenLocked(c) // brought back while its agent stopped
 }
 

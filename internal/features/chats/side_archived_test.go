@@ -7,6 +7,7 @@ import (
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
 	"github.com/afrase/nushi/internal/transcripts"
 )
@@ -70,6 +71,41 @@ func TestAnArchiveKeepsTheSideChat(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A chat brought back while an archive still ends its turn keeps its side chat,
+// and doesn't say that it is archived.
+func TestAChatBroughtBackAsItsTurnEndsKeepsItsSideChat(t *testing.T) {
+	for name, way := range map[string]struct {
+		archive, back func(svc *Service, id string) error
+	}{
+		"the user":     {func(svc *Service, id string) error { return svc.Archive(id, true) }, func(svc *Service, id string) error { return svc.Archive(id, false) }},
+		"another chat": {func(svc *Service, id string) error { return svc.ArchiveBy(id, tidy(true)) }, (*Service).BringBack},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, agent, c, side := keptSide(t, true)
+			agent.mu.Lock()
+			agent.gate, agent.ignoreCancel = make(chan struct{}), true
+			agent.mu.Unlock()
+			testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Bake"}, SendIdle))
+			archived := make(chan error, 1)
+			go func() { archived <- way.archive(svc, c.id) }()
+			eventually(t, c, func() bool { return c.record.Archived && c.stopped })
+			testcheck.NoErr(t, way.back(svc, c.id))
+			agent.release()
+			testcheck.NoErr(t, <-archived)
+			agent.mu.Lock()
+			agent.gate, agent.ignoreCancel = nil, false
+			agent.mu.Unlock()
+			turn(t, svc, c, "Go on") // wakes the one that sleeps
+			if back := shownSide(t, svc, c); back == nil || back.id != side.id || !slices.Contains(texts(back), "user:Why four each?") {
+				t.Errorf("the side chat didn't come back: %v", back)
+			}
+			if got := agentNotices(c); isArchived(c) || len(got) > 0 {
+				t.Errorf("archived %v, it says %q", isArchived(c), got)
+			}
+		})
 	}
 }
 
