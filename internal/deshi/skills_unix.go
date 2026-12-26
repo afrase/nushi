@@ -54,16 +54,20 @@ func (s *session) refused(err error) error {
 		return said(err)
 	}
 	s.listCommands(false)
-	return messageError{skillRefused(e)}
+	_, switches := s.lib.Skills("") // an error is over the user's own file, which the reason then names
+	return messageError{skillRefused(e, switches == nil)}
 }
 
 // skillRefused is why a message that names a skill wasn't sent, with where that is
-// mended.
-func skillRefused(e *harness.SkillError) error {
+// mended: in the skill's file if that is at fault.
+func skillRefused(e *harness.SkillError, itsFile bool) error {
 	name := skillfile.Clean(e.Name)
 	if e.Off {
 		return errors.New("the skill " + name + " is turned off. Turn it on in Settings › Skills")
 	}
 	why := strings.TrimSuffix(skillfile.Clean(e.Err.Error()), ".")
-	return errors.New("the skill " + name + " can't be used: " + why + ". Its file is " + skillfile.Clean(e.File))
+	if itsFile {
+		why += ". Its file is " + skillfile.Clean(e.File)
+	}
+	return errors.New("the skill " + name + " can't be used: " + why)
 }

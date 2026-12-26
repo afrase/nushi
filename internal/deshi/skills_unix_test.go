@@ -4,6 +4,7 @@ package deshi
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -127,5 +128,19 @@ func TestTheTypedWords(t *testing.T) {
 		if got := typedWords(text); got != want {
 			t.Errorf("%q has the words %q, want %q", text, got, want)
 		}
+	}
+}
+
+// If nobody knows which skills are turned off, the file to mend is that of the
+// switches, and the skill's own isn't named.
+func TestSwitchesThatCannotBeRead(t *testing.T) {
+	g := newGarden(t)
+	g.skill("prune", "Cut above a bud.")
+	sid := g.chat()
+	switches := filepath.Join(os.Getenv("DESHI_HOME"), "skills.json")
+	testcheck.Write(t, switches, "{nope")
+	_, err := g.StartPrompt(t.Context(), &acp.PromptRequest{SessionID: sid, Prompt: words("m-1", "/prune the roses")})
+	if err == nil || !strings.Contains(err.Error(), switches) || strings.Contains(err.Error(), "SKILL.md") {
+		t.Errorf("it says %v", err)
 	}
 }
