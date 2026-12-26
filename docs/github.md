@@ -48,7 +48,7 @@ Click a row or press **⏎**. A pull request opens the same overview, commits, c
 
 An issue shows its state, labels, assignees, chats, description, comments and a comment box. You can react to comments as you can on pull requests. Reactions on the description appear as plain emoji and counts.
 
-The date on the description tells you when the issue opened. If the daemon omits that date, Nushi shows the last change instead, for example "updated 2h ago".
+The date on the description tells you when the issue opened.
 
 ### Return to the list
 
