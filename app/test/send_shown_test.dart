@@ -5,6 +5,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -220,9 +221,12 @@ void main() {
     await tester.tap(find.text('Fix the login'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Add a test for it');
+    // A button that has just moved waits before it takes a finger.
+    await tester.pumpAndSettle();
+    await tester.pump(Settled.wait);
+    await tester.tap(find.byTooltip('Send')); // no key to hint at
     await tester.pump();
-    await tester.tap(find.byTooltip('Send\u2002⏎'));
-    await tester.pump();
+    expect(sends.sent.single.text, 'Add a test for it');
     await tester.pump(const Duration(milliseconds: 300));
     expect(_inTranscript('Add a test for it'), findsOneWidget);
     expect(_opacity(tester, 'Add a test for it'), closeTo(0.7, 0.01));

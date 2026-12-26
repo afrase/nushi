@@ -10,6 +10,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/images/chat_images.dart';
 import 'package:nushi/images/image_ref.dart';
+import 'package:nushi/images/removable.dart';
 import 'package:nushi/images/svg_image.dart';
 import 'package:nushi/markdown/link_target.dart' show middleCut;
 import 'package:nushi/theme/theme.dart';
@@ -162,58 +163,40 @@ class Thumbnails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
+    final touch = TouchTargets.of(context);
     return Wrap(
       spacing: 6,
       runSpacing: 6,
       children: [
         for (final (i, img) in images.indexed)
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              if ((refs, isImageRef(img)) case (final refs?, true))
-                ImageRef(refs.images, refs.chatId, img, size: size)
-              else
-                ClickableImage(
-                  image: _provider[img] ??= MemoryImage(bytesOf(img.data)),
-                  size: size,
-                  fill: t.raised,
-                ),
-              if (onRemove != null) RemoveBadge(() => onRemove!(i)),
-            ],
-          ),
+          if (onRemove case final remove?)
+            Removable(
+              onRemove: () => remove(i),
+              child: _shown(t, img, wide: touch),
+            )
+          else
+            _shown(t, img),
       ],
     );
   }
+
+  /// [img], [wide] enough for a finger however narrow it is.
+  Widget _shown(Tokens t, ImageData img, {bool wide = false}) => switch ((
+    refs,
+    isImageRef(img),
+  )) {
+    (final refs?, true) => ImageRef(refs.images, refs.chatId, img, size: size),
+    _ => ClickableImage(
+      image: _provider[img] ??= MemoryImage(bytesOf(img.data)),
+      size: size,
+      least: wide ? TouchTargets.size : 0,
+      fill: t.raised,
+    ),
+  };
 }
 
 /// Each attachment's image, decoded once (the box rebuilds as replies stream).
 final _provider = Expando<ImageProvider>();
-
-/// The small round × on an attachment's top right corner, in a [Stack].
-class RemoveBadge extends StatelessWidget {
-  const new(this.onTap, {super.key});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = NushiTheme.of(context).t;
-    return Positioned(
-      top: -6,
-      right: -6,
-      child: Tap(
-        tooltip: 'Remove',
-        onTap: onTap,
-        radius: NushiTheme.pill,
-        child: CircleAvatar(
-          radius: 9, // not a corner: the circle's size
-          backgroundColor: t.segment,
-          child: Icon(Icons.close, size: 12, color: t.text),
-        ),
-      ),
-    );
-  }
-}
 
 /// An image that shows large when clicked, [size] tall at most.
 class ClickableImage extends StatelessWidget {
@@ -223,10 +206,14 @@ class ClickableImage extends StatelessWidget {
     super.key,
     this.fill,
     this.waiting,
+    this.least = 0,
   });
 
   final ImageProvider image;
   final double size;
+
+  /// How wide it is at least, a narrower picture in the middle.
+  final double least;
 
   /// What's behind it, where it is see-through: a card's fill in a
   /// transcript, where nothing outlines it (ADR 0111).
@@ -245,7 +232,11 @@ class ClickableImage extends StatelessWidget {
       child: GestureDetector(
         onTap: () => showImagePreview(context, image),
         child: Container(
-          constraints: BoxConstraints(maxHeight: size, maxWidth: size * 4),
+          constraints: BoxConstraints(
+            minWidth: least,
+            maxHeight: size,
+            maxWidth: size * 4,
+          ),
           decoration: BoxDecoration(
             color: fill,
             borderRadius: BorderRadius.circular(NushiTheme.control),

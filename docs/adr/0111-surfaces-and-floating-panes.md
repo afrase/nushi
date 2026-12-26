@@ -86,3 +86,7 @@ The plan's line reads "Plan 2 of 4 done", the count muted after "Plan" (issue 11
 
 ## Amendment (2026-12-06): no theme card on the phone
 - The phone has no theme picker any more ([0086](0086-color-themes.md)'s amendment of 2026-12-06), so the `raised` theme card with its ring named under The phone is gone; the rest of the phone's surfaces stay as written.
+
+## Amendment (2026-12-26): the phone's box says what it does in words
+
+On the phone Queue and Stop and send were two round icons beside Stop, the three in a row at a thumb's end of a narrow field, and one of them ends the turn. They are labelled buttons under the text now, Stop alone stays by the field, and Send shows, faint, before there is anything to send. The agent's options stay under the box, but on a screen with little room (a small phone's keyboard, a phone on its side, very large text) they fold behind the +, so that some of the chat always shows. The Mac's row is as it was. `docs/design.md` has the rules.

@@ -3,6 +3,7 @@ import 'package:nushi/composer/draft.dart';
 import 'package:nushi/composer/file_cards.dart';
 import 'package:nushi/composer/output_card.dart';
 import 'package:nushi/composer/reply_cards.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -19,7 +20,15 @@ class DraftCards extends StatelessWidget {
     required this.daemon,
     required this.onDone,
     super.key,
+    this.inBox = true,
+    this.came = false,
   });
+
+  /// Whether they come to a box that was there ([Settled.came]).
+  final bool came;
+
+  /// Whether they're in the box, over its text, or over the box.
+  final bool inBox;
 
   final Draft draft;
   final ChatState chat;
@@ -30,39 +39,57 @@ class DraftCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
-    child: Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        if (draft.toSubagent.value case (_, final agent)?)
-          _ToChip(
-            'To $agent, through ${chat.agentName}',
-            onRemove: () => draft.toSubagent.value = null,
-          ),
-        // Only when there are some: an empty one still takes a spacing,
-        // which put the first row 6pt right of the rows wrapped under it.
-        if (draft.replies.value.isNotEmpty)
-          ReplyCards(draft.replies, onDone: onDone),
-        for (final o in draft.outputs.value)
-          OutputCard(
-            o,
-            chat: chat,
-            daemon: daemon,
-            onRemove: () => draft.outputs.value = [
-              ...draft.outputs.value.where((n) => n != o),
-            ],
-          ),
-        for (final f in draft.files.value)
-          FileCard(
-            f,
-            onRemove: () =>
-                draft.files.value = [...draft.files.value.where((n) => n != f)],
-          ),
-        if (draft.images.value.isNotEmpty)
-          Thumbnails(draft.images.value, onRemove: draft.images.removeAt),
-      ],
+    padding: inBox
+        ? const EdgeInsets.fromLTRB(6, 8, 6, 4)
+        : const EdgeInsets.only(bottom: 6),
+    child: TouchTargets.of(context) ? _settled(_cards()) : _cards(),
+  );
+
+  /// [cards], whose ×s wait a moment as the cards after one gone take its
+  /// place.
+  Widget _settled(Widget cards) => Settled(
+    came: came,
+    what: (
+      draft.toSubagent.value,
+      draft.replies.value.length,
+      draft.outputs.value.length,
+      draft.files.value.length,
+      draft.images.value.length,
     ),
+    child: cards,
+  );
+
+  Widget _cards() => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      if (draft.toSubagent.value case (_, final agent)?)
+        _ToChip(
+          'To $agent, through ${chat.agentName}',
+          onRemove: () => draft.toSubagent.value = null,
+        ),
+      // Only when there are some: an empty one still takes a spacing,
+      // which put the first row 6pt right of the rows wrapped under it.
+      if (draft.replies.value.isNotEmpty)
+        ReplyCards(draft.replies, onDone: onDone),
+      for (final o in draft.outputs.value)
+        OutputCard(
+          o,
+          chat: chat,
+          daemon: daemon,
+          onRemove: () => draft.outputs.value = [
+            ...draft.outputs.value.where((n) => n != o),
+          ],
+        ),
+      for (final f in draft.files.value)
+        FileCard(
+          f,
+          onRemove: () =>
+              draft.files.value = [...draft.files.value.where((n) => n != f)],
+        ),
+      if (draft.images.value.isNotEmpty)
+        Thumbnails(draft.images.value, onRemove: draft.images.removeAt),
+    ],
   );
 }
 

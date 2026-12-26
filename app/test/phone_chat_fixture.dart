@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/phone.dart';
@@ -281,6 +282,9 @@ Future<(Phone, FakeDaemon)> openFern(
     still: still,
   );
   phone.opening.value = it.id;
+  await tester.pumpAndSettle();
+  // What moved as it opened takes a finger again.
+  await tester.pump(Settled.wait);
   await tester.pumpAndSettle();
   return (phone, fake);
 }

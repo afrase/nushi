@@ -140,11 +140,19 @@ class ChatScreen extends StatelessWidget {
             // The assistant's next message rolls a gone session to a
             // fresh one (ADR 0168), as on the Mac: its box stays.
             : chat.sessionGone && !assistant
-            ? ExpiredBar(phone, chat)
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+            ? (_) => ExpiredBar(phone, chat)
+            : (room) => Padding(
+                // The home indicator's room is room enough.
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom > 0 ? 0 : 6,
+                ),
                 // Its home is no folder the user picked: not shown.
-                child: Composer(chat: chat, daemon: daemon, folder: !assistant),
+                child: Composer(
+                  chat: chat,
+                  daemon: daemon,
+                  folder: !assistant,
+                  room: room,
+                ),
               ),
       ),
     );
@@ -202,7 +210,8 @@ class ChatScreen extends StatelessWidget {
 /// Under the transcript: what the turn does ([TurnStatus]), and while the
 /// agent waits on an answer, [jump] (Jump to latest) at its end, clear of
 /// the prompt's buttons over it. The jump's room is kept as long as it
-/// waits, so nothing moves as the button comes and goes with a scroll.
+/// waits, so nothing moves as the button comes and goes with a scroll, but
+/// where hardly any of the chat shows only while the button does.
 class TurnFoot extends StatelessWidget {
   const new(this.chat, {required this.jump, required this.most, super.key});
 
@@ -212,22 +221,42 @@ class TurnFoot extends StatelessWidget {
   /// The height of the room the transcript and this share.
   final double most;
 
+  /// From this [most], which leaves the chat as much, the jump's room is
+  /// there before it is.
+  static const double _keepsJump = 2 * touch;
+
   @override
   Widget build(BuildContext context) {
     // The screen's room is the box's: the line folds between turns.
     final line = TurnStatus(chat, keepsRoom: false);
     final waits = chat.waiting;
+    // A line whole, or none where the box and the keyboard leave no room
+    // for one; what waits on the user always says so.
+    final least = waits ? touch : MediaQuery.textScalerOf(context).scale(26);
     return ChatScreen.atMost(
-      waits ? math.min(most, math.max(touch, most * 0.3)) : most * 0.3,
+      // And some of the chat over it, a line at least.
+      waits || most >= least * 2.2
+          ? math.min(most, math.max(least, most * 0.3))
+          : 0,
       // The same row waiting or not, so the line keeps its state.
       Row(
         children: [
           Expanded(child: line),
           SizedBox(
-            height: waits ? touch : 0,
+            // With little room, only once there's a jump: the chat it goes
+            // to needs it more till then.
+            height: !waits
+                ? 0
+                : most < _keepsJump
+                ? null
+                : touch,
             // Its face's edge on the column's, its target around it.
             width: waits ? touch + 20 - (touch - JumpChip.round) / 2 : 0,
-            child: Align(alignment: Alignment.centerLeft, child: jump),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              heightFactor: 1,
+              child: jump,
+            ),
           ),
         ],
       ),

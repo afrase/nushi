@@ -199,7 +199,8 @@ class MenuIcon extends StatefulWidget {
        color = null,
        padding = 5,
        filter = true,
-       heldOpen = false;
+       heldOpen = false,
+       controller = null;
 
   /// The same button with a drawn [LineIcon].
   const new line(
@@ -214,6 +215,7 @@ class MenuIcon extends StatefulWidget {
     this.padding = 5,
     this.filter = true,
     this.heldOpen = false,
+    this.controller,
   }) : icon = null;
 
   final IconData? icon;
@@ -232,6 +234,9 @@ class MenuIcon extends StatefulWidget {
   /// Whether it's tinted while its menu is open.
   final bool heldOpen;
 
+  /// What else opens and closes its menu ([Menu.controller]).
+  final MenuController? controller;
+
   @override
   State<MenuIcon> createState() => _MenuIconState();
 }
@@ -246,6 +251,7 @@ class _MenuIconState extends State<MenuIcon> {
   @override
   Widget build(BuildContext context) => Menu(
     entries: widget.entries,
+    controller: widget.controller,
     onOpen: () {
       _opened(true);
       widget.onOpen?.call();

@@ -6,7 +6,7 @@ import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show Item;
-import 'package:nushi/images/images.dart';
+import 'package:nushi/images/removable.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/preview/preview.dart';
@@ -76,64 +76,60 @@ class FileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        tooltip(
-          context,
-          file.data != null
-              ? '${plainPath(file.name)}: saved on the ${conventions.machine} '
-                    'for the agent when sent'
-              : plainPath(file.path),
-          Container(
-            constraints: const BoxConstraints(maxWidth: 240, minHeight: height),
-            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-            decoration: BoxDecoration(
-              color: t.lifted,
-              borderRadius: BorderRadius.circular(NushiTheme.card),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: t.hover,
-                    borderRadius: BorderRadius.circular(NushiTheme.control),
-                  ),
-                  child: Icon(
-                    fileKindIcon(file.name),
-                    size: 17,
-                    color: t.textSecondary,
-                  ),
+    final touch = TouchTargets.of(context);
+    return Removable(
+      onRemove: onRemove,
+      fill: t.lifted,
+      radius: NushiTheme.card,
+      child: tooltip(
+        context,
+        file.data != null
+            ? '${plainPath(file.name)}: saved on the ${conventions.machine} '
+                  'for the agent when sent'
+            : plainPath(file.path),
+        Container(
+          constraints: const BoxConstraints(maxWidth: 240, minHeight: height),
+          padding: EdgeInsets.fromLTRB(6, 6, touch ? 2 : 12, 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: t.hover,
+                  borderRadius: BorderRadius.circular(NushiTheme.control),
                 ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        plainPath(file.name),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.ui(t.text, size: 12),
-                      ),
-                      Text(
-                        fileCardDetail(file),
-                        maxLines: 1,
-                        style: theme.ui(t.textMuted, size: 11),
-                      ),
-                    ],
-                  ),
+                child: Icon(
+                  fileKindIcon(file.name),
+                  size: 17,
+                  color: t.textSecondary,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      plainPath(file.name),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.ui(t.text, size: 12),
+                    ),
+                    Text(
+                      fileCardDetail(file),
+                      maxLines: 1,
+                      style: theme.ui(t.textMuted, size: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        RemoveBadge(onRemove),
-      ],
+      ),
     );
   }
 }

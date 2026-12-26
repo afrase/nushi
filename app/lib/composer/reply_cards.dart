@@ -1,14 +1,15 @@
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/images/images.dart';
+import 'package:nushi/images/removable.dart';
 import 'package:nushi/spelling/spell_check.dart';
 import 'package:nushi/spelling/spell_field.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// The replies waiting in the composer, as small cards, numbered when
 /// there are two or more ([ReplyNumber]): a click opens one to edit its
-/// text, and hovering one shows a button that removes it. [onDone] runs
+/// text, and hovering one shows a button that removes it, which a phone's
+/// always shows. [onDone] runs
 /// when the editing ends (the composer takes the focus back).
 class ReplyCards extends StatelessWidget {
   const new(this.replies, {required this.onDone, super.key});
@@ -70,63 +71,59 @@ class _ReplyCard extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final r = reply;
+    final touch = TouchTargets.of(context);
     return Hover(
-      builder: (context, {required hover}) => Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: 168,
-            // Taller with the text (the phone's is 1.15 times the Mac's).
-            height: MediaQuery.textScalerOf(context).scale(68),
-            decoration: BoxDecoration(
-              color: t.lifted,
-              borderRadius: BorderRadius.circular(NushiTheme.control),
-            ),
-            child: Tap(
-              onTap: onTap,
-              padding: const EdgeInsets.fromLTRB(8, 7, 8, 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 5,
-                    children: [
-                      if (number case final n?) ReplyNumber(n),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (r.quote.isNotEmpty)
-                              QuoteBlock(
-                                r.quote,
-                                maxLines: r.text.isEmpty ? 2 : 1,
-                                size: 11.5,
+      builder: (context, {required hover}) => Removable(
+        onRemove: onRemove,
+        fill: t.lifted,
+        hover: hover,
+        child: SizedBox(
+          width: touch ? 156 : 168,
+          // Taller with the text (the phone's is 1.15 times the Mac's).
+          height: MediaQuery.textScalerOf(context).scale(68),
+          child: Tap(
+            onTap: onTap,
+            padding: EdgeInsets.fromLTRB(8, 7, touch ? 2 : 8, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 5,
+                  children: [
+                    if (number case final n?) ReplyNumber(n),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (r.quote.isNotEmpty)
+                            QuoteBlock(
+                              r.quote,
+                              maxLines: r.text.isEmpty ? 2 : 1,
+                              size: 11.5,
+                            ),
+                          if (r.text.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              // Its lines run on, as many as fit.
+                              child: Text(
+                                r.text.replaceAll(RegExp(r'\s+'), ' '),
+                                maxLines: r.quote.isEmpty ? 2 : 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.ui(t.text, size: 11.5),
                               ),
-                            if (r.text.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                // Its lines run on, as many as fit.
-                                child: Text(
-                                  r.text.replaceAll(RegExp(r'\s+'), ' '),
-                                  maxLines: r.quote.isEmpty ? 2 : 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.ui(t.text, size: 11.5),
-                                ),
-                              ),
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text('Reply', style: theme.ui(t.textMuted, size: 11)),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Text('Reply', style: theme.ui(t.textMuted, size: 11)),
+              ],
             ),
           ),
-          if (hover) RemoveBadge(onRemove),
-        ],
+        ),
       ),
     );
   }

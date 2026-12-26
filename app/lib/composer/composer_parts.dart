@@ -74,6 +74,26 @@ Future<void> stopTurn(
 /// The chats whose turn's cancel is being asked now.
 final _cancelling = Expando<bool>('cancelling');
 
+/// What the empty box says now: [idle] while the chat is; else what a send
+/// does, shorter on a phone ([touch]), whose buttons say the rest.
+String boxHint(
+  ChatState chat, {
+  required String idle,
+  required bool locked,
+  required bool touch,
+}) => locked
+    ? rewindHint(chat)
+    : !chat.busy
+    ? idle
+    : takesQuestionBack(chat)
+    ? (touch
+          ? 'Send instead of an answer'
+          : '$sendKeyLabel takes the question back and sends')
+    : touch
+    ? 'Queue a message'
+    : '$sendKeyLabel queues it, $sendNowKeyLabel stops '
+          '${chat.agentName} and sends';
+
 /// What the locked box says ([ChatState.rewinding]), for a rewind or a Stop
 /// taking the message back.
 String rewindHint(ChatState chat) =>
@@ -251,7 +271,8 @@ class EnterSends extends StatelessWidget {
   );
 }
 
-/// The end of the box's row (ADR 0111): while a turn runs and something is
+/// The end of the box's row (ADR 0111; a phone's box has its own,
+/// `composer_phone.dart`): while a turn runs and something is
 /// [written], Queue (⏎, or ⌘⏎ with "Enter starts a new line" on: it waits
 /// for the agent's next chance) and Stop and send (⌘⏎, or ⇧⌘⏎;
 /// [sendKeyLabel], [sendNowKeyLabel]), pills on the card with their
@@ -296,9 +317,8 @@ class SendButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final touch = TouchTargets.of(context);
     Widget act(String label, String key, IconData icon, VoidCallback run) {
-      final tooltip = touch ? label : withKey(label, key);
+      final tooltip = withKey(label, key);
       return words
           ? PillButton(
               label: label,
@@ -315,17 +335,18 @@ class SendButtons extends StatelessWidget {
 
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: touch ? 0 : 6,
+      spacing: 6,
       children: [
         // Queue (after this turn; Send instead, where it takes the agent's
         // question back) and Stop and send (stop it, and this goes
-        // now): a phone's only way, the Mac's ⏎ and ⌘⏎ as buttons. One
-        // coming pops in (Enter.pop).
+        // now): ⏎ and ⌘⏎ as buttons. One coming pops in (Enter.pop).
         if (run case final run?)
           Enter.pop(key: const ValueKey('run'), play: pop, child: run)
         else if (written && chat.busy) ...[
           Enter.pop(
-            key: const ValueKey('queue'),
+            // Two things to do, so two buttons: a press held on one isn't
+            // the other's.
+            key: ValueKey(takesQuestionBack(chat) ? 'instead' : 'queue'),
             play: pop,
             child: takesQuestionBack(chat)
                 ? act('Send instead', sendKeyLabel, Icons.arrow_upward, onSend)

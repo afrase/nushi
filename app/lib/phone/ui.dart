@@ -1,4 +1,5 @@
 import 'dart:async' show FutureOr;
+import 'dart:math' as math;
 
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -9,8 +10,12 @@ import 'package:nushi/theme/theme.dart';
 /// The phone's touch target: 44 points, as iOS asks.
 const touch = 44.0;
 
-/// Below this height above the keyboard, a screen drops its bar.
+/// Below this height above the keyboard, a screen drops its bar; one with a
+/// composer below more in large text.
 const crampedHeight = 200.0;
+
+/// The phone's text at its own size, over the Mac's.
+const _phoneScale = 1.15;
 
 /// Below this height (a phone on its side) a home screen's large title
 /// ([PhoneScreen.large]) is a bar's again: the list needs the room.
@@ -66,8 +71,9 @@ class PhoneScreen extends StatelessWidget {
   final Widget body;
   final List<Widget> actions;
 
-  /// Below the body, above the home indicator (a composer).
-  final Widget? bottom;
+  /// Below the body, above the home indicator (a composer), given the
+  /// height it shares with the body.
+  final Widget Function(double room)? bottom;
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +88,12 @@ class PhoneScreen extends StatelessWidget {
     final mq = MediaQuery.of(context);
     final cramped =
         mq.viewInsets.bottom > 0 &&
-        mq.size.height - mq.viewInsets.bottom < crampedHeight;
+        mq.size.height - mq.viewInsets.bottom <
+            crampedHeight *
+                // Larger text leaves a composer and what it's about less.
+                (bottom == null
+                    ? 1
+                    : math.max(1, mq.textScaler.scale(1) / _phoneScale));
     final big = large && mq.size.height >= _shortHeight;
     // Read here: the Scaffold's body has the keyboard taken out.
     final short = PhoneTitle.shortOn(context);
@@ -90,37 +101,51 @@ class PhoneScreen extends StatelessWidget {
       backgroundColor: t.base,
       body: SafeArea(
         bottom: bottom == null,
-        child: LayoutBuilder(
-          builder: (context, box) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!cramped)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: big
-                        ? null
-                        : Border(bottom: BorderSide(color: t.line)),
-                  ),
-                  child: _bar(context, back: back, big: big, short: short),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!cramped)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: big
+                      ? null
+                      : Border(bottom: BorderSide(color: t.line)),
                 ),
-              // Keyed: the bar above and [bottom] can both come or go in one
-              // step (the keyboard, on its side), and unkeyed the body would
-              // be built anew, its scroll and its field's focus gone.
-              Expanded(key: const ValueKey(#body), child: body),
-              // A composer taller than the strip left (a reply's card and the
-              // field, over the keyboard in landscape) scrolls, its field at
-              // the bottom.
-              if (bottom case final b?)
-                ConstrainedBox(
-                  key: const ValueKey(#bottom),
-                  constraints: BoxConstraints(maxHeight: box.maxHeight),
-                  child: SingleChildScrollView(
-                    reverse: true,
-                    child: SafeArea(top: false, child: b),
-                  ),
+                child: _bar(context, back: back, big: big, short: short),
+              ),
+            // Keyed: the bar above and [bottom] can both come or go in one
+            // step (the keyboard, on its side), and unkeyed the body would
+            // be built anew, its scroll and its field's focus gone.
+            Expanded(
+              key: const ValueKey(#rest),
+              child: LayoutBuilder(
+                builder: (context, box) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(key: const ValueKey(#body), child: body),
+                    // A composer taller than the strip left (a reply's card
+                    // and the field, over the keyboard in landscape)
+                    // scrolls, its field at the bottom.
+                    if (bottom case final b?)
+                      ConstrainedBox(
+                        key: const ValueKey(#bottom),
+                        constraints: BoxConstraints(maxHeight: box.maxHeight),
+                        child: SingleChildScrollView(
+                          reverse: true,
+                          child: SafeArea(
+                            top: false,
+                            child: b(
+                              box.maxHeight -
+                                  MediaQuery.paddingOf(context).bottom,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );
