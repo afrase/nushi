@@ -46,7 +46,7 @@ Nushi remembers both filters in the bar. It applies them to the GitHub search, s
 
 Click a row or press **⏎**. A pull request opens the same overview, commits, checks and files as [the Pull request tab](#the-pull-request-tab). Expand a failed check to see its annotations and the end of the job log.
 
-An issue shows its state, labels, assignees, chats, description, comments and a comment box. You can react to comments as you can on pull requests. Reactions on the description appear as plain emoji and counts. Older daemons that don't read those reactions show none.
+An issue shows its state, labels, assignees, chats, description, comments and a comment box. You can react to comments as you can on pull requests. Reactions on the description appear as plain emoji and counts.
 
 The date on the description tells you when the issue opened. If the daemon omits that date, Nushi shows the last change instead, for example "updated 2h ago".
 
@@ -223,7 +223,7 @@ The side column moves below the main column in a narrow window. It links to **Co
 
 Nushi requests commits when you first view them and whenever the head changes. It shows the newest 100 in reverse chronological order and gives the total for longer lists.
 
-Each row includes the headline, author, age, short SHA, **Copy** and checks. If cancellations alone prevent success, the check counts give a grey stop sign and "Checks cancelled". Daemons before API 149 show a red cross instead.
+Each row includes the headline, author, age, short SHA, **Copy** and checks. If cancellations alone prevent success, the check counts give a grey stop sign and "Checks cancelled".
 
 #### Checks
 

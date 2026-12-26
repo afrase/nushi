@@ -32,7 +32,7 @@ void main() {
       'tomas changes_requested: T_session T_middleware',
       'iris approved: T_test',
     ]);
-    // An older daemon: no review ids, the reviews from the conversation.
+    // Threads whose reviews aren't among the latest 100.
     final old = overviewPull()..reviews.clear();
     for (final x in old.threads) {
       for (final c in x.comments) {
