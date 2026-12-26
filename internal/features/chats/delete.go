@@ -165,31 +165,45 @@ func (s *Service) startDeleter(ctx context.Context, c *chat) (Agent, bool, error
 //
 //nolint:contextcheck // a deletion shouldn't stop halfway because the app went away
 func (s *Service) Delete(ctx context.Context, chatID string, opts DeleteOptions) error {
+	_, err := s.deleteChat(ctx, chatID, opts, nil)
+	return err
+}
+
+// errCopyStays is Delete's failure once the chat is gone and only its copy
+// isn't.
+var errCopyStays = errors.New("the chat was deleted. You can still clear its saved transcript in Settings › Chat history")
+
+// deleteChat is Delete for the user (b nil), or for an agent (DeleteBy), and
+// gives the plan it went by.
+//
+//nolint:contextcheck // as Delete
+func (s *Service) deleteChat(ctx context.Context, chatID string, opts DeleteOptions, b *byAgent) (DeletePlan, error) {
 	if err := s.notAssistant(chatID); err != nil {
-		return err
+		return DeletePlan{}, err
 	}
 	c, err := s.listed(chatID)
 	if err != nil {
-		return err
+		return DeletePlan{}, err
 	}
 	c.mu.Lock()
 	stays := c.historyStays
 	c.mu.Unlock()
 	p, err := s.plan(ctx, c, !stays)
 	if err != nil {
-		return err
+		return p, err
 	}
 	if stays {
 		p.History = false
 	}
 	if err := othersInWorktrees(p.Worktrees, opts); err != nil {
-		return err
+		return p, err
 	}
 	ctx, ended := detached(ctx)
 	defer ended("deleting a chat")
-	if c, err = s.halt(chatID); err != nil {
-		return err
+	if c, err = s.halt(chatID, b); err != nil {
+		return p, err
 	}
+	b.countFiles(p.Scratch)
 	// Every worktree is checked, its agent stopped, before any goes: a
 	// refusal leaves them all.
 	states := make([]model.WorktreeState, len(p.Worktrees))
@@ -231,19 +245,19 @@ func (s *Service) Delete(ctx context.Context, chatID string, opts DeleteOptions)
 		c.mu.Lock()
 		c.unhaltLocked() // it may reopen
 		c.mu.Unlock()
-		return err
+		return p, err
 	}
 	c.kind.deleted(p.Sessions)
-	c.log().Info("chat deleted", "history", p.History, "worktrees", len(p.Worktrees), "scratch", p.Scratch != "")
+	c.log().Info("chat deleted", "history", p.History, "worktrees", len(p.Worktrees), "scratch", p.Scratch != "", "by", b.asker())
 	// The copy goes last, once the chat is gone: a chat that stayed would
 	// hold items it let go, and images by reference (ADR 0105), from a copy
 	// that's gone. One that can't go is left for Settings to list and clear.
 	if s.copies != nil {
 		if err := s.copies.Delete(c.id); err != nil {
-			return fmt.Errorf("the chat was deleted. You can still clear its saved transcript in Settings › Chat history: %w", err)
+			return p, fmt.Errorf("%w: %w", errCopyStays, err)
 		}
 	}
-	return nil
+	return p, nil
 }
 
 // deleted tells the kind the sessions of a chat Delete removed

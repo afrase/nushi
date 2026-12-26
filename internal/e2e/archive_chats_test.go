@@ -3,14 +3,20 @@
 package e2e
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
 	"github.com/afrase/deshi/fake"
 
 	"github.com/afrase/nushi/internal/acptest"
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // noticed says one of the chat's notices reads text.
@@ -85,5 +91,63 @@ func TestAChatArchivesItselfAtTheEnd(t *testing.T) {
 	}
 	if row := b.find(b.id, "chats_archive"); row.Status != "completed" || !strings.Contains(row.Text, `"later":true`) {
 		t.Errorf("its row is %v", row)
+	}
+}
+
+// chats_delete deletes chats for good at once: their sessions, the scratch
+// folder with its files and Nushi's records. A worktree stays, changes and
+// all, and the answer names it with the archived chat that works there too.
+// A Freehand chat, whose call shows as a plain command, says what it did.
+func TestAChatDeletesOthers(t *testing.T) {
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	from := a.start(&nushiv1.StartChatRequest{Agent: "freehand", Folder: t.TempDir()})
+	a.say(from, "Shop tidy")
+
+	draft := a.start(&nushiv1.StartChatRequest{})
+	a.say(draft, "Menu draft")
+	scratch := a.get(draft).Chat
+	testcheck.Write(t, filepath.Join(scratch.Folder, "menu.md"), "Rye, spelt")
+
+	menu := a.start(&nushiv1.StartChatRequest{Folder: gitRepo(t), Worktree: true})
+	a.say(menu, "Menu page")
+	wt := a.settled(menu).Chat.Worktree
+	changed := filepath.Join(wt.Path, "unsaved.md")
+	testcheck.Write(t, changed, "Oat")
+	photos := a.start(&nushiv1.StartChatRequest{Folder: wt.Path})
+	a.say(photos, "Menu photos")
+	must(a.c.ArchiveChat(t.Context(), connect.NewRequest(&nushiv1.ArchiveChatRequest{ChatId: photos, Archived: true})))
+
+	busy := a.start(&nushiv1.StartChatRequest{Folder: t.TempDir()})
+	a.say(busy, "Oven timer")
+	a.send(busy, "wait")
+	a.waitFor("the turn", func(e *nushiv1.EventsResponse) bool { return e.ChatId == busy && e.GetStatus().GetBusy() })
+
+	key := keyOf(d, from)
+	if listed := string(listTools(t, d, key)["chats_delete"]); !strings.Contains(listed, `"annotations":{"destructiveHint":true,"openWorldHint":false}`) {
+		t.Errorf("listed as %s", listed)
+	}
+	text, failed := callTool(t, d, key, "chats_delete", map[string]any{"ids": []string{draft, menu, busy, from}})
+	want := fmt.Sprintf(`{"deleted":[{"id":%q,"title":"Menu draft","files":1},{"id":%q,"title":"Menu page","worktrees":[{"path":%q,"branch":%q,"used_by":["Menu photos"]}]}],`+
+		`"left":[{"id":%q,"title":"Oven timer","why":"it is working"},{"id":%q,"title":"Shop tidy","why":"that is this chat"}]}`, draft, menu, wt.Path, wt.Branch, busy, from)
+	if failed || strings.ReplaceAll(text, `,"unread":true`, "") != want {
+		t.Fatalf("chats_delete: %s, failed %v; want %s", text, failed, want)
+	}
+	if _, err := os.Stat(scratch.Folder); !errors.Is(err, fs.ErrNotExist) || d.history.Has(scratch.SessionId) {
+		t.Errorf("the scratch folder: %v; its session is there %v", err, d.history.Has(scratch.SessionId))
+	}
+	if b, err := os.ReadFile(changed); err != nil || string(b) != "Oat" {
+		t.Errorf("the worktree's change is %q, %v", b, err)
+	}
+	if !a.noticed(from, "Deleted 2 chats: Menu draft, Menu page.") {
+		t.Errorf("the calling chat shows %s", transcript(a.get(from).Items))
+	}
+
+	// Archived, or with a turn that stop ends, a chat goes as well.
+	if text, failed = callTool(t, d, key, "chats_delete", map[string]any{"ids": []string{photos, busy}, "stop": true}); failed {
+		t.Errorf("with stop: %s", text)
+	}
+	if chats := must(a.c.ListChats(t.Context(), connect.NewRequest(&nushiv1.ListChatsRequest{}))).Chats; len(chats) != 1 || chats[0].Id != from {
+		t.Errorf("chats left: %v", chats)
 	}
 }

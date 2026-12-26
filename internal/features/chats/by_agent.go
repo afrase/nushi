@@ -28,9 +28,20 @@ type byAgent struct {
 	// outside is what holds the chat that its own lock doesn't cover
 	// (lookOutside).
 	outside string
+	// files is how many files a delete took with the scratch folder.
+	files int
 	// wish is the chat's own, asked for in the turn that has ended
 	// (self_archive.go): it must still stand.
 	wish *archiveWish
+}
+
+// asker is the chat that asked, for the log, which has ids and no titles; ""
+// for the user.
+func (b *byAgent) asker() string {
+	if b == nil {
+		return ""
+	}
+	return b.From.ID
 }
 
 func stays(why string) error { return &model.ChatHeldError{Why: why} }

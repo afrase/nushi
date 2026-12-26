@@ -15,3 +15,11 @@ type ByAgent struct {
 type ChatHeldError struct{ Why string }
 
 func (e *ChatHeldError) Error() string { return e.Why }
+
+// DeletedChat is what an agent's delete took besides the chat, and what of it
+// stays.
+type DeletedChat struct {
+	Files     int        // that went with its scratch folder
+	Worktrees []Worktree // that Nushi made for it, still there; Branch is "" for one that is gone
+	Note      string     // what else stays, in a few words
+}

@@ -331,7 +331,7 @@ func TestNushisToolsStandWholeInTheNote(t *testing.T) {
 			t.Errorf("%s isn't there with its arguments", name)
 		}
 	}
-	for _, name := range []string{"jira_comment", "todo_add", "chat_send", "chats_archive", "preview_start"} {
+	for _, name := range []string{"jira_comment", "todo_add", "chat_send", "chats_archive", "chats_delete", "preview_start"} {
 		if all[name] == nil {
 			t.Errorf("the chat has no %s: that isn't every tool", name)
 		}

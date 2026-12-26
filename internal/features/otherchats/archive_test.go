@@ -1,6 +1,7 @@
 package otherchats
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -21,6 +22,7 @@ type keeping struct {
 	holds map[string]error // by chat
 	said  []string         // SayInCode's, "<id>: <text>"
 	then  func()           // runs in each act
+	stays map[string]model.DeletedChat
 }
 
 func (f *keeping) keep(what, id string, stop bool) error {
@@ -40,7 +42,14 @@ func (f *keeping) ArchiveBy(id string, by model.ByAgent) error {
 }
 func (f *keeping) ArchiveAtTurnEnd(id string, stop bool) error { return f.keep("later", id, stop) }
 func (f *keeping) BringBack(id string) error                   { return f.keep("back", id, false) }
-func (f *keeping) SayInCode(id, text string)                   { f.said = append(f.said, id+": "+text) }
+func (f *keeping) DeleteBy(_ context.Context, id string, by model.ByAgent) (model.DeletedChat, error) {
+	f.by = by
+	if err := f.keep("delete", id, by.Stop); err != nil {
+		return model.DeletedChat{}, err
+	}
+	return f.stays[id], nil
+}
+func (f *keeping) SayInCode(id, text string) { f.said = append(f.said, id+": "+text) }
 
 var errWorking error = &model.ChatHeldError{Why: "it is working"}
 
@@ -151,26 +160,28 @@ func TestChatsArchiveStopsInTime(t *testing.T) {
 	}
 }
 
-// Every session has it but a hidden one, whatever the setting for messages
-// says, and its annotations say it can be undone.
-func TestChatsArchiveListed(t *testing.T) {
+// Every session has both but a hidden one, whatever the setting for messages
+// says, and their annotations say which can be undone.
+func TestArchiveAndDeleteListed(t *testing.T) {
 	s, _ := sendSet()
 	s.UseDeps(Deps{MessageChats: func() bool { return false }})
-	for _, g := range []tools.Grant{caller, {Chat: "caller", Side: true}, {Chat: "caller", Hidden: true}} {
-		var got *tools.Tool
-		for _, tool := range s.Tools(g) {
-			if tool.Name == archiveTool {
-				got = &tool
+	for name, want := range map[string]tools.Annotations{archiveTool: {IdempotentHint: true}, deleteTool: {DestructiveHint: true}} {
+		for _, g := range []tools.Grant{caller, {Chat: "caller", Side: true}, {Chat: "caller", Hidden: true}} {
+			var got *tools.Tool
+			for _, tool := range s.Tools(g) {
+				if tool.Name == name {
+					got = &tool
+				}
+			}
+			if (got != nil) == g.Hidden {
+				t.Fatalf("%s, %+v: listed %v", name, g, got != nil)
+			}
+			if got != nil && *got.Annotations != want {
+				t.Errorf("%s annotated %+v", name, got.Annotations)
 			}
 		}
-		if (got != nil) == g.Hidden {
-			t.Fatalf("%+v: listed %v", g, got != nil)
+		if _, err := callAs(t, s, tools.Grant{Chat: "caller", Hidden: true}, name, `{"ids":["old"]}`); !errors.Is(err, errTool) {
+			t.Errorf("%s, hidden: %v", name, err)
 		}
-		if got != nil && *got.Annotations != (tools.Annotations{IdempotentHint: true}) {
-			t.Errorf("annotated %+v", got.Annotations)
-		}
-	}
-	if _, err := callAs(t, s, tools.Grant{Chat: "caller", Hidden: true}, archiveTool, `{"ids":["old"]}`); !errors.Is(err, errTool) {
-		t.Errorf("hidden: %v", err)
 	}
 }

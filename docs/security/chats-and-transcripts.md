@@ -59,12 +59,27 @@ Agents with Nushi's tools can archive chats and bring them back, their own inclu
 - **Writes:** The chat record is marked archived and loses its pin and unread mark. A line in the chat names the chat that asked. An empty scratch folder is removed, as with your own Archive.
 - **Runs:** Archiving ends the chat's agent and terminals. Chats brought back stay asleep where they can.
 - **Limits:** A call takes 1 to 20 chats and begins no further chat after 90 seconds.
-  - A chat where something runs or waits is left alone unless `stop` is true. Then its turn, background work, terminals and queued messages of chats and schedules end.
+  - A chat where something runs or waits is left alone unless `stop` is true. Then its turn, background work and terminals end, and messages of chats and schedules that wait there are dropped. One of yours stays in the archived chat.
   - The assistant's chat can't be archived. Side chats aren't targets. Hidden sessions lack the tool.
   - A chat archives itself only after its turn ended as done. Any message of yours before that keeps it open.
   - Logs contain chat ids and outcomes, without titles or what held a chat.
 - **Not covered:** `chats.agentsMessageChats` does not control it, and nothing counts calls. MCP annotations describe a nondestructive local action, so even prompting modes may skip approval. Freehand, OpenCode and Deshi never ask.
 - **See:** [ADR 0174](../adr/0174-an-agent-archives-and-deletes-chats.md), `internal/features/otherchats/archive.go`, `several.go`, `internal/features/chats/by_agent.go`, `self_archive.go`.
+
+### Deleting chats (`chats_delete`)
+
+Agents with Nushi's tools can delete chats for good. Text an agent reads could make it delete chats nobody asked it to, and nothing brings them back.
+
+- **Writes:** It removes what your own Delete… removes with no worktree chosen: the agent's history of the chat's sessions, the scratch folder with its files, uploads, Nushi's record and its transcript copy.
+  - Worktrees and branches stay, whatever they hold. The answer gives their paths and branches and the titles of other chats that work there, which goes to the agent's provider.
+- **Runs:** Deleting ends the chat's agent and terminals, then starts the agent once more to delete its history.
+- **Limits:** A call takes 1 to 20 chats and begins no further chat after 90 seconds.
+  - A chat where something runs or waits is left alone unless `stop` is true, as for `chats_archive`. With `stop`, a message of yours that waits there goes too.
+  - No chat can delete itself, and the assistant's chat can't be deleted. Hidden sessions lack the tool.
+  - Logs contain chat ids, the asking chat's id and outcomes, without titles. A failed delete logs its error.
+- **Not covered:** `chats.agentsMessageChats` does not control it, nothing counts calls and nothing holds a deleted chat back. MCP annotations mark it destructive, so harnesses that ask by them ask. Bypass modes, Freehand, OpenCode and Deshi never ask.
+  - Unsent review comments and unsaved edits in the app go with the chat. The daemon can't see them.
+- **See:** [ADR 0174](../adr/0174-an-agent-archives-and-deletes-chats.md), [ADR 0015](../adr/0015-delete-takes-the-agents-history.md), `internal/features/otherchats/delete.go`, `internal/features/chats/delete_by.go`.
 
 ### Reading other chats (`chats_list`, `chat_read`)
 

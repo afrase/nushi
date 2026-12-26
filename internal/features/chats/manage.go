@@ -127,11 +127,7 @@ func (c *chat) archiveLocked(b *byAgent) {
 		}
 		r.Archived, r.Done, r.Pin = true, false, 0
 	})
-	by := "" // who asked, an id: the log has no titles
-	if b != nil {
-		by = b.From.ID
-	}
-	c.logLocked().Info("chat archived", "archived", true, "by", by)
+	c.logLocked().Info("chat archived", "archived", true, "by", b.asker())
 }
 
 // unarchiveLocked marks the chat open again: a chat of its own now, no longer
@@ -163,27 +159,36 @@ func (s *Service) putAway(c *chat, b *byAgent) {
 	s.reopenLocked(c) // brought back while its agent stopped
 }
 
-// halt stops a chat's agent for good, before the chat goes. The chat
-// doesn't reopen until it is forgotten, or unhalted if it stays.
-func (s *Service) halt(chatID string) (*chat, error) {
+// halt stops a chat's agent for good, before the chat goes: for the user
+// (b nil), or for an agent whose guard (by_agent.go) is asked in the hold that
+// marks the chat going. The chat doesn't reopen until it is forgotten, or
+// unhalted if it stays.
+func (s *Service) halt(chatID string, b *byAgent) (*chat, error) {
 	c, err := s.stored(chatID)
 	if err != nil {
 		return nil, err
 	}
+	s.lookOutside(b, chatID)
 	c.mu.Lock()
-	c.yieldAheadLocked()
-	switch {
-	case c.sessionOpLocked():
-		err := c.sessionOpErrLocked()
+	err = c.mayGoLocked(b)
+	if err == nil && c.halting { // a delete, or an archived side chat brought back
+		err = errors.New("the chat is already going")
+	}
+	if err != nil {
 		c.mu.Unlock()
 		return nil, err
-	case c.halting: // a delete, or an archived side chat brought back
-		c.mu.Unlock()
-		return nil, errors.New("the chat is already going")
 	}
-	c.halting = true
+	c.wish, c.halting = nil, true
+	if b != nil {
+		c.endedBy = b.From.ID
+	}
 	c.mu.Unlock()
 	s.stop(c)
+	if b != nil {
+		c.mu.Lock()
+		c.tellLeftLocked()
+		c.mu.Unlock()
+	}
 	return c, nil
 }
 

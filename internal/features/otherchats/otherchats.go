@@ -38,7 +38,7 @@ type Chats interface {
 	Activity(from, to time.Time, skip string, yield func(model.ChatActivity) bool) error
 	Rename(id, name string) error // as the user's Rename (chat_rename)
 	Sender
-	Keeper // chats_archive (several.go)
+	Keeper // chats_archive and chats_delete (several.go)
 }
 
 // Sender is what chat_send and chat_new need of the chats (send.go,
@@ -75,13 +75,13 @@ func (s *Set) Use(c Chats) { s.chats = c }
 func (*Set) Instructions(tools.Grant) string { return "" }
 
 // Tools is chats_list and chat_read, chats_activity while the assistant
-// is on (activityOn), chat_rename (rename.go), chats_archive (archive.go;
-// ADR 0174), and chat_send and chat_new while the setting lets agents
-// message chats (messageChatsOn; ADR 0170). The reads carry no
-// annotations, as Nushi's other tools don't (ADR 0068's reason): a
-// readOnlyHint could let a harness run them unasked, and where a harness
-// asks (Claude, Codex), its ask is the one gate before another chat's
-// text reaches this one's agent. The two that message chats carry
+// is on (activityOn), chat_rename (rename.go), chats_archive and
+// chats_delete (archive.go, delete.go; ADR 0174), and chat_send and
+// chat_new while the setting lets agents message chats (messageChatsOn;
+// ADR 0170). The reads carry no annotations, as Nushi's other tools don't
+// (ADR 0068's reason): a readOnlyHint could let a harness run them unasked,
+// and where a harness asks (Claude, Codex), its ask is the one gate before
+// another chat's text reaches this one's agent. The two that message chats carry
 // destructiveHint and openWorldHint, so a harness that asks by them asks.
 // One that never asks (MCPInCode: Freehand, OpenCode) runs them all
 // unasked (ADR 0068's amendment of 2026-12-08). A hidden session
@@ -104,7 +104,7 @@ func (s *Set) Tools(g tools.Grant) []tools.Tool {
 		set = append(set, activityListed())
 	}
 	if !g.Hidden {
-		set = append(set, renameListed(), archiveListed())
+		set = append(set, renameListed(), archiveListed(), deleteListed())
 	}
 	if s.messageChatsOn() && !g.Hidden {
 		set = append(set, sendListed(), newListed(s.readyTitles()))
@@ -151,6 +151,10 @@ func (s *Set) Call(ctx context.Context, g tools.Grant, tool string, raw json.Raw
 	case archiveTool:
 		if !g.Hidden {
 			return s.archive(ctx, g, raw)
+		}
+	case deleteTool:
+		if !g.Hidden {
+			return s.remove(ctx, g, raw)
 		}
 	case sendTool:
 		if s.messageChatsOn() && !g.Hidden {

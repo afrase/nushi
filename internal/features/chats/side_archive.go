@@ -109,7 +109,7 @@ func (s *Service) RestoreSide(ctx context.Context, id string) (string, error) {
 		return "", fmt.Errorf("couldn't bring the side chat back: %w", err)
 	}
 	// Nothing else may take it meanwhile: a delete, an unarchive, an Undo.
-	if _, err := s.halt(id); err != nil {
+	if _, err := s.halt(id, nil); err != nil {
 		return "", err
 	}
 	n := min(rec.SideOf.Base, len(items))

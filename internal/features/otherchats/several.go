@@ -22,6 +22,7 @@ import (
 // chat where something runs or waits with a model.ChatHeldError.
 type Keeper interface {
 	ArchiveBy(id string, by model.ByAgent) error
+	DeleteBy(ctx context.Context, id string, by model.ByAgent) (model.DeletedChat, error)
 	ArchiveAtTurnEnd(id string, stop bool) error // the calling chat's own
 	BringBack(id string) error
 	// SayInCode writes text into the calling chat when its calls show as
