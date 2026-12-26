@@ -317,9 +317,8 @@ Deshi's library finds skills inside the daemon and tells the model about them. A
 - **Limits:** The library reads up to 1 MB per `SKILL.md` and 2,000 entries per folder. The list takes at most 16 KB, a skill's text at most 32 KB.
   - A project's folder can be a link that leads outside the repository. The file must be a regular one named `SKILL.md`, so a link can't pass off another file as a skill.
   - The `/` menu leaves out names with control or invisible characters.
-  - Delete covers only shared skills. It refuses one that a project reaches through a linked folder, unless another agent lists it at its own place.
+  - Delete covers only shared skills. It refuses one that a project reaches through a linked folder, and in a worktree one of the main checkout, unless another agent lists it at its own place. Only the page of an agent that lists such a skill shows it.
 - **Not covered:** No [trust card](trust.md#deshi) shows a project's skills.
-  - From a worktree's page, Delete can remove a shared skill of the main checkout.
 - **See:** [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md), [`internal/deshiskills`](../../internal/deshiskills/), [`internal/deshi/skills_unix.go`](../../internal/deshi/skills_unix.go), [facts](../facts/deshi.md#skills-read-seen).
 
 ### opencode's skill places

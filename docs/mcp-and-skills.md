@@ -154,7 +154,7 @@ If a worktree's root lacks one of the two folders, Deshi uses the main checkout'
 
 Deshi doesn't read `~/.codex/skills`, `.claude/commands`, plugins, single files or groups of skills. It ignores `CLAUDE_CONFIG_DIR`. To use a skill from elsewhere, link its folder into `~/.agents/skills`.
 
-Deshi's page deletes only shared skills. Use Claude's page for those in `.claude/skills`. If a project's skills folder is a link, delete its skills by hand.
+Deshi's page deletes only shared skills. Use Claude's page for those in `.claude/skills`. Delete a skill that a worktree has from the main checkout there. If a project's skills folder is a link, delete its skills by hand.
 
 ### Create, inspect or delete a skill
 
