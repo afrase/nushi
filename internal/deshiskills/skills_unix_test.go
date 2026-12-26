@@ -5,6 +5,7 @@ package deshiskills
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -250,6 +251,33 @@ func TestAFolderOfSkillsThatIsALink(t *testing.T) {
 			if want[s.Name] && page.Trash(t.Context(), "deshi", folder, s.Path) == nil {
 				t.Errorf("%s: %s was deleted", folder, s.Name)
 			}
+		}
+	}
+}
+
+// The page says where a skill is deleted that it doesn't delete itself: Claude's, and
+// the main checkout's in a worktree that has none.
+func TestWhereASkillIsDeleted(t *testing.T) {
+	b := newBakery(t)
+	testcheck.NoErr(t, os.RemoveAll(filepath.Join(b.folder, ".git")))
+	testcheck.Git(t, b.folder, "init", "-q")
+	testcheck.Git(t, b.folder, "commit", "-q", "--allow-empty", "-m", "Start")
+	tree := filepath.Join(b.folder, ".claude", "worktrees", "rye")
+	testcheck.Git(t, b.folder, "worktree", "add", "-q", tree)
+	b.skill("bakery/.agents/skills/proof")
+	b.skill("bakery/.claude/skills/label")
+	b.skill(".claude/skills/tidy")
+	page := skills.New([]string{"deshi"}, map[string]skills.Reader{"deshi": b.Deshi}, skillfile.CanTrash, nil)
+	const claudes = " to the Trash only on Claude's page, as it is in Claude's folder"
+	for folder, proof := range map[string]string{b.folder: "", tree: "Nushi doesn't move ~/bakery/.agents/skills/proof to the Trash: it is in the main checkout. Delete it there"} {
+		l, err := page.List(t.Context(), "deshi", folder)
+		testcheck.NoErr(t, err)
+		got := map[string]string{}
+		for _, s := range l.Skills {
+			got[s.Name] = s.TrashWhy
+		}
+		if want := map[string]string{"proof": proof, "label": "Nushi moves ~/bakery/.claude/skills/label" + claudes, "tidy": "Nushi moves ~/.claude/skills/tidy" + claudes}; !maps.Equal(got, want) {
+			t.Errorf("%s: got %q, want %q", folder, got, want)
 		}
 	}
 }

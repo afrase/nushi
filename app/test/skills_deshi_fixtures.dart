@@ -103,8 +103,10 @@ List<Skill> bakeryShared(String page) => [
         ].join(),
 ];
 
-const _notClaudes =
-    'Nushi doesn’t move another agent’s skill to the Trash: Claude has it';
+/// Why the daemon has no Delete for the skill at [path], one of Claude's.
+String _claudes(String path) =>
+    "Nushi moves $path to the Trash only on Claude's page, as it is in "
+    "Claude's folder";
 
 ListSkillsResponse bakerySkills(String agent) => switch (agent) {
   'deshi' => ListSkillsResponse(
@@ -122,7 +124,7 @@ ListSkillsResponse bakerySkills(String agent) => switch (agent) {
         state: 'on',
         tokens: 19,
         noTrash: true,
-        trashWhy: _notClaudes,
+        trashWhy: _claudes('~/.claude/skills/tidy'),
       ),
       Skill(
         name: 'label',
@@ -132,7 +134,7 @@ ListSkillsResponse bakerySkills(String agent) => switch (agent) {
         state: 'on',
         tokens: 14,
         noTrash: true,
-        trashWhy: _notClaudes,
+        trashWhy: _claudes('~/bakery-site/.claude/skills/label'),
       ),
       Skill(
         name: 'oven',
@@ -142,7 +144,7 @@ ListSkillsResponse bakerySkills(String agent) => switch (agent) {
         problem: noEnd,
         tokens: 2,
         noTrash: true,
-        trashWhy: _notClaudes,
+        trashWhy: _claudes('~/bakery-site/.claude/skills/oven'),
       ),
       ...bakeryShared(agent),
     ],
