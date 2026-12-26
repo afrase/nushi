@@ -1,0 +1,364 @@
+// The phone's New chat screen: what it opens on, picking an agent and a
+// folder, Start chat in reach on every screen, and each way a start ends
+// (its chat, a failure, no to the folder's code, back). What it looks
+// like: phone_new_chat_renders_test.dart.
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/widgets.dart' show ToastLine;
+import 'package:nushi/daemon/daemon.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/phone/chat_screen.dart';
+import 'package:nushi/phone/start_bar.dart';
+
+import 'fake_daemon.dart';
+import 'harness.dart';
+import 'inbox_fixture.dart';
+import 'new_chat_fixture.dart';
+
+/// A daemon whose starts give the chat `new`.
+FakeDaemon _fake([List<Chat>? chats]) =>
+    FakeDaemon(chats ?? usualChats())
+      ..answer = (input) =>
+          input is StartChatRequest ? StartChatResponse(chatId: 'new') : null;
+
+/// [_fake], its folders bringing [folderRuns] nobody trusted.
+FakeDaemon _untrusted() => _fake()
+  ..on(
+    (input) => switch (input) {
+      CheckFolderRequest() => CheckFolderResponse(key: 'k', runs: folderRuns),
+      TrustFolderRequest() => TrustFolderResponse(),
+      _ => null,
+    },
+  );
+
+Future<void> _start(WidgetTester tester) async {
+  await tester.tap(find.text('Start chat'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(loadFonts);
+
+  testWidgets('opens on the last agent and folder, the agents first: one tap '
+      'starts, and opens its chat once', (tester) async {
+    final fake = _fake();
+    final phone = await openNewChat(tester, fake);
+    expect(pickedRows(tester), ['Claude', 'shed']);
+    expect(barSays(tester), 'Claude in shed  /Users/me');
+    expect(
+      tester.getRect(find.text('Agent')).top,
+      lessThan(tester.getRect(find.text('Folder')).top),
+    );
+    await _start(tester);
+    expect(fake.started.single.agent, 'claude');
+    expect(fake.started.single.folder, shed);
+    expect(newChatShown, findsNothing);
+    expect(tester.widget<ChatScreen>(find.byType(ChatScreen)).chat.id, 'new');
+    // Back from it is the chats, not New chat again.
+    expect(phone.platform.back(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Chats'), findsOne);
+    expect(find.byType(ChatScreen), findsNothing);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('folders of one name are told apart by their paths, and the '
+      'bar follows what is picked', (tester) async {
+    final fake = _fake();
+    final phone = await openNewChat(tester, fake);
+    expect(choice('seeds'), findsNWidgets(2));
+    await pickRow(tester, 'seeds', '/Users/me/play');
+    await pickRow(tester, 'Codex');
+    expect(pickedRows(tester), ['Codex', 'seeds']);
+    expect(barSays(tester), 'Codex in seeds  /Users/me/play');
+    await _start(tester);
+    expect(fake.started.single.agent, 'codex');
+    expect(fake.started.single.folder, shop);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('what is picked is said to a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final phone = await openNewChat(tester, _fake());
+    for (final (label, picked) in [('Claude', true), ('Codex', false)]) {
+      expect(
+        tester.getSemantics(choice(label)),
+        isSemantics(isSelected: picked, isInMutuallyExclusiveGroup: true),
+        reason: label,
+      );
+    }
+    semantics.dispose();
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('older folders are a tap away, and stay picked out of sight', (
+    tester,
+  ) async {
+    final fake = _fake(manyFolders());
+    final phone = await openNewChat(tester, fake);
+    expect(choice('dahlias'), findsNothing);
+    await tester.ensureVisible(find.text('3 more folders'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3 more folders'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('more folders'), findsNothing);
+    await pickRow(tester, 'dahlias');
+    await tester.ensureVisible(find.text('Agent'));
+    await tester.pumpAndSettle();
+    expect(choice('dahlias').hitTestable(), findsNothing);
+    expect(barSays(tester), 'Claude in dahlias  /Users/me/plots');
+    await _start(tester);
+    expect(fake.started.single.folder, '/Users/me/plots/dahlias');
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('no folder, then a path typed over the keyboard, then a row '
+      'again', (tester) async {
+    final fake = _fake(manyFolders());
+    final phone = await openNewChat(tester, fake);
+    await pickRow(tester, 'No folder');
+    expect(barSays(tester), 'Claude, no folder');
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.pumpAndSettle();
+    await tester.showKeyboard(find.byType(TextField));
+    await keyboardUp(tester, phone, 0.4);
+    expect(find.byType(TextField).hitTestable(), findsOne);
+    expect(find.text('Start chat').hitTestable(), findsOne);
+    await tester.enterText(find.byType(TextField), ' /Users/me/orchard ');
+    await tester.pumpAndSettle();
+    expect(pickedRows(tester), ['Claude'], reason: 'no row, but the path');
+    expect(barSays(tester), 'Claude in orchard  /Users/me');
+    // A row takes over from the path, and puts the keyboard away.
+    await pickRow(tester, 'No folder');
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(pickedRows(tester), ['Claude', 'No folder']);
+    await tester.enterText(find.byType(TextField), '/Users/me/orchard');
+    await tester.pumpAndSettle();
+    await _start(tester);
+    expect(fake.started.single.folder, '/Users/me/orchard');
+    await endPhone(tester, phone);
+  });
+
+  for (final (width, height, scale, keyboard) in const [
+    (390.0, 844.0, 1.0, 0.4),
+    (320.0, 568.0, 1.0, 0.45),
+    (320.0, 568.0, 2.0, 0.45),
+    (844.0, 390.0, 1.0, 0.52),
+    (844.0, 390.0, 2.0, 0.52),
+    (667.0, 375.0, 2.0, 0.52),
+  ]) {
+    testWidgets('Start chat is in reach at ${width.toInt()}×'
+        '${height.toInt()}, text ×$scale, with every folder shown and with '
+        'the keyboard up', (tester) async {
+      final fake = _fake(manyFolders());
+      final phone = await openNewChat(
+        tester,
+        fake,
+        size: Size(width, height),
+        scale: scale,
+      );
+      final start = find.text('Start chat').hitTestable();
+      expect(start, findsOne);
+      expectTextInside(tester, width);
+      await tester.ensureVisible(find.text('3 more folders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('3 more folders'));
+      await tester.pumpAndSettle();
+      expect(start, findsOne);
+      expectTextInside(tester, width);
+      // Each row can be scrolled to and picked.
+      for (final row in ['Deshi', 'dahlias', 'No folder']) {
+        await pickRow(tester, row);
+        expect(pickedRows(tester), contains(row));
+      }
+      await tester.ensureVisible(find.byType(TextField));
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(find.byType(TextField));
+      await keyboardUp(tester, phone, keyboard);
+      final top = height * (1 - keyboard);
+      expect(tester.getRect(start).bottom, lessThan(top));
+      final field = find.byType(TextField);
+      expect(field.hitTestable(), findsOne);
+      final list = tester.getRect(
+        find.ancestor(of: field, matching: find.byType(SingleChildScrollView)),
+      );
+      expect(tester.getRect(field).top, greaterThanOrEqualTo(list.top));
+      expect(tester.getRect(field).bottom, lessThanOrEqualTo(list.bottom));
+      await endPhone(tester, phone);
+    });
+  }
+
+  testWidgets('pressed twice, it starts one chat; nothing changes under it '
+      'meanwhile', (tester) async {
+    final held = Completer<CheckFolderResponse>();
+    final fake = _fake()
+      ..on((input) => input is CheckFolderRequest ? held.future : null);
+    final phone = await openNewChat(tester, fake);
+    final at = tester.getCenter(find.text('Start chat'));
+    await tester.tapAt(at);
+    await tester.tapAt(at); // before the first one is drawn
+    await tester.pump();
+    expect(find.text('Starting…'), findsOne);
+    await tester.tapAt(at);
+    await tester.tap(choice('Codex'), warnIfMissed: false);
+    await tester.pump();
+    expect(pickedRows(tester), ['Claude', 'shed']);
+    held.complete(CheckFolderResponse());
+    await tester.pumpAndSettle();
+    expect(fake.started, hasLength(1));
+    expect(find.byType(ChatScreen), findsOne);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('back while it starts: its chat does not open over the chats', (
+    tester,
+  ) async {
+    final held = Completer<StartChatResponse>();
+    final fake = _fake()
+      ..on((input) => input is StartChatRequest ? held.future : null);
+    final phone = await openNewChat(tester, fake);
+    await tester.tap(find.text('Start chat'));
+    await tester.pump();
+    expect(phone.platform.back(), isTrue);
+    await tester.pumpAndSettle();
+    held.complete(StartChatResponse(chatId: 'new'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chats'), findsOne);
+    expect(find.byType(ChatScreen), findsNothing);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('a start that fails says why and keeps what was picked: Start '
+      'chat tries it again', (tester) async {
+    final fake = _fake()
+      ..startError = 'claude: exit status 1'
+      ..startWhy = 'Claude needs an update.';
+    final phone = await openNewChat(tester, fake);
+    await pickRow(tester, 'seeds', '/Users/me/work');
+    await _start(tester);
+    expect(tester.widget<ToastLine>(find.byType(ToastLine)).failed, isTrue);
+    expect(find.text('Claude needs an update.'), findsOne);
+    expect(pickedRows(tester), ['Claude', 'seeds']);
+    // It's over the bar, so the button is there for the next try.
+    expect(
+      tester.getRect(find.byType(ToastLine)).bottom,
+      lessThan(tester.getRect(find.byType(StartBar)).top),
+    );
+    fake.startError = null;
+    await _start(tester);
+    expect(
+      [for (final s in fake.started) (s.agent, s.folder)],
+      [('claude', seeds), ('claude', seeds)],
+    );
+    expect(find.byType(ChatScreen), findsOne);
+    await endPhone(tester, phone, wait: const Duration(seconds: 9));
+  });
+
+  testWidgets('on its side in large text over the keyboard, a failure can '
+      'be read and closed', (tester) async {
+    final fake = _fake()
+      ..startError = 'claude: exit status 1'
+      ..startWhy = 'Claude needs an update. Update it on your computer.';
+    final phone = await openNewChat(
+      tester,
+      fake,
+      size: const Size(844, 390),
+      scale: 2,
+    );
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.showKeyboard(find.byType(TextField));
+    await keyboardUp(tester, phone, 0.52);
+    await _start(tester);
+    expect(tester.getRect(find.byType(ToastLine)).top, greaterThan(0));
+    expect(find.text('Start chat').hitTestable(), findsOne);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(ToastLine), findsNothing);
+    await endPhone(tester, phone, wait: const Duration(seconds: 9));
+  });
+
+  group("a folder's code", () {
+    testWidgets('each thing it runs is there whole, and starting anyway '
+        'trusts it', (tester) async {
+      final fake = _untrusted();
+      final phone = await openNewChat(tester, fake);
+      await _start(tester);
+      expect(find.text('Start Claude here?'), findsOne);
+      expect(find.text('MCP server garden (.mcp.json)'), findsOne);
+      expect(
+        find.text('Hook on SessionStart (.claude/settings.json)'),
+        findsOne,
+      );
+      for (final r in folderRuns) {
+        expect(find.text(r.command), findsOne);
+      }
+      expect(fake.started, isEmpty);
+      // The answers stay in reach under a command longer than the screen.
+      await tester.tap(find.text('Start anyway'));
+      await tester.pumpAndSettle();
+      expect(fake.calls.whereType<TrustFolderRequest>().single.key, 'k');
+      expect(fake.started, hasLength(1));
+      expect(find.byType(ChatScreen), findsOne);
+      await endPhone(tester, phone);
+    });
+
+    for (final (how, leave) in <(String, Future<void> Function(WidgetTester))>[
+      ('Cancel', (tester) => tester.tap(find.text('Cancel'))),
+      ('a tap outside', (tester) => tester.tapAt(const Offset(5, 5))),
+    ]) {
+      testWidgets('$how is a no, and it can be asked again', (tester) async {
+        final fake = _untrusted();
+        final phone = await openNewChat(tester, fake);
+        await _start(tester);
+        await leave(tester);
+        await tester.pumpAndSettle();
+        expect(find.text('Start Claude here?'), findsNothing);
+        expect(fake.calls.whereType<TrustFolderRequest>(), isEmpty);
+        expect(fake.started, isEmpty);
+        expect(newChatShown, findsOne);
+        expect(pickedRows(tester), ['Claude', 'shed']);
+        await _start(tester);
+        expect(find.text('Start Claude here?'), findsOne);
+        await endPhone(tester, phone);
+      });
+    }
+
+    testWidgets("the browser's back is a no", (tester) async {
+      final fake = _untrusted();
+      final phone = await openNewChat(tester, fake);
+      await _start(tester);
+      expect(phone.platform.back(), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('Start Claude here?'), findsNothing);
+      expect(fake.calls.whereType<TrustFolderRequest>(), isEmpty);
+      expect(fake.started, isEmpty);
+      await endPhone(tester, phone);
+    });
+  });
+
+  testWidgets("the assistant's own folder is not offered", (tester) async {
+    final fake = _fake()..assistantOn();
+    final phone = await openNewChat(tester, fake);
+    expect(phone.daemon!.isAssistantHome(assistantHome), isTrue);
+    expect(choice(assistantHome.split('/').last), findsNothing);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('an agent that is not ready says why, and is not what it opens '
+      'on', (tester) async {
+    final fake = _fake();
+    fake.agents.firstWhere((a) => a.name == 'claude')
+      ..ready = false
+      ..problem = 'Sign in on your computer.';
+    final phone = await openNewChat(tester, fake);
+    expect(find.text('Sign in on your computer.'), findsOne);
+    expect(pickedRows(tester).first, isNot('Claude'));
+    await endPhone(tester, phone);
+  });
+}

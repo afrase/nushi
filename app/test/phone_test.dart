@@ -23,6 +23,7 @@ import 'package:nushi/transcript/questions/question_card.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
+import 'new_chat_fixture.dart';
 
 final List<Chat> _chats = [
   chat(
@@ -363,15 +364,13 @@ void main() {
     await render(tester, find.byType(PhoneApp), 'phone_expired_390');
     await tester.tap(find.text('New chat here'));
     await tester.pumpAndSettle();
-    // The New chat screen, its folder first.
+    // The New chat screen, its folder first, and picked.
     expect(find.text('Folder'), findsOne);
+    expect(pickedRows(tester), ['Claude', 'nushi']);
+    expect(barSays(tester), 'Claude in nushi  /Users/me');
     expect(
-      tester.getRect(find.textContaining('nushi', findRichText: true)).top,
-      lessThan(
-        tester
-            .getRect(find.textContaining('No folder', findRichText: true))
-            .top,
-      ),
+      tester.getRect(choice('nushi')).top,
+      lessThan(tester.getRect(choice('No folder')).top),
     );
     await endPhone(tester, phone);
   });
@@ -395,19 +394,10 @@ void main() {
     final (phone, _) = await _app(tester, fake);
     await tester.tap(find.bySemanticsLabel('New chat'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('notes', findRichText: true).first);
-    await tester.pump();
-    for (final label in ['Deshi', 'Start']) {
-      final found = find.text(label, findRichText: true);
-      await tester.scrollUntilVisible(
-        found,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(found);
-      await tester.pumpAndSettle();
-    }
+    await pickRow(tester, 'notes');
+    await pickRow(tester, 'Deshi');
+    await tester.tap(find.text('Start chat'));
+    await tester.pumpAndSettle();
     expect(find.text('Start Deshi here?'), findsOne);
     expect(find.text('Start with them'), findsOne);
     await render(tester, find.byType(PhoneApp), 'phone_trust_deshi_dark');
@@ -441,16 +431,8 @@ void main() {
     final (phone, platform) = await _app(tester, fake);
     await tester.tap(find.bySemanticsLabel('New chat'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('notes', findRichText: true).first);
-    await tester.pump();
-    // Past the screen's end under the agents: the list scrolls to it.
-    await tester.scrollUntilVisible(
-      find.text('Start'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start'));
+    await pickRow(tester, 'notes');
+    await tester.tap(find.text('Start chat')); // there without a scroll
     await tester.pumpAndSettle();
     expect(find.text('Start Claude here?'), findsOne);
     expect(find.text('MCP server github (.mcp.json)'), findsOne);

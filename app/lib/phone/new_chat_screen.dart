@@ -9,7 +9,11 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chats_screen.dart';
+import 'package:nushi/phone/groups.dart';
+import 'package:nushi/phone/history.dart';
 import 'package:nushi/phone/phone.dart';
+import 'package:nushi/phone/start_bar.dart';
+import 'package:nushi/phone/trust_runs.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -23,8 +27,12 @@ Future<void> newPhoneChat(
   MaterialPageRoute<void>(builder: (_) => NewChatScreen(phone, folder: folder)),
 );
 
-/// A new chat: a folder (one of the chats', none, or a path typed) and an
-/// agent.
+/// A new chat: an agent, and a folder (one of the chats', none, or a path
+/// typed). It opens on the last of each, so the common one is a tap on
+/// [StartBar], which stays under the lists and says what it would start.
+///
+/// A screen and not a sheet: the browser's back goes by the screens
+/// ([PhoneHistory]), and the keyboard and the trust question are over it.
 class NewChatScreen extends StatefulWidget {
   const new(this.phone, {super.key, this.folder});
 
@@ -62,6 +70,11 @@ class _NewChatScreenState extends State<NewChatScreen> {
   ];
   final _typed = TextEditingController();
   bool _starting = false;
+  bool _all = false; // every recent folder shows, as asked
+
+  /// How many of them show at first; one more shows with them, as saying
+  /// there's one more takes as much.
+  int get _few => _recent.length == 6 ? 6 : 5;
   TrustAsk? _asked; // the trust question shown, until answered
 
   @override
@@ -94,7 +107,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
         context: context,
         builder: (context) => nushiDialog(
           'Start ${agentTitle(ask.agent)} here?',
-          _TrustRuns(ask),
+          TrustRuns(ask),
           [
             Button(label: 'Cancel', onPressed: () => Navigator.pop(context)),
             if (ask.canLeaveOut)
@@ -115,12 +128,23 @@ class _NewChatScreenState extends State<NewChatScreen> {
     );
   }
 
+  /// The folder a chat starts in: the one typed, else the one picked.
+  String get _chosen {
+    final typed = _typed.text.trim();
+    return typed.isEmpty ? _folder : typed;
+  }
+
   Future<void> _start() async {
-    final folder = _typed.text.trim().isNotEmpty ? _typed.text.trim() : _folder;
-    setState(() => _starting = true);
+    if (_starting) return; // a second tap, before the first one shows
+    final agent = _agent;
+    setState(() {
+      _starting = true;
+      // Kept, so that after a failure Start tries the same again.
+      _picked = agent;
+    });
     try {
-      await _daemon.startChat(folder, _agent);
-      final chat = _daemon.selected;
+      final id = await _daemon.startChat(_chosen, agent);
+      final chat = _daemon.chats[id];
       if (!mounted) return;
       if (chat != null) {
         Navigator.of(context).pop();
@@ -136,168 +160,124 @@ class _NewChatScreenState extends State<NewChatScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder(
-      valueListenable: agentList,
-      builder: (context, agents, _) => PhoneScreen(
-        title: 'New chat',
-        body: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            const PhoneHeading('Folder'),
-            for (final f in [..._recent, ''])
-              _Choice(
-                folderParts(f, scratch: f.isEmpty).$1,
-                detail: folderParts(f, scratch: f.isEmpty).$2,
-                picked: _typed.text.trim().isEmpty && _folder == f,
-                onTap: () => setState(() {
-                  _folder = f;
-                  _typed.clear();
-                }),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: TextField(
-                controller: _typed,
-                onChanged: (_) => setState(() {}),
-                autocorrect: false,
-                style: phoneText(context),
-                decoration: const InputDecoration(
-                  hintText: 'Another folder: /Users/you/project',
-                ),
-              ),
-            ),
-            const PhoneHeading('Agent'),
-            if (_offered(agents).isEmpty && agents.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Text(
-                  'No agent is installed on your computer.',
-                  style: phoneText(
-                    context,
-                    color: NushiTheme.of(context).t.textMuted,
-                  ),
-                ),
-              ),
-            for (final a in agents.values)
-              if (installed(a))
-                _Choice(
-                  a.title,
-                  detail: a.ready ? '' : a.problem,
-                  mark: AgentMark(a.name),
-                  picked: _agent == a.name,
-                  onTap: () => setState(() => _picked = a.name),
-                ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-              child: PhoneButton(
-                _starting ? 'Starting…' : 'Start',
-                primary: true,
-                onTap: _starting || _agent.isEmpty ? null : _start,
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: agentList,
+    builder: (context, agents, _) => PhoneScreen(
+      title: 'New chat',
+      // Whole, not a lazy list: a field typed in and what's picked are
+      // there to scroll back to.
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [_agents(agents), _folders()],
         ),
       ),
-    );
-  }
-}
-
-/// What a folder's code runs: each thing, its file (from the folder), and
-/// its command, a line of its own, as the Mac's trust card shows it.
-class _TrustRuns extends StatelessWidget {
-  const new(this.ask);
-
-  final TrustAsk ask;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          Text(
-            ask.holdsBack
-                ? heldBackWords(ask)
-                : 'This folder brings code for it to run:',
-            style: phoneText(context, size: 15),
-          ),
-          for (final FolderRun r in ask.runs)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
-              children: [
-                Text(
-                  '${r.what} (${trustFileShown(ask, r.file)})',
-                  style: phoneText(context, size: 15),
-                ),
-                if (r.command.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 12),
-                    child: Text(
-                      r.command,
-                      style: theme.code(t.textSecondary, size: 12),
-                    ),
-                  ),
-              ],
-            ),
-        ],
+      bottom: (_) => StartBar(
+        agent: _agent,
+        folder: _chosen,
+        starting: _starting,
+        onStart: _start,
       ),
-    );
-  }
-}
+    ),
+  );
 
-class _Choice extends StatelessWidget {
-  const new(
-    this.label, {
-    required this.picked,
-    required this.onTap,
-    this.detail = '',
-    this.mark,
-  });
-
-  final String label;
-  final String detail;
-  final bool picked;
-  final VoidCallback onTap;
-  final Widget? mark;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = NushiTheme.of(context).t;
-    return PhoneRow(
-      onTap: onTap,
-      minHeight: touch + 4,
-      vertical: 6,
-      child: Row(
-        children: [
-          if (mark case final m?) ...[m, const SizedBox(width: 10)],
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: label, style: phoneText(context)),
-                  if (detail.isNotEmpty)
-                    TextSpan(
-                      text: '  $detail',
-                      style: phoneText(context, color: t.textMuted, size: 13),
-                    ),
-                ],
+  Widget _agents(Map<String, Agent> agents) {
+    final offered = [
+      for (final a in agents.values)
+        if (installed(a)) a,
+    ];
+    return PhoneGroup(
+      title: 'Agent',
+      rows: [
+        if (offered.isEmpty && agents.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'No agent is installed on your computer.',
+              style: phoneText(
+                context,
+                color: NushiTheme.of(context).t.textSecondary,
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
-          Icon(
-            picked ? Icons.check_circle : Icons.circle_outlined,
-            size: 22,
-            color: picked ? t.accentInk : t.fieldBorderHover,
+        for (final a in offered)
+          PhoneChoice(
+            a.title,
+            // Why it isn't ready, or why it didn't start before.
+            detail: a.ready ? _daemon.cantStart[a.name] ?? '' : a.problem,
+            mark: AgentMark(a.name),
+            picked: _agent == a.name,
+            onTap: _starting ? null : () => setState(() => _picked = a.name),
           ),
-        ],
-      ),
+      ],
+    );
+  }
+
+  Widget _folders() {
+    final t = NushiTheme.of(context).t;
+    final typed = _typed.text.trim().isNotEmpty;
+    Widget icon(IconData icon) => Icon(icon, size: 20, color: t.textSecondary);
+    Widget folder(String f) {
+      final (name, parent) = folderParts(f, scratch: f.isEmpty);
+      return PhoneChoice(
+        name,
+        detail: parent,
+        mark: icon(
+          f.isEmpty ? Icons.folder_off_outlined : Icons.folder_outlined,
+        ),
+        picked: !typed && _folder == f,
+        onTap: _starting
+            ? null
+            : () {
+                FocusScope.of(context).unfocus(); // picked: no more typing
+                setState(() {
+                  _folder = f;
+                  _typed.clear();
+                });
+              },
+      );
+    }
+
+    final shown = _all ? _recent : _recent.take(_few).toList();
+    final more = _recent.length - shown.length;
+    return PhoneGroup(
+      title: 'Folder',
+      rows: [
+        for (final f in shown) folder(f),
+        if (more > 0)
+          PhoneRow(
+            onTap: () => setState(() => _all = true),
+            minHeight: touch + 4,
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: PhoneChoice.markWide + PhoneChoice.markGap,
+              ),
+              child: Text(
+                '$more more folders',
+                style: phoneText(context, color: t.accentInk),
+              ),
+            ),
+          ),
+        folder(''),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          child: TextField(
+            controller: _typed,
+            onChanged: (_) => setState(() {}),
+            readOnly: _starting,
+            autocorrect: false,
+            enableSuggestions: false,
+            // Its label too, clear of the bar under it.
+            scrollPadding: const EdgeInsets.all(16),
+            style: phoneText(context),
+            decoration: const InputDecoration(
+              hintText: 'Another folder: /Users/you/project',
+              hintMaxLines: 1,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

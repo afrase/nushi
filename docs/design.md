@@ -261,7 +261,7 @@ Open one picker at a time (`picker.dart`). Its shortcut closes it. Another picke
 
 Leave `Menu.gap` (4) below or above the opener (`above`), including a custom `MenuAnchor`. Leave 8 above `aboveOf`. Open context menus at the pointer and submenus to the side. Capture `PressPlace` when the menu opens. Return the Future from `onPick` through `runAction`. For `row` or `controls` actions, use `guard:` or close the menu before starting work.
 
-Use `ToastHost` above dialogs and Settings. Centre a desktop toast over the visible transcript or view, 8 below headers and bars. Limit width to 420 and keep 8 clear at the edges. Use `lifted` with a hairline and `floatShadows`. Phone toasts span the bottom.
+Use `ToastHost` above dialogs and Settings. Centre a desktop toast over the visible transcript or view, 8 below headers and bars. Limit width to 420 and keep 8 clear at the edges. Use `lifted` with a hairline and `floatShadows`. Phone toasts span the bottom, or end over a bar that has a `ToastAnchor` on top (New chat's), so a failure never covers the button that tries again.
 
 - Give each toast a close button. Use a compact primary `Button` for actions. A notice lasts 4 seconds. `replace` replaces the current notice.
 - `SlowToast` shows a `leading` spinner after `Waits.slow` until completion. Hide it behind a picker or dialog the call opened. Closing it dismisses only the notice.
@@ -291,6 +291,15 @@ On the phone `SpeakerLine` names the agent once a turn, above its first entry af
 - With little room large text on **Stop and send** and **Queue** is as large as fits one line. Never cut a label.
 - Queued messages are rows as wide as the box with **Send now** in words where it fits. Past two and a half rows they scroll.
 - A card on the draft always shows its ×, as a phone has no pointer (`Removable`). The × has `TouchTargets.size` of the card to itself, at its end. The rest of the card opens what it holds, to its edge. A narrow picture is as wide as a finger's target.
+
+### The phone's groups
+
+New chat and Settings are `PhoneGroup`s (`phone/groups.dart`): rows on one `raised` card with `panel` corners, hairlines between them, their heading over it. On a phone's side they stay `PhoneGroup.widest` wide in the middle.
+
+- Pick one of a group's rows with `PhoneChoice`: a mark, the label, its detail under it, both whole. The picked row has the `selected` fill and a check. Keep the check's room on the others.
+- New chat has the agents first, then the folders. It opens on the last used of each. Show five folders with their paths, then how many more there are, No folder and a field for another path. The folders in sight always include the one it opened on.
+- **Start chat** stays under the lists and over the keyboard (`StartBar`), with what it would start in words, as the picked rows may be out of sight. On a phone's side both are on one line.
+- New chat is a screen, not a sheet: the browser's back follows screens (`PhoneHistory`).
 
 ### Transcript cards
 
