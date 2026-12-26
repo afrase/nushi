@@ -1,7 +1,6 @@
 import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/motion/motion.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// The bar under a waiting question's box that quotes its pick, as
@@ -68,9 +67,13 @@ class PickBar extends StatelessWidget {
 /// them and a phone button's height, under the thumb that picked; one over
 /// another where text is too large for a word to fit in its share.
 class PhoneFoot extends StatelessWidget {
-  const new(this.buttons, {super.key});
+  const new(this.buttons, {required this.came, super.key});
 
   final List<Widget> buttons;
+
+  /// Whether the question came to a chat already open (`OpenedAsks`): Skip
+  /// declines, but not by a tap meant for what was there before.
+  final bool came;
 
   /// The narrowest share, for text at its own size, that shows "Submit".
   static const _share = 84.0;
@@ -79,9 +82,7 @@ class PhoneFoot extends StatelessWidget {
   Widget build(BuildContext context) => ControlScale(
     size: ControlSize.touch,
     child: Settled(
-      // Skip declines: not by a tap meant for what was there before the
-      // question came.
-      came: Arriving.of(context),
+      came: came,
       child: LayoutBuilder(
         builder: (context, box) =>
             box.maxWidth / buttons.length <
@@ -113,6 +114,7 @@ class PickFoot extends StatelessWidget {
     required this.send,
     super.key,
     this.skip,
+    this.came = false,
     this.written = false,
   });
 
@@ -120,6 +122,9 @@ class PickFoot extends StatelessWidget {
   final bool shown;
   final Widget send;
   final Widget? skip;
+
+  /// The [PhoneFoot]'s.
+  final bool came;
 
   /// The box has text, which is the answer while nothing is picked.
   final bool written;
@@ -130,7 +135,7 @@ class PickFoot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final end = switch (skip) {
-      final skip? => PhoneFoot([skip, send]),
+      final skip? => PhoneFoot([skip, send], came: came),
       null => Align(alignment: AlignmentDirectional.centerEnd, child: send),
     };
     final bar = this.bar;

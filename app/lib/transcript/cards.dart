@@ -12,6 +12,7 @@ import 'package:nushi/motion/motion.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/chat_tools.dart';
+import 'package:nushi/transcript/opened_asks.dart';
 import 'package:nushi/transcript/tool_parts.dart';
 import 'package:nushi/web/web_views.dart' show webEmbedded;
 
@@ -354,6 +355,7 @@ class _PermissionCardState extends State<PermissionCard> {
           ValueListenableBuilder(
             valueListenable: _answering,
             builder: (context, answering, _) => _Options(
+              came: OpenedAsks.came(context, item.id),
               what: [item.id, for (final o in item.options) o.id].join(' '),
               [
                 for (final (i, o) in item.options.indexed)
@@ -387,9 +389,12 @@ class _PermissionCardState extends State<PermissionCard> {
 /// button's height, so an answer that says much reads whole and a thumb
 /// never lands between two.
 class _Options extends StatelessWidget {
-  const new(this.buttons, {required this.what});
+  const new(this.buttons, {required this.came, required this.what});
 
   final List<Widget> buttons;
+
+  /// Whether the prompt came to a chat already open ([OpenedAsks]).
+  final bool came;
 
   /// Which prompt they answer, and how it can be.
   final Object what;
@@ -402,7 +407,7 @@ class _Options extends StatelessWidget {
           // prompt that comes while the chat is read comes under a finger
           // that meant something else; one the chat opened with doesn't.
           child: Settled(
-            came: Arriving.of(context),
+            came: came,
             what: what,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
