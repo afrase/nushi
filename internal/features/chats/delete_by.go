@@ -10,10 +10,11 @@ import (
 )
 
 // What stays of a chat an agent deleted, in the words of its answer. The app's
-// dialog says the first before a delete.
+// dialog says the first two before a delete.
 const (
-	historyStays = "its agent keeps its own history of it"
-	copyStays    = "Nushi couldn't remove its copy of the transcript: the user can in Settings › Chat history"
+	historyStays    = "its agent keeps its own history of it"
+	historyArchived = "its agent archived its own history of it, and can bring it back"
+	copyStays       = "Nushi couldn't remove its copy of the transcript: the user can in Settings › Chat history"
 )
 
 // DeleteBy deletes a chat for an agent (ADR 0174) by the user's own Delete,
@@ -50,6 +51,8 @@ func (s *Service) DeleteBy(ctx context.Context, chatID string, by model.ByAgent)
 		return model.DeletedChat{}, stays("Nushi couldn't delete it: " + err.Error())
 	case !p.History && messages:
 		d.Note = historyStays
+	case messages && c.kind.DeleteArchives: // Codex
+		d.Note = historyArchived
 	}
 	for _, w := range p.Worktrees {
 		if w.State.Gone {

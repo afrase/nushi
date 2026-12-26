@@ -40,4 +40,4 @@ A chat was lost this way: its session was gone, Nushi had no copy (it was last u
 Later the same day: so that such a chat still shows its transcript, Nushi makes the copy of a Claude chat that has none before Claude deletes its session ([ADR 0047](0047-nushis-copy-of-transcripts.md)'s amendment of the same day).
 
 ## Amendment (2026-12-26): an agent deletes a chat when the user asks it to
-`chats_delete` ([ADR 0174](0174-an-agent-archives-and-deletes-chats.md)) deletes a chat by this same Delete, with no worktree chosen, final at once. Nushi itself still never deletes one. There is no dialog, so what it would say comes in the answer: the files that went with the scratch folder, the worktrees that stay, and an agent's history that stays because it can't delete it.
+`chats_delete` ([ADR 0174](0174-an-agent-archives-and-deletes-chats.md)) deletes a chat by this same Delete, with no worktree chosen, final at once. Nushi itself still never deletes one. There is no dialog, so what it would say comes in the answer: the files that went with the scratch folder, the worktrees that stay, and an agent's history that stays because it can't delete it, or only archives it.

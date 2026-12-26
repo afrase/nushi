@@ -96,15 +96,16 @@ type stuckCopies struct{ Copies }
 func (stuckCopies) Delete(string) error { return errors.New("read-only disk") }
 
 // What a delete couldn't take is said: the history of an agent that can't
-// delete it, and the copy, once the chat itself is gone.
+// delete it, or only archives it, and the copy, once the chat itself is gone.
 func TestAnAgentsDeleteSaysWhatElseStays(t *testing.T) {
 	for name, tc := range map[string]struct {
-		deletes, stuck bool
-		note           string
+		deletes, archives, stuck bool
+		note                     string
 	}{
-		"nothing":     {true, false, ""},
-		"the history": {false, false, historyStays},
-		"the copy":    {true, true, copyStays},
+		"nothing":              {true, false, false, ""},
+		"the history":          {false, false, false, historyStays},
+		"the history archived": {true, true, false, historyArchived},
+		"the copy":             {true, false, true, copyStays},
 	} {
 		t.Run(name, func(t *testing.T) {
 			store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
@@ -114,7 +115,7 @@ func TestAnAgentsDeleteSaysWhatElseStays(t *testing.T) {
 				copies = stuckCopies{store}
 			}
 			agent := &fakeAgent{deletes: tc.deletes, session: acp.NewSessionResponse{SessionID: "s1"}}
-			svc := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch}},
+			svc := newService(t, []Kind{{Harness: archivingHarness{testHarness{Name: "claude"}, tc.archives}, Launch: agent.launch}},
 				Options{Copies: copies, CopiesOn: func() bool { return true }})
 			c := startChat(t, svc, t.TempDir())
 			turn(t, svc, c, "Bake")
@@ -188,4 +189,16 @@ func TestAMessageAsAnAgentDeletes(t *testing.T) {
 	if got := texts(p.cb); isGoneFrom(p.svc, p.cb.id) || !slices.Contains(got, "user:Bake") {
 		t.Errorf("gone %v, it shows %q", isGoneFrom(p.svc, p.cb.id), got)
 	}
+}
+
+// archivingHarness archives its history when asked to delete it, as Codex does.
+type archivingHarness struct {
+	testHarness
+	archives bool
+}
+
+func (h archivingHarness) Info() model.HarnessInfo {
+	info := h.testHarness.Info()
+	info.DeleteArchives = h.archives
+	return info
 }
