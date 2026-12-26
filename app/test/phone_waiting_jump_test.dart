@@ -216,6 +216,19 @@ void main() {
           expect(_jump, findsOne, reason: 'one, at once');
           await settle();
           isWhere(waits: asks);
+          // And back, the list under this screen losing and gaining the
+          // chat with it.
+          fake.emit(
+            EventsResponse(
+              chatId: 'fern',
+              seq: Int64(2),
+              status: asks ? fernChat().status : fernWaits(),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          await settle();
+          isWhere(waits: !asks);
           await tester.tap(_jump);
           await settle();
           expect(_jump, findsNothing);

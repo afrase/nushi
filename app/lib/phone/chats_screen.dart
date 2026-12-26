@@ -266,9 +266,10 @@ class _ChatsScreenState extends State<ChatsScreen> {
   /// The assistant's row and the card of those that need you: few, so all
   /// built, and with motion ([SlideList]). One that starts needing you
   /// grows in, the card with the first, and one that no longer does fades
-  /// and folds, the card with the last; at once with Reduce Motion, and
-  /// for another query's matches.
+  /// and folds, the card with the last; at once with Reduce Motion, for
+  /// another query's matches, and while a chat's screen is over this one.
   Widget _top(Inbox inbox) {
+    final unseen = !TickerMode.valuesOf(context).enabled;
     final sections = [
       if (inbox.assistant case final a?)
         ChatRow(
@@ -282,6 +283,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
           key: const ValueKey(#needs),
           count: needs.length,
           rows: SlideList<Object>(
+            unseen: unseen,
             count: needs.length,
             item: (i, _) => Lined(
               key: ValueKey(needs[i].id),
@@ -297,6 +299,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
     ];
     return SlideList<Object>(
       key: ValueKey(_asked),
+      unseen: unseen,
       count: sections.length,
       item: (i, _) => sections[i],
     );
