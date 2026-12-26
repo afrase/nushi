@@ -8,7 +8,6 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/phone/inbox_rows.dart';
 import 'package:nushi/theme/contrast.dart';
 import 'package:nushi/theme/theme.dart';
-import 'package:nushi/theme/themes.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
