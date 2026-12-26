@@ -414,6 +414,9 @@ class _TranscriptState extends State<Transcript> {
   /// when it began: a chat's on the phone only; null anywhere else.
   Map<Object, int>? _speakers;
 
+  /// The names' own lines, by the key of the entry each is above.
+  final _names = <String, SpeakerLine>{};
+
   /// An entry's widget, the one built before if its items are the same:
   /// only its place (its insets, which follow the window's width, and the
   /// gap above it) is new, so a sidebar's slide moves the rows and
@@ -577,7 +580,8 @@ class _TranscriptState extends State<Transcript> {
                     child: DayLine(day),
                   ),
                 if (_speakers?[e] case final at?)
-                  SpeakerLine(
+                  _names[key] = SpeakerLine.of(
+                    _names[key],
                     agent: widget.chat.agent,
                     assistant: _days != null,
                     at: at,

@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/agents/agents.dart' show agentList;
 import 'package:nushi/daemon/daemon.dart' show Daemon;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/text/clock.dart' show clock;
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/speaker_line.dart';
 import 'package:nushi/transcript/transcript.dart' show Transcript;
@@ -180,6 +182,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SpeakerLine), findsNWidgets(2));
     final line = tester.element(find.byType(SpeakerLine).last);
+    var built = 0;
+    debugOnRebuildDirtyWidget = (e, _) {
+      if (e.widget is SpeakerLine) built++;
+    };
     for (final words in [' the hour', ' that', ' repeats.']) {
       says(words);
       await tester.pumpAndSettle();
@@ -188,6 +194,24 @@ void main() {
     expect(find.byType(SpeakerLine), findsNWidgets(2));
     expect(tester.element(find.byType(SpeakerLine).last), same(line));
     expect(find.text('11:58'), findsOne);
+    expect(built, 0, reason: 'a word more builds no name again');
+
+    // Found by another name, it says so with nothing streamed; past
+    // midnight the time says its day, at the next word.
+    final agents = agentList.value;
+    addTearDown(() => agentList.value = agents);
+    agentList.value = {'claude': Agent(name: 'claude', title: 'Claude Two')};
+    await tester.pumpAndSettle();
+    expect(find.text('Claude Two'), findsNWidgets(2));
+    final today = clock();
+    final was = clock;
+    addTearDown(() => clock = was);
+    clock = () => today.add(const Duration(days: 1));
+    says(' So');
+    await tester.pumpAndSettle();
+    expect(find.text('11:58'), findsNothing);
+    expect(find.textContaining(', 11:58'), findsOne);
+    debugOnRebuildDirtyWidget = null;
     await endPhone(tester, phone);
   });
 

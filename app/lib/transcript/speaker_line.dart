@@ -57,9 +57,29 @@ class SpeakerLine extends StatelessWidget {
   const new({
     required this.agent,
     required this.assistant,
-    required this.at,
+    required this.began,
     super.key,
   });
+
+  /// The one for a turn begun [at] (Unix milliseconds, 0 when unknown):
+  /// [was], the turn's last, while it says the same, so a word streamed
+  /// in builds none of the names over it again. A day that turns changes
+  /// the time's words, so it's another then.
+  factory of(
+    SpeakerLine? was, {
+    required String agent,
+    required bool assistant,
+    required int at,
+  }) {
+    final began = switch (msTime(at)) {
+      final at? => turnTime(at, dayShown: assistant),
+      null => '',
+    };
+    return was != null &&
+            (was.agent, was.assistant, was.began) == (agent, assistant, began)
+        ? was
+        : SpeakerLine(agent: agent, assistant: assistant, began: began);
+  }
 
   /// As Agent.name, such as "claude".
   final String agent;
@@ -68,39 +88,39 @@ class SpeakerLine extends StatelessWidget {
   /// runs it, and whose days have lines of their own.
   final bool assistant;
 
-  /// In Unix milliseconds; 0 when unknown, and then not said.
-  final int at;
+  /// When, in words ([turnTime]); empty when unknown, and then not said.
+  final String began;
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final began = msTime(at);
     return Unmarked(
       child: SelectionContainer.disabled(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            spacing: 6,
-            children: [
-              if (assistant)
-                Icon(assistantIcon, size: 14, color: t.textSecondary)
-              else
-                AgentMark(agent),
-              Flexible(
-                child: Text(
-                  assistant ? 'Assistant' : agentTitle(agent),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.ui(t.textSecondary, weight: FontWeight.w600),
+          // As the agents are found, by its own name.
+          child: ValueListenableBuilder(
+            valueListenable: agentList,
+            builder: (context, _, _) => Row(
+              spacing: 6,
+              children: [
+                if (assistant)
+                  Icon(assistantIcon, size: 14, color: t.textSecondary)
+                else
+                  AgentMark(agent),
+                Flexible(
+                  child: Text(
+                    assistant ? 'Assistant' : agentTitle(agent),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.ui(t.textSecondary, weight: FontWeight.w600),
+                  ),
                 ),
-              ),
-              if (began != null)
-                Text(
-                  turnTime(began, dayShown: assistant),
-                  style: theme.ui(t.textMuted, size: 12),
-                ),
-            ],
+                if (began.isNotEmpty)
+                  Text(began, style: theme.ui(t.textMuted, size: 12)),
+              ],
+            ),
           ),
         ),
       ),
