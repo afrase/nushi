@@ -8,6 +8,7 @@ import 'package:nushi/daemon/daemon.dart' show apiFloor;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chat_screen.dart';
+import 'package:nushi/phone/connection_bar.dart';
 import 'package:nushi/phone/inbox_parts.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/phone_app.dart';
@@ -118,6 +119,9 @@ void main() {
       await tester.pumpAndSettle();
       await render(tester, find.byType(PhoneApp), 'opening_offline_$name');
       expectTextInside(tester, size.width);
+      for (final bar in [ConnectionBar, OldDaemonBar]) {
+        expectWordsWhole(tester, find.byType(bar, skipOffstage: false));
+      }
       fake.down = false;
       await tester.tap(again);
       await tester.pumpAndSettle();
