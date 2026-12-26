@@ -35,10 +35,6 @@ class ChatsScreen extends StatefulWidget {
   State<ChatsScreen> createState() => _ChatsScreenState();
 }
 
-/// The height, for text at its own size, from which the bars stay under
-/// the header: any upright iPhone, and most with the keyboard up.
-const _roomy = 400.0;
-
 class _ChatsScreenState extends State<ChatsScreen> {
   final _query = TextEditingController();
   final _field = FocusNode();
@@ -104,16 +100,11 @@ class _ChatsScreenState extends State<ChatsScreen> {
   Widget build(BuildContext context) {
     final phone = widget.phone;
     final daemon = phone.daemon!;
-    final mq = MediaQuery.of(context);
     // Over the keyboard, the chats need the room the bar takes. The room
     // is what the keyboard leaves, not whether the search is open: closed,
     // the search is gone some frames before the keyboard is.
-    final keyboard = mq.viewInsets.bottom;
-    final typing = keyboard > 0;
-    // Read here, above the screen's Scaffold, whose body has the keyboard
-    // taken out.
-    final roomy =
-        (mq.size.height - keyboard) / mq.textScaler.scale(1) >= _roomy;
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final roomy = phoneRoomy(context);
     return InboxBuilder(
       daemon: daemon,
       query: _asked,
@@ -178,7 +169,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
   }
 
   /// What the link, the daemon's age and an update say, under the header;
-  /// where there's little room ([_roomy]), at the top of the list, so they
+  /// where there's little room ([phoneRoomy]), at the top of the list, so they
   /// scroll away and never leave it none.
   Widget _bars() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -275,9 +266,10 @@ class _ChatsScreenState extends State<ChatsScreen> {
   /// The assistant's row and the card of those that need you: few, so all
   /// built, and with motion ([SlideList]). One that starts needing you
   /// grows in, the card with the first, and one that no longer does fades
-  /// and folds, the card with the last; at once with Reduce Motion, and
-  /// for another query's matches.
+  /// and folds, the card with the last; at once with Reduce Motion, for
+  /// another query's matches, and while a chat's screen is over this one.
   Widget _top(Inbox inbox) {
+    final unseen = !TickerMode.valuesOf(context).enabled;
     final sections = [
       if (inbox.assistant case final a?)
         ChatRow(
@@ -291,6 +283,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
           key: const ValueKey(#needs),
           count: needs.length,
           rows: SlideList<Object>(
+            unseen: unseen,
             count: needs.length,
             item: (i, _) => Lined(
               key: ValueKey(needs[i].id),
@@ -306,6 +299,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
     ];
     return SlideList<Object>(
       key: ValueKey(_asked),
+      unseen: unseen,
       count: sections.length,
       item: (i, _) => sections[i],
     );

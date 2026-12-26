@@ -36,7 +36,7 @@ Use fill to distinguish adjacent surfaces (ADR [0111](adr/0111-surfaces-and-floa
 | `selected` | selected list row |
 | `hover`, `pressed` | pointer and press tints |
 | `quote` | quoted text |
-| `needsWash` | the phone's Needs you card: `base` half way to `needsSoft`, so a `needsSoft` count still shows on it |
+| `needsWash` | the phone's Needs you card, and a card that waits in its transcript: `base` half way to `needsSoft`, so a `needsSoft` count still shows on it |
 
 Use `line` for internal dividers and the composer edge. Use `floatLine` for floating elements. Fields use `fieldBorder`, `fieldBorderHover`, `focus` with a caret and `crashed` for errors.
 
@@ -101,7 +101,7 @@ Use `theme.ui(color, size:, weight:)` for app text and `theme.code(color, size:)
 
 Use the nearest step, rounding ties down. The theme preview scales the same steps. Control labels use 13 w500, including `PillButton`, pill `MenuField`, `SendButton` and selection actions. Use semibold for open rows and selected segments.
 
-Use 13 for editor code and 12 for transcript blocks and tool rows. On the phone, `phoneText` is 16 and bar text is 14. A phone screen's title is 17 w600. The chats' own, as the app's home, is 26 w600 with no line under it (`PhoneScreen.large`), and 17 again on a phone on its side.
+Use 13 for editor code and 12 for transcript blocks and tool rows. On the phone, `phoneText` is 16 and bar text is 14. A phone screen's title is 17 w600. A chat's (`PhoneTitle`) is centred over its project and branch at 13 in `textSecondary`: one line in landscape, the title alone where the keyboard leaves a small screen little room. The assistant's names no folder. What the bar cuts is whole in ⋯. The chats' own, as the app's home, is 26 w600 with no line under it (`PhoneScreen.large`), and 17 again on a phone on its side.
 
 ### Spacing (`NushiTheme`, ADR [0072](adr/0072-the-chat-areas-spacing.md), [0111](adr/0111-surfaces-and-floating-panes.md))
 
@@ -210,7 +210,7 @@ A distinct `runningLabel` such as "Saving…" appears immediately after a small 
 
 | Control | Use | Alternative or limit |
 |---|---|---|
-| `Button` | Actions. Reserve space for both labels and the spinner. | `LinkText` for navigation |
+| `Button` | Actions. Reserve space for both labels and the spinner. On the phone `wrap` allows three lines and `whole` as many as the label takes: use `whole` where the label says what is allowed. | `LinkText` for navigation |
 | `MenuButton` | Action with choices ("Start work ▾") | `MenuField` for a value |
 | `SplitButton` | Action with a method menu ("Squash and merge"). Replace only the label while busy. | |
 | `SendButton` | Send actions. For a side chat, use `SplitButton` with `sendSplit`, a second menu row or a right-click menu (`send_where.dart`). | Use a quiet `Button` with an arrow beside the primary merge action (ADR [0137](adr/0137-the-pull-request-tab-follows-githubs-page.md)). |
@@ -239,7 +239,7 @@ A distinct `runningLabel` such as "Saving…" appears immediately after a small 
 | `cardBox`, `floatBox`, `framed` (`theme.dart`) | Card, floating surface and image frame respectively | Avoid outlines on ordinary boxes. |
 | `PhasePill`, `NeedsYou`, `StatePill`/`ItemStatePill` | Chat state, pending answer and pull request state respectively | Keep colour on the pill. |
 | `NotePill` | Short state text. `NoteTone` supports quiet, accent, done, needs, crashed and `githubGood`. Use `solid` with `onAccent` for **From** on message bubbles (ADR [0170](adr/0170-agents-start-chats-and-message-other-chats.md)). `body` sets height 24. | `onTap` adds a button action. Use `trailing` for a destination and `icon` for a leading mark. |
-| `ColorChip`, `GitHubLinkChip`, `JumpChip`, `FileChip`, `SideChip` | Chat colour, GitHub link, transcript navigation, file and side chat respectively | Centre Jump over the visible transcript (`ClearOfPanes`). Place it at bottom right on the phone. |
+| `ColorChip`, `GitHubLinkChip`, `JumpChip`, `FileChip`, `SideChip` | Chat colour, GitHub link, transcript navigation, file and side chat respectively | Centre Jump over the visible transcript (`ClearOfPanes`). Place it at bottom right on the phone. While a phone's chat waits on an answer, put it beside the turn's status under the transcript (`Transcript.foot`), never over the prompt's buttons. |
 | `Menu`, `MenuEntry` (`menu.dart`) | Choices from a control or right-click. Use `detail`, `shortcut`, `checked`, `danger` or `submenu`. A `heading` separates groups. A `note` explains rows. Its `detail` wraps under it. | Add a filter above ten choices. Accept digits even in numbered menus. |
 | `tooltip()`, `withKey()` | Set `tooltip:` on `Pressable`, `Tap` or `IconTap`. Otherwise use `tooltip(context, words, child)`. Add keys with `withKey('Forward', '⌘]')`. | Avoid raw `Tooltip(` and "(⌘K)". |
 | `showToast`, `showFailure` (`toast.dart`) | Temporary messages. `showError`, `tryOrShow`, `runAndSay` and `Runner` in `widgets.dart` use these helpers. | Avoid `SnackBar(` or `SnackBarAction(`. |
@@ -268,12 +268,19 @@ Use `ToastHost` above dialogs and Settings. Centre a desktop toast over the visi
 - `showFailure` takes priority for 8 seconds. Use `crashedSoft` and a `crashed` icon. Ordinary notices cannot replace a failure.
 - Keep the update card 16 from the bottom and right. Raise it over bottom controls with `UnderCard`. Keep its left edge fixed. Reserve space for × while Homebrew installs. Dismissal lasts until a newer release.
 
+### Turns
+
+A message of the user's is a bubble of `userBand` at the column's right with `panel` corners, 640 at most (ADR [0076](adr/0076-messages-as-bubbles-with-actions-on-hover.md)). On the phone it takes 90% of the column at most, and its bottom right corner is `tag`. The agent's words take the column's whole width on `base`.
+
+On the phone `SpeakerLine` names the agent once a turn, above its first entry after a message: mark, name at 13 w600 in `textSecondary`, then the time at 12 in `textMuted`. Leave the time out when none was seen. A label (`isColumnLabel`) already heads its turn, so no name follows one. Notices keep their own icon and never carry the name.
+
 ### Transcript cards
 
 Use one level of cards without outlines (ADR [0111](adr/0111-surfaces-and-floating-panes.md)). Tool rows use `raised` with `control` corners. Show expanded output on `codeBlock`. Use `cardBox`, an amber mark and `NeedsYou` for permissions, questions and trust. Give the main answer a solid fill.
 
 - Put numbered choices on `lifted`. Use `accentSoft` with an accent chip for the selection. Mute alternatives only for single choices. Use checkboxes for multiple choices. Keep check marks on answers when users reopen the card.
 - A click selects without sending. Show the quoted answer below the field in `PickBar` on `lifted` with a reply arrow, "With note" `NotePill` when applicable and ×. Reserve space beside Send or above it on narrow cards (`PickFoot`).
+- On the phone a waiting card is `needsWash` with `panel` corners (`waitingBox`), its mark and title in `needs`. The pill's words go to screen readers only. Question options are `base` rows with descriptions in `textSecondary`. Permission options stack at `ControlSize.touch`, each the card's width, in the agent's order. One question's Skip and Send share the foot (`PhoneFoot`), under the pick or "Nothing picked yet". With several questions Skip stays by the title, as it skips them all, and each tab (`QuestionTabs`) is `TouchTargets.size` both ways at least with its title whole. On check boxes a keyboard's place is a focus ring, shown once ↑, ↓ or Space is pressed and gone at a touch. ↑ and ↓ bring the option they go to in sight, a tap scrolls nothing. Only picks are selected to a screen reader.
 - Show an option's preview on `base` with its muted name above (`OptionsAndPreview`). Place it beside the options from 560 wide, below them otherwise. Give all of a question's previews the same height so the card stays still.
 - Use `subagentTint` for `SubagentLine` and `WorkflowCard`, `accentSoft` with an open pane and `crashedSoft` after failure (ADR [0127](adr/0127-claudes-workflows-show-in-the-chat.md)). Show the name, state, count, tokens and time once. Use a check for success. Wrap status below the name when narrow.
 - The chevron opens the description and `WorkflowPhases` in place. Use `paneIcon` for the separate pane (ADR [0139](adr/0139-the-workflow-card-says-each-thing-once-and-opens-in-place.md)). `TaskMark` reserves its space for Stop on hover.

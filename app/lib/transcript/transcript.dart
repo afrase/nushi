@@ -33,6 +33,7 @@ import 'package:nushi/transcript/jump_chip.dart';
 import 'package:nushi/transcript/message_pins.dart';
 import 'package:nushi/transcript/plan_view.dart';
 import 'package:nushi/transcript/rail.dart';
+import 'package:nushi/transcript/speaker_line.dart';
 import 'package:nushi/transcript/step_menu.dart';
 import 'package:nushi/transcript/tool_calls.dart';
 import 'package:nushi/transcript/transcript_anchor.dart';
@@ -70,6 +71,7 @@ class Transcript extends StatefulWidget {
     this.header,
     this.footer,
     this.bottom,
+    this.foot,
     this.loading,
     this.loadingAtOnce = false,
   });
@@ -92,6 +94,12 @@ class Transcript extends StatefulWidget {
   /// Under the list (the chat's turn status and composer), the list's
   /// scrollbar running down beside it to the pane's bottom (OverBottom).
   final Widget? bottom;
+
+  /// Under the list on the phone (its turn's status), given Jump to latest
+  /// while the agent waits on an answer, null otherwise: over the list the
+  /// button would lie on the prompt's own as they scroll under it. Without
+  /// one it floats whatever the agent does.
+  final Widget Function(Widget? jump)? foot;
 
   /// What shows over the list while it can't be seen yet, in place of
   /// [TranscriptLoading], given how much of the fill is built: the phone's
@@ -130,10 +138,11 @@ class _TranscriptState extends State<Transcript> {
   // The widget built for each entry, by key, and what it was built from.
   var _built = <String, (List<Object>, Widget)>{};
 
-  // The keys of the entries laid out at the last build, and whether a
-  // header was above them: when entries come in above them, the list moves
-  // down by their height in the same layout, so what shows stays put.
-  List<String> _laidKeys = const [];
+  // The entries laid out at the last build, each with whether a day and the
+  // agent's name were above it, and whether a header was above them all:
+  // when entries come in above them, the list moves down by their height in
+  // the same layout, so what shows stays put.
+  List<LaidEntry> _laid = const [];
   bool _hadHeader = false;
 
   // The plan pinned over the composer (pinnedPlan), as of the items'
@@ -260,17 +269,25 @@ class _TranscriptState extends State<Transcript> {
 
   /// Keeps what shows where it is as [laidOut] comes in with entries
   /// above those laid out at the last build (a page, or the chat filling
-  /// in): the first of those still there ends as far down the screen as it
-  /// did (its bottom, which its gap above doesn't move), in the layout
-  /// that adds them (BottomFollower.shift), not a frame after it.
+  /// in): one of those still there ([heldEntry]) ends as far down the
+  /// screen as it did (its bottom, which its gap above doesn't move), in
+  /// the layout that adds them (BottomFollower.shift), not a frame after
+  /// it.
   void _keepPlace(List<Object> laidOut, {required bool header}) {
-    final was = _laidKeys;
+    final was = _laid;
     final wasHeader = _hadHeader;
-    final keys = [for (final e in laidOut) _key(e)];
-    _laidKeys = keys;
+    final now = [
+      for (final e in laidOut)
+        (
+          key: _key(e),
+          day: _days?.containsKey(e) ?? false,
+          name: _speakers?.containsKey(e) ?? false,
+        ),
+    ];
+    _laid = now;
     _hadHeader = header;
-    if (was.isEmpty || keys.isEmpty) return;
-    if (keys.first == was.first && header == wasHeader) return;
+    if (was.isEmpty || now.isEmpty) return;
+    if (now.first.key == was.first.key && header == wasHeader) return;
     // A glide to the bottom keeps its own place, from the bottom.
     if (_follower.following ||
         _follower.gliding ||
@@ -279,27 +296,28 @@ class _TranscriptState extends State<Transcript> {
     }
     final column = _column.currentContext?.findRenderObject();
     if (column is! RenderFlex) return;
-    final index = {for (final (i, k) in keys.indexed) k: i};
-    for (final (i, k) in was.indexed) {
-      final at = index[k];
-      if (at == null) continue; // joined the run above it
-      // Its bottom: the top of the entry after it (the same one after it
-      // still), or its own top if it was the last.
-      final row = i + (wasHeader ? 1 : 0);
-      final next = topOfChild(column, row + 1) != null ? 1 : 0;
-      final top = topOfChild(column, row + next);
-      if (top == null) return;
-      final to = at + (header ? 1 : 0) + next;
-      _follower.shift = () {
-        final by = switch (topOfChild(column, to)) {
-          final now? => now - top,
-          null => 0.0,
-        };
-        _pickedAt += by; // a pick's place moves with what it shows
-        return by;
+    final above = wasHeader ? 1 : 0;
+    final position = _follower.scroll.position;
+    final end = position.pixels - _padTop + position.viewportDimension;
+    final held = heldEntry(
+      was,
+      now,
+      shows: (i) => (topOfChild(column, i + above) ?? end) < end,
+    );
+    if (held == null) return;
+    // Its bottom: the top of what's after it, the last one's being the
+    // column's end.
+    final top = topOfChild(column, held.was + above + 1);
+    if (top == null) return;
+    final to = held.now + (header ? 1 : 0) + 1;
+    _follower.shift = () {
+      final by = switch (topOfChild(column, to)) {
+        final now? => now - top,
+        null => 0.0,
       };
-      return;
-    }
+      _pickedAt += by; // a pick's place moves with what it shows
+      return by;
+    };
   }
 
   /// As the pinned plan changes, its card in the list becomes a line or the
@@ -389,6 +407,13 @@ class _TranscriptState extends State<Transcript> {
   /// The entries a day line goes above, as of this build: the assistant's
   /// chat's only (ADR 0168); null in any other, which has none.
   Map<Object, DateTime>? _days;
+
+  /// The entries the agent's name goes above, as of this build, each with
+  /// when it began: a chat's on the phone only; null anywhere else.
+  Map<Object, int>? _speakers;
+
+  /// The names' own lines, by the key of the entry each is above.
+  final _names = <String, SpeakerLine>{};
 
   /// An entry's widget, the one built before if its items are the same:
   /// only its place (its insets, which follow the window's width, and the
@@ -526,7 +551,7 @@ class _TranscriptState extends State<Transcript> {
                     // joins a run; not what the chat opened with.
                     child: Arriving(
                       play: rise || was != null,
-                      child: isBand(e)
+                      child: isUserMessage(e)
                           ? SendingEntry(state: sending, child: item())
                           : item(),
                     ),
@@ -536,32 +561,32 @@ class _TranscriptState extends State<Transcript> {
             ),
           );
     _built[key] = (from, view);
-    // On the phone a user message's band goes edge to edge.
-    final edge = edgeToEdge(e) && TouchTargets.of(context);
     // Keyed, the item's state follows it as items arrive.
     return Padding(
       key: ValueKey(key),
-      padding: edge
-          ? EdgeInsets.only(top: top)
-          : EdgeInsets.fromLTRB(sides.left, top, sides.right, 0),
-      child: switch (_days) {
-        null => view,
-        // The same column with a day line or without, so the entry keeps
-        // its state as one comes above it (an older page read in).
-        final days => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (days[e] case final day?)
-              Padding(
-                padding: edge
-                    ? EdgeInsets.fromLTRB(sides.left, 0, sides.right, 20)
-                    : const EdgeInsets.only(bottom: 20),
-                child: DayLine(day),
-              ),
-            KeyedSubtree(key: const ValueKey('entry'), child: view),
-          ],
-        ),
-      },
+      padding: EdgeInsets.fromLTRB(sides.left, top, sides.right, 0),
+      child: _days == null && _speakers == null
+          ? view
+          // The same column with a line above the entry or without, so the
+          // entry keeps its state as one comes (an older page read in).
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_days?[e] case final day?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    child: DayLine(day),
+                  ),
+                if (_speakers?[e] case final at?)
+                  _names[key] = SpeakerLine.of(
+                    _names[key],
+                    agent: widget.chat.agent,
+                    assistant: _days != null,
+                    at: at,
+                  ),
+                KeyedSubtree(key: const ValueKey('entry'), child: view),
+              ],
+            ),
     );
   }
 
@@ -665,7 +690,7 @@ class _TranscriptState extends State<Transcript> {
           layout: () => switch (_column.currentContext?.findRenderObject()) {
             final RenderFlex column when !_placing => (
               column: column,
-              keys: _laidKeys,
+              keys: [for (final e in _laid) e.key],
               skip: _hadHeader ? 1 : 0,
             ),
             _ => null,
@@ -1052,6 +1077,9 @@ class _TranscriptState extends State<Transcript> {
       assistant: assistant,
     );
     _days = assistant ? dayLines(entries) : null;
+    _speakers = widget.items == null && TouchTargets.of(context)
+        ? speakerLines(entries, whole: chat.older == 0)
+        : null;
     final query = widget.items == null ? chat.find.query ?? '' : '';
     final header =
         widget.header ??
@@ -1138,28 +1166,29 @@ class _TranscriptState extends State<Transcript> {
     final before = _built;
     _built = {};
     final behavior = ScrollConfiguration.of(context);
+    final needs = widget.items == null && chat.waiting;
+    final apart = needs && widget.foot != null;
+    final jump = ListenableBuilder(
+      listenable: _follower,
+      builder: (context, _) => ChipFade(
+        // It goes as Jump to latest glides down; none while the list
+        // can't be seen, where it would hold back at the kept place.
+        show: !_follower.following && !_follower.gliding && !_unseen,
+        builder: (context) => JumpChip(
+          // A prompt waits below: the chip says so.
+          needs: needs,
+          // The agent works below: Nushi's mark turns on it.
+          working: live,
+          onTap: () {
+            _vim?.leave(); // Jump to latest goes back to the stream
+            _follower.follow(glide: !reduceMotion(context));
+          },
+        ),
+      ),
+    );
     final view = LayoutBuilder(
       builder: (context, box) {
         final sides = chatSides(context, box.maxWidth);
-        final needs = widget.items == null && chat.waiting;
-        final jump = ListenableBuilder(
-          listenable: _follower,
-          builder: (context, _) => ChipFade(
-            // It goes as Jump to latest glides down; none while the list
-            // can't be seen, where it would hold back at the kept place.
-            show: !_follower.following && !_follower.gliding && !_unseen,
-            builder: (context) => JumpChip(
-              // A prompt waits below: the chip says so.
-              needs: needs,
-              // The agent works below: Nushi's mark turns on it.
-              working: live,
-              onTap: () {
-                _vim?.leave(); // Jump to latest goes back to the stream
-                _follower.follow(glide: !reduceMotion(context));
-              },
-            ),
-          ),
-        );
         // The selection gets the transcript's own box, as tall as the window
         // on a short chat, to place its toolbar and reply box in.
         return Stack(
@@ -1230,6 +1259,8 @@ class _TranscriptState extends State<Transcript> {
                                     ),
                                   if (widget.footer case final f?)
                                     Padding(padding: sides, child: f),
+                                  // Where the last one ends ([_keepPlace]).
+                                  const SizedBox.shrink(),
                                 ],
                               ),
                             ),
@@ -1264,7 +1295,9 @@ class _TranscriptState extends State<Transcript> {
             // On the phone at the right, where a thumb reaches; on the Mac
             // in the middle of the column (#51), and of what the side
             // panes leave of it while they lie over the view.
-            if (TouchTargets.of(context))
+            if (apart)
+              const SizedBox.shrink()
+            else if (TouchTargets.of(context))
               Positioned(right: 20, bottom: 12, child: jump)
             else
               Positioned(
@@ -1286,6 +1319,15 @@ class _TranscriptState extends State<Transcript> {
       // What's opened by hand in it is kept as the chat's (folds.dart).
       child: FoldScope(chatId: widget.chat.id, child: view),
     );
+    if (widget.foot case final foot?) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: list),
+          foot(apart ? jump : null),
+        ],
+      );
+    }
     return under == null
         ? list
         : OverBottom(scroll: _follower.scroll, list: list, bottom: under);

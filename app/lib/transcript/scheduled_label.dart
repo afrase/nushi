@@ -4,7 +4,7 @@ import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// Whether [e] is a user message Nushi sent as its tag alone, which shows
-/// as a label in the column, not as the user's band or bubble: a
+/// as a label in the column, not as the user's bubble: a
 /// schedule's (ADR 0168, a [ScheduledLabel]).
 bool isScheduled(Object? e) =>
     e is Item &&

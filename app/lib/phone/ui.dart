@@ -3,6 +3,7 @@ import 'dart:async' show FutureOr;
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/spinner.dart';
+import 'package:nushi/phone/phone_title.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// The phone's touch target: 44 points, as iOS asks.
@@ -13,7 +14,21 @@ const crampedHeight = 200.0;
 
 /// Below this height (a phone on its side) a home screen's large title
 /// ([PhoneScreen.large]) is a bar's again: the list needs the room.
-const _shortHeight = 500.0;
+const double _shortHeight = PhoneTitle.shortHeight;
+
+/// The height, for text at its own size, from which a screen keeps the
+/// bars over it (the link's, an old daemon's) whole: any upright iPhone,
+/// and most with the keyboard up.
+const _roomyHeight = 400.0;
+
+/// Whether what the keyboard leaves of the screen has room for its bars at
+/// the text's size. Read above the screen's own Scaffold, whose body has
+/// the keyboard taken out.
+bool phoneRoomy(BuildContext context) {
+  final mq = MediaQuery.of(context);
+  final height = mq.size.height - mq.viewInsets.bottom;
+  return height / mq.textScaler.scale(1) >= _roomyHeight;
+}
 
 /// The phone's text: larger than the Mac's.
 TextStyle phoneText(
@@ -36,9 +51,14 @@ class PhoneScreen extends StatelessWidget {
     this.actions = const [],
     this.bottom,
     this.large = false,
+    this.under,
   });
 
   final String title;
+
+  /// What [title] is of, under it, both then centred in the bar
+  /// ([PhoneTitle]); null for a title alone, by the back button.
+  final List<TitleDetail>? under;
 
   /// Whether [title] is the app's own heading, large and with no line
   /// under it (the chats), rather than a bar over what was opened.
@@ -64,6 +84,8 @@ class PhoneScreen extends StatelessWidget {
         mq.viewInsets.bottom > 0 &&
         mq.size.height - mq.viewInsets.bottom < crampedHeight;
     final big = large && mq.size.height >= _shortHeight;
+    // Read here: the Scaffold's body has the keyboard taken out.
+    final short = PhoneTitle.shortOn(context);
     return Scaffold(
       backgroundColor: t.base,
       body: SafeArea(
@@ -79,37 +101,7 @@ class PhoneScreen extends StatelessWidget {
                         ? null
                         : Border(bottom: BorderSide(color: t.line)),
                   ),
-                  child: ConstrainedBox(
-                    constraints: big
-                        ? const BoxConstraints(minHeight: touch + 20)
-                        : const BoxConstraints.tightFor(height: touch + 8),
-                    child: Row(
-                      children: [
-                        if (back)
-                          PhoneIcon(
-                            Icons.arrow_back_ios_new,
-                            label: 'Back',
-                            onTap: () => Navigator.of(context).maybePop(),
-                          )
-                        else
-                          const SizedBox(width: 16),
-                        Expanded(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: phoneText(
-                              context,
-                              size: big ? 26 : 17,
-                              weight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        ...actions,
-                        const SizedBox(width: 4),
-                      ],
-                    ),
-                  ),
+                  child: _bar(context, back: back, big: big, short: short),
                 ),
               // Keyed: the bar above and [bottom] can both come or go in one
               // step (the keyboard, on its side), and unkeyed the body would
@@ -130,6 +122,60 @@ class PhoneScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _bar(
+    BuildContext context, {
+    required bool back,
+    required bool big,
+    required bool short,
+  }) {
+    final backTo = PhoneIcon(
+      Icons.arrow_back_ios_new,
+      label: 'Back',
+      onTap: () => Navigator.of(context).maybePop(),
+    );
+    if (under case final under?) {
+      final heading = PhoneTitle(title, under: under, short: short);
+      return SizedBox(
+        height: heading.height(context),
+        // In the middle of the screen where it fits there, else of the room
+        // the buttons leave it.
+        child: NavigationToolbar(
+          middleSpacing: 4,
+          leading: back ? Center(widthFactor: 1, child: backTo) : null,
+          middle: heading,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [...actions, const SizedBox(width: 4)],
+          ),
+        ),
+      );
+    }
+    return ConstrainedBox(
+      constraints: big
+          ? const BoxConstraints(minHeight: touch + 20)
+          : const BoxConstraints.tightFor(height: touch + 8),
+      child: Row(
+        children: [
+          if (back) backTo else const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: phoneText(
+                context,
+                size: big ? 26 : 17,
+                weight: FontWeight.w600,
+              ),
+            ),
+          ),
+          ...actions,
+          const SizedBox(width: 4),
+        ],
       ),
     );
   }

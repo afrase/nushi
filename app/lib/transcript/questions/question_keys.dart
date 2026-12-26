@@ -44,6 +44,7 @@ extension _QuestionKeys on _QuestionCardState {
           ? (down ? 0 : options.length - 1)
           : (at + (down ? 1 : -1)) % options.length,
     );
+    _reveal();
   }
 
   /// Return, or Send: on to the next question (the review after the
@@ -54,6 +55,23 @@ extension _QuestionKeys on _QuestionCardState {
     } else if (_form.answer.isNotEmpty) {
       unawaited(_send(_form.answer));
     }
+  }
+
+  /// Whether a many-choice question's keys are at an option that doesn't
+  /// say so: a phone's, until ↑, ↓ or Space.
+  bool get _hidden => TouchTargets.of(context) && !_keyed;
+
+  /// Brings option [_at] in sight once ↑ or ↓ went to it, if it's out of
+  /// it, by no more than that takes: a phone shows few at a time, and a
+  /// finger never picks one that isn't there.
+  void _reveal() {
+    if (!TouchTargets.of(context)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final row = _rows[(_tab, _at)]?.currentContext?.findRenderObject();
+      if (row is! RenderBox || !row.attached) return;
+      row.showOnScreen(rect: row.paintBounds.inflate(8));
+    });
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
@@ -85,6 +103,13 @@ extension _QuestionKeys on _QuestionCardState {
       _go(_tab - 1);
     } else if (options.isNotEmpty && !many && (up || down)) {
       _step(down: down);
+    } else if (many &&
+        _hidden &&
+        options.isNotEmpty &&
+        (up || down || k == LogicalKeyboardKey.space)) {
+      // Seen before it moves or picks.
+      _redraw(() => _keyed = true);
+      _reveal();
     } else if (options.isNotEmpty && (up || down)) {
       // A many-choice question's options and its box are one list, the
       // box between the last option and the first.
@@ -92,6 +117,7 @@ extension _QuestionKeys on _QuestionCardState {
         _toBox();
       } else {
         _redraw(() => _at = (_at + (down ? 1 : -1)) % options.length);
+        _reveal();
       }
     } else if (options.isNotEmpty && k == LogicalKeyboardKey.space) {
       _pick(_at);
@@ -125,8 +151,12 @@ extension _QuestionKeys on _QuestionCardState {
       if (!_unpick()) _focus.requestFocus();
     } else if (options.isNotEmpty && (up || down) && !_caretMoves(down: down)) {
       if (_QuestionCardState._choices(q!)) {
-        _redraw(() => _at = up ? options.length - 1 : 0);
+        _redraw(() {
+          _at = up ? options.length - 1 : 0;
+          _keyed = true;
+        });
         _focus.requestFocus();
+        _reveal();
       } else {
         _step(down: down);
       }

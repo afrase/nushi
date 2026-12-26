@@ -42,12 +42,17 @@ Future<(Phone, PhonePlatform)> _chatOpen(
               Item(
                 id: 'u1',
                 kind: ItemKind.ITEM_KIND_USER_MESSAGE,
-                text: _question,
+                text: 'It failed again.',
               ),
               Item(
                 id: 'm1',
                 kind: ItemKind.ITEM_KIND_AGENT_MESSAGE,
                 text: _answer,
+              ),
+              Item(
+                id: 'u2',
+                kind: ItemKind.ITEM_KIND_USER_MESSAGE,
+                text: _question,
               ),
             ],
           )
@@ -67,8 +72,8 @@ Future<(Phone, PhonePlatform)> _chatOpen(
 const _question = 'Why is the relay test flaky?';
 
 /// The middle of [word] in the agent's answer, or in the paragraph that
-/// has [inside]. The question is above the answer, so clear of a reply box
-/// on it, which opens below when there is no room above.
+/// has [inside]. The question is under the answer, so clear of a reply box
+/// on it, which opens above.
 Offset _at(WidgetTester tester, String word, [String inside = 'fake clock']) {
   final para = tester.renderObject<RenderParagraph>(
     find.textContaining(inside, findRichText: true).last,

@@ -39,7 +39,6 @@ class ConnectionBar extends StatelessWidget {
     final t = NushiTheme.of(context).t;
     final down = link.failures >= 2;
     final small = phoneText(context, size: 14);
-    final muted = phoneText(context, size: 13, color: t.textSecondary);
     final still = reduceMotion(context);
     // "Reconnecting…" and "Can't reach your Mac" crossfade, the bar easing
     // to the new one's height (at once under Reduce Motion).
@@ -73,54 +72,76 @@ class ConnectionBar extends StatelessWidget {
                         const SizedBox(height: touch),
                       ],
                     )
-                  : Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                link.asked && !link.trying
-                                    ? "Still can't reach your "
-                                          '${phoneHost.machine}'
-                                    : "Can't reach your ${phoneHost.machine}",
-                                style: small.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(reason(link.why), style: muted),
-                              // Keep the time separate from the reason.
-                              if (link.seen case final s?)
-                                Text(seenAt(s), style: muted),
-                            ],
-                          ),
-                        ),
-                        if (link.trying)
-                          const SizedBox(
-                            width: touch * 2,
-                            height: touch,
-                            // design: Try again's own wait, in its room
-                            child: Center(child: PhoneSpinner()),
-                          )
-                        else
-                          PhoneLink(
-                            'Try again',
-                            onTap: () => link.check(user: true),
-                          ),
-                        PhoneIcon(
-                          Icons.info_outline,
-                          label: 'Details',
-                          onTap: () => _details(context, link),
-                        ),
-                      ],
-                    ),
+                  : _down(context, link),
             ),
           ),
         ),
       ),
     );
   }
+
+  /// Why it can't reach the Mac, with Try again and Details beside it, or
+  /// under it where text is too large for its words to be whole beside
+  /// them.
+  static Widget _down(BuildContext context, Link link) {
+    final t = NushiTheme.of(context).t;
+    final muted = phoneText(context, size: 13, color: t.textSecondary);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          link.asked && !link.trying
+              ? "Still can't reach your ${phoneHost.machine}"
+              : "Can't reach your ${phoneHost.machine}",
+          style: phoneText(
+            context,
+            size: 14,
+          ).copyWith(fontWeight: FontWeight.w600),
+        ),
+        Text(reason(link.why), style: muted),
+        // Keep the time separate from the reason.
+        if (link.seen case final s?) Text(seenAt(s), style: muted),
+      ],
+    );
+    final again = link.trying
+        ? const SizedBox(
+            width: touch * 2,
+            height: touch,
+            // design: Try again's own wait, in its room
+            child: Center(child: PhoneSpinner()),
+          )
+        : PhoneLink('Try again', onTap: () => link.check(user: true));
+    final details = PhoneIcon(
+      Icons.info_outline,
+      label: 'Details',
+      onTap: () => _details(context, link),
+    );
+    final media = MediaQuery.of(context);
+    if (media.size.width >= media.textScaler.scale(_beside)) {
+      return Row(
+        children: [
+          Expanded(child: words),
+          again,
+          details,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(padding: const EdgeInsets.only(right: 12), child: words),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [again, details],
+        ),
+      ],
+    );
+  }
+
+  /// The narrowest screen, for text at its own size, with the buttons
+  /// beside the words.
+  static const _beside = 240.0;
 
   static void _details(BuildContext context, Link link) => unawaited(
     showDialog<void>(

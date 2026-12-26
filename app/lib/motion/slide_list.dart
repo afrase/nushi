@@ -31,7 +31,9 @@ const Duration _slideFor = Motion.standard;
 /// where it was ([Presence]); none of it as the list is first built.
 /// [standIn], while given (keyed), shows at the top for an item on its
 /// way, and the first new item to come takes its place, with no jump;
-/// nothing drags meanwhile.
+/// nothing drags meanwhile. [unseen], as under another screen, items come
+/// and go at once: motion can't run there, and would be left to play once
+/// the list is seen again.
 ///
 /// [before] and [after], when given, stand above and below the items and
 /// never move: a drag over one of them lands at that end (the project
@@ -46,12 +48,14 @@ class SlideList<T extends Object> extends StatefulWidget {
     this.standIn,
     this.before,
     this.after,
+    this.unseen = false,
   });
 
   final int count;
   final Widget? standIn;
   final Widget? before;
   final Widget? after;
+  final bool unseen;
 
   /// The item at an index, keyed; its [ItemDrag] makes the part that
   /// drags it.
@@ -304,7 +308,7 @@ class _SlideListState<T extends Object> extends State<SlideList<T>> {
         widget.item(i, ItemDrag._(this, i)),
     ];
     _keys = [for (final w in items) w.key!];
-    final still = reduceMotion(context);
+    final still = widget.unseen || reduceMotion(context);
     final live = {for (final w in items) w.key!: w};
     final arrivals = <Key, Arrival>{};
     final order = _arrange(live, arrivals, still: still);

@@ -3,6 +3,7 @@ import 'package:nushi/chats/chat_files.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/phone/phone_title.dart';
 import 'package:nushi/phone/preview_screen.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/preview/preview.dart';
@@ -107,7 +108,8 @@ class _ArtifactsScreenState extends State<ArtifactsScreen> {
   );
 }
 
-/// The chat screen's bar's "Artifacts 4": opens [ArtifactsScreen].
+/// The chat screen's bar's "Artifacts 4": opens [ArtifactsScreen]. On an
+/// upright phone the title needs the room: an icon and the count.
 class ArtifactsAction extends StatelessWidget {
   const new(this.count, {required this.onTap, super.key});
 
@@ -117,6 +119,8 @@ class ArtifactsAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
+    final style = phoneText(context, size: 15, color: t.link);
+    final wide = MediaQuery.sizeOf(context).width >= PhoneTitle.wide;
     // A finger's height outside the Tap, so its press is a pill that
     // high, not the bar's whole height.
     return SizedBox(
@@ -131,10 +135,16 @@ class ArtifactsAction extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Center(
               widthFactor: 1,
-              child: Text(
-                'Artifacts $count',
-                style: phoneText(context, size: 15, color: t.link),
-              ),
+              child: wide
+                  ? Text('Artifacts $count', style: style)
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        Icon(Icons.file_copy_outlined, size: 18, color: t.link),
+                        Text('$count', style: style),
+                      ],
+                    ),
             ),
           ),
         ),

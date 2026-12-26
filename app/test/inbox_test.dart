@@ -332,10 +332,11 @@ void main() {
     await endPhone(tester, phone);
   });
 
-  test('the Needs you card’s words read on its wash in every theme', () {
+  test('the words of the Needs you card, and of a prompt in a chat, read on '
+      'their wash in every theme', () {
     for (final c in builtInThemes) {
       for (final t in [c.light, c.dark]) {
-        for (final ink in [t.needs, t.text, t.textSecondary]) {
+        for (final ink in [t.needs, t.text, t.textSecondary, t.crashed]) {
           expect(
             contrast(ink, t.needsWash),
             greaterThanOrEqualTo(4.5),

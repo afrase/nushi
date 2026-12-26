@@ -124,12 +124,16 @@ class PresenceState extends State<Presence> with TickerProviderStateMixin {
   double? _from; // where it was drawn, gliding from there
   final GlobalKey _glide = GlobalKey();
   ListMotion? _motion;
+  int _turn = 0; // how often it began to leave, or came back
+  bool _turning = false; // in the build that has it leave
 
   @override
   void initState() {
     super.initState();
     _c.addStatusListener((s) {
-      if (s == AnimationStatus.dismissed && widget.leaving != null) {
+      if (s == AnimationStatus.dismissed &&
+          widget.leaving != null &&
+          !_turning) {
         widget.onGone();
       }
       if (!s.isAnimating) setState(() {});
@@ -169,10 +173,26 @@ class PresenceState extends State<Presence> with TickerProviderStateMixin {
       _glideFrom(_motion?.seenAt(widget.id));
     }
     if (oldWidget.leaving == widget.leaving) return;
+    final turn = ++_turn;
     if (widget.leaving case final leaving?) {
       _motion?._drop(widget.id, this);
       _c.duration = leaving == Leaving.fade ? Motion.exit : Motion.standard;
+      _turning = true;
       _c.reverse().ignore();
+      _turning = false;
+      // It never began to come in (its first tick is still to come, or its
+      // screen is under another and has none), so it's gone at once: told
+      // after the frame, as its list is being built now.
+      if (_c.isDismissed) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              turn == _turn &&
+              widget.leaving != null &&
+              _c.isDismissed) {
+            widget.onGone();
+          }
+        });
+      }
     } else {
       // Back before it was gone: it comes back from where it is (shown
       // again, if a copy elsewhere had taken its place).

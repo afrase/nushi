@@ -205,7 +205,11 @@ void main() {
       final rest = _rects(tester, labels);
       if (phone) {
         expect(rest[long]!.height, greaterThan(rest['Deny']!.height));
-        expect(rest['Deny']!.height, TouchTargets.size);
+        expect(rest['Deny']!.height, greaterThanOrEqualTo(TouchTargets.size));
+        // One under another, each the card's width.
+        expect({for (final r in rest.values) r.width}, hasLength(1));
+        expect(rest[long]!.top, greaterThan(rest['Allow once']!.bottom));
+        expect(rest['Deny']!.top, greaterThan(rest[long]!.bottom));
       }
       // On the phone, the answer that wraps: its lines stay as they were.
       final pressed = phone ? long : 'Allow once';
