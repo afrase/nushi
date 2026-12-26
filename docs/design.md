@@ -210,7 +210,7 @@ A distinct `runningLabel` such as "Saving…" appears immediately after a small 
 
 | Control | Use | Alternative or limit |
 |---|---|---|
-| `Button` | Actions. Reserve space for both labels and the spinner. | `LinkText` for navigation |
+| `Button` | Actions. Reserve space for both labels and the spinner. On the phone `wrap` allows three lines and `whole` as many as the label takes: use `whole` where the label says what is allowed. | `LinkText` for navigation |
 | `MenuButton` | Action with choices ("Start work ▾") | `MenuField` for a value |
 | `SplitButton` | Action with a method menu ("Squash and merge"). Replace only the label while busy. | |
 | `SendButton` | Send actions. For a side chat, use `SplitButton` with `sendSplit`, a second menu row or a right-click menu (`send_where.dart`). | Use a quiet `Button` with an arrow beside the primary merge action (ADR [0137](adr/0137-the-pull-request-tab-follows-githubs-page.md)). |

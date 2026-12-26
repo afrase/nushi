@@ -364,7 +364,7 @@ class _PermissionCardState extends State<PermissionCard> {
                           context,
                           () => widget.onAnswer(o.id),
                         ),
-                  wrap: true, // a phone shows what it allows whole
+                  whole: true, // a phone shows all it allows
                 ),
             ]),
           )
