@@ -127,11 +127,19 @@ class _Says extends StatelessWidget {
     if (folder.isEmpty) return Text('$agent, no folder', style: style);
     // As typed it may end in a slash, which names no folder.
     final whole = tildePath(folder.replaceFirst(RegExp(r'(?<=.)/+$'), ''));
+    // As the Text below draws it, with what it takes from around it.
+    final drawn = DefaultTextStyle.of(context).style
+        .merge(style)
+        .merge(
+          MediaQuery.boldTextOf(context)
+              ? const TextStyle(fontWeight: .bold)
+              : null,
+        );
     return LayoutBuilder(
       builder: (context, box) {
         bool fits(String path) {
           final line = TextPainter(
-            text: TextSpan(text: '$agent in $path', style: style),
+            text: TextSpan(text: '$agent in $path', style: drawn),
             textDirection: Directionality.of(context),
             textScaler: MediaQuery.textScalerOf(context),
             maxLines: 1,

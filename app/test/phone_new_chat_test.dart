@@ -4,6 +4,7 @@
 // like: phone_new_chat_renders_test.dart.
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart' show ToastCard;
@@ -171,6 +172,42 @@ void main() {
     }
     await endPhone(tester, phone);
   });
+
+  for (final (how, scale, bold) in [
+    ('', 1.0, false),
+    (' in large text', 2.0, false),
+    (' in bold', 1.0, true),
+  ]) {
+    testWidgets('the end of the path the bar says is never cut where it fits'
+        '$how', (tester) async {
+      final phone = await openNewChat(tester, _fake(), scale: scale);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: true, boldText: bold);
+      const path = '/Users/me/play/orchard/pears';
+      await tester.enterText(find.byType(TextField), path);
+      final said = <String>{};
+      // Each width a little more, on its side too: past every place where
+      // one more folder fits.
+      for (var width = 320.0; width <= 860; width += 3) {
+        tester.view.physicalSize =
+            Size(width, 480) * tester.view.devicePixelRatio;
+        await tester.pump();
+        final words = find.descendant(
+          of: find.byType(StartBar),
+          matching: find.byType(RichText),
+        );
+        final line = tester.renderObject<RenderParagraph>(words.first);
+        final says = line.text.toPlainText();
+        expect(says, startsWith('Claude in '));
+        expect(says, endsWith('pears'));
+        expect(line.didExceedMaxLines, isFalse, reason: '"$says" at $width');
+        said.add(says);
+      }
+      expect(said.length, greaterThan(1), reason: 'some of it left out');
+      expect(find.bySemanticsLabel('Claude in $path'), findsOne);
+      await endPhone(tester, phone);
+    });
+  }
 
   testWidgets('what is picked is said to a screen reader', (tester) async {
     final semantics = tester.ensureSemantics();
