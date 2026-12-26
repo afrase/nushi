@@ -33,6 +33,7 @@ import 'package:nushi/transcript/jump_chip.dart';
 import 'package:nushi/transcript/message_pins.dart';
 import 'package:nushi/transcript/plan_view.dart';
 import 'package:nushi/transcript/rail.dart';
+import 'package:nushi/transcript/speaker_line.dart';
 import 'package:nushi/transcript/step_menu.dart';
 import 'package:nushi/transcript/tool_calls.dart';
 import 'package:nushi/transcript/transcript_anchor.dart';
@@ -390,6 +391,10 @@ class _TranscriptState extends State<Transcript> {
   /// chat's only (ADR 0168); null in any other, which has none.
   Map<Object, DateTime>? _days;
 
+  /// The entries the agent's name goes above, as of this build, each with
+  /// when it began: a chat's on the phone only; null anywhere else.
+  Map<Object, int>? _speakers;
+
   /// An entry's widget, the one built before if its items are the same:
   /// only its place (its insets, which follow the window's width, and the
   /// gap above it) is new, so a sidebar's slide moves the rows and
@@ -526,7 +531,7 @@ class _TranscriptState extends State<Transcript> {
                     // joins a run; not what the chat opened with.
                     child: Arriving(
                       play: rise || was != null,
-                      child: isBand(e)
+                      child: isUserMessage(e)
                           ? SendingEntry(state: sending, child: item())
                           : item(),
                     ),
@@ -536,32 +541,31 @@ class _TranscriptState extends State<Transcript> {
             ),
           );
     _built[key] = (from, view);
-    // On the phone a user message's band goes edge to edge.
-    final edge = edgeToEdge(e) && TouchTargets.of(context);
     // Keyed, the item's state follows it as items arrive.
     return Padding(
       key: ValueKey(key),
-      padding: edge
-          ? EdgeInsets.only(top: top)
-          : EdgeInsets.fromLTRB(sides.left, top, sides.right, 0),
-      child: switch (_days) {
-        null => view,
-        // The same column with a day line or without, so the entry keeps
-        // its state as one comes above it (an older page read in).
-        final days => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (days[e] case final day?)
-              Padding(
-                padding: edge
-                    ? EdgeInsets.fromLTRB(sides.left, 0, sides.right, 20)
-                    : const EdgeInsets.only(bottom: 20),
-                child: DayLine(day),
-              ),
-            KeyedSubtree(key: const ValueKey('entry'), child: view),
-          ],
-        ),
-      },
+      padding: EdgeInsets.fromLTRB(sides.left, top, sides.right, 0),
+      child: _days == null && _speakers == null
+          ? view
+          // The same column with a line above the entry or without, so the
+          // entry keeps its state as one comes (an older page read in).
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_days?[e] case final day?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    child: DayLine(day),
+                  ),
+                if (_speakers?[e] case final at?)
+                  SpeakerLine(
+                    agent: widget.chat.agent,
+                    assistant: _days != null,
+                    at: at,
+                  ),
+                KeyedSubtree(key: const ValueKey('entry'), child: view),
+              ],
+            ),
     );
   }
 
@@ -1052,6 +1056,9 @@ class _TranscriptState extends State<Transcript> {
       assistant: assistant,
     );
     _days = assistant ? dayLines(entries) : null;
+    _speakers = widget.items == null && TouchTargets.of(context)
+        ? speakerLines(entries, whole: chat.older == 0)
+        : null;
     final query = widget.items == null ? chat.find.query ?? '' : '';
     final header =
         widget.header ??

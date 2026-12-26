@@ -45,12 +45,12 @@ To disconnect, choose **Settings › Forget this Mac** on the phone. This remove
 
 The [assistant](assistant.md) appears first when enabled. While a chat waits for you, **Needs you** follows. Tap a chat there to see what it asks and answer. Below, **Recent** lists every other chat, last active first, and **Pinned** lists the pinned ones in the order you set on the computer.
 
-In a chat you can answer prompts, queue messages, stop a turn or choose **Stop and send**.
+The chat bar names the project and branch under the title. In a chat you can answer prompts, queue messages, stop a turn or choose **Stop and send**.
 
 - Tap the magnifying glass to find a chat by title, agent, project or path, such as `work/seeds`. It searches the listed chats on the phone, not their messages. **Recent** and **Pinned** each show how many matched.
 - The bar at the bottom shows whether your computer is connected. Tap it for **Settings**, or tap **New chat**.
 - Scroll up for older messages. Tap **↓** for the latest. Amber means the agent needs you. Scrolling keeps the keyboard open. Tap the transcript to dismiss it.
-- Open **⋯** for the folder, branch, model and chat actions, including **Stop** for background work. The assistant lacks **Rename**, **Fork**, **Pin** and **Archive**.
+- Open **⋯** for the full title, folder, branch, model and chat actions, including **Stop** for background work. The assistant lacks **Rename**, **Fork**, **Pin** and **Archive**.
 - For an expired chat, choose **New chat here**. The old chat stays read-only. Use the computer for moves that require folder approval.
 - Tap **Preview** on a tool row or **Artifacts** in the chat bar. HTML and Mermaid open in a sandbox without neighboring files. Use the Mac for PDFs.
 

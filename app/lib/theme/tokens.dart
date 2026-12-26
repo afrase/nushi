@@ -354,9 +354,9 @@ class Tokens {
   final Color shine;
   final Color shineBand;
 
-  // The transcript. A user message is a bubble (a band across a phone's),
-  // with its marker (a relay's), its inline code and code blocks; the
-  // agent's text and inline code; code's own surface ([codeBlock]); a tool
+  // The transcript. A user message is a bubble, with its marker (a
+  // relay's), its inline code and code blocks; the agent's text and inline
+  // code; code's own surface ([codeBlock]); a tool
   // call's icon ([toolAccent]; its row is a card, [raised]) and a
   // subagent's row, a tint with an accent for its name; a review's
   // findings, their accent (the card's icon, a row's file and line); the

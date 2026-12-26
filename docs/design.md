@@ -268,6 +268,12 @@ Use `ToastHost` above dialogs and Settings. Centre a desktop toast over the visi
 - `showFailure` takes priority for 8 seconds. Use `crashedSoft` and a `crashed` icon. Ordinary notices cannot replace a failure.
 - Keep the update card 16 from the bottom and right. Raise it over bottom controls with `UnderCard`. Keep its left edge fixed. Reserve space for × while Homebrew installs. Dismissal lasts until a newer release.
 
+### Turns
+
+A message of the user's is a bubble of `userBand` at the column's right with `panel` corners, 640 at most (ADR [0076](adr/0076-messages-as-bubbles-with-actions-on-hover.md)). On the phone it takes 90% of the column at most, and its bottom right corner is `tag`. The agent's words take the column's whole width on `base`.
+
+On the phone `SpeakerLine` names the agent once a turn, above its first entry after a message: mark, name at 13 w600 in `textSecondary`, then the time at 12 in `textMuted`. Leave the time out when none was seen. A label (`isColumnLabel`) already heads its turn, so no name follows one. Notices keep their own icon and never carry the name.
+
 ### Transcript cards
 
 Use one level of cards without outlines (ADR [0111](adr/0111-surfaces-and-floating-panes.md)). Tool rows use `raised` with `control` corners. Show expanded output on `codeBlock`. Use `cardBox`, an amber mark and `NeedsYou` for permissions, questions and trust. Give the main answer a solid fill.
