@@ -14,19 +14,13 @@ const seeds = '/Users/me/work/seeds';
 const shop = '/Users/me/play/seeds';
 const shed = '/Users/me/shed';
 
-/// A status that waits on the user for [label], a [kind] of prompt.
-ChatStatus asks(String label, PendingAsk_Kind kind) => ChatStatus(
+/// A status that waits on the user, as the daemon sends it: that it does,
+/// not what for.
+ChatStatus waits() => ChatStatus(
   busy: true,
   waiting: true,
   started: msAgo(const Duration(minutes: 2)),
-  pending: PendingAsk(kind: kind, label: label),
 );
-
-ChatStatus asksQuestion([String label = 'Which bed gets the beans first?']) =>
-    asks(label, PendingAsk_Kind.KIND_QUESTION);
-
-ChatStatus asksPermission([String label = 'Run the soil tests']) =>
-    asks(label, PendingAsk_Kind.KIND_PERMISSION);
 
 /// [c] last touched [ago].
 Chat touched(Chat c, Duration ago) => c..updatedUnixMs = msAgo(ago);
@@ -39,7 +33,7 @@ List<Chat> inboxChats() => [
       'Plan the spring beds',
       folder: seeds,
       age: 300,
-      status: asksQuestion(),
+      status: waits(),
     ),
     const Duration(minutes: 4),
   ),
@@ -50,7 +44,7 @@ List<Chat> inboxChats() => [
       'Check the soil readings before planting',
       folder: shed,
       age: 200,
-      status: asksPermission(),
+      status: waits(),
     )..pin = 2,
     const Duration(minutes: 9),
   ),

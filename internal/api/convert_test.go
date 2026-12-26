@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -226,22 +225,5 @@ func TestDreamProto(t *testing.T) {
 	}
 	if in := dreamProto(&model.Dream{Run: "run-2"}); in.GetUndone() != 0 || len(in.GetFiles()) != 0 || in.GetRestored() != "" || len(in.GetKept()) != 0 || in.GetNoUndo() {
 		t.Errorf("a dream in place with no files: %v", in)
-	}
-}
-
-// A status says what the chat waits on, and leaves it unset when nothing
-// waits, as a daemon that can't say does.
-func TestStatusHasThePendingAsk(t *testing.T) {
-	if st := statusProto(model.Status{Busy: true}); st.Pending != nil {
-		t.Errorf("nothing waits: %v", st.Pending)
-	}
-	for kind, want := range map[model.AskKind]nushiv1.PendingAsk_Kind{
-		model.AsksPermission: nushiv1.PendingAsk_KIND_PERMISSION,
-		model.AsksQuestion:   nushiv1.PendingAsk_KIND_QUESTION,
-	} {
-		st := statusProto(model.Status{Waiting: true, Pending: model.PendingAsk{Kind: kind, Label: "Which size?"}})
-		if st.GetPending().GetKind() != want || st.GetPending().GetLabel() != "Which size?" {
-			t.Errorf("%v: %v", want, st.Pending)
-		}
 	}
 }

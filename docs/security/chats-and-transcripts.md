@@ -95,19 +95,6 @@ Any process running as you can read Nushi's transcript copies, just as it can re
 
 - **See:** [ADR 0047](../adr/0047-nushis-copy-of-transcripts.md), `internal/transcripts/`, `internal/e2e/logs_test.go`.
 
-### What a waiting chat asks, in lists (`ChatStatus.pending`)
-
-A chat's status includes a one-line preview of its oldest unanswered permission prompt or question. The phone shows it under **Needs you**. An agent writes these words and could put something private in them.
-
-- **Reads:** A running chat's own items in memory. Listing never wakes a chat or opens its transcript.
-- **Sends:** `ListChats`, `GetChat` and status events carry the kind and label to every client, including paired phones. Those clients can already read the whole card.
-  - The label is the permission title, the MCP tool and server names, or the question's first field description, message or title.
-  - It excludes tool inputs, options, previews and answers. A title can itself name a command, as the card does.
-- **Limits:** 160 characters on one line. `plaintext` drops control, format and bidirectional characters. `secrets.MaskInputHead` then masks what looks secret.
-- **Writes:** Nothing. The label stays out of chat records, transcript copies and logs. Push notifications and Nushi's agent tools don't use it.
-- **Not covered:** Masking knows only common secret formats and names.
-- **See:** `internal/features/chats/pending_ask.go`, `internal/api/convert.go`.
-
 ### A chat's images by hash (`GetChatImage`)
 
 Mac and phone clients can request one image from a chat.

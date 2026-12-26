@@ -36,15 +36,7 @@ final List<Chat> _chats = [
     'codex',
     'Review the Noise channel',
     age: 5,
-    status: ChatStatus(
-      busy: true,
-      started: _started,
-      waiting: true,
-      pending: PendingAsk(
-        kind: PendingAsk_Kind.KIND_QUESTION,
-        label: 'Which part should I review first?',
-      ),
-    ),
+    status: ChatStatus(busy: true, started: _started, waiting: true),
   ),
   chat('c', 'claude', 'Web Push from the daemon', age: 30)..done = true,
   chat(

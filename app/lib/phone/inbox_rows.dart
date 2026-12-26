@@ -4,7 +4,6 @@ import 'package:nushi/chats/chat_colors.dart';
 import 'package:nushi/chats/status.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/inbox.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/sidebar/assistant_row.dart' show assistantIcon;
@@ -22,7 +21,7 @@ bool _narrow(BuildContext context) {
 /// its state, the dot and the word the Mac has for it ([phaseWord]); its
 /// color a chip before them ([ColorChip]), as on the Mac, which is where
 /// one is set. The assistant's chat ([assistant]) shows its icon and its
-/// name, as its row in the Mac's sidebar does, and what it asks.
+/// name, as its row in the Mac's sidebar does, and why it needs the user.
 class ChatRow extends StatelessWidget {
   const new(
     this.chat, {
@@ -58,7 +57,7 @@ class ChatRow extends StatelessWidget {
         final state = _State(chat);
         final under = assistant
             ? chat.needsYou
-                  ? _line(context, askWords(chat), size: 12)
+                  ? _line(context, needsWords(chat), size: 12)
                   : null
             : Row(
                 children: [
@@ -111,7 +110,7 @@ class ChatRow extends StatelessWidget {
 }
 
 /// A chat that needs the user, on the Needs you card: its project, its
-/// title and a line of what it asks ([askWords]). It only opens the chat,
+/// title and why, in a line ([needsWords]). It only opens the chat,
 /// where the prompt is answered.
 class NeedsRow extends StatelessWidget {
   const new(this.chat, {required this.onTap, super.key, this.twin = ''});
@@ -128,7 +127,6 @@ class NeedsRow extends StatelessWidget {
     return ListenableBuilder(
       listenable: chat.look,
       builder: (context, _) {
-        final (icon, kind) = _kind(chat);
         return PhoneRow(
           onTap: onTap,
           minHeight: touch + 20,
@@ -145,10 +143,11 @@ class NeedsRow extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          icon,
+                          chat.waiting
+                              ? Icons.help_outline
+                              : Icons.error_outline,
                           size: 14,
                           color: t.needs,
-                          semanticLabel: kind,
                         ),
                         const SizedBox(width: 5),
                         Flexible(
@@ -172,7 +171,7 @@ class NeedsRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    _line(context, askWords(chat), size: 13),
+                    _line(context, needsWords(chat), size: 13),
                   ],
                 ),
               ),
@@ -189,16 +188,6 @@ class NeedsRow extends StatelessWidget {
         );
       },
     );
-  }
-
-  /// The icon of what [chat] asks, and its name to a screen reader.
-  static (IconData, String?) _kind(ChatState chat) {
-    if (!chat.waiting) return (Icons.error_outline, null);
-    return switch (chat.pendingAsk?.kind) {
-      PendingAsk_Kind.KIND_PERMISSION => (Icons.shield_outlined, 'Permission'),
-      PendingAsk_Kind.KIND_QUESTION => (Icons.help_outline, 'Question'),
-      _ => (Icons.help_outline, null),
-    };
   }
 }
 

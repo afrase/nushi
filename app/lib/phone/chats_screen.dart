@@ -19,10 +19,10 @@ import 'package:nushi/theme/theme.dart';
 export 'package:nushi/phone/inbox_rows.dart' show ChatRow;
 
 /// The phone's home: the chats as an inbox. The assistant's is first while
-/// it's on (ADR 0168), then a card of those that need you, each with what
-/// it asks, so one is never at the bottom of a long list; then the rest,
-/// as Recent (the last touched first) or Pinned (the daemon's order). At
-/// the bottom, by the thumb, the computer it's paired with and New chat.
+/// it's on (ADR 0168), then a card of those that need you, while any does,
+/// so one is never at the bottom of a long list; then the rest, as Recent
+/// (the last touched first) or Pinned (the daemon's order). At the bottom,
+/// by the thumb, the computer it's paired with and New chat.
 ///
 /// It stays under what it opens, so the search, the tab and the place
 /// read to are as they were on Back.

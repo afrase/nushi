@@ -395,55 +395,6 @@ func (DevServerState) EnumDescriptor() ([]byte, []int) {
 	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{4}
 }
 
-type PendingAsk_Kind int32
-
-const (
-	PendingAsk_KIND_UNSPECIFIED PendingAsk_Kind = 0
-	PendingAsk_KIND_PERMISSION  PendingAsk_Kind = 1
-	PendingAsk_KIND_QUESTION    PendingAsk_Kind = 2
-)
-
-// Enum value maps for PendingAsk_Kind.
-var (
-	PendingAsk_Kind_name = map[int32]string{
-		0: "KIND_UNSPECIFIED",
-		1: "KIND_PERMISSION",
-		2: "KIND_QUESTION",
-	}
-	PendingAsk_Kind_value = map[string]int32{
-		"KIND_UNSPECIFIED": 0,
-		"KIND_PERMISSION":  1,
-		"KIND_QUESTION":    2,
-	}
-)
-
-func (x PendingAsk_Kind) Enum() *PendingAsk_Kind {
-	p := new(PendingAsk_Kind)
-	*p = x
-	return p
-}
-
-func (x PendingAsk_Kind) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (PendingAsk_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_nushi_v1_nushi_proto_enumTypes[5].Descriptor()
-}
-
-func (PendingAsk_Kind) Type() protoreflect.EnumType {
-	return &file_nushi_v1_nushi_proto_enumTypes[5]
-}
-
-func (x PendingAsk_Kind) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use PendingAsk_Kind.Descriptor instead.
-func (PendingAsk_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{254, 0}
-}
-
 type PingRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -17520,12 +17471,7 @@ type ChatStatus struct {
 	// With ended: the turn was a scheduled one that answered only
 	// <nushi-quiet/> (ADR 0168), so it marks nothing unread and notifies
 	// nobody. API 170.
-	Quiet bool `protobuf:"varint,23,opt,name=quiet,proto3" json:"quiet,omitempty"`
-	// What a waiting chat waits on, for a list that has no transcript: the
-	// oldest prompt or question still unanswered. A status says it anew each
-	// time, so one without it has none: the chat doesn't wait, or a daemon
-	// below API 191 can't say. API 191.
-	Pending       *PendingAsk `protobuf:"bytes,27,opt,name=pending,proto3" json:"pending,omitempty"`
+	Quiet         bool `protobuf:"varint,23,opt,name=quiet,proto3" json:"quiet,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17714,70 +17660,6 @@ func (x *ChatStatus) GetQuiet() bool {
 	return false
 }
 
-func (x *ChatStatus) GetPending() *PendingAsk {
-	if x != nil {
-		return x.Pending
-	}
-	return nil
-}
-
-// A chat's permission prompt or question as a list shows it. The card with
-// all of it, and the answer, are the chat's own (GetChat). API 191.
-type PendingAsk struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Kind  PendingAsk_Kind        `protobuf:"varint,1,opt,name=kind,proto3,enum=nushi.v1.PendingAsk_Kind" json:"kind,omitempty"`
-	// The prompt's title or the question, on one line of at most 160
-	// characters with what looks secret masked; empty when it has no words.
-	// Never a tool's input, an option or an answer.
-	Label         string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PendingAsk) Reset() {
-	*x = PendingAsk{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[254]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PendingAsk) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PendingAsk) ProtoMessage() {}
-
-func (x *PendingAsk) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[254]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PendingAsk.ProtoReflect.Descriptor instead.
-func (*PendingAsk) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{254}
-}
-
-func (x *PendingAsk) GetKind() PendingAsk_Kind {
-	if x != nil {
-		return x.Kind
-	}
-	return PendingAsk_KIND_UNSPECIFIED
-}
-
-func (x *PendingAsk) GetLabel() string {
-	if x != nil {
-		return x.Label
-	}
-	return ""
-}
-
 // A shell the user runs beside a chat, in the daemon.
 type Terminal struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -17804,7 +17686,7 @@ type Terminal struct {
 
 func (x *Terminal) Reset() {
 	*x = Terminal{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[255]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[254]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17816,7 +17698,7 @@ func (x *Terminal) String() string {
 func (*Terminal) ProtoMessage() {}
 
 func (x *Terminal) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[255]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[254]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17829,7 +17711,7 @@ func (x *Terminal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Terminal.ProtoReflect.Descriptor instead.
 func (*Terminal) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{255}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{254}
 }
 
 func (x *Terminal) GetId() string {
@@ -17904,7 +17786,7 @@ type ChatTerminals struct {
 
 func (x *ChatTerminals) Reset() {
 	*x = ChatTerminals{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[256]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[255]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17916,7 +17798,7 @@ func (x *ChatTerminals) String() string {
 func (*ChatTerminals) ProtoMessage() {}
 
 func (x *ChatTerminals) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[256]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[255]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17929,7 +17811,7 @@ func (x *ChatTerminals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatTerminals.ProtoReflect.Descriptor instead.
 func (*ChatTerminals) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{256}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{255}
 }
 
 func (x *ChatTerminals) GetTerminals() []*Terminal {
@@ -17960,7 +17842,7 @@ type OpenTerminalRequest struct {
 
 func (x *OpenTerminalRequest) Reset() {
 	*x = OpenTerminalRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[257]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[256]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17972,7 +17854,7 @@ func (x *OpenTerminalRequest) String() string {
 func (*OpenTerminalRequest) ProtoMessage() {}
 
 func (x *OpenTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[257]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[256]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17985,7 +17867,7 @@ func (x *OpenTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenTerminalRequest.ProtoReflect.Descriptor instead.
 func (*OpenTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{257}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{256}
 }
 
 func (x *OpenTerminalRequest) GetChatId() string {
@@ -18032,7 +17914,7 @@ type OpenTerminalResponse struct {
 
 func (x *OpenTerminalResponse) Reset() {
 	*x = OpenTerminalResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[258]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[257]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18044,7 +17926,7 @@ func (x *OpenTerminalResponse) String() string {
 func (*OpenTerminalResponse) ProtoMessage() {}
 
 func (x *OpenTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[258]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[257]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18057,7 +17939,7 @@ func (x *OpenTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenTerminalResponse.ProtoReflect.Descriptor instead.
 func (*OpenTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{258}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{257}
 }
 
 func (x *OpenTerminalResponse) GetTerminal() *Terminal {
@@ -18076,7 +17958,7 @@ type ListTerminalsRequest struct {
 
 func (x *ListTerminalsRequest) Reset() {
 	*x = ListTerminalsRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[259]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[258]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18088,7 +17970,7 @@ func (x *ListTerminalsRequest) String() string {
 func (*ListTerminalsRequest) ProtoMessage() {}
 
 func (x *ListTerminalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[259]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[258]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18101,7 +17983,7 @@ func (x *ListTerminalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTerminalsRequest.ProtoReflect.Descriptor instead.
 func (*ListTerminalsRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{259}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{258}
 }
 
 func (x *ListTerminalsRequest) GetChatId() string {
@@ -18120,7 +18002,7 @@ type ListTerminalsResponse struct {
 
 func (x *ListTerminalsResponse) Reset() {
 	*x = ListTerminalsResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[260]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[259]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18132,7 +18014,7 @@ func (x *ListTerminalsResponse) String() string {
 func (*ListTerminalsResponse) ProtoMessage() {}
 
 func (x *ListTerminalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[260]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[259]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18145,7 +18027,7 @@ func (x *ListTerminalsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTerminalsResponse.ProtoReflect.Descriptor instead.
 func (*ListTerminalsResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{260}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{259}
 }
 
 func (x *ListTerminalsResponse) GetTerminals() []*Terminal {
@@ -18164,7 +18046,7 @@ type AttachTerminalRequest struct {
 
 func (x *AttachTerminalRequest) Reset() {
 	*x = AttachTerminalRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[261]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[260]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18176,7 +18058,7 @@ func (x *AttachTerminalRequest) String() string {
 func (*AttachTerminalRequest) ProtoMessage() {}
 
 func (x *AttachTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[261]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[260]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18189,7 +18071,7 @@ func (x *AttachTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachTerminalRequest.ProtoReflect.Descriptor instead.
 func (*AttachTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{261}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{260}
 }
 
 func (x *AttachTerminalRequest) GetTerminalId() string {
@@ -18222,7 +18104,7 @@ type AttachTerminalResponse struct {
 
 func (x *AttachTerminalResponse) Reset() {
 	*x = AttachTerminalResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[262]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[261]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18234,7 +18116,7 @@ func (x *AttachTerminalResponse) String() string {
 func (*AttachTerminalResponse) ProtoMessage() {}
 
 func (x *AttachTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[262]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[261]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18247,7 +18129,7 @@ func (x *AttachTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachTerminalResponse.ProtoReflect.Descriptor instead.
 func (*AttachTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{262}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{261}
 }
 
 func (x *AttachTerminalResponse) GetData() []byte {
@@ -18295,7 +18177,7 @@ type WriteTerminalRequest struct {
 
 func (x *WriteTerminalRequest) Reset() {
 	*x = WriteTerminalRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[263]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[262]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18307,7 +18189,7 @@ func (x *WriteTerminalRequest) String() string {
 func (*WriteTerminalRequest) ProtoMessage() {}
 
 func (x *WriteTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[263]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[262]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18320,7 +18202,7 @@ func (x *WriteTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteTerminalRequest.ProtoReflect.Descriptor instead.
 func (*WriteTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{263}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{262}
 }
 
 func (x *WriteTerminalRequest) GetTerminalId() string {
@@ -18345,7 +18227,7 @@ type WriteTerminalResponse struct {
 
 func (x *WriteTerminalResponse) Reset() {
 	*x = WriteTerminalResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[264]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[263]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18357,7 +18239,7 @@ func (x *WriteTerminalResponse) String() string {
 func (*WriteTerminalResponse) ProtoMessage() {}
 
 func (x *WriteTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[264]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[263]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18370,7 +18252,7 @@ func (x *WriteTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteTerminalResponse.ProtoReflect.Descriptor instead.
 func (*WriteTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{264}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{263}
 }
 
 type ClearTerminalRequest struct {
@@ -18386,7 +18268,7 @@ type ClearTerminalRequest struct {
 
 func (x *ClearTerminalRequest) Reset() {
 	*x = ClearTerminalRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[265]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[264]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18398,7 +18280,7 @@ func (x *ClearTerminalRequest) String() string {
 func (*ClearTerminalRequest) ProtoMessage() {}
 
 func (x *ClearTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[265]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[264]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18411,7 +18293,7 @@ func (x *ClearTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearTerminalRequest.ProtoReflect.Descriptor instead.
 func (*ClearTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{265}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{264}
 }
 
 func (x *ClearTerminalRequest) GetTerminalId() string {
@@ -18436,7 +18318,7 @@ type ClearTerminalResponse struct {
 
 func (x *ClearTerminalResponse) Reset() {
 	*x = ClearTerminalResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[266]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[265]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18448,7 +18330,7 @@ func (x *ClearTerminalResponse) String() string {
 func (*ClearTerminalResponse) ProtoMessage() {}
 
 func (x *ClearTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[266]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[265]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18461,7 +18343,7 @@ func (x *ClearTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearTerminalResponse.ProtoReflect.Descriptor instead.
 func (*ClearTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{266}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{265}
 }
 
 type ResizeTerminalRequest struct {
@@ -18475,7 +18357,7 @@ type ResizeTerminalRequest struct {
 
 func (x *ResizeTerminalRequest) Reset() {
 	*x = ResizeTerminalRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[267]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[266]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18487,7 +18369,7 @@ func (x *ResizeTerminalRequest) String() string {
 func (*ResizeTerminalRequest) ProtoMessage() {}
 
 func (x *ResizeTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[267]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[266]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18500,7 +18382,7 @@ func (x *ResizeTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResizeTerminalRequest.ProtoReflect.Descriptor instead.
 func (*ResizeTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{267}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{266}
 }
 
 func (x *ResizeTerminalRequest) GetTerminalId() string {
@@ -18532,7 +18414,7 @@ type ResizeTerminalResponse struct {
 
 func (x *ResizeTerminalResponse) Reset() {
 	*x = ResizeTerminalResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[268]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[267]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18544,7 +18426,7 @@ func (x *ResizeTerminalResponse) String() string {
 func (*ResizeTerminalResponse) ProtoMessage() {}
 
 func (x *ResizeTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[268]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[267]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18557,7 +18439,7 @@ func (x *ResizeTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResizeTerminalResponse.ProtoReflect.Descriptor instead.
 func (*ResizeTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{268}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{267}
 }
 
 type RenameTerminalRequest struct {
@@ -18570,7 +18452,7 @@ type RenameTerminalRequest struct {
 
 func (x *RenameTerminalRequest) Reset() {
 	*x = RenameTerminalRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[269]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[268]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18582,7 +18464,7 @@ func (x *RenameTerminalRequest) String() string {
 func (*RenameTerminalRequest) ProtoMessage() {}
 
 func (x *RenameTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[269]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[268]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18595,7 +18477,7 @@ func (x *RenameTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameTerminalRequest.ProtoReflect.Descriptor instead.
 func (*RenameTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{269}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{268}
 }
 
 func (x *RenameTerminalRequest) GetTerminalId() string {
@@ -18620,7 +18502,7 @@ type RenameTerminalResponse struct {
 
 func (x *RenameTerminalResponse) Reset() {
 	*x = RenameTerminalResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[270]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[269]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18632,7 +18514,7 @@ func (x *RenameTerminalResponse) String() string {
 func (*RenameTerminalResponse) ProtoMessage() {}
 
 func (x *RenameTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[270]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[269]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18645,7 +18527,7 @@ func (x *RenameTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameTerminalResponse.ProtoReflect.Descriptor instead.
 func (*RenameTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{270}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{269}
 }
 
 type ArrangeTerminalsRequest struct {
@@ -18658,7 +18540,7 @@ type ArrangeTerminalsRequest struct {
 
 func (x *ArrangeTerminalsRequest) Reset() {
 	*x = ArrangeTerminalsRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[271]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[270]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18670,7 +18552,7 @@ func (x *ArrangeTerminalsRequest) String() string {
 func (*ArrangeTerminalsRequest) ProtoMessage() {}
 
 func (x *ArrangeTerminalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[271]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[270]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18683,7 +18565,7 @@ func (x *ArrangeTerminalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArrangeTerminalsRequest.ProtoReflect.Descriptor instead.
 func (*ArrangeTerminalsRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{271}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{270}
 }
 
 func (x *ArrangeTerminalsRequest) GetChatId() string {
@@ -18708,7 +18590,7 @@ type ArrangeTerminalsResponse struct {
 
 func (x *ArrangeTerminalsResponse) Reset() {
 	*x = ArrangeTerminalsResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[272]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[271]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18720,7 +18602,7 @@ func (x *ArrangeTerminalsResponse) String() string {
 func (*ArrangeTerminalsResponse) ProtoMessage() {}
 
 func (x *ArrangeTerminalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[272]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[271]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18733,7 +18615,7 @@ func (x *ArrangeTerminalsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArrangeTerminalsResponse.ProtoReflect.Descriptor instead.
 func (*ArrangeTerminalsResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{272}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{271}
 }
 
 type RestartTerminalRequest struct {
@@ -18747,7 +18629,7 @@ type RestartTerminalRequest struct {
 
 func (x *RestartTerminalRequest) Reset() {
 	*x = RestartTerminalRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[273]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[272]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18759,7 +18641,7 @@ func (x *RestartTerminalRequest) String() string {
 func (*RestartTerminalRequest) ProtoMessage() {}
 
 func (x *RestartTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[273]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[272]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18772,7 +18654,7 @@ func (x *RestartTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartTerminalRequest.ProtoReflect.Descriptor instead.
 func (*RestartTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{273}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{272}
 }
 
 func (x *RestartTerminalRequest) GetTerminalId() string {
@@ -18804,7 +18686,7 @@ type RestartTerminalResponse struct {
 
 func (x *RestartTerminalResponse) Reset() {
 	*x = RestartTerminalResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[274]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[273]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18816,7 +18698,7 @@ func (x *RestartTerminalResponse) String() string {
 func (*RestartTerminalResponse) ProtoMessage() {}
 
 func (x *RestartTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[274]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[273]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18829,7 +18711,7 @@ func (x *RestartTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartTerminalResponse.ProtoReflect.Descriptor instead.
 func (*RestartTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{274}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{273}
 }
 
 type CloseTerminalRequest struct {
@@ -18841,7 +18723,7 @@ type CloseTerminalRequest struct {
 
 func (x *CloseTerminalRequest) Reset() {
 	*x = CloseTerminalRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[275]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[274]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18853,7 +18735,7 @@ func (x *CloseTerminalRequest) String() string {
 func (*CloseTerminalRequest) ProtoMessage() {}
 
 func (x *CloseTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[275]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[274]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18866,7 +18748,7 @@ func (x *CloseTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseTerminalRequest.ProtoReflect.Descriptor instead.
 func (*CloseTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{275}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{274}
 }
 
 func (x *CloseTerminalRequest) GetTerminalId() string {
@@ -18884,7 +18766,7 @@ type CloseTerminalResponse struct {
 
 func (x *CloseTerminalResponse) Reset() {
 	*x = CloseTerminalResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[276]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[275]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18896,7 +18778,7 @@ func (x *CloseTerminalResponse) String() string {
 func (*CloseTerminalResponse) ProtoMessage() {}
 
 func (x *CloseTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[276]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[275]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18909,7 +18791,7 @@ func (x *CloseTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseTerminalResponse.ProtoReflect.Descriptor instead.
 func (*CloseTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{276}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{275}
 }
 
 type ListServersRequest struct {
@@ -18921,7 +18803,7 @@ type ListServersRequest struct {
 
 func (x *ListServersRequest) Reset() {
 	*x = ListServersRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[277]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[276]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18933,7 +18815,7 @@ func (x *ListServersRequest) String() string {
 func (*ListServersRequest) ProtoMessage() {}
 
 func (x *ListServersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[277]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[276]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18946,7 +18828,7 @@ func (x *ListServersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListServersRequest.ProtoReflect.Descriptor instead.
 func (*ListServersRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{277}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{276}
 }
 
 func (x *ListServersRequest) GetChatId() string {
@@ -18969,7 +18851,7 @@ type ListServersResponse struct {
 
 func (x *ListServersResponse) Reset() {
 	*x = ListServersResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[278]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[277]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18981,7 +18863,7 @@ func (x *ListServersResponse) String() string {
 func (*ListServersResponse) ProtoMessage() {}
 
 func (x *ListServersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[278]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[277]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18994,7 +18876,7 @@ func (x *ListServersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListServersResponse.ProtoReflect.Descriptor instead.
 func (*ListServersResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{278}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{277}
 }
 
 func (x *ListServersResponse) GetFolder() string {
@@ -19033,7 +18915,7 @@ type LaunchFile struct {
 
 func (x *LaunchFile) Reset() {
 	*x = LaunchFile{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[279]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[278]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19045,7 +18927,7 @@ func (x *LaunchFile) String() string {
 func (*LaunchFile) ProtoMessage() {}
 
 func (x *LaunchFile) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[279]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[278]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19058,7 +18940,7 @@ func (x *LaunchFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchFile.ProtoReflect.Descriptor instead.
 func (*LaunchFile) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{279}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{278}
 }
 
 func (x *LaunchFile) GetPath() string {
@@ -19139,7 +19021,7 @@ type DevServer struct {
 
 func (x *DevServer) Reset() {
 	*x = DevServer{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[280]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[279]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19151,7 +19033,7 @@ func (x *DevServer) String() string {
 func (*DevServer) ProtoMessage() {}
 
 func (x *DevServer) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[280]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[279]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19164,7 +19046,7 @@ func (x *DevServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DevServer.ProtoReflect.Descriptor instead.
 func (*DevServer) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{280}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{279}
 }
 
 func (x *DevServer) GetName() string {
@@ -19353,7 +19235,7 @@ type StartServerRequest struct {
 
 func (x *StartServerRequest) Reset() {
 	*x = StartServerRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[281]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[280]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19365,7 +19247,7 @@ func (x *StartServerRequest) String() string {
 func (*StartServerRequest) ProtoMessage() {}
 
 func (x *StartServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[281]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[280]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19378,7 +19260,7 @@ func (x *StartServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartServerRequest.ProtoReflect.Descriptor instead.
 func (*StartServerRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{281}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{280}
 }
 
 func (x *StartServerRequest) GetChatId() string {
@@ -19445,7 +19327,7 @@ type StartServerResponse struct {
 
 func (x *StartServerResponse) Reset() {
 	*x = StartServerResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[282]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[281]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19457,7 +19339,7 @@ func (x *StartServerResponse) String() string {
 func (*StartServerResponse) ProtoMessage() {}
 
 func (x *StartServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[282]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[281]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19470,7 +19352,7 @@ func (x *StartServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartServerResponse.ProtoReflect.Descriptor instead.
 func (*StartServerResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{282}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{281}
 }
 
 func (x *StartServerResponse) GetServer() *DevServer {
@@ -19490,7 +19372,7 @@ type StopServerRequest struct {
 
 func (x *StopServerRequest) Reset() {
 	*x = StopServerRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[283]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[282]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19502,7 +19384,7 @@ func (x *StopServerRequest) String() string {
 func (*StopServerRequest) ProtoMessage() {}
 
 func (x *StopServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[283]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[282]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19515,7 +19397,7 @@ func (x *StopServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopServerRequest.ProtoReflect.Descriptor instead.
 func (*StopServerRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{283}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{282}
 }
 
 func (x *StopServerRequest) GetChatId() string {
@@ -19540,7 +19422,7 @@ type StopServerResponse struct {
 
 func (x *StopServerResponse) Reset() {
 	*x = StopServerResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[284]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[283]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19552,7 +19434,7 @@ func (x *StopServerResponse) String() string {
 func (*StopServerResponse) ProtoMessage() {}
 
 func (x *StopServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[284]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[283]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19565,7 +19447,7 @@ func (x *StopServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopServerResponse.ProtoReflect.Descriptor instead.
 func (*StopServerResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{284}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{283}
 }
 
 type StopAllServersRequest struct {
@@ -19577,7 +19459,7 @@ type StopAllServersRequest struct {
 
 func (x *StopAllServersRequest) Reset() {
 	*x = StopAllServersRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[285]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[284]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19589,7 +19471,7 @@ func (x *StopAllServersRequest) String() string {
 func (*StopAllServersRequest) ProtoMessage() {}
 
 func (x *StopAllServersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[285]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[284]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19602,7 +19484,7 @@ func (x *StopAllServersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopAllServersRequest.ProtoReflect.Descriptor instead.
 func (*StopAllServersRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{285}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{284}
 }
 
 func (x *StopAllServersRequest) GetChatId() string {
@@ -19620,7 +19502,7 @@ type StopAllServersResponse struct {
 
 func (x *StopAllServersResponse) Reset() {
 	*x = StopAllServersResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[286]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[285]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19632,7 +19514,7 @@ func (x *StopAllServersResponse) String() string {
 func (*StopAllServersResponse) ProtoMessage() {}
 
 func (x *StopAllServersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[286]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[285]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19645,7 +19527,7 @@ func (x *StopAllServersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopAllServersResponse.ProtoReflect.Descriptor instead.
 func (*StopAllServersResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{286}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{285}
 }
 
 type WatchServerLogRequest struct {
@@ -19659,7 +19541,7 @@ type WatchServerLogRequest struct {
 
 func (x *WatchServerLogRequest) Reset() {
 	*x = WatchServerLogRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[287]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[286]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19671,7 +19553,7 @@ func (x *WatchServerLogRequest) String() string {
 func (*WatchServerLogRequest) ProtoMessage() {}
 
 func (x *WatchServerLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[287]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[286]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19684,7 +19566,7 @@ func (x *WatchServerLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchServerLogRequest.ProtoReflect.Descriptor instead.
 func (*WatchServerLogRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{287}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{286}
 }
 
 func (x *WatchServerLogRequest) GetChatId() string {
@@ -19715,7 +19597,7 @@ type WatchServerLogResponse struct {
 
 func (x *WatchServerLogResponse) Reset() {
 	*x = WatchServerLogResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[288]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[287]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19727,7 +19609,7 @@ func (x *WatchServerLogResponse) String() string {
 func (*WatchServerLogResponse) ProtoMessage() {}
 
 func (x *WatchServerLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[288]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[287]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19740,7 +19622,7 @@ func (x *WatchServerLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchServerLogResponse.ProtoReflect.Descriptor instead.
 func (*WatchServerLogResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{288}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{287}
 }
 
 func (x *WatchServerLogResponse) GetData() []byte {
@@ -19768,7 +19650,7 @@ type CheckFolderRequest struct {
 
 func (x *CheckFolderRequest) Reset() {
 	*x = CheckFolderRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[289]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[288]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19780,7 +19662,7 @@ func (x *CheckFolderRequest) String() string {
 func (*CheckFolderRequest) ProtoMessage() {}
 
 func (x *CheckFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[289]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[288]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19793,7 +19675,7 @@ func (x *CheckFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckFolderRequest.ProtoReflect.Descriptor instead.
 func (*CheckFolderRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{289}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{288}
 }
 
 func (x *CheckFolderRequest) GetFolder() string {
@@ -19822,7 +19704,7 @@ type CheckFolderResponse struct {
 
 func (x *CheckFolderResponse) Reset() {
 	*x = CheckFolderResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[290]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[289]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19834,7 +19716,7 @@ func (x *CheckFolderResponse) String() string {
 func (*CheckFolderResponse) ProtoMessage() {}
 
 func (x *CheckFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[290]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[289]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19847,7 +19729,7 @@ func (x *CheckFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckFolderResponse.ProtoReflect.Descriptor instead.
 func (*CheckFolderResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{290}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{289}
 }
 
 func (x *CheckFolderResponse) GetRuns() []*FolderRun {
@@ -19879,7 +19761,7 @@ type FolderRun struct {
 
 func (x *FolderRun) Reset() {
 	*x = FolderRun{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[291]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[290]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19891,7 +19773,7 @@ func (x *FolderRun) String() string {
 func (*FolderRun) ProtoMessage() {}
 
 func (x *FolderRun) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[291]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[290]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19904,7 +19786,7 @@ func (x *FolderRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FolderRun.ProtoReflect.Descriptor instead.
 func (*FolderRun) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{291}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{290}
 }
 
 func (x *FolderRun) GetFile() string {
@@ -19942,7 +19824,7 @@ type TrustFolderRequest struct {
 
 func (x *TrustFolderRequest) Reset() {
 	*x = TrustFolderRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[292]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[291]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19954,7 +19836,7 @@ func (x *TrustFolderRequest) String() string {
 func (*TrustFolderRequest) ProtoMessage() {}
 
 func (x *TrustFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[292]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[291]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19967,7 +19849,7 @@ func (x *TrustFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrustFolderRequest.ProtoReflect.Descriptor instead.
 func (*TrustFolderRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{292}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{291}
 }
 
 func (x *TrustFolderRequest) GetFolder() string {
@@ -19999,7 +19881,7 @@ type TrustFolderResponse struct {
 
 func (x *TrustFolderResponse) Reset() {
 	*x = TrustFolderResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[293]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[292]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20011,7 +19893,7 @@ func (x *TrustFolderResponse) String() string {
 func (*TrustFolderResponse) ProtoMessage() {}
 
 func (x *TrustFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[293]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[292]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20024,7 +19906,7 @@ func (x *TrustFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrustFolderResponse.ProtoReflect.Descriptor instead.
 func (*TrustFolderResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{293}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{292}
 }
 
 type Remote struct {
@@ -20063,7 +19945,7 @@ type Remote struct {
 
 func (x *Remote) Reset() {
 	*x = Remote{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[294]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[293]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20075,7 +19957,7 @@ func (x *Remote) String() string {
 func (*Remote) ProtoMessage() {}
 
 func (x *Remote) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[294]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[293]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20088,7 +19970,7 @@ func (x *Remote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Remote.ProtoReflect.Descriptor instead.
 func (*Remote) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{294}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{293}
 }
 
 func (x *Remote) GetOn() bool {
@@ -20183,7 +20065,7 @@ type RemoteReset struct {
 
 func (x *RemoteReset) Reset() {
 	*x = RemoteReset{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[295]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[294]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20195,7 +20077,7 @@ func (x *RemoteReset) String() string {
 func (*RemoteReset) ProtoMessage() {}
 
 func (x *RemoteReset) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[295]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[294]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20208,7 +20090,7 @@ func (x *RemoteReset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoteReset.ProtoReflect.Descriptor instead.
 func (*RemoteReset) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{295}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{294}
 }
 
 func (x *RemoteReset) GetAt() int64 {
@@ -20275,7 +20157,7 @@ type Device struct {
 
 func (x *Device) Reset() {
 	*x = Device{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[296]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[295]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20287,7 +20169,7 @@ func (x *Device) String() string {
 func (*Device) ProtoMessage() {}
 
 func (x *Device) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[296]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[295]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20300,7 +20182,7 @@ func (x *Device) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Device.ProtoReflect.Descriptor instead.
 func (*Device) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{296}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{295}
 }
 
 func (x *Device) GetId() string {
@@ -20370,7 +20252,7 @@ type Pairing struct {
 
 func (x *Pairing) Reset() {
 	*x = Pairing{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[297]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[296]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20382,7 +20264,7 @@ func (x *Pairing) String() string {
 func (*Pairing) ProtoMessage() {}
 
 func (x *Pairing) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[297]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[296]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20395,7 +20277,7 @@ func (x *Pairing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pairing.ProtoReflect.Descriptor instead.
 func (*Pairing) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{297}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{296}
 }
 
 func (x *Pairing) GetName() string {
@@ -20420,7 +20302,7 @@ type GetRemoteRequest struct {
 
 func (x *GetRemoteRequest) Reset() {
 	*x = GetRemoteRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[298]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[297]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20432,7 +20314,7 @@ func (x *GetRemoteRequest) String() string {
 func (*GetRemoteRequest) ProtoMessage() {}
 
 func (x *GetRemoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[298]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[297]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20445,7 +20327,7 @@ func (x *GetRemoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRemoteRequest.ProtoReflect.Descriptor instead.
 func (*GetRemoteRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{298}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{297}
 }
 
 type GetRemoteResponse struct {
@@ -20457,7 +20339,7 @@ type GetRemoteResponse struct {
 
 func (x *GetRemoteResponse) Reset() {
 	*x = GetRemoteResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[299]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[298]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20469,7 +20351,7 @@ func (x *GetRemoteResponse) String() string {
 func (*GetRemoteResponse) ProtoMessage() {}
 
 func (x *GetRemoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[299]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[298]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20482,7 +20364,7 @@ func (x *GetRemoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRemoteResponse.ProtoReflect.Descriptor instead.
 func (*GetRemoteResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{299}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{298}
 }
 
 func (x *GetRemoteResponse) GetRemote() *Remote {
@@ -20502,7 +20384,7 @@ type SetRemoteRequest struct {
 
 func (x *SetRemoteRequest) Reset() {
 	*x = SetRemoteRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[300]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[299]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20514,7 +20396,7 @@ func (x *SetRemoteRequest) String() string {
 func (*SetRemoteRequest) ProtoMessage() {}
 
 func (x *SetRemoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[300]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[299]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20527,7 +20409,7 @@ func (x *SetRemoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRemoteRequest.ProtoReflect.Descriptor instead.
 func (*SetRemoteRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{300}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{299}
 }
 
 func (x *SetRemoteRequest) GetOn() bool {
@@ -20552,7 +20434,7 @@ type SetRemoteResponse struct {
 
 func (x *SetRemoteResponse) Reset() {
 	*x = SetRemoteResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[301]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[300]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20564,7 +20446,7 @@ func (x *SetRemoteResponse) String() string {
 func (*SetRemoteResponse) ProtoMessage() {}
 
 func (x *SetRemoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[301]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[300]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20577,7 +20459,7 @@ func (x *SetRemoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRemoteResponse.ProtoReflect.Descriptor instead.
 func (*SetRemoteResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{301}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{300}
 }
 
 type StartPairingRequest struct {
@@ -20588,7 +20470,7 @@ type StartPairingRequest struct {
 
 func (x *StartPairingRequest) Reset() {
 	*x = StartPairingRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[302]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[301]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20600,7 +20482,7 @@ func (x *StartPairingRequest) String() string {
 func (*StartPairingRequest) ProtoMessage() {}
 
 func (x *StartPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[302]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[301]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20613,7 +20495,7 @@ func (x *StartPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartPairingRequest.ProtoReflect.Descriptor instead.
 func (*StartPairingRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{302}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{301}
 }
 
 type StartPairingResponse struct {
@@ -20632,7 +20514,7 @@ type StartPairingResponse struct {
 
 func (x *StartPairingResponse) Reset() {
 	*x = StartPairingResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[303]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[302]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20644,7 +20526,7 @@ func (x *StartPairingResponse) String() string {
 func (*StartPairingResponse) ProtoMessage() {}
 
 func (x *StartPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[303]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[302]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20657,7 +20539,7 @@ func (x *StartPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartPairingResponse.ProtoReflect.Descriptor instead.
 func (*StartPairingResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{303}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{302}
 }
 
 func (x *StartPairingResponse) GetQr() string {
@@ -20687,7 +20569,7 @@ type ConfirmPairingRequest struct {
 
 func (x *ConfirmPairingRequest) Reset() {
 	*x = ConfirmPairingRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[304]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[303]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20699,7 +20581,7 @@ func (x *ConfirmPairingRequest) String() string {
 func (*ConfirmPairingRequest) ProtoMessage() {}
 
 func (x *ConfirmPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[304]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[303]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20712,7 +20594,7 @@ func (x *ConfirmPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmPairingRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmPairingRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{304}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{303}
 }
 
 func (x *ConfirmPairingRequest) GetCode() string {
@@ -20744,7 +20626,7 @@ type ConfirmPairingResponse struct {
 
 func (x *ConfirmPairingResponse) Reset() {
 	*x = ConfirmPairingResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[305]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[304]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20756,7 +20638,7 @@ func (x *ConfirmPairingResponse) String() string {
 func (*ConfirmPairingResponse) ProtoMessage() {}
 
 func (x *ConfirmPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[305]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[304]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20769,7 +20651,7 @@ func (x *ConfirmPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmPairingResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmPairingResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{305}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{304}
 }
 
 type RevokeDeviceRequest struct {
@@ -20781,7 +20663,7 @@ type RevokeDeviceRequest struct {
 
 func (x *RevokeDeviceRequest) Reset() {
 	*x = RevokeDeviceRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[306]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[305]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20793,7 +20675,7 @@ func (x *RevokeDeviceRequest) String() string {
 func (*RevokeDeviceRequest) ProtoMessage() {}
 
 func (x *RevokeDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[306]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[305]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20806,7 +20688,7 @@ func (x *RevokeDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeDeviceRequest.ProtoReflect.Descriptor instead.
 func (*RevokeDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{306}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{305}
 }
 
 func (x *RevokeDeviceRequest) GetId() string {
@@ -20824,7 +20706,7 @@ type RevokeDeviceResponse struct {
 
 func (x *RevokeDeviceResponse) Reset() {
 	*x = RevokeDeviceResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[307]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[306]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20836,7 +20718,7 @@ func (x *RevokeDeviceResponse) String() string {
 func (*RevokeDeviceResponse) ProtoMessage() {}
 
 func (x *RevokeDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[307]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[306]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20849,7 +20731,7 @@ func (x *RevokeDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeDeviceResponse.ProtoReflect.Descriptor instead.
 func (*RevokeDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{307}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{306}
 }
 
 type MarkDeviceKnownRequest struct {
@@ -20861,7 +20743,7 @@ type MarkDeviceKnownRequest struct {
 
 func (x *MarkDeviceKnownRequest) Reset() {
 	*x = MarkDeviceKnownRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[308]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[307]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20873,7 +20755,7 @@ func (x *MarkDeviceKnownRequest) String() string {
 func (*MarkDeviceKnownRequest) ProtoMessage() {}
 
 func (x *MarkDeviceKnownRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[308]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[307]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20886,7 +20768,7 @@ func (x *MarkDeviceKnownRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkDeviceKnownRequest.ProtoReflect.Descriptor instead.
 func (*MarkDeviceKnownRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{308}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{307}
 }
 
 func (x *MarkDeviceKnownRequest) GetId() string {
@@ -20904,7 +20786,7 @@ type MarkDeviceKnownResponse struct {
 
 func (x *MarkDeviceKnownResponse) Reset() {
 	*x = MarkDeviceKnownResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[309]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[308]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20916,7 +20798,7 @@ func (x *MarkDeviceKnownResponse) String() string {
 func (*MarkDeviceKnownResponse) ProtoMessage() {}
 
 func (x *MarkDeviceKnownResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[309]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[308]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20929,7 +20811,7 @@ func (x *MarkDeviceKnownResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkDeviceKnownResponse.ProtoReflect.Descriptor instead.
 func (*MarkDeviceKnownResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{309}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{308}
 }
 
 type ResetRemoteRequest struct {
@@ -20942,7 +20824,7 @@ type ResetRemoteRequest struct {
 
 func (x *ResetRemoteRequest) Reset() {
 	*x = ResetRemoteRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[310]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[309]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20954,7 +20836,7 @@ func (x *ResetRemoteRequest) String() string {
 func (*ResetRemoteRequest) ProtoMessage() {}
 
 func (x *ResetRemoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[310]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[309]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20967,7 +20849,7 @@ func (x *ResetRemoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetRemoteRequest.ProtoReflect.Descriptor instead.
 func (*ResetRemoteRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{310}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{309}
 }
 
 func (x *ResetRemoteRequest) GetLost() string {
@@ -20989,7 +20871,7 @@ type ResetRemoteResponse struct {
 
 func (x *ResetRemoteResponse) Reset() {
 	*x = ResetRemoteResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[311]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[310]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21001,7 +20883,7 @@ func (x *ResetRemoteResponse) String() string {
 func (*ResetRemoteResponse) ProtoMessage() {}
 
 func (x *ResetRemoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[311]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[310]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21014,7 +20896,7 @@ func (x *ResetRemoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetRemoteResponse.ProtoReflect.Descriptor instead.
 func (*ResetRemoteResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{311}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{310}
 }
 
 func (x *ResetRemoteResponse) GetKept() []string {
@@ -21039,7 +20921,7 @@ type GetPushKeyRequest struct {
 
 func (x *GetPushKeyRequest) Reset() {
 	*x = GetPushKeyRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[312]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[311]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21051,7 +20933,7 @@ func (x *GetPushKeyRequest) String() string {
 func (*GetPushKeyRequest) ProtoMessage() {}
 
 func (x *GetPushKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[312]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[311]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21064,7 +20946,7 @@ func (x *GetPushKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPushKeyRequest.ProtoReflect.Descriptor instead.
 func (*GetPushKeyRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{312}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{311}
 }
 
 type GetPushKeyResponse struct {
@@ -21077,7 +20959,7 @@ type GetPushKeyResponse struct {
 
 func (x *GetPushKeyResponse) Reset() {
 	*x = GetPushKeyResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[313]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[312]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21089,7 +20971,7 @@ func (x *GetPushKeyResponse) String() string {
 func (*GetPushKeyResponse) ProtoMessage() {}
 
 func (x *GetPushKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[313]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[312]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21102,7 +20984,7 @@ func (x *GetPushKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPushKeyResponse.ProtoReflect.Descriptor instead.
 func (*GetPushKeyResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{313}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{312}
 }
 
 func (x *GetPushKeyResponse) GetKey() string {
@@ -21124,7 +21006,7 @@ type SetPushSubscriptionRequest struct {
 
 func (x *SetPushSubscriptionRequest) Reset() {
 	*x = SetPushSubscriptionRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[314]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[313]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21136,7 +21018,7 @@ func (x *SetPushSubscriptionRequest) String() string {
 func (*SetPushSubscriptionRequest) ProtoMessage() {}
 
 func (x *SetPushSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[314]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[313]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21149,7 +21031,7 @@ func (x *SetPushSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPushSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*SetPushSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{314}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{313}
 }
 
 func (x *SetPushSubscriptionRequest) GetEndpoint() string {
@@ -21181,7 +21063,7 @@ type SetPushSubscriptionResponse struct {
 
 func (x *SetPushSubscriptionResponse) Reset() {
 	*x = SetPushSubscriptionResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[315]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[314]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21193,7 +21075,7 @@ func (x *SetPushSubscriptionResponse) String() string {
 func (*SetPushSubscriptionResponse) ProtoMessage() {}
 
 func (x *SetPushSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[315]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[314]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21206,7 +21088,7 @@ func (x *SetPushSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPushSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*SetPushSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{315}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{314}
 }
 
 type SetDeviceViewRequest struct {
@@ -21218,7 +21100,7 @@ type SetDeviceViewRequest struct {
 
 func (x *SetDeviceViewRequest) Reset() {
 	*x = SetDeviceViewRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[316]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[315]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21230,7 +21112,7 @@ func (x *SetDeviceViewRequest) String() string {
 func (*SetDeviceViewRequest) ProtoMessage() {}
 
 func (x *SetDeviceViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[316]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[315]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21243,7 +21125,7 @@ func (x *SetDeviceViewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDeviceViewRequest.ProtoReflect.Descriptor instead.
 func (*SetDeviceViewRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{316}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{315}
 }
 
 func (x *SetDeviceViewRequest) GetChatId() string {
@@ -21261,7 +21143,7 @@ type SetDeviceViewResponse struct {
 
 func (x *SetDeviceViewResponse) Reset() {
 	*x = SetDeviceViewResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[317]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[316]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21273,7 +21155,7 @@ func (x *SetDeviceViewResponse) String() string {
 func (*SetDeviceViewResponse) ProtoMessage() {}
 
 func (x *SetDeviceViewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[317]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[316]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21286,7 +21168,7 @@ func (x *SetDeviceViewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDeviceViewResponse.ProtoReflect.Descriptor instead.
 func (*SetDeviceViewResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{317}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{316}
 }
 
 type SendTestPushRequest struct {
@@ -21298,7 +21180,7 @@ type SendTestPushRequest struct {
 
 func (x *SendTestPushRequest) Reset() {
 	*x = SendTestPushRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[318]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[317]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21310,7 +21192,7 @@ func (x *SendTestPushRequest) String() string {
 func (*SendTestPushRequest) ProtoMessage() {}
 
 func (x *SendTestPushRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[318]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[317]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21323,7 +21205,7 @@ func (x *SendTestPushRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendTestPushRequest.ProtoReflect.Descriptor instead.
 func (*SendTestPushRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{318}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{317}
 }
 
 func (x *SendTestPushRequest) GetDeviceId() string {
@@ -21341,7 +21223,7 @@ type SendTestPushResponse struct {
 
 func (x *SendTestPushResponse) Reset() {
 	*x = SendTestPushResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[319]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[318]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21353,7 +21235,7 @@ func (x *SendTestPushResponse) String() string {
 func (*SendTestPushResponse) ProtoMessage() {}
 
 func (x *SendTestPushResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[319]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[318]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21366,7 +21248,7 @@ func (x *SendTestPushResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendTestPushResponse.ProtoReflect.Descriptor instead.
 func (*SendTestPushResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{319}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{318}
 }
 
 type UnpairThisDeviceRequest struct {
@@ -21377,7 +21259,7 @@ type UnpairThisDeviceRequest struct {
 
 func (x *UnpairThisDeviceRequest) Reset() {
 	*x = UnpairThisDeviceRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[320]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[319]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21389,7 +21271,7 @@ func (x *UnpairThisDeviceRequest) String() string {
 func (*UnpairThisDeviceRequest) ProtoMessage() {}
 
 func (x *UnpairThisDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[320]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[319]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21402,7 +21284,7 @@ func (x *UnpairThisDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpairThisDeviceRequest.ProtoReflect.Descriptor instead.
 func (*UnpairThisDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{320}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{319}
 }
 
 type UnpairThisDeviceResponse struct {
@@ -21413,7 +21295,7 @@ type UnpairThisDeviceResponse struct {
 
 func (x *UnpairThisDeviceResponse) Reset() {
 	*x = UnpairThisDeviceResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[321]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[320]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21425,7 +21307,7 @@ func (x *UnpairThisDeviceResponse) String() string {
 func (*UnpairThisDeviceResponse) ProtoMessage() {}
 
 func (x *UnpairThisDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[321]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[320]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21438,7 +21320,7 @@ func (x *UnpairThisDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpairThisDeviceResponse.ProtoReflect.Descriptor instead.
 func (*UnpairThisDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{321}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{320}
 }
 
 type LogRequest struct {
@@ -21456,7 +21338,7 @@ type LogRequest struct {
 
 func (x *LogRequest) Reset() {
 	*x = LogRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[322]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[321]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21468,7 +21350,7 @@ func (x *LogRequest) String() string {
 func (*LogRequest) ProtoMessage() {}
 
 func (x *LogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[322]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[321]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21481,7 +21363,7 @@ func (x *LogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogRequest.ProtoReflect.Descriptor instead.
 func (*LogRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{322}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{321}
 }
 
 func (x *LogRequest) GetLevel() string {
@@ -21520,7 +21402,7 @@ type LogResponse struct {
 
 func (x *LogResponse) Reset() {
 	*x = LogResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[323]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[322]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21532,7 +21414,7 @@ func (x *LogResponse) String() string {
 func (*LogResponse) ProtoMessage() {}
 
 func (x *LogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[323]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[322]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21545,7 +21427,7 @@ func (x *LogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogResponse.ProtoReflect.Descriptor instead.
 func (*LogResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{323}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{322}
 }
 
 // A Jira site Nushi has a token for; id is its host.
@@ -21577,7 +21459,7 @@ type JiraSite struct {
 
 func (x *JiraSite) Reset() {
 	*x = JiraSite{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[324]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[323]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21589,7 +21471,7 @@ func (x *JiraSite) String() string {
 func (*JiraSite) ProtoMessage() {}
 
 func (x *JiraSite) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[324]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[323]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21602,7 +21484,7 @@ func (x *JiraSite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraSite.ProtoReflect.Descriptor instead.
 func (*JiraSite) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{324}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{323}
 }
 
 func (x *JiraSite) GetId() string {
@@ -21706,7 +21588,7 @@ type JiraSearch struct {
 
 func (x *JiraSearch) Reset() {
 	*x = JiraSearch{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[325]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[324]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21718,7 +21600,7 @@ func (x *JiraSearch) String() string {
 func (*JiraSearch) ProtoMessage() {}
 
 func (x *JiraSearch) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[325]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[324]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21731,7 +21613,7 @@ func (x *JiraSearch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraSearch.ProtoReflect.Descriptor instead.
 func (*JiraSearch) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{325}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{324}
 }
 
 func (x *JiraSearch) GetName() string {
@@ -21762,7 +21644,7 @@ type JiraIssueRef struct {
 
 func (x *JiraIssueRef) Reset() {
 	*x = JiraIssueRef{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[326]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[325]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21774,7 +21656,7 @@ func (x *JiraIssueRef) String() string {
 func (*JiraIssueRef) ProtoMessage() {}
 
 func (x *JiraIssueRef) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[326]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[325]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21787,7 +21669,7 @@ func (x *JiraIssueRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraIssueRef.ProtoReflect.Descriptor instead.
 func (*JiraIssueRef) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{326}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{325}
 }
 
 func (x *JiraIssueRef) GetKey() string {
@@ -21857,7 +21739,7 @@ type JiraIssue struct {
 
 func (x *JiraIssue) Reset() {
 	*x = JiraIssue{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[327]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[326]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21869,7 +21751,7 @@ func (x *JiraIssue) String() string {
 func (*JiraIssue) ProtoMessage() {}
 
 func (x *JiraIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[327]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[326]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21882,7 +21764,7 @@ func (x *JiraIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraIssue.ProtoReflect.Descriptor instead.
 func (*JiraIssue) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{327}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{326}
 }
 
 func (x *JiraIssue) GetKey() string {
@@ -22043,7 +21925,7 @@ type JiraLink struct {
 
 func (x *JiraLink) Reset() {
 	*x = JiraLink{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[328]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[327]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22055,7 +21937,7 @@ func (x *JiraLink) String() string {
 func (*JiraLink) ProtoMessage() {}
 
 func (x *JiraLink) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[328]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[327]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22068,7 +21950,7 @@ func (x *JiraLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraLink.ProtoReflect.Descriptor instead.
 func (*JiraLink) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{328}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{327}
 }
 
 func (x *JiraLink) GetRelation() string {
@@ -22097,7 +21979,7 @@ type JiraAttachment struct {
 
 func (x *JiraAttachment) Reset() {
 	*x = JiraAttachment{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[329]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[328]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22109,7 +21991,7 @@ func (x *JiraAttachment) String() string {
 func (*JiraAttachment) ProtoMessage() {}
 
 func (x *JiraAttachment) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[329]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[328]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22122,7 +22004,7 @@ func (x *JiraAttachment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraAttachment.ProtoReflect.Descriptor instead.
 func (*JiraAttachment) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{329}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{328}
 }
 
 func (x *JiraAttachment) GetId() string {
@@ -22166,7 +22048,7 @@ type JiraComment struct {
 
 func (x *JiraComment) Reset() {
 	*x = JiraComment{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[330]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[329]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22178,7 +22060,7 @@ func (x *JiraComment) String() string {
 func (*JiraComment) ProtoMessage() {}
 
 func (x *JiraComment) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[330]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[329]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22191,7 +22073,7 @@ func (x *JiraComment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraComment.ProtoReflect.Descriptor instead.
 func (*JiraComment) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{330}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{329}
 }
 
 func (x *JiraComment) GetId() string {
@@ -22239,7 +22121,7 @@ type JiraRemoteLink struct {
 
 func (x *JiraRemoteLink) Reset() {
 	*x = JiraRemoteLink{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[331]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[330]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22251,7 +22133,7 @@ func (x *JiraRemoteLink) String() string {
 func (*JiraRemoteLink) ProtoMessage() {}
 
 func (x *JiraRemoteLink) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[331]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[330]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22264,7 +22146,7 @@ func (x *JiraRemoteLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraRemoteLink.ProtoReflect.Descriptor instead.
 func (*JiraRemoteLink) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{331}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{330}
 }
 
 func (x *JiraRemoteLink) GetTitle() string {
@@ -22293,7 +22175,7 @@ type JiraTransition struct {
 
 func (x *JiraTransition) Reset() {
 	*x = JiraTransition{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[332]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[331]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22305,7 +22187,7 @@ func (x *JiraTransition) String() string {
 func (*JiraTransition) ProtoMessage() {}
 
 func (x *JiraTransition) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[332]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[331]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22318,7 +22200,7 @@ func (x *JiraTransition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraTransition.ProtoReflect.Descriptor instead.
 func (*JiraTransition) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{332}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{331}
 }
 
 func (x *JiraTransition) GetId() string {
@@ -22365,7 +22247,7 @@ type JiraField struct {
 
 func (x *JiraField) Reset() {
 	*x = JiraField{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[333]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[332]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22377,7 +22259,7 @@ func (x *JiraField) String() string {
 func (*JiraField) ProtoMessage() {}
 
 func (x *JiraField) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[333]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[332]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22390,7 +22272,7 @@ func (x *JiraField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraField.ProtoReflect.Descriptor instead.
 func (*JiraField) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{333}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{332}
 }
 
 func (x *JiraField) GetId() string {
@@ -22438,7 +22320,7 @@ type JiraOption struct {
 
 func (x *JiraOption) Reset() {
 	*x = JiraOption{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[334]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[333]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22450,7 +22332,7 @@ func (x *JiraOption) String() string {
 func (*JiraOption) ProtoMessage() {}
 
 func (x *JiraOption) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[334]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[333]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22463,7 +22345,7 @@ func (x *JiraOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraOption.ProtoReflect.Descriptor instead.
 func (*JiraOption) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{334}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{333}
 }
 
 func (x *JiraOption) GetId() string {
@@ -22491,7 +22373,7 @@ type JiraBoard struct {
 
 func (x *JiraBoard) Reset() {
 	*x = JiraBoard{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[335]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[334]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22503,7 +22385,7 @@ func (x *JiraBoard) String() string {
 func (*JiraBoard) ProtoMessage() {}
 
 func (x *JiraBoard) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[335]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[334]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22516,7 +22398,7 @@ func (x *JiraBoard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraBoard.ProtoReflect.Descriptor instead.
 func (*JiraBoard) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{335}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{334}
 }
 
 func (x *JiraBoard) GetId() int64 {
@@ -22548,7 +22430,7 @@ type ListJiraSitesRequest struct {
 
 func (x *ListJiraSitesRequest) Reset() {
 	*x = ListJiraSitesRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[336]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[335]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22560,7 +22442,7 @@ func (x *ListJiraSitesRequest) String() string {
 func (*ListJiraSitesRequest) ProtoMessage() {}
 
 func (x *ListJiraSitesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[336]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[335]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22573,7 +22455,7 @@ func (x *ListJiraSitesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJiraSitesRequest.ProtoReflect.Descriptor instead.
 func (*ListJiraSitesRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{336}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{335}
 }
 
 type ListJiraSitesResponse struct {
@@ -22585,7 +22467,7 @@ type ListJiraSitesResponse struct {
 
 func (x *ListJiraSitesResponse) Reset() {
 	*x = ListJiraSitesResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[337]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[336]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22597,7 +22479,7 @@ func (x *ListJiraSitesResponse) String() string {
 func (*ListJiraSitesResponse) ProtoMessage() {}
 
 func (x *ListJiraSitesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[337]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[336]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22610,7 +22492,7 @@ func (x *ListJiraSitesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJiraSitesResponse.ProtoReflect.Descriptor instead.
 func (*ListJiraSitesResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{337}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{336}
 }
 
 func (x *ListJiraSitesResponse) GetSites() []*JiraSite {
@@ -22633,7 +22515,7 @@ type AddJiraSiteRequest struct {
 
 func (x *AddJiraSiteRequest) Reset() {
 	*x = AddJiraSiteRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[338]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[337]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22645,7 +22527,7 @@ func (x *AddJiraSiteRequest) String() string {
 func (*AddJiraSiteRequest) ProtoMessage() {}
 
 func (x *AddJiraSiteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[338]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[337]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22658,7 +22540,7 @@ func (x *AddJiraSiteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddJiraSiteRequest.ProtoReflect.Descriptor instead.
 func (*AddJiraSiteRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{338}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{337}
 }
 
 func (x *AddJiraSiteRequest) GetUrl() string {
@@ -22698,7 +22580,7 @@ type AddJiraSiteResponse struct {
 
 func (x *AddJiraSiteResponse) Reset() {
 	*x = AddJiraSiteResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[339]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[338]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22710,7 +22592,7 @@ func (x *AddJiraSiteResponse) String() string {
 func (*AddJiraSiteResponse) ProtoMessage() {}
 
 func (x *AddJiraSiteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[339]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[338]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22723,7 +22605,7 @@ func (x *AddJiraSiteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddJiraSiteResponse.ProtoReflect.Descriptor instead.
 func (*AddJiraSiteResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{339}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{338}
 }
 
 func (x *AddJiraSiteResponse) GetSite() *JiraSite {
@@ -22742,7 +22624,7 @@ type RemoveJiraSiteRequest struct {
 
 func (x *RemoveJiraSiteRequest) Reset() {
 	*x = RemoveJiraSiteRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[340]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[339]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22754,7 +22636,7 @@ func (x *RemoveJiraSiteRequest) String() string {
 func (*RemoveJiraSiteRequest) ProtoMessage() {}
 
 func (x *RemoveJiraSiteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[340]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[339]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22767,7 +22649,7 @@ func (x *RemoveJiraSiteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveJiraSiteRequest.ProtoReflect.Descriptor instead.
 func (*RemoveJiraSiteRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{340}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{339}
 }
 
 func (x *RemoveJiraSiteRequest) GetSite() string {
@@ -22790,7 +22672,7 @@ type RemoveJiraSiteResponse struct {
 
 func (x *RemoveJiraSiteResponse) Reset() {
 	*x = RemoveJiraSiteResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[341]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[340]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22802,7 +22684,7 @@ func (x *RemoveJiraSiteResponse) String() string {
 func (*RemoveJiraSiteResponse) ProtoMessage() {}
 
 func (x *RemoveJiraSiteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[341]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[340]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22815,7 +22697,7 @@ func (x *RemoveJiraSiteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveJiraSiteResponse.ProtoReflect.Descriptor instead.
 func (*RemoveJiraSiteResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{341}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{340}
 }
 
 func (x *RemoveJiraSiteResponse) GetTokenKept() string {
@@ -22834,7 +22716,7 @@ type CheckJiraSiteRequest struct {
 
 func (x *CheckJiraSiteRequest) Reset() {
 	*x = CheckJiraSiteRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[342]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[341]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22846,7 +22728,7 @@ func (x *CheckJiraSiteRequest) String() string {
 func (*CheckJiraSiteRequest) ProtoMessage() {}
 
 func (x *CheckJiraSiteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[342]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[341]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22859,7 +22741,7 @@ func (x *CheckJiraSiteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckJiraSiteRequest.ProtoReflect.Descriptor instead.
 func (*CheckJiraSiteRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{342}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{341}
 }
 
 func (x *CheckJiraSiteRequest) GetSite() string {
@@ -22878,7 +22760,7 @@ type CheckJiraSiteResponse struct {
 
 func (x *CheckJiraSiteResponse) Reset() {
 	*x = CheckJiraSiteResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[343]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[342]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22890,7 +22772,7 @@ func (x *CheckJiraSiteResponse) String() string {
 func (*CheckJiraSiteResponse) ProtoMessage() {}
 
 func (x *CheckJiraSiteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[343]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[342]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22903,7 +22785,7 @@ func (x *CheckJiraSiteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckJiraSiteResponse.ProtoReflect.Descriptor instead.
 func (*CheckJiraSiteResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{343}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{342}
 }
 
 func (x *CheckJiraSiteResponse) GetName() string {
@@ -22922,7 +22804,7 @@ type AllowJiraTokenRequest struct {
 
 func (x *AllowJiraTokenRequest) Reset() {
 	*x = AllowJiraTokenRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[344]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[343]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22934,7 +22816,7 @@ func (x *AllowJiraTokenRequest) String() string {
 func (*AllowJiraTokenRequest) ProtoMessage() {}
 
 func (x *AllowJiraTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[344]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[343]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22947,7 +22829,7 @@ func (x *AllowJiraTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllowJiraTokenRequest.ProtoReflect.Descriptor instead.
 func (*AllowJiraTokenRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{344}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{343}
 }
 
 func (x *AllowJiraTokenRequest) GetSite() string {
@@ -22965,7 +22847,7 @@ type AllowJiraTokenResponse struct {
 
 func (x *AllowJiraTokenResponse) Reset() {
 	*x = AllowJiraTokenResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[345]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[344]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22977,7 +22859,7 @@ func (x *AllowJiraTokenResponse) String() string {
 func (*AllowJiraTokenResponse) ProtoMessage() {}
 
 func (x *AllowJiraTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[345]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[344]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22990,7 +22872,7 @@ func (x *AllowJiraTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllowJiraTokenResponse.ProtoReflect.Descriptor instead.
 func (*AllowJiraTokenResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{345}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{344}
 }
 
 type ListJiraBoardsRequest struct {
@@ -23002,7 +22884,7 @@ type ListJiraBoardsRequest struct {
 
 func (x *ListJiraBoardsRequest) Reset() {
 	*x = ListJiraBoardsRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[346]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[345]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23014,7 +22896,7 @@ func (x *ListJiraBoardsRequest) String() string {
 func (*ListJiraBoardsRequest) ProtoMessage() {}
 
 func (x *ListJiraBoardsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[346]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[345]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23027,7 +22909,7 @@ func (x *ListJiraBoardsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJiraBoardsRequest.ProtoReflect.Descriptor instead.
 func (*ListJiraBoardsRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{346}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{345}
 }
 
 func (x *ListJiraBoardsRequest) GetSite() string {
@@ -23046,7 +22928,7 @@ type ListJiraBoardsResponse struct {
 
 func (x *ListJiraBoardsResponse) Reset() {
 	*x = ListJiraBoardsResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[347]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[346]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23058,7 +22940,7 @@ func (x *ListJiraBoardsResponse) String() string {
 func (*ListJiraBoardsResponse) ProtoMessage() {}
 
 func (x *ListJiraBoardsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[347]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[346]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23071,7 +22953,7 @@ func (x *ListJiraBoardsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJiraBoardsResponse.ProtoReflect.Descriptor instead.
 func (*ListJiraBoardsResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{347}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{346}
 }
 
 func (x *ListJiraBoardsResponse) GetBoards() []*JiraBoard {
@@ -23091,7 +22973,7 @@ type SetJiraBoardRequest struct {
 
 func (x *SetJiraBoardRequest) Reset() {
 	*x = SetJiraBoardRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[348]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[347]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23103,7 +22985,7 @@ func (x *SetJiraBoardRequest) String() string {
 func (*SetJiraBoardRequest) ProtoMessage() {}
 
 func (x *SetJiraBoardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[348]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[347]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23116,7 +22998,7 @@ func (x *SetJiraBoardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetJiraBoardRequest.ProtoReflect.Descriptor instead.
 func (*SetJiraBoardRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{348}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{347}
 }
 
 func (x *SetJiraBoardRequest) GetSite() string {
@@ -23141,7 +23023,7 @@ type SetJiraBoardResponse struct {
 
 func (x *SetJiraBoardResponse) Reset() {
 	*x = SetJiraBoardResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[349]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[348]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23153,7 +23035,7 @@ func (x *SetJiraBoardResponse) String() string {
 func (*SetJiraBoardResponse) ProtoMessage() {}
 
 func (x *SetJiraBoardResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[349]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[348]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23166,7 +23048,7 @@ func (x *SetJiraBoardResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetJiraBoardResponse.ProtoReflect.Descriptor instead.
 func (*SetJiraBoardResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{349}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{348}
 }
 
 type SetJiraSearchesRequest struct {
@@ -23179,7 +23061,7 @@ type SetJiraSearchesRequest struct {
 
 func (x *SetJiraSearchesRequest) Reset() {
 	*x = SetJiraSearchesRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[350]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[349]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23191,7 +23073,7 @@ func (x *SetJiraSearchesRequest) String() string {
 func (*SetJiraSearchesRequest) ProtoMessage() {}
 
 func (x *SetJiraSearchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[350]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[349]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23204,7 +23086,7 @@ func (x *SetJiraSearchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetJiraSearchesRequest.ProtoReflect.Descriptor instead.
 func (*SetJiraSearchesRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{350}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{349}
 }
 
 func (x *SetJiraSearchesRequest) GetSite() string {
@@ -23229,7 +23111,7 @@ type SetJiraSearchesResponse struct {
 
 func (x *SetJiraSearchesResponse) Reset() {
 	*x = SetJiraSearchesResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[351]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[350]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23241,7 +23123,7 @@ func (x *SetJiraSearchesResponse) String() string {
 func (*SetJiraSearchesResponse) ProtoMessage() {}
 
 func (x *SetJiraSearchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[351]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[350]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23254,7 +23136,7 @@ func (x *SetJiraSearchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetJiraSearchesResponse.ProtoReflect.Descriptor instead.
 func (*SetJiraSearchesResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{351}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{350}
 }
 
 type ListJiraIssuesRequest struct {
@@ -23272,7 +23154,7 @@ type ListJiraIssuesRequest struct {
 
 func (x *ListJiraIssuesRequest) Reset() {
 	*x = ListJiraIssuesRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[352]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[351]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23284,7 +23166,7 @@ func (x *ListJiraIssuesRequest) String() string {
 func (*ListJiraIssuesRequest) ProtoMessage() {}
 
 func (x *ListJiraIssuesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[352]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[351]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23297,7 +23179,7 @@ func (x *ListJiraIssuesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJiraIssuesRequest.ProtoReflect.Descriptor instead.
 func (*ListJiraIssuesRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{352}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{351}
 }
 
 func (x *ListJiraIssuesRequest) GetSite() string {
@@ -23341,7 +23223,7 @@ type ListJiraIssuesResponse struct {
 
 func (x *ListJiraIssuesResponse) Reset() {
 	*x = ListJiraIssuesResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[353]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[352]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23353,7 +23235,7 @@ func (x *ListJiraIssuesResponse) String() string {
 func (*ListJiraIssuesResponse) ProtoMessage() {}
 
 func (x *ListJiraIssuesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[353]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[352]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23366,7 +23248,7 @@ func (x *ListJiraIssuesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJiraIssuesResponse.ProtoReflect.Descriptor instead.
 func (*ListJiraIssuesResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{353}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{352}
 }
 
 func (x *ListJiraIssuesResponse) GetIssues() []*JiraIssue {
@@ -23399,7 +23281,7 @@ type GetJiraJqlRequest struct {
 
 func (x *GetJiraJqlRequest) Reset() {
 	*x = GetJiraJqlRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[354]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[353]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23411,7 +23293,7 @@ func (x *GetJiraJqlRequest) String() string {
 func (*GetJiraJqlRequest) ProtoMessage() {}
 
 func (x *GetJiraJqlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[354]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[353]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23424,7 +23306,7 @@ func (x *GetJiraJqlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJiraJqlRequest.ProtoReflect.Descriptor instead.
 func (*GetJiraJqlRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{354}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{353}
 }
 
 func (x *GetJiraJqlRequest) GetSite() string {
@@ -23444,7 +23326,7 @@ type GetJiraJqlResponse struct {
 
 func (x *GetJiraJqlResponse) Reset() {
 	*x = GetJiraJqlResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[355]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[354]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23456,7 +23338,7 @@ func (x *GetJiraJqlResponse) String() string {
 func (*GetJiraJqlResponse) ProtoMessage() {}
 
 func (x *GetJiraJqlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[355]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[354]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23469,7 +23351,7 @@ func (x *GetJiraJqlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJiraJqlResponse.ProtoReflect.Descriptor instead.
 func (*GetJiraJqlResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{355}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{354}
 }
 
 func (x *GetJiraJqlResponse) GetFields() []*JiraJqlField {
@@ -23497,7 +23379,7 @@ type JiraJqlField struct {
 
 func (x *JiraJqlField) Reset() {
 	*x = JiraJqlField{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[356]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[355]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23509,7 +23391,7 @@ func (x *JiraJqlField) String() string {
 func (*JiraJqlField) ProtoMessage() {}
 
 func (x *JiraJqlField) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[356]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[355]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23522,7 +23404,7 @@ func (x *JiraJqlField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraJqlField.ProtoReflect.Descriptor instead.
 func (*JiraJqlField) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{356}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{355}
 }
 
 func (x *JiraJqlField) GetName() string {
@@ -23557,7 +23439,7 @@ type SuggestJiraJqlRequest struct {
 
 func (x *SuggestJiraJqlRequest) Reset() {
 	*x = SuggestJiraJqlRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[357]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[356]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23569,7 +23451,7 @@ func (x *SuggestJiraJqlRequest) String() string {
 func (*SuggestJiraJqlRequest) ProtoMessage() {}
 
 func (x *SuggestJiraJqlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[357]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[356]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23582,7 +23464,7 @@ func (x *SuggestJiraJqlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestJiraJqlRequest.ProtoReflect.Descriptor instead.
 func (*SuggestJiraJqlRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{357}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{356}
 }
 
 func (x *SuggestJiraJqlRequest) GetSite() string {
@@ -23616,7 +23498,7 @@ type SuggestJiraJqlResponse struct {
 
 func (x *SuggestJiraJqlResponse) Reset() {
 	*x = SuggestJiraJqlResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[358]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[357]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23628,7 +23510,7 @@ func (x *SuggestJiraJqlResponse) String() string {
 func (*SuggestJiraJqlResponse) ProtoMessage() {}
 
 func (x *SuggestJiraJqlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[358]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[357]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23641,7 +23523,7 @@ func (x *SuggestJiraJqlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestJiraJqlResponse.ProtoReflect.Descriptor instead.
 func (*SuggestJiraJqlResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{358}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{357}
 }
 
 func (x *SuggestJiraJqlResponse) GetValues() []*JiraOption {
@@ -23663,7 +23545,7 @@ type GetJiraIssueRequest struct {
 
 func (x *GetJiraIssueRequest) Reset() {
 	*x = GetJiraIssueRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[359]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[358]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23675,7 +23557,7 @@ func (x *GetJiraIssueRequest) String() string {
 func (*GetJiraIssueRequest) ProtoMessage() {}
 
 func (x *GetJiraIssueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[359]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[358]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23688,7 +23570,7 @@ func (x *GetJiraIssueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJiraIssueRequest.ProtoReflect.Descriptor instead.
 func (*GetJiraIssueRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{359}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{358}
 }
 
 func (x *GetJiraIssueRequest) GetSite() string {
@@ -23725,7 +23607,7 @@ type GetJiraIssueResponse struct {
 
 func (x *GetJiraIssueResponse) Reset() {
 	*x = GetJiraIssueResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[360]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[359]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23737,7 +23619,7 @@ func (x *GetJiraIssueResponse) String() string {
 func (*GetJiraIssueResponse) ProtoMessage() {}
 
 func (x *GetJiraIssueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[360]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[359]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23750,7 +23632,7 @@ func (x *GetJiraIssueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJiraIssueResponse.ProtoReflect.Descriptor instead.
 func (*GetJiraIssueResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{360}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{359}
 }
 
 func (x *GetJiraIssueResponse) GetIssue() *JiraIssue {
@@ -23791,7 +23673,7 @@ type JiraWrite struct {
 
 func (x *JiraWrite) Reset() {
 	*x = JiraWrite{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[361]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[360]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23803,7 +23685,7 @@ func (x *JiraWrite) String() string {
 func (*JiraWrite) ProtoMessage() {}
 
 func (x *JiraWrite) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[361]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[360]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23816,7 +23698,7 @@ func (x *JiraWrite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JiraWrite.ProtoReflect.Descriptor instead.
 func (*JiraWrite) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{361}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{360}
 }
 
 func (x *JiraWrite) GetKind() string {
@@ -23871,7 +23753,7 @@ type ListJiraTransitionsRequest struct {
 
 func (x *ListJiraTransitionsRequest) Reset() {
 	*x = ListJiraTransitionsRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[362]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[361]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23883,7 +23765,7 @@ func (x *ListJiraTransitionsRequest) String() string {
 func (*ListJiraTransitionsRequest) ProtoMessage() {}
 
 func (x *ListJiraTransitionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[362]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[361]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23896,7 +23778,7 @@ func (x *ListJiraTransitionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJiraTransitionsRequest.ProtoReflect.Descriptor instead.
 func (*ListJiraTransitionsRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{362}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{361}
 }
 
 func (x *ListJiraTransitionsRequest) GetSite() string {
@@ -23922,7 +23804,7 @@ type ListJiraTransitionsResponse struct {
 
 func (x *ListJiraTransitionsResponse) Reset() {
 	*x = ListJiraTransitionsResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[363]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[362]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23934,7 +23816,7 @@ func (x *ListJiraTransitionsResponse) String() string {
 func (*ListJiraTransitionsResponse) ProtoMessage() {}
 
 func (x *ListJiraTransitionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[363]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[362]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23947,7 +23829,7 @@ func (x *ListJiraTransitionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJiraTransitionsResponse.ProtoReflect.Descriptor instead.
 func (*ListJiraTransitionsResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{363}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{362}
 }
 
 func (x *ListJiraTransitionsResponse) GetTransitions() []*JiraTransition {
@@ -23970,7 +23852,7 @@ type TransitionJiraIssueRequest struct {
 
 func (x *TransitionJiraIssueRequest) Reset() {
 	*x = TransitionJiraIssueRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[364]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[363]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23982,7 +23864,7 @@ func (x *TransitionJiraIssueRequest) String() string {
 func (*TransitionJiraIssueRequest) ProtoMessage() {}
 
 func (x *TransitionJiraIssueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[364]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[363]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23995,7 +23877,7 @@ func (x *TransitionJiraIssueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionJiraIssueRequest.ProtoReflect.Descriptor instead.
 func (*TransitionJiraIssueRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{364}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{363}
 }
 
 func (x *TransitionJiraIssueRequest) GetSite() string {
@@ -24034,7 +23916,7 @@ type TransitionJiraIssueResponse struct {
 
 func (x *TransitionJiraIssueResponse) Reset() {
 	*x = TransitionJiraIssueResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[365]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[364]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24046,7 +23928,7 @@ func (x *TransitionJiraIssueResponse) String() string {
 func (*TransitionJiraIssueResponse) ProtoMessage() {}
 
 func (x *TransitionJiraIssueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[365]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[364]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24059,7 +23941,7 @@ func (x *TransitionJiraIssueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionJiraIssueResponse.ProtoReflect.Descriptor instead.
 func (*TransitionJiraIssueResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{365}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{364}
 }
 
 type AddJiraCommentRequest struct {
@@ -24073,7 +23955,7 @@ type AddJiraCommentRequest struct {
 
 func (x *AddJiraCommentRequest) Reset() {
 	*x = AddJiraCommentRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[366]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[365]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24085,7 +23967,7 @@ func (x *AddJiraCommentRequest) String() string {
 func (*AddJiraCommentRequest) ProtoMessage() {}
 
 func (x *AddJiraCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[366]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[365]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24098,7 +23980,7 @@ func (x *AddJiraCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddJiraCommentRequest.ProtoReflect.Descriptor instead.
 func (*AddJiraCommentRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{366}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{365}
 }
 
 func (x *AddJiraCommentRequest) GetSite() string {
@@ -24130,7 +24012,7 @@ type AddJiraCommentResponse struct {
 
 func (x *AddJiraCommentResponse) Reset() {
 	*x = AddJiraCommentResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[367]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[366]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24142,7 +24024,7 @@ func (x *AddJiraCommentResponse) String() string {
 func (*AddJiraCommentResponse) ProtoMessage() {}
 
 func (x *AddJiraCommentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[367]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[366]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24155,7 +24037,7 @@ func (x *AddJiraCommentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddJiraCommentResponse.ProtoReflect.Descriptor instead.
 func (*AddJiraCommentResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{367}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{366}
 }
 
 type GetJiraAttachmentRequest struct {
@@ -24168,7 +24050,7 @@ type GetJiraAttachmentRequest struct {
 
 func (x *GetJiraAttachmentRequest) Reset() {
 	*x = GetJiraAttachmentRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[368]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[367]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24180,7 +24062,7 @@ func (x *GetJiraAttachmentRequest) String() string {
 func (*GetJiraAttachmentRequest) ProtoMessage() {}
 
 func (x *GetJiraAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[368]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[367]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24193,7 +24075,7 @@ func (x *GetJiraAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJiraAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*GetJiraAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{368}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{367}
 }
 
 func (x *GetJiraAttachmentRequest) GetSite() string {
@@ -24220,7 +24102,7 @@ type GetJiraAttachmentResponse struct {
 
 func (x *GetJiraAttachmentResponse) Reset() {
 	*x = GetJiraAttachmentResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[369]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[368]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24232,7 +24114,7 @@ func (x *GetJiraAttachmentResponse) String() string {
 func (*GetJiraAttachmentResponse) ProtoMessage() {}
 
 func (x *GetJiraAttachmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[369]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[368]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24245,7 +24127,7 @@ func (x *GetJiraAttachmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJiraAttachmentResponse.ProtoReflect.Descriptor instead.
 func (*GetJiraAttachmentResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{369}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{368}
 }
 
 func (x *GetJiraAttachmentResponse) GetData() []byte {
@@ -24275,7 +24157,7 @@ type FindJiraIssuesRequest struct {
 
 func (x *FindJiraIssuesRequest) Reset() {
 	*x = FindJiraIssuesRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[370]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[369]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24287,7 +24169,7 @@ func (x *FindJiraIssuesRequest) String() string {
 func (*FindJiraIssuesRequest) ProtoMessage() {}
 
 func (x *FindJiraIssuesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[370]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[369]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24300,7 +24182,7 @@ func (x *FindJiraIssuesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindJiraIssuesRequest.ProtoReflect.Descriptor instead.
 func (*FindJiraIssuesRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{370}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{369}
 }
 
 func (x *FindJiraIssuesRequest) GetText() string {
@@ -24330,7 +24212,7 @@ type FindJiraIssuesResponse struct {
 
 func (x *FindJiraIssuesResponse) Reset() {
 	*x = FindJiraIssuesResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[371]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[370]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24342,7 +24224,7 @@ func (x *FindJiraIssuesResponse) String() string {
 func (*FindJiraIssuesResponse) ProtoMessage() {}
 
 func (x *FindJiraIssuesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[371]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[370]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24355,7 +24237,7 @@ func (x *FindJiraIssuesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindJiraIssuesResponse.ProtoReflect.Descriptor instead.
 func (*FindJiraIssuesResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{371}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{370}
 }
 
 func (x *FindJiraIssuesResponse) GetIssues() []*FoundJiraIssue {
@@ -24385,7 +24267,7 @@ type FoundJiraIssue struct {
 
 func (x *FoundJiraIssue) Reset() {
 	*x = FoundJiraIssue{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[372]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[371]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24397,7 +24279,7 @@ func (x *FoundJiraIssue) String() string {
 func (*FoundJiraIssue) ProtoMessage() {}
 
 func (x *FoundJiraIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[372]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[371]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24410,7 +24292,7 @@ func (x *FoundJiraIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FoundJiraIssue.ProtoReflect.Descriptor instead.
 func (*FoundJiraIssue) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{372}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{371}
 }
 
 func (x *FoundJiraIssue) GetSite() string {
@@ -24448,7 +24330,7 @@ type GitHubBucket struct {
 
 func (x *GitHubBucket) Reset() {
 	*x = GitHubBucket{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[373]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[372]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24460,7 +24342,7 @@ func (x *GitHubBucket) String() string {
 func (*GitHubBucket) ProtoMessage() {}
 
 func (x *GitHubBucket) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[373]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[372]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24473,7 +24355,7 @@ func (x *GitHubBucket) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubBucket.ProtoReflect.Descriptor instead.
 func (*GitHubBucket) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{373}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{372}
 }
 
 func (x *GitHubBucket) GetName() string {
@@ -24534,7 +24416,7 @@ type GitHubHost struct {
 
 func (x *GitHubHost) Reset() {
 	*x = GitHubHost{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[374]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[373]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24546,7 +24428,7 @@ func (x *GitHubHost) String() string {
 func (*GitHubHost) ProtoMessage() {}
 
 func (x *GitHubHost) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[374]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[373]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24559,7 +24441,7 @@ func (x *GitHubHost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubHost.ProtoReflect.Descriptor instead.
 func (*GitHubHost) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{374}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{373}
 }
 
 func (x *GitHubHost) GetHost() string {
@@ -24647,7 +24529,7 @@ type ListGitHubHostsRequest struct {
 
 func (x *ListGitHubHostsRequest) Reset() {
 	*x = ListGitHubHostsRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[375]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[374]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24659,7 +24541,7 @@ func (x *ListGitHubHostsRequest) String() string {
 func (*ListGitHubHostsRequest) ProtoMessage() {}
 
 func (x *ListGitHubHostsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[375]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[374]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24672,7 +24554,7 @@ func (x *ListGitHubHostsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGitHubHostsRequest.ProtoReflect.Descriptor instead.
 func (*ListGitHubHostsRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{375}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{374}
 }
 
 type ListGitHubHostsResponse struct {
@@ -24684,7 +24566,7 @@ type ListGitHubHostsResponse struct {
 
 func (x *ListGitHubHostsResponse) Reset() {
 	*x = ListGitHubHostsResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[376]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[375]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24696,7 +24578,7 @@ func (x *ListGitHubHostsResponse) String() string {
 func (*ListGitHubHostsResponse) ProtoMessage() {}
 
 func (x *ListGitHubHostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[376]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[375]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24709,7 +24591,7 @@ func (x *ListGitHubHostsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGitHubHostsResponse.ProtoReflect.Descriptor instead.
 func (*ListGitHubHostsResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{376}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{375}
 }
 
 func (x *ListGitHubHostsResponse) GetHosts() []*GitHubHost {
@@ -24729,7 +24611,7 @@ type AddGitHubTokenRequest struct {
 
 func (x *AddGitHubTokenRequest) Reset() {
 	*x = AddGitHubTokenRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[377]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[376]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24741,7 +24623,7 @@ func (x *AddGitHubTokenRequest) String() string {
 func (*AddGitHubTokenRequest) ProtoMessage() {}
 
 func (x *AddGitHubTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[377]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[376]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24754,7 +24636,7 @@ func (x *AddGitHubTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddGitHubTokenRequest.ProtoReflect.Descriptor instead.
 func (*AddGitHubTokenRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{377}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{376}
 }
 
 func (x *AddGitHubTokenRequest) GetHost() string {
@@ -24779,7 +24661,7 @@ type AddGitHubTokenResponse struct {
 
 func (x *AddGitHubTokenResponse) Reset() {
 	*x = AddGitHubTokenResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[378]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[377]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24791,7 +24673,7 @@ func (x *AddGitHubTokenResponse) String() string {
 func (*AddGitHubTokenResponse) ProtoMessage() {}
 
 func (x *AddGitHubTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[378]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[377]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24804,7 +24686,7 @@ func (x *AddGitHubTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddGitHubTokenResponse.ProtoReflect.Descriptor instead.
 func (*AddGitHubTokenResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{378}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{377}
 }
 
 type RemoveGitHubTokenRequest struct {
@@ -24816,7 +24698,7 @@ type RemoveGitHubTokenRequest struct {
 
 func (x *RemoveGitHubTokenRequest) Reset() {
 	*x = RemoveGitHubTokenRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[379]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[378]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24828,7 +24710,7 @@ func (x *RemoveGitHubTokenRequest) String() string {
 func (*RemoveGitHubTokenRequest) ProtoMessage() {}
 
 func (x *RemoveGitHubTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[379]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[378]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24841,7 +24723,7 @@ func (x *RemoveGitHubTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveGitHubTokenRequest.ProtoReflect.Descriptor instead.
 func (*RemoveGitHubTokenRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{379}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{378}
 }
 
 func (x *RemoveGitHubTokenRequest) GetHost() string {
@@ -24864,7 +24746,7 @@ type RemoveGitHubTokenResponse struct {
 
 func (x *RemoveGitHubTokenResponse) Reset() {
 	*x = RemoveGitHubTokenResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[380]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[379]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24876,7 +24758,7 @@ func (x *RemoveGitHubTokenResponse) String() string {
 func (*RemoveGitHubTokenResponse) ProtoMessage() {}
 
 func (x *RemoveGitHubTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[380]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[379]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24889,7 +24771,7 @@ func (x *RemoveGitHubTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveGitHubTokenResponse.ProtoReflect.Descriptor instead.
 func (*RemoveGitHubTokenResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{380}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{379}
 }
 
 func (x *RemoveGitHubTokenResponse) GetTokenKept() string {
@@ -24908,7 +24790,7 @@ type AllowGitHubTokenRequest struct {
 
 func (x *AllowGitHubTokenRequest) Reset() {
 	*x = AllowGitHubTokenRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[381]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[380]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24920,7 +24802,7 @@ func (x *AllowGitHubTokenRequest) String() string {
 func (*AllowGitHubTokenRequest) ProtoMessage() {}
 
 func (x *AllowGitHubTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[381]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[380]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24933,7 +24815,7 @@ func (x *AllowGitHubTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllowGitHubTokenRequest.ProtoReflect.Descriptor instead.
 func (*AllowGitHubTokenRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{381}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{380}
 }
 
 func (x *AllowGitHubTokenRequest) GetHost() string {
@@ -24951,7 +24833,7 @@ type AllowGitHubTokenResponse struct {
 
 func (x *AllowGitHubTokenResponse) Reset() {
 	*x = AllowGitHubTokenResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[382]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[381]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24963,7 +24845,7 @@ func (x *AllowGitHubTokenResponse) String() string {
 func (*AllowGitHubTokenResponse) ProtoMessage() {}
 
 func (x *AllowGitHubTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[382]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[381]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24976,7 +24858,7 @@ func (x *AllowGitHubTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllowGitHubTokenResponse.ProtoReflect.Descriptor instead.
 func (*AllowGitHubTokenResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{382}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{381}
 }
 
 type GitHubRepo struct {
@@ -24991,7 +24873,7 @@ type GitHubRepo struct {
 
 func (x *GitHubRepo) Reset() {
 	*x = GitHubRepo{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[383]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[382]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25003,7 +24885,7 @@ func (x *GitHubRepo) String() string {
 func (*GitHubRepo) ProtoMessage() {}
 
 func (x *GitHubRepo) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[383]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[382]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25016,7 +24898,7 @@ func (x *GitHubRepo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubRepo.ProtoReflect.Descriptor instead.
 func (*GitHubRepo) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{383}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{382}
 }
 
 func (x *GitHubRepo) GetHost() string {
@@ -25049,7 +24931,7 @@ type ListGitHubReposRequest struct {
 
 func (x *ListGitHubReposRequest) Reset() {
 	*x = ListGitHubReposRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[384]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[383]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25061,7 +24943,7 @@ func (x *ListGitHubReposRequest) String() string {
 func (*ListGitHubReposRequest) ProtoMessage() {}
 
 func (x *ListGitHubReposRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[384]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[383]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25074,7 +24956,7 @@ func (x *ListGitHubReposRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGitHubReposRequest.ProtoReflect.Descriptor instead.
 func (*ListGitHubReposRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{384}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{383}
 }
 
 func (x *ListGitHubReposRequest) GetFolders() []string {
@@ -25093,7 +24975,7 @@ type ListGitHubReposResponse struct {
 
 func (x *ListGitHubReposResponse) Reset() {
 	*x = ListGitHubReposResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[385]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[384]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25105,7 +24987,7 @@ func (x *ListGitHubReposResponse) String() string {
 func (*ListGitHubReposResponse) ProtoMessage() {}
 
 func (x *ListGitHubReposResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[385]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[384]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25118,7 +25000,7 @@ func (x *ListGitHubReposResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGitHubReposResponse.ProtoReflect.Descriptor instead.
 func (*ListGitHubReposResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{385}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{384}
 }
 
 func (x *ListGitHubReposResponse) GetRepos() []*GitHubRepo {
@@ -25140,7 +25022,7 @@ type GitHubRef struct {
 
 func (x *GitHubRef) Reset() {
 	*x = GitHubRef{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[386]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[385]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25152,7 +25034,7 @@ func (x *GitHubRef) String() string {
 func (*GitHubRef) ProtoMessage() {}
 
 func (x *GitHubRef) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[386]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[385]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25165,7 +25047,7 @@ func (x *GitHubRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubRef.ProtoReflect.Descriptor instead.
 func (*GitHubRef) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{386}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{385}
 }
 
 func (x *GitHubRef) GetHost() string {
@@ -25241,7 +25123,7 @@ type GitHubItem struct {
 
 func (x *GitHubItem) Reset() {
 	*x = GitHubItem{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[387]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[386]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25253,7 +25135,7 @@ func (x *GitHubItem) String() string {
 func (*GitHubItem) ProtoMessage() {}
 
 func (x *GitHubItem) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[387]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[386]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25266,7 +25148,7 @@ func (x *GitHubItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubItem.ProtoReflect.Descriptor instead.
 func (*GitHubItem) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{387}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{386}
 }
 
 func (x *GitHubItem) GetRef() *GitHubRef {
@@ -25456,7 +25338,7 @@ type GitHubCheckCounts struct {
 
 func (x *GitHubCheckCounts) Reset() {
 	*x = GitHubCheckCounts{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[388]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[387]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25468,7 +25350,7 @@ func (x *GitHubCheckCounts) String() string {
 func (*GitHubCheckCounts) ProtoMessage() {}
 
 func (x *GitHubCheckCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[388]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[387]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25481,7 +25363,7 @@ func (x *GitHubCheckCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubCheckCounts.ProtoReflect.Descriptor instead.
 func (*GitHubCheckCounts) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{388}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{387}
 }
 
 func (x *GitHubCheckCounts) GetPassed() int32 {
@@ -25549,7 +25431,7 @@ type ListGitHubInboxRequest struct {
 
 func (x *ListGitHubInboxRequest) Reset() {
 	*x = ListGitHubInboxRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[389]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[388]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25561,7 +25443,7 @@ func (x *ListGitHubInboxRequest) String() string {
 func (*ListGitHubInboxRequest) ProtoMessage() {}
 
 func (x *ListGitHubInboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[389]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[388]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25574,7 +25456,7 @@ func (x *ListGitHubInboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGitHubInboxRequest.ProtoReflect.Descriptor instead.
 func (*ListGitHubInboxRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{389}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{388}
 }
 
 func (x *ListGitHubInboxRequest) GetHost() string {
@@ -25663,7 +25545,7 @@ type ListGitHubInboxResponse struct {
 
 func (x *ListGitHubInboxResponse) Reset() {
 	*x = ListGitHubInboxResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[390]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[389]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25675,7 +25557,7 @@ func (x *ListGitHubInboxResponse) String() string {
 func (*ListGitHubInboxResponse) ProtoMessage() {}
 
 func (x *ListGitHubInboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[390]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[389]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25688,7 +25570,7 @@ func (x *ListGitHubInboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGitHubInboxResponse.ProtoReflect.Descriptor instead.
 func (*ListGitHubInboxResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{390}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{389}
 }
 
 func (x *ListGitHubInboxResponse) GetReview() []*GitHubItem {
@@ -25784,7 +25666,7 @@ type GitHubLink struct {
 
 func (x *GitHubLink) Reset() {
 	*x = GitHubLink{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[391]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[390]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25796,7 +25678,7 @@ func (x *GitHubLink) String() string {
 func (*GitHubLink) ProtoMessage() {}
 
 func (x *GitHubLink) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[391]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[390]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25809,7 +25691,7 @@ func (x *GitHubLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubLink.ProtoReflect.Descriptor instead.
 func (*GitHubLink) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{391}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{390}
 }
 
 func (x *GitHubLink) GetHost() string {
@@ -25863,7 +25745,7 @@ type FindChatPullRequest struct {
 
 func (x *FindChatPullRequest) Reset() {
 	*x = FindChatPullRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[392]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[391]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25875,7 +25757,7 @@ func (x *FindChatPullRequest) String() string {
 func (*FindChatPullRequest) ProtoMessage() {}
 
 func (x *FindChatPullRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[392]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[391]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25888,7 +25770,7 @@ func (x *FindChatPullRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindChatPullRequest.ProtoReflect.Descriptor instead.
 func (*FindChatPullRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{392}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{391}
 }
 
 func (x *FindChatPullRequest) GetChatId() string {
@@ -25942,7 +25824,7 @@ type FindChatPullResponse struct {
 
 func (x *FindChatPullResponse) Reset() {
 	*x = FindChatPullResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[393]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[392]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25954,7 +25836,7 @@ func (x *FindChatPullResponse) String() string {
 func (*FindChatPullResponse) ProtoMessage() {}
 
 func (x *FindChatPullResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[393]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[392]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25967,7 +25849,7 @@ func (x *FindChatPullResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindChatPullResponse.ProtoReflect.Descriptor instead.
 func (*FindChatPullResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{393}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{392}
 }
 
 func (x *FindChatPullResponse) GetHost() string {
@@ -26043,7 +25925,7 @@ type LinkChatPullRequest struct {
 
 func (x *LinkChatPullRequest) Reset() {
 	*x = LinkChatPullRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[394]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[393]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26055,7 +25937,7 @@ func (x *LinkChatPullRequest) String() string {
 func (*LinkChatPullRequest) ProtoMessage() {}
 
 func (x *LinkChatPullRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[394]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[393]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26068,7 +25950,7 @@ func (x *LinkChatPullRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkChatPullRequest.ProtoReflect.Descriptor instead.
 func (*LinkChatPullRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{394}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{393}
 }
 
 func (x *LinkChatPullRequest) GetChatId() string {
@@ -26107,7 +25989,7 @@ type LinkChatPullResponse struct {
 
 func (x *LinkChatPullResponse) Reset() {
 	*x = LinkChatPullResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[395]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[394]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26119,7 +26001,7 @@ func (x *LinkChatPullResponse) String() string {
 func (*LinkChatPullResponse) ProtoMessage() {}
 
 func (x *LinkChatPullResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[395]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[394]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26132,7 +26014,7 @@ func (x *LinkChatPullResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkChatPullResponse.ProtoReflect.Descriptor instead.
 func (*LinkChatPullResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{395}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{394}
 }
 
 type GetGitHubItemsRequest struct {
@@ -26152,7 +26034,7 @@ type GetGitHubItemsRequest struct {
 
 func (x *GetGitHubItemsRequest) Reset() {
 	*x = GetGitHubItemsRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[396]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[395]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26164,7 +26046,7 @@ func (x *GetGitHubItemsRequest) String() string {
 func (*GetGitHubItemsRequest) ProtoMessage() {}
 
 func (x *GetGitHubItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[396]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[395]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26177,7 +26059,7 @@ func (x *GetGitHubItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubItemsRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubItemsRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{396}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{395}
 }
 
 func (x *GetGitHubItemsRequest) GetRefs() []*GitHubRef {
@@ -26219,7 +26101,7 @@ type GetGitHubItemsResponse struct {
 
 func (x *GetGitHubItemsResponse) Reset() {
 	*x = GetGitHubItemsResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[397]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[396]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26231,7 +26113,7 @@ func (x *GetGitHubItemsResponse) String() string {
 func (*GetGitHubItemsResponse) ProtoMessage() {}
 
 func (x *GetGitHubItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[397]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[396]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26244,7 +26126,7 @@ func (x *GetGitHubItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubItemsResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubItemsResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{397}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{396}
 }
 
 func (x *GetGitHubItemsResponse) GetItems() []*GitHubItem {
@@ -26285,7 +26167,7 @@ type GetGitHubStatesRequest struct {
 
 func (x *GetGitHubStatesRequest) Reset() {
 	*x = GetGitHubStatesRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[398]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[397]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26297,7 +26179,7 @@ func (x *GetGitHubStatesRequest) String() string {
 func (*GetGitHubStatesRequest) ProtoMessage() {}
 
 func (x *GetGitHubStatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[398]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[397]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26310,7 +26192,7 @@ func (x *GetGitHubStatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubStatesRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubStatesRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{398}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{397}
 }
 
 func (x *GetGitHubStatesRequest) GetItems() []*GitHubLink {
@@ -26337,7 +26219,7 @@ type GetGitHubStatesResponse struct {
 
 func (x *GetGitHubStatesResponse) Reset() {
 	*x = GetGitHubStatesResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[399]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[398]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26349,7 +26231,7 @@ func (x *GetGitHubStatesResponse) String() string {
 func (*GetGitHubStatesResponse) ProtoMessage() {}
 
 func (x *GetGitHubStatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[399]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[398]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26362,7 +26244,7 @@ func (x *GetGitHubStatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubStatesResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubStatesResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{399}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{398}
 }
 
 func (x *GetGitHubStatesResponse) GetItems() []*GitHubItem {
@@ -26400,7 +26282,7 @@ type GitHubComment struct {
 
 func (x *GitHubComment) Reset() {
 	*x = GitHubComment{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[400]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[399]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26412,7 +26294,7 @@ func (x *GitHubComment) String() string {
 func (*GitHubComment) ProtoMessage() {}
 
 func (x *GitHubComment) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[400]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[399]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26425,7 +26307,7 @@ func (x *GitHubComment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubComment.ProtoReflect.Descriptor instead.
 func (*GitHubComment) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{400}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{399}
 }
 
 func (x *GitHubComment) GetId() string {
@@ -26519,7 +26401,7 @@ type GitHubReaction struct {
 
 func (x *GitHubReaction) Reset() {
 	*x = GitHubReaction{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[401]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[400]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26531,7 +26413,7 @@ func (x *GitHubReaction) String() string {
 func (*GitHubReaction) ProtoMessage() {}
 
 func (x *GitHubReaction) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[401]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[400]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26544,7 +26426,7 @@ func (x *GitHubReaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubReaction.ProtoReflect.Descriptor instead.
 func (*GitHubReaction) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{401}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{400}
 }
 
 func (x *GitHubReaction) GetContent() string {
@@ -26583,7 +26465,7 @@ type ReactGitHubRequest struct {
 
 func (x *ReactGitHubRequest) Reset() {
 	*x = ReactGitHubRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[402]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[401]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26595,7 +26477,7 @@ func (x *ReactGitHubRequest) String() string {
 func (*ReactGitHubRequest) ProtoMessage() {}
 
 func (x *ReactGitHubRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[402]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[401]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26608,7 +26490,7 @@ func (x *ReactGitHubRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactGitHubRequest.ProtoReflect.Descriptor instead.
 func (*ReactGitHubRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{402}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{401}
 }
 
 func (x *ReactGitHubRequest) GetHost() string {
@@ -26647,7 +26529,7 @@ type ReactGitHubResponse struct {
 
 func (x *ReactGitHubResponse) Reset() {
 	*x = ReactGitHubResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[403]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[402]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26659,7 +26541,7 @@ func (x *ReactGitHubResponse) String() string {
 func (*ReactGitHubResponse) ProtoMessage() {}
 
 func (x *ReactGitHubResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[403]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[402]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26672,7 +26554,7 @@ func (x *ReactGitHubResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactGitHubResponse.ProtoReflect.Descriptor instead.
 func (*ReactGitHubResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{403}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{402}
 }
 
 // A review thread on line (from start_line) of path's side ("left", the
@@ -26706,7 +26588,7 @@ type GitHubThread struct {
 
 func (x *GitHubThread) Reset() {
 	*x = GitHubThread{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[404]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[403]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26718,7 +26600,7 @@ func (x *GitHubThread) String() string {
 func (*GitHubThread) ProtoMessage() {}
 
 func (x *GitHubThread) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[404]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[403]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26731,7 +26613,7 @@ func (x *GitHubThread) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubThread.ProtoReflect.Descriptor instead.
 func (*GitHubThread) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{404}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{403}
 }
 
 func (x *GitHubThread) GetId() string {
@@ -26853,7 +26735,7 @@ type GitHubAnnotation struct {
 
 func (x *GitHubAnnotation) Reset() {
 	*x = GitHubAnnotation{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[405]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[404]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26865,7 +26747,7 @@ func (x *GitHubAnnotation) String() string {
 func (*GitHubAnnotation) ProtoMessage() {}
 
 func (x *GitHubAnnotation) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[405]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[404]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26878,7 +26760,7 @@ func (x *GitHubAnnotation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubAnnotation.ProtoReflect.Descriptor instead.
 func (*GitHubAnnotation) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{405}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{404}
 }
 
 func (x *GitHubAnnotation) GetPath() string {
@@ -26943,7 +26825,7 @@ type GitHubCheck struct {
 
 func (x *GitHubCheck) Reset() {
 	*x = GitHubCheck{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[406]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[405]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26955,7 +26837,7 @@ func (x *GitHubCheck) String() string {
 func (*GitHubCheck) ProtoMessage() {}
 
 func (x *GitHubCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[406]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[405]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26968,7 +26850,7 @@ func (x *GitHubCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubCheck.ProtoReflect.Descriptor instead.
 func (*GitHubCheck) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{406}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{405}
 }
 
 func (x *GitHubCheck) GetId() int64 {
@@ -27077,7 +26959,7 @@ type GitHubReviewer struct {
 
 func (x *GitHubReviewer) Reset() {
 	*x = GitHubReviewer{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[407]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[406]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27089,7 +26971,7 @@ func (x *GitHubReviewer) String() string {
 func (*GitHubReviewer) ProtoMessage() {}
 
 func (x *GitHubReviewer) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[407]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[406]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27102,7 +26984,7 @@ func (x *GitHubReviewer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubReviewer.ProtoReflect.Descriptor instead.
 func (*GitHubReviewer) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{407}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{406}
 }
 
 func (x *GitHubReviewer) GetLogin() string {
@@ -27189,7 +27071,7 @@ type GitHubPull struct {
 
 func (x *GitHubPull) Reset() {
 	*x = GitHubPull{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[408]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[407]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27201,7 +27083,7 @@ func (x *GitHubPull) String() string {
 func (*GitHubPull) ProtoMessage() {}
 
 func (x *GitHubPull) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[408]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[407]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27214,7 +27096,7 @@ func (x *GitHubPull) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubPull.ProtoReflect.Descriptor instead.
 func (*GitHubPull) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{408}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{407}
 }
 
 func (x *GitHubPull) GetItem() *GitHubItem {
@@ -27424,7 +27306,7 @@ type GitHubLabel struct {
 
 func (x *GitHubLabel) Reset() {
 	*x = GitHubLabel{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[409]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[408]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27436,7 +27318,7 @@ func (x *GitHubLabel) String() string {
 func (*GitHubLabel) ProtoMessage() {}
 
 func (x *GitHubLabel) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[409]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[408]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27449,7 +27331,7 @@ func (x *GitHubLabel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubLabel.ProtoReflect.Descriptor instead.
 func (*GitHubLabel) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{409}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{408}
 }
 
 func (x *GitHubLabel) GetName() string {
@@ -27489,7 +27371,7 @@ type GitHubCommit struct {
 
 func (x *GitHubCommit) Reset() {
 	*x = GitHubCommit{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[410]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[409]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27501,7 +27383,7 @@ func (x *GitHubCommit) String() string {
 func (*GitHubCommit) ProtoMessage() {}
 
 func (x *GitHubCommit) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[410]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[409]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27514,7 +27396,7 @@ func (x *GitHubCommit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubCommit.ProtoReflect.Descriptor instead.
 func (*GitHubCommit) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{410}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{409}
 }
 
 func (x *GitHubCommit) GetOid() string {
@@ -27576,7 +27458,7 @@ type GetGitHubCommitsRequest struct {
 
 func (x *GetGitHubCommitsRequest) Reset() {
 	*x = GetGitHubCommitsRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[411]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[410]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27588,7 +27470,7 @@ func (x *GetGitHubCommitsRequest) String() string {
 func (*GetGitHubCommitsRequest) ProtoMessage() {}
 
 func (x *GetGitHubCommitsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[411]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[410]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27601,7 +27483,7 @@ func (x *GetGitHubCommitsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubCommitsRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubCommitsRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{411}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{410}
 }
 
 func (x *GetGitHubCommitsRequest) GetRef() *GitHubRef {
@@ -27634,7 +27516,7 @@ type GetGitHubCommitsResponse struct {
 
 func (x *GetGitHubCommitsResponse) Reset() {
 	*x = GetGitHubCommitsResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[412]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[411]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27646,7 +27528,7 @@ func (x *GetGitHubCommitsResponse) String() string {
 func (*GetGitHubCommitsResponse) ProtoMessage() {}
 
 func (x *GetGitHubCommitsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[412]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[411]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27659,7 +27541,7 @@ func (x *GetGitHubCommitsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubCommitsResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubCommitsResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{412}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{411}
 }
 
 func (x *GetGitHubCommitsResponse) GetCommits() []*GitHubCommit {
@@ -27720,7 +27602,7 @@ type GitHubMerge struct {
 
 func (x *GitHubMerge) Reset() {
 	*x = GitHubMerge{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[413]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[412]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27732,7 +27614,7 @@ func (x *GitHubMerge) String() string {
 func (*GitHubMerge) ProtoMessage() {}
 
 func (x *GitHubMerge) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[413]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[412]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27745,7 +27627,7 @@ func (x *GitHubMerge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubMerge.ProtoReflect.Descriptor instead.
 func (*GitHubMerge) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{413}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{412}
 }
 
 func (x *GitHubMerge) GetMethods() []string {
@@ -27850,7 +27732,7 @@ type GitHubAutoMerge struct {
 
 func (x *GitHubAutoMerge) Reset() {
 	*x = GitHubAutoMerge{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[414]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[413]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27862,7 +27744,7 @@ func (x *GitHubAutoMerge) String() string {
 func (*GitHubAutoMerge) ProtoMessage() {}
 
 func (x *GitHubAutoMerge) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[414]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[413]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27875,7 +27757,7 @@ func (x *GitHubAutoMerge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubAutoMerge.ProtoReflect.Descriptor instead.
 func (*GitHubAutoMerge) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{414}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{413}
 }
 
 func (x *GitHubAutoMerge) GetBy() string {
@@ -27907,7 +27789,7 @@ type GitHubQueueEntry struct {
 
 func (x *GitHubQueueEntry) Reset() {
 	*x = GitHubQueueEntry{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[415]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[414]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27919,7 +27801,7 @@ func (x *GitHubQueueEntry) String() string {
 func (*GitHubQueueEntry) ProtoMessage() {}
 
 func (x *GitHubQueueEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[415]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[414]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27932,7 +27814,7 @@ func (x *GitHubQueueEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubQueueEntry.ProtoReflect.Descriptor instead.
 func (*GitHubQueueEntry) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{415}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{414}
 }
 
 func (x *GitHubQueueEntry) GetPosition() int32 {
@@ -27973,7 +27855,7 @@ type GetGitHubPullRequest struct {
 
 func (x *GetGitHubPullRequest) Reset() {
 	*x = GetGitHubPullRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[416]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[415]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27985,7 +27867,7 @@ func (x *GetGitHubPullRequest) String() string {
 func (*GetGitHubPullRequest) ProtoMessage() {}
 
 func (x *GetGitHubPullRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[416]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[415]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27998,7 +27880,7 @@ func (x *GetGitHubPullRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubPullRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubPullRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{416}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{415}
 }
 
 func (x *GetGitHubPullRequest) GetRef() *GitHubRef {
@@ -28024,7 +27906,7 @@ type GetGitHubPullResponse struct {
 
 func (x *GetGitHubPullResponse) Reset() {
 	*x = GetGitHubPullResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[417]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[416]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28036,7 +27918,7 @@ func (x *GetGitHubPullResponse) String() string {
 func (*GetGitHubPullResponse) ProtoMessage() {}
 
 func (x *GetGitHubPullResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[417]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[416]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28049,7 +27931,7 @@ func (x *GetGitHubPullResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubPullResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubPullResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{417}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{416}
 }
 
 func (x *GetGitHubPullResponse) GetPull() *GitHubPull {
@@ -28076,7 +27958,7 @@ type GitHubIssue struct {
 
 func (x *GitHubIssue) Reset() {
 	*x = GitHubIssue{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[418]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[417]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28088,7 +27970,7 @@ func (x *GitHubIssue) String() string {
 func (*GitHubIssue) ProtoMessage() {}
 
 func (x *GitHubIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[418]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[417]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28101,7 +27983,7 @@ func (x *GitHubIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubIssue.ProtoReflect.Descriptor instead.
 func (*GitHubIssue) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{418}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{417}
 }
 
 func (x *GitHubIssue) GetItem() *GitHubItem {
@@ -28163,7 +28045,7 @@ type GetGitHubIssueRequest struct {
 
 func (x *GetGitHubIssueRequest) Reset() {
 	*x = GetGitHubIssueRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[419]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[418]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28175,7 +28057,7 @@ func (x *GetGitHubIssueRequest) String() string {
 func (*GetGitHubIssueRequest) ProtoMessage() {}
 
 func (x *GetGitHubIssueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[419]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[418]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28188,7 +28070,7 @@ func (x *GetGitHubIssueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubIssueRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubIssueRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{419}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{418}
 }
 
 func (x *GetGitHubIssueRequest) GetRef() *GitHubRef {
@@ -28214,7 +28096,7 @@ type GetGitHubIssueResponse struct {
 
 func (x *GetGitHubIssueResponse) Reset() {
 	*x = GetGitHubIssueResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[420]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[419]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28226,7 +28108,7 @@ func (x *GetGitHubIssueResponse) String() string {
 func (*GetGitHubIssueResponse) ProtoMessage() {}
 
 func (x *GetGitHubIssueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[420]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[419]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28239,7 +28121,7 @@ func (x *GetGitHubIssueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubIssueResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubIssueResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{420}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{419}
 }
 
 func (x *GetGitHubIssueResponse) GetIssue() *GitHubIssue {
@@ -28261,7 +28143,7 @@ type GetGitHubFilesRequest struct {
 
 func (x *GetGitHubFilesRequest) Reset() {
 	*x = GetGitHubFilesRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[421]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[420]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28273,7 +28155,7 @@ func (x *GetGitHubFilesRequest) String() string {
 func (*GetGitHubFilesRequest) ProtoMessage() {}
 
 func (x *GetGitHubFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[421]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[420]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28286,7 +28168,7 @@ func (x *GetGitHubFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubFilesRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubFilesRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{421}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{420}
 }
 
 func (x *GetGitHubFilesRequest) GetRef() *GitHubRef {
@@ -28319,7 +28201,7 @@ type GetGitHubFilesResponse struct {
 
 func (x *GetGitHubFilesResponse) Reset() {
 	*x = GetGitHubFilesResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[422]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[421]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28331,7 +28213,7 @@ func (x *GetGitHubFilesResponse) String() string {
 func (*GetGitHubFilesResponse) ProtoMessage() {}
 
 func (x *GetGitHubFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[422]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[421]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28344,7 +28226,7 @@ func (x *GetGitHubFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubFilesResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubFilesResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{422}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{421}
 }
 
 func (x *GetGitHubFilesResponse) GetFiles() []*FileChange {
@@ -28364,7 +28246,7 @@ type GetGitHubViewedRequest struct {
 
 func (x *GetGitHubViewedRequest) Reset() {
 	*x = GetGitHubViewedRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[423]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[422]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28376,7 +28258,7 @@ func (x *GetGitHubViewedRequest) String() string {
 func (*GetGitHubViewedRequest) ProtoMessage() {}
 
 func (x *GetGitHubViewedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[423]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[422]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28389,7 +28271,7 @@ func (x *GetGitHubViewedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubViewedRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubViewedRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{423}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{422}
 }
 
 func (x *GetGitHubViewedRequest) GetRef() *GitHubRef {
@@ -28419,7 +28301,7 @@ type GetGitHubViewedResponse struct {
 
 func (x *GetGitHubViewedResponse) Reset() {
 	*x = GetGitHubViewedResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[424]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[423]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28431,7 +28313,7 @@ func (x *GetGitHubViewedResponse) String() string {
 func (*GetGitHubViewedResponse) ProtoMessage() {}
 
 func (x *GetGitHubViewedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[424]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[423]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28444,7 +28326,7 @@ func (x *GetGitHubViewedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubViewedResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubViewedResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{424}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{423}
 }
 
 func (x *GetGitHubViewedResponse) GetViewed() []string {
@@ -28474,7 +28356,7 @@ type SetGitHubViewedRequest struct {
 
 func (x *SetGitHubViewedRequest) Reset() {
 	*x = SetGitHubViewedRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[425]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[424]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28486,7 +28368,7 @@ func (x *SetGitHubViewedRequest) String() string {
 func (*SetGitHubViewedRequest) ProtoMessage() {}
 
 func (x *SetGitHubViewedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[425]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[424]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28499,7 +28381,7 @@ func (x *SetGitHubViewedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGitHubViewedRequest.ProtoReflect.Descriptor instead.
 func (*SetGitHubViewedRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{425}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{424}
 }
 
 func (x *SetGitHubViewedRequest) GetHost() string {
@@ -28538,7 +28420,7 @@ type SetGitHubViewedResponse struct {
 
 func (x *SetGitHubViewedResponse) Reset() {
 	*x = SetGitHubViewedResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[426]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[425]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28550,7 +28432,7 @@ func (x *SetGitHubViewedResponse) String() string {
 func (*SetGitHubViewedResponse) ProtoMessage() {}
 
 func (x *SetGitHubViewedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[426]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[425]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28563,7 +28445,7 @@ func (x *SetGitHubViewedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGitHubViewedResponse.ProtoReflect.Descriptor instead.
 func (*SetGitHubViewedResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{426}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{425}
 }
 
 type GetGitHubJobLogRequest struct {
@@ -28577,7 +28459,7 @@ type GetGitHubJobLogRequest struct {
 
 func (x *GetGitHubJobLogRequest) Reset() {
 	*x = GetGitHubJobLogRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[427]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[426]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28589,7 +28471,7 @@ func (x *GetGitHubJobLogRequest) String() string {
 func (*GetGitHubJobLogRequest) ProtoMessage() {}
 
 func (x *GetGitHubJobLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[427]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[426]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28602,7 +28484,7 @@ func (x *GetGitHubJobLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubJobLogRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubJobLogRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{427}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{426}
 }
 
 func (x *GetGitHubJobLogRequest) GetRef() *GitHubRef {
@@ -28628,7 +28510,7 @@ type GetGitHubJobLogResponse struct {
 
 func (x *GetGitHubJobLogResponse) Reset() {
 	*x = GetGitHubJobLogResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[428]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[427]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28640,7 +28522,7 @@ func (x *GetGitHubJobLogResponse) String() string {
 func (*GetGitHubJobLogResponse) ProtoMessage() {}
 
 func (x *GetGitHubJobLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[428]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[427]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28653,7 +28535,7 @@ func (x *GetGitHubJobLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubJobLogResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubJobLogResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{428}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{427}
 }
 
 func (x *GetGitHubJobLogResponse) GetTail() string {
@@ -28674,7 +28556,7 @@ type ReplyGitHubThreadRequest struct {
 
 func (x *ReplyGitHubThreadRequest) Reset() {
 	*x = ReplyGitHubThreadRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[429]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[428]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28686,7 +28568,7 @@ func (x *ReplyGitHubThreadRequest) String() string {
 func (*ReplyGitHubThreadRequest) ProtoMessage() {}
 
 func (x *ReplyGitHubThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[429]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[428]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28699,7 +28581,7 @@ func (x *ReplyGitHubThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplyGitHubThreadRequest.ProtoReflect.Descriptor instead.
 func (*ReplyGitHubThreadRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{429}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{428}
 }
 
 func (x *ReplyGitHubThreadRequest) GetHost() string {
@@ -28731,7 +28613,7 @@ type ReplyGitHubThreadResponse struct {
 
 func (x *ReplyGitHubThreadResponse) Reset() {
 	*x = ReplyGitHubThreadResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[430]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[429]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28743,7 +28625,7 @@ func (x *ReplyGitHubThreadResponse) String() string {
 func (*ReplyGitHubThreadResponse) ProtoMessage() {}
 
 func (x *ReplyGitHubThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[430]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[429]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28756,7 +28638,7 @@ func (x *ReplyGitHubThreadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplyGitHubThreadResponse.ProtoReflect.Descriptor instead.
 func (*ReplyGitHubThreadResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{430}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{429}
 }
 
 type ResolveGitHubThreadRequest struct {
@@ -28771,7 +28653,7 @@ type ResolveGitHubThreadRequest struct {
 
 func (x *ResolveGitHubThreadRequest) Reset() {
 	*x = ResolveGitHubThreadRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[431]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[430]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28783,7 +28665,7 @@ func (x *ResolveGitHubThreadRequest) String() string {
 func (*ResolveGitHubThreadRequest) ProtoMessage() {}
 
 func (x *ResolveGitHubThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[431]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[430]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28796,7 +28678,7 @@ func (x *ResolveGitHubThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveGitHubThreadRequest.ProtoReflect.Descriptor instead.
 func (*ResolveGitHubThreadRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{431}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{430}
 }
 
 func (x *ResolveGitHubThreadRequest) GetHost() string {
@@ -28828,7 +28710,7 @@ type ResolveGitHubThreadResponse struct {
 
 func (x *ResolveGitHubThreadResponse) Reset() {
 	*x = ResolveGitHubThreadResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[432]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[431]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28840,7 +28722,7 @@ func (x *ResolveGitHubThreadResponse) String() string {
 func (*ResolveGitHubThreadResponse) ProtoMessage() {}
 
 func (x *ResolveGitHubThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[432]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[431]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28853,7 +28735,7 @@ func (x *ResolveGitHubThreadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveGitHubThreadResponse.ProtoReflect.Descriptor instead.
 func (*ResolveGitHubThreadResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{432}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{431}
 }
 
 type RerunGitHubChecksRequest struct {
@@ -28867,7 +28749,7 @@ type RerunGitHubChecksRequest struct {
 
 func (x *RerunGitHubChecksRequest) Reset() {
 	*x = RerunGitHubChecksRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[433]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[432]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28879,7 +28761,7 @@ func (x *RerunGitHubChecksRequest) String() string {
 func (*RerunGitHubChecksRequest) ProtoMessage() {}
 
 func (x *RerunGitHubChecksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[433]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[432]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28892,7 +28774,7 @@ func (x *RerunGitHubChecksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RerunGitHubChecksRequest.ProtoReflect.Descriptor instead.
 func (*RerunGitHubChecksRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{433}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{432}
 }
 
 func (x *RerunGitHubChecksRequest) GetRef() *GitHubRef {
@@ -28918,7 +28800,7 @@ type GetGitHubMergeTextRequest struct {
 
 func (x *GetGitHubMergeTextRequest) Reset() {
 	*x = GetGitHubMergeTextRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[434]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[433]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28930,7 +28812,7 @@ func (x *GetGitHubMergeTextRequest) String() string {
 func (*GetGitHubMergeTextRequest) ProtoMessage() {}
 
 func (x *GetGitHubMergeTextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[434]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[433]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28943,7 +28825,7 @@ func (x *GetGitHubMergeTextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubMergeTextRequest.ProtoReflect.Descriptor instead.
 func (*GetGitHubMergeTextRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{434}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{433}
 }
 
 func (x *GetGitHubMergeTextRequest) GetRef() *GitHubRef {
@@ -28966,7 +28848,7 @@ type GetGitHubMergeTextResponse struct {
 
 func (x *GetGitHubMergeTextResponse) Reset() {
 	*x = GetGitHubMergeTextResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[435]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[434]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28978,7 +28860,7 @@ func (x *GetGitHubMergeTextResponse) String() string {
 func (*GetGitHubMergeTextResponse) ProtoMessage() {}
 
 func (x *GetGitHubMergeTextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[435]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[434]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28991,7 +28873,7 @@ func (x *GetGitHubMergeTextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitHubMergeTextResponse.ProtoReflect.Descriptor instead.
 func (*GetGitHubMergeTextResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{435}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{434}
 }
 
 func (x *GetGitHubMergeTextResponse) GetMergeTitle() string {
@@ -29042,7 +28924,7 @@ type MergeGitHubPullRequest struct {
 
 func (x *MergeGitHubPullRequest) Reset() {
 	*x = MergeGitHubPullRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[436]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[435]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29054,7 +28936,7 @@ func (x *MergeGitHubPullRequest) String() string {
 func (*MergeGitHubPullRequest) ProtoMessage() {}
 
 func (x *MergeGitHubPullRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[436]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[435]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29067,7 +28949,7 @@ func (x *MergeGitHubPullRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeGitHubPullRequest.ProtoReflect.Descriptor instead.
 func (*MergeGitHubPullRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{436}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{435}
 }
 
 func (x *MergeGitHubPullRequest) GetRef() *GitHubRef {
@@ -29120,7 +29002,7 @@ type MergeGitHubPullResponse struct {
 
 func (x *MergeGitHubPullResponse) Reset() {
 	*x = MergeGitHubPullResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[437]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[436]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29132,7 +29014,7 @@ func (x *MergeGitHubPullResponse) String() string {
 func (*MergeGitHubPullResponse) ProtoMessage() {}
 
 func (x *MergeGitHubPullResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[437]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[436]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29145,7 +29027,7 @@ func (x *MergeGitHubPullResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeGitHubPullResponse.ProtoReflect.Descriptor instead.
 func (*MergeGitHubPullResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{437}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{436}
 }
 
 type EnableGitHubAutoMergeRequest struct {
@@ -29163,7 +29045,7 @@ type EnableGitHubAutoMergeRequest struct {
 
 func (x *EnableGitHubAutoMergeRequest) Reset() {
 	*x = EnableGitHubAutoMergeRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[438]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[437]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29175,7 +29057,7 @@ func (x *EnableGitHubAutoMergeRequest) String() string {
 func (*EnableGitHubAutoMergeRequest) ProtoMessage() {}
 
 func (x *EnableGitHubAutoMergeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[438]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[437]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29188,7 +29070,7 @@ func (x *EnableGitHubAutoMergeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnableGitHubAutoMergeRequest.ProtoReflect.Descriptor instead.
 func (*EnableGitHubAutoMergeRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{438}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{437}
 }
 
 func (x *EnableGitHubAutoMergeRequest) GetRef() *GitHubRef {
@@ -29241,7 +29123,7 @@ type EnableGitHubAutoMergeResponse struct {
 
 func (x *EnableGitHubAutoMergeResponse) Reset() {
 	*x = EnableGitHubAutoMergeResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[439]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[438]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29253,7 +29135,7 @@ func (x *EnableGitHubAutoMergeResponse) String() string {
 func (*EnableGitHubAutoMergeResponse) ProtoMessage() {}
 
 func (x *EnableGitHubAutoMergeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[439]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[438]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29266,7 +29148,7 @@ func (x *EnableGitHubAutoMergeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnableGitHubAutoMergeResponse.ProtoReflect.Descriptor instead.
 func (*EnableGitHubAutoMergeResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{439}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{438}
 }
 
 type DisableGitHubAutoMergeRequest struct {
@@ -29278,7 +29160,7 @@ type DisableGitHubAutoMergeRequest struct {
 
 func (x *DisableGitHubAutoMergeRequest) Reset() {
 	*x = DisableGitHubAutoMergeRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[440]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[439]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29290,7 +29172,7 @@ func (x *DisableGitHubAutoMergeRequest) String() string {
 func (*DisableGitHubAutoMergeRequest) ProtoMessage() {}
 
 func (x *DisableGitHubAutoMergeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[440]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[439]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29303,7 +29185,7 @@ func (x *DisableGitHubAutoMergeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisableGitHubAutoMergeRequest.ProtoReflect.Descriptor instead.
 func (*DisableGitHubAutoMergeRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{440}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{439}
 }
 
 func (x *DisableGitHubAutoMergeRequest) GetRef() *GitHubRef {
@@ -29321,7 +29203,7 @@ type DisableGitHubAutoMergeResponse struct {
 
 func (x *DisableGitHubAutoMergeResponse) Reset() {
 	*x = DisableGitHubAutoMergeResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[441]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[440]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29333,7 +29215,7 @@ func (x *DisableGitHubAutoMergeResponse) String() string {
 func (*DisableGitHubAutoMergeResponse) ProtoMessage() {}
 
 func (x *DisableGitHubAutoMergeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[441]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[440]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29346,7 +29228,7 @@ func (x *DisableGitHubAutoMergeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisableGitHubAutoMergeResponse.ProtoReflect.Descriptor instead.
 func (*DisableGitHubAutoMergeResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{441}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{440}
 }
 
 type EnqueueGitHubPullRequest struct {
@@ -29361,7 +29243,7 @@ type EnqueueGitHubPullRequest struct {
 
 func (x *EnqueueGitHubPullRequest) Reset() {
 	*x = EnqueueGitHubPullRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[442]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[441]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29373,7 +29255,7 @@ func (x *EnqueueGitHubPullRequest) String() string {
 func (*EnqueueGitHubPullRequest) ProtoMessage() {}
 
 func (x *EnqueueGitHubPullRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[442]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[441]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29386,7 +29268,7 @@ func (x *EnqueueGitHubPullRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnqueueGitHubPullRequest.ProtoReflect.Descriptor instead.
 func (*EnqueueGitHubPullRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{442}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{441}
 }
 
 func (x *EnqueueGitHubPullRequest) GetRef() *GitHubRef {
@@ -29418,7 +29300,7 @@ type EnqueueGitHubPullResponse struct {
 
 func (x *EnqueueGitHubPullResponse) Reset() {
 	*x = EnqueueGitHubPullResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[443]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[442]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29430,7 +29312,7 @@ func (x *EnqueueGitHubPullResponse) String() string {
 func (*EnqueueGitHubPullResponse) ProtoMessage() {}
 
 func (x *EnqueueGitHubPullResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[443]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[442]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29443,7 +29325,7 @@ func (x *EnqueueGitHubPullResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnqueueGitHubPullResponse.ProtoReflect.Descriptor instead.
 func (*EnqueueGitHubPullResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{443}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{442}
 }
 
 type DequeueGitHubPullRequest struct {
@@ -29455,7 +29337,7 @@ type DequeueGitHubPullRequest struct {
 
 func (x *DequeueGitHubPullRequest) Reset() {
 	*x = DequeueGitHubPullRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[444]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[443]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29467,7 +29349,7 @@ func (x *DequeueGitHubPullRequest) String() string {
 func (*DequeueGitHubPullRequest) ProtoMessage() {}
 
 func (x *DequeueGitHubPullRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[444]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[443]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29480,7 +29362,7 @@ func (x *DequeueGitHubPullRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DequeueGitHubPullRequest.ProtoReflect.Descriptor instead.
 func (*DequeueGitHubPullRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{444}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{443}
 }
 
 func (x *DequeueGitHubPullRequest) GetRef() *GitHubRef {
@@ -29498,7 +29380,7 @@ type DequeueGitHubPullResponse struct {
 
 func (x *DequeueGitHubPullResponse) Reset() {
 	*x = DequeueGitHubPullResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[445]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[444]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29510,7 +29392,7 @@ func (x *DequeueGitHubPullResponse) String() string {
 func (*DequeueGitHubPullResponse) ProtoMessage() {}
 
 func (x *DequeueGitHubPullResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[445]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[444]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29523,7 +29405,7 @@ func (x *DequeueGitHubPullResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DequeueGitHubPullResponse.ProtoReflect.Descriptor instead.
 func (*DequeueGitHubPullResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{445}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{444}
 }
 
 type GetCleanUpRequest struct {
@@ -29538,7 +29420,7 @@ type GetCleanUpRequest struct {
 
 func (x *GetCleanUpRequest) Reset() {
 	*x = GetCleanUpRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[446]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[445]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29550,7 +29432,7 @@ func (x *GetCleanUpRequest) String() string {
 func (*GetCleanUpRequest) ProtoMessage() {}
 
 func (x *GetCleanUpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[446]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[445]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29563,7 +29445,7 @@ func (x *GetCleanUpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCleanUpRequest.ProtoReflect.Descriptor instead.
 func (*GetCleanUpRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{446}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{445}
 }
 
 func (x *GetCleanUpRequest) GetChatId() string {
@@ -29601,7 +29483,7 @@ type GetCleanUpResponse struct {
 
 func (x *GetCleanUpResponse) Reset() {
 	*x = GetCleanUpResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[447]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[446]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29613,7 +29495,7 @@ func (x *GetCleanUpResponse) String() string {
 func (*GetCleanUpResponse) ProtoMessage() {}
 
 func (x *GetCleanUpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[447]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[446]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29626,7 +29508,7 @@ func (x *GetCleanUpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCleanUpResponse.ProtoReflect.Descriptor instead.
 func (*GetCleanUpResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{447}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{446}
 }
 
 func (x *GetCleanUpResponse) GetWorktree() *Worktree {
@@ -29685,7 +29567,7 @@ type RemoveChatWorktreeRequest struct {
 
 func (x *RemoveChatWorktreeRequest) Reset() {
 	*x = RemoveChatWorktreeRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[448]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[447]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29697,7 +29579,7 @@ func (x *RemoveChatWorktreeRequest) String() string {
 func (*RemoveChatWorktreeRequest) ProtoMessage() {}
 
 func (x *RemoveChatWorktreeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[448]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[447]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29710,7 +29592,7 @@ func (x *RemoveChatWorktreeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveChatWorktreeRequest.ProtoReflect.Descriptor instead.
 func (*RemoveChatWorktreeRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{448}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{447}
 }
 
 func (x *RemoveChatWorktreeRequest) GetChatId() string {
@@ -29742,7 +29624,7 @@ type RemoveChatWorktreeResponse struct {
 
 func (x *RemoveChatWorktreeResponse) Reset() {
 	*x = RemoveChatWorktreeResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[449]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[448]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29754,7 +29636,7 @@ func (x *RemoveChatWorktreeResponse) String() string {
 func (*RemoveChatWorktreeResponse) ProtoMessage() {}
 
 func (x *RemoveChatWorktreeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[449]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[448]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29767,7 +29649,7 @@ func (x *RemoveChatWorktreeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveChatWorktreeResponse.ProtoReflect.Descriptor instead.
 func (*RemoveChatWorktreeResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{449}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{448}
 }
 
 type DeleteChatBranchRequest struct {
@@ -29782,7 +29664,7 @@ type DeleteChatBranchRequest struct {
 
 func (x *DeleteChatBranchRequest) Reset() {
 	*x = DeleteChatBranchRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[450]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[449]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29794,7 +29676,7 @@ func (x *DeleteChatBranchRequest) String() string {
 func (*DeleteChatBranchRequest) ProtoMessage() {}
 
 func (x *DeleteChatBranchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[450]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[449]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29807,7 +29689,7 @@ func (x *DeleteChatBranchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChatBranchRequest.ProtoReflect.Descriptor instead.
 func (*DeleteChatBranchRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{450}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{449}
 }
 
 func (x *DeleteChatBranchRequest) GetChatId() string {
@@ -29832,7 +29714,7 @@ type DeleteChatBranchResponse struct {
 
 func (x *DeleteChatBranchResponse) Reset() {
 	*x = DeleteChatBranchResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[451]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[450]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29844,7 +29726,7 @@ func (x *DeleteChatBranchResponse) String() string {
 func (*DeleteChatBranchResponse) ProtoMessage() {}
 
 func (x *DeleteChatBranchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[451]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[450]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29857,7 +29739,7 @@ func (x *DeleteChatBranchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChatBranchResponse.ProtoReflect.Descriptor instead.
 func (*DeleteChatBranchResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{451}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{450}
 }
 
 type DeleteGitHubBranchRequest struct {
@@ -29870,7 +29752,7 @@ type DeleteGitHubBranchRequest struct {
 
 func (x *DeleteGitHubBranchRequest) Reset() {
 	*x = DeleteGitHubBranchRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[452]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[451]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29882,7 +29764,7 @@ func (x *DeleteGitHubBranchRequest) String() string {
 func (*DeleteGitHubBranchRequest) ProtoMessage() {}
 
 func (x *DeleteGitHubBranchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[452]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[451]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29895,7 +29777,7 @@ func (x *DeleteGitHubBranchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGitHubBranchRequest.ProtoReflect.Descriptor instead.
 func (*DeleteGitHubBranchRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{452}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{451}
 }
 
 func (x *DeleteGitHubBranchRequest) GetRef() *GitHubRef {
@@ -29915,7 +29797,7 @@ type DeleteGitHubBranchResponse struct {
 
 func (x *DeleteGitHubBranchResponse) Reset() {
 	*x = DeleteGitHubBranchResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[453]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[452]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29927,7 +29809,7 @@ func (x *DeleteGitHubBranchResponse) String() string {
 func (*DeleteGitHubBranchResponse) ProtoMessage() {}
 
 func (x *DeleteGitHubBranchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[453]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[452]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29940,7 +29822,7 @@ func (x *DeleteGitHubBranchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGitHubBranchResponse.ProtoReflect.Descriptor instead.
 func (*DeleteGitHubBranchResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{453}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{452}
 }
 
 func (x *DeleteGitHubBranchResponse) GetDeleted() bool {
@@ -29959,7 +29841,7 @@ type RestoreGitHubBranchRequest struct {
 
 func (x *RestoreGitHubBranchRequest) Reset() {
 	*x = RestoreGitHubBranchRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[454]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[453]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29971,7 +29853,7 @@ func (x *RestoreGitHubBranchRequest) String() string {
 func (*RestoreGitHubBranchRequest) ProtoMessage() {}
 
 func (x *RestoreGitHubBranchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[454]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[453]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29984,7 +29866,7 @@ func (x *RestoreGitHubBranchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreGitHubBranchRequest.ProtoReflect.Descriptor instead.
 func (*RestoreGitHubBranchRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{454}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{453}
 }
 
 func (x *RestoreGitHubBranchRequest) GetRef() *GitHubRef {
@@ -30002,7 +29884,7 @@ type RestoreGitHubBranchResponse struct {
 
 func (x *RestoreGitHubBranchResponse) Reset() {
 	*x = RestoreGitHubBranchResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[455]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[454]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30014,7 +29896,7 @@ func (x *RestoreGitHubBranchResponse) String() string {
 func (*RestoreGitHubBranchResponse) ProtoMessage() {}
 
 func (x *RestoreGitHubBranchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[455]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[454]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30027,7 +29909,7 @@ func (x *RestoreGitHubBranchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreGitHubBranchResponse.ProtoReflect.Descriptor instead.
 func (*RestoreGitHubBranchResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{455}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{454}
 }
 
 type RerunGitHubChecksResponse struct {
@@ -30040,7 +29922,7 @@ type RerunGitHubChecksResponse struct {
 
 func (x *RerunGitHubChecksResponse) Reset() {
 	*x = RerunGitHubChecksResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[456]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[455]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30052,7 +29934,7 @@ func (x *RerunGitHubChecksResponse) String() string {
 func (*RerunGitHubChecksResponse) ProtoMessage() {}
 
 func (x *RerunGitHubChecksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[456]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[455]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30065,7 +29947,7 @@ func (x *RerunGitHubChecksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RerunGitHubChecksResponse.ProtoReflect.Descriptor instead.
 func (*RerunGitHubChecksResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{456}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{455}
 }
 
 func (x *RerunGitHubChecksResponse) GetRuns() int32 {
@@ -30087,7 +29969,7 @@ type AddGitHubCommentRequest struct {
 
 func (x *AddGitHubCommentRequest) Reset() {
 	*x = AddGitHubCommentRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[457]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[456]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30099,7 +29981,7 @@ func (x *AddGitHubCommentRequest) String() string {
 func (*AddGitHubCommentRequest) ProtoMessage() {}
 
 func (x *AddGitHubCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[457]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[456]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30112,7 +29994,7 @@ func (x *AddGitHubCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddGitHubCommentRequest.ProtoReflect.Descriptor instead.
 func (*AddGitHubCommentRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{457}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{456}
 }
 
 func (x *AddGitHubCommentRequest) GetHost() string {
@@ -30152,7 +30034,7 @@ type EditGitHubPullRequest struct {
 
 func (x *EditGitHubPullRequest) Reset() {
 	*x = EditGitHubPullRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[458]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[457]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30164,7 +30046,7 @@ func (x *EditGitHubPullRequest) String() string {
 func (*EditGitHubPullRequest) ProtoMessage() {}
 
 func (x *EditGitHubPullRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[458]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[457]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30177,7 +30059,7 @@ func (x *EditGitHubPullRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditGitHubPullRequest.ProtoReflect.Descriptor instead.
 func (*EditGitHubPullRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{458}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{457}
 }
 
 func (x *EditGitHubPullRequest) GetRef() *GitHubRef {
@@ -30216,7 +30098,7 @@ type EditGitHubPullResponse struct {
 
 func (x *EditGitHubPullResponse) Reset() {
 	*x = EditGitHubPullResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[459]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[458]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30228,7 +30110,7 @@ func (x *EditGitHubPullResponse) String() string {
 func (*EditGitHubPullResponse) ProtoMessage() {}
 
 func (x *EditGitHubPullResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[459]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[458]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30241,7 +30123,7 @@ func (x *EditGitHubPullResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditGitHubPullResponse.ProtoReflect.Descriptor instead.
 func (*EditGitHubPullResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{459}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{458}
 }
 
 type AddGitHubCommentResponse struct {
@@ -30252,7 +30134,7 @@ type AddGitHubCommentResponse struct {
 
 func (x *AddGitHubCommentResponse) Reset() {
 	*x = AddGitHubCommentResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[460]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[459]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30264,7 +30146,7 @@ func (x *AddGitHubCommentResponse) String() string {
 func (*AddGitHubCommentResponse) ProtoMessage() {}
 
 func (x *AddGitHubCommentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[460]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[459]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30277,7 +30159,7 @@ func (x *AddGitHubCommentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddGitHubCommentResponse.ProtoReflect.Descriptor instead.
 func (*AddGitHubCommentResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{460}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{459}
 }
 
 // A comment of a review not yet sent, on line (from start_line, if more
@@ -30295,7 +30177,7 @@ type GitHubDraft struct {
 
 func (x *GitHubDraft) Reset() {
 	*x = GitHubDraft{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[461]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[460]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30307,7 +30189,7 @@ func (x *GitHubDraft) String() string {
 func (*GitHubDraft) ProtoMessage() {}
 
 func (x *GitHubDraft) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[461]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[460]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30320,7 +30202,7 @@ func (x *GitHubDraft) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubDraft.ProtoReflect.Descriptor instead.
 func (*GitHubDraft) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{461}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{460}
 }
 
 func (x *GitHubDraft) GetPath() string {
@@ -30376,7 +30258,7 @@ type SubmitGitHubReviewRequest struct {
 
 func (x *SubmitGitHubReviewRequest) Reset() {
 	*x = SubmitGitHubReviewRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[462]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[461]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30388,7 +30270,7 @@ func (x *SubmitGitHubReviewRequest) String() string {
 func (*SubmitGitHubReviewRequest) ProtoMessage() {}
 
 func (x *SubmitGitHubReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[462]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[461]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30401,7 +30283,7 @@ func (x *SubmitGitHubReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitGitHubReviewRequest.ProtoReflect.Descriptor instead.
 func (*SubmitGitHubReviewRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{462}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{461}
 }
 
 func (x *SubmitGitHubReviewRequest) GetHost() string {
@@ -30461,7 +30343,7 @@ type SubmitGitHubReviewResponse struct {
 
 func (x *SubmitGitHubReviewResponse) Reset() {
 	*x = SubmitGitHubReviewResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[463]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[462]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30473,7 +30355,7 @@ func (x *SubmitGitHubReviewResponse) String() string {
 func (*SubmitGitHubReviewResponse) ProtoMessage() {}
 
 func (x *SubmitGitHubReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[463]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[462]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30486,7 +30368,7 @@ func (x *SubmitGitHubReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitGitHubReviewResponse.ProtoReflect.Descriptor instead.
 func (*SubmitGitHubReviewResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{463}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{462}
 }
 
 type GetUsageRequest struct {
@@ -30501,7 +30383,7 @@ type GetUsageRequest struct {
 
 func (x *GetUsageRequest) Reset() {
 	*x = GetUsageRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[464]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[463]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30513,7 +30395,7 @@ func (x *GetUsageRequest) String() string {
 func (*GetUsageRequest) ProtoMessage() {}
 
 func (x *GetUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[464]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[463]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30526,7 +30408,7 @@ func (x *GetUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageRequest.ProtoReflect.Descriptor instead.
 func (*GetUsageRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{464}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{463}
 }
 
 func (x *GetUsageRequest) GetFrom() int64 {
@@ -30563,7 +30445,7 @@ type GetUsageResponse struct {
 
 func (x *GetUsageResponse) Reset() {
 	*x = GetUsageResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[465]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[464]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30575,7 +30457,7 @@ func (x *GetUsageResponse) String() string {
 func (*GetUsageResponse) ProtoMessage() {}
 
 func (x *GetUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[465]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[464]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30588,7 +30470,7 @@ func (x *GetUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageResponse.ProtoReflect.Descriptor instead.
 func (*GetUsageResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{465}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{464}
 }
 
 func (x *GetUsageResponse) GetTotals() *UsageTotals {
@@ -30670,7 +30552,7 @@ type UsageTotals struct {
 
 func (x *UsageTotals) Reset() {
 	*x = UsageTotals{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[466]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[465]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30682,7 +30564,7 @@ func (x *UsageTotals) String() string {
 func (*UsageTotals) ProtoMessage() {}
 
 func (x *UsageTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[466]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[465]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30695,7 +30577,7 @@ func (x *UsageTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageTotals.ProtoReflect.Descriptor instead.
 func (*UsageTotals) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{466}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{465}
 }
 
 func (x *UsageTotals) GetCost() []*UsageCost {
@@ -30750,7 +30632,7 @@ type UsageCost struct {
 
 func (x *UsageCost) Reset() {
 	*x = UsageCost{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[467]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[466]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30762,7 +30644,7 @@ func (x *UsageCost) String() string {
 func (*UsageCost) ProtoMessage() {}
 
 func (x *UsageCost) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[467]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[466]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30775,7 +30657,7 @@ func (x *UsageCost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageCost.ProtoReflect.Descriptor instead.
 func (*UsageCost) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{467}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{466}
 }
 
 func (x *UsageCost) GetCurrency() string {
@@ -30802,7 +30684,7 @@ type UsageGroup struct {
 
 func (x *UsageGroup) Reset() {
 	*x = UsageGroup{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[468]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[467]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30814,7 +30696,7 @@ func (x *UsageGroup) String() string {
 func (*UsageGroup) ProtoMessage() {}
 
 func (x *UsageGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[468]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[467]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30827,7 +30709,7 @@ func (x *UsageGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageGroup.ProtoReflect.Descriptor instead.
 func (*UsageGroup) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{468}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{467}
 }
 
 func (x *UsageGroup) GetKey() string {
@@ -30857,7 +30739,7 @@ type UsageChat struct {
 
 func (x *UsageChat) Reset() {
 	*x = UsageChat{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[469]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[468]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30869,7 +30751,7 @@ func (x *UsageChat) String() string {
 func (*UsageChat) ProtoMessage() {}
 
 func (x *UsageChat) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[469]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[468]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30882,7 +30764,7 @@ func (x *UsageChat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageChat.ProtoReflect.Descriptor instead.
 func (*UsageChat) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{469}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{468}
 }
 
 func (x *UsageChat) GetChatId() string {
@@ -30934,7 +30816,7 @@ type UsageLimit struct {
 
 func (x *UsageLimit) Reset() {
 	*x = UsageLimit{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[470]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[469]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30946,7 +30828,7 @@ func (x *UsageLimit) String() string {
 func (*UsageLimit) ProtoMessage() {}
 
 func (x *UsageLimit) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[470]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[469]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30959,7 +30841,7 @@ func (x *UsageLimit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageLimit.ProtoReflect.Descriptor instead.
 func (*UsageLimit) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{470}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{469}
 }
 
 func (x *UsageLimit) GetAgent() string {
@@ -31012,7 +30894,7 @@ type GetAssistantRequest struct {
 
 func (x *GetAssistantRequest) Reset() {
 	*x = GetAssistantRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[471]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[470]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31024,7 +30906,7 @@ func (x *GetAssistantRequest) String() string {
 func (*GetAssistantRequest) ProtoMessage() {}
 
 func (x *GetAssistantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[471]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[470]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31037,7 +30919,7 @@ func (x *GetAssistantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAssistantRequest.ProtoReflect.Descriptor instead.
 func (*GetAssistantRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{471}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{470}
 }
 
 type GetAssistantResponse struct {
@@ -31057,7 +30939,7 @@ type GetAssistantResponse struct {
 
 func (x *GetAssistantResponse) Reset() {
 	*x = GetAssistantResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[472]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[471]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31069,7 +30951,7 @@ func (x *GetAssistantResponse) String() string {
 func (*GetAssistantResponse) ProtoMessage() {}
 
 func (x *GetAssistantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[472]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[471]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31082,7 +30964,7 @@ func (x *GetAssistantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAssistantResponse.ProtoReflect.Descriptor instead.
 func (*GetAssistantResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{472}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{471}
 }
 
 func (x *GetAssistantResponse) GetAssistant() *Assistant {
@@ -31148,7 +31030,7 @@ type Assistant struct {
 
 func (x *Assistant) Reset() {
 	*x = Assistant{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[473]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[472]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31160,7 +31042,7 @@ func (x *Assistant) String() string {
 func (*Assistant) ProtoMessage() {}
 
 func (x *Assistant) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[473]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[472]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31173,7 +31055,7 @@ func (x *Assistant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Assistant.ProtoReflect.Descriptor instead.
 func (*Assistant) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{473}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{472}
 }
 
 func (x *Assistant) GetOn() bool {
@@ -31260,7 +31142,7 @@ type SetAssistantRequest struct {
 
 func (x *SetAssistantRequest) Reset() {
 	*x = SetAssistantRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[474]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[473]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31272,7 +31154,7 @@ func (x *SetAssistantRequest) String() string {
 func (*SetAssistantRequest) ProtoMessage() {}
 
 func (x *SetAssistantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[474]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[473]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31285,7 +31167,7 @@ func (x *SetAssistantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAssistantRequest.ProtoReflect.Descriptor instead.
 func (*SetAssistantRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{474}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{473}
 }
 
 func (x *SetAssistantRequest) GetOn() bool {
@@ -31318,7 +31200,7 @@ type SetAssistantResponse struct {
 
 func (x *SetAssistantResponse) Reset() {
 	*x = SetAssistantResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[475]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[474]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31330,7 +31212,7 @@ func (x *SetAssistantResponse) String() string {
 func (*SetAssistantResponse) ProtoMessage() {}
 
 func (x *SetAssistantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[475]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[474]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31343,7 +31225,7 @@ func (x *SetAssistantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAssistantResponse.ProtoReflect.Descriptor instead.
 func (*SetAssistantResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{475}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{474}
 }
 
 func (x *SetAssistantResponse) GetAssistant() *Assistant {
@@ -31361,7 +31243,7 @@ type ListSchedulesRequest struct {
 
 func (x *ListSchedulesRequest) Reset() {
 	*x = ListSchedulesRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[476]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[475]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31373,7 +31255,7 @@ func (x *ListSchedulesRequest) String() string {
 func (*ListSchedulesRequest) ProtoMessage() {}
 
 func (x *ListSchedulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[476]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[475]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31386,7 +31268,7 @@ func (x *ListSchedulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSchedulesRequest.ProtoReflect.Descriptor instead.
 func (*ListSchedulesRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{476}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{475}
 }
 
 type ListSchedulesResponse struct {
@@ -31399,7 +31281,7 @@ type ListSchedulesResponse struct {
 
 func (x *ListSchedulesResponse) Reset() {
 	*x = ListSchedulesResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[477]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[476]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31411,7 +31293,7 @@ func (x *ListSchedulesResponse) String() string {
 func (*ListSchedulesResponse) ProtoMessage() {}
 
 func (x *ListSchedulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[477]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[476]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31424,7 +31306,7 @@ func (x *ListSchedulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSchedulesResponse.ProtoReflect.Descriptor instead.
 func (*ListSchedulesResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{477}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{476}
 }
 
 func (x *ListSchedulesResponse) GetSchedules() []*Schedule {
@@ -31472,7 +31354,7 @@ type Schedule struct {
 
 func (x *Schedule) Reset() {
 	*x = Schedule{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[478]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[477]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31484,7 +31366,7 @@ func (x *Schedule) String() string {
 func (*Schedule) ProtoMessage() {}
 
 func (x *Schedule) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[478]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[477]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31497,7 +31379,7 @@ func (x *Schedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Schedule.ProtoReflect.Descriptor instead.
 func (*Schedule) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{478}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{477}
 }
 
 func (x *Schedule) GetFile() string {
@@ -31623,7 +31505,7 @@ type ScheduleRun struct {
 
 func (x *ScheduleRun) Reset() {
 	*x = ScheduleRun{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[479]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[478]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31635,7 +31517,7 @@ func (x *ScheduleRun) String() string {
 func (*ScheduleRun) ProtoMessage() {}
 
 func (x *ScheduleRun) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[479]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[478]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31648,7 +31530,7 @@ func (x *ScheduleRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleRun.ProtoReflect.Descriptor instead.
 func (*ScheduleRun) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{479}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{478}
 }
 
 func (x *ScheduleRun) GetId() string {
@@ -31725,7 +31607,7 @@ type SetScheduleOnRequest struct {
 
 func (x *SetScheduleOnRequest) Reset() {
 	*x = SetScheduleOnRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[480]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[479]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31737,7 +31619,7 @@ func (x *SetScheduleOnRequest) String() string {
 func (*SetScheduleOnRequest) ProtoMessage() {}
 
 func (x *SetScheduleOnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[480]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[479]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31750,7 +31632,7 @@ func (x *SetScheduleOnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetScheduleOnRequest.ProtoReflect.Descriptor instead.
 func (*SetScheduleOnRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{480}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{479}
 }
 
 func (x *SetScheduleOnRequest) GetFile() string {
@@ -31775,7 +31657,7 @@ type SetScheduleOnResponse struct {
 
 func (x *SetScheduleOnResponse) Reset() {
 	*x = SetScheduleOnResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[481]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[480]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31787,7 +31669,7 @@ func (x *SetScheduleOnResponse) String() string {
 func (*SetScheduleOnResponse) ProtoMessage() {}
 
 func (x *SetScheduleOnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[481]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[480]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31800,7 +31682,7 @@ func (x *SetScheduleOnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetScheduleOnResponse.ProtoReflect.Descriptor instead.
 func (*SetScheduleOnResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{481}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{480}
 }
 
 type RunScheduleNowRequest struct {
@@ -31813,7 +31695,7 @@ type RunScheduleNowRequest struct {
 
 func (x *RunScheduleNowRequest) Reset() {
 	*x = RunScheduleNowRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[482]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[481]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31825,7 +31707,7 @@ func (x *RunScheduleNowRequest) String() string {
 func (*RunScheduleNowRequest) ProtoMessage() {}
 
 func (x *RunScheduleNowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[482]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[481]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31838,7 +31720,7 @@ func (x *RunScheduleNowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunScheduleNowRequest.ProtoReflect.Descriptor instead.
 func (*RunScheduleNowRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{482}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{481}
 }
 
 func (x *RunScheduleNowRequest) GetFile() string {
@@ -31856,7 +31738,7 @@ type RunScheduleNowResponse struct {
 
 func (x *RunScheduleNowResponse) Reset() {
 	*x = RunScheduleNowResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[483]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[482]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31868,7 +31750,7 @@ func (x *RunScheduleNowResponse) String() string {
 func (*RunScheduleNowResponse) ProtoMessage() {}
 
 func (x *RunScheduleNowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[483]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[482]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31881,7 +31763,7 @@ func (x *RunScheduleNowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunScheduleNowResponse.ProtoReflect.Descriptor instead.
 func (*RunScheduleNowResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{483}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{482}
 }
 
 type SetAssistantAgentRequest struct {
@@ -31894,7 +31776,7 @@ type SetAssistantAgentRequest struct {
 
 func (x *SetAssistantAgentRequest) Reset() {
 	*x = SetAssistantAgentRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[484]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[483]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31906,7 +31788,7 @@ func (x *SetAssistantAgentRequest) String() string {
 func (*SetAssistantAgentRequest) ProtoMessage() {}
 
 func (x *SetAssistantAgentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[484]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[483]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31919,7 +31801,7 @@ func (x *SetAssistantAgentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAssistantAgentRequest.ProtoReflect.Descriptor instead.
 func (*SetAssistantAgentRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{484}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{483}
 }
 
 func (x *SetAssistantAgentRequest) GetAgent() string {
@@ -31938,7 +31820,7 @@ type SetAssistantAgentResponse struct {
 
 func (x *SetAssistantAgentResponse) Reset() {
 	*x = SetAssistantAgentResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[485]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[484]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31950,7 +31832,7 @@ func (x *SetAssistantAgentResponse) String() string {
 func (*SetAssistantAgentResponse) ProtoMessage() {}
 
 func (x *SetAssistantAgentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[485]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[484]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31963,7 +31845,7 @@ func (x *SetAssistantAgentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAssistantAgentResponse.ProtoReflect.Descriptor instead.
 func (*SetAssistantAgentResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{485}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{484}
 }
 
 func (x *SetAssistantAgentResponse) GetAssistant() *Assistant {
@@ -31982,7 +31864,7 @@ type SetAssistantOffersRequest struct {
 
 func (x *SetAssistantOffersRequest) Reset() {
 	*x = SetAssistantOffersRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[486]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[485]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31994,7 +31876,7 @@ func (x *SetAssistantOffersRequest) String() string {
 func (*SetAssistantOffersRequest) ProtoMessage() {}
 
 func (x *SetAssistantOffersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[486]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[485]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32007,7 +31889,7 @@ func (x *SetAssistantOffersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAssistantOffersRequest.ProtoReflect.Descriptor instead.
 func (*SetAssistantOffersRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{486}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{485}
 }
 
 func (x *SetAssistantOffersRequest) GetOn() bool {
@@ -32026,7 +31908,7 @@ type SetAssistantOffersResponse struct {
 
 func (x *SetAssistantOffersResponse) Reset() {
 	*x = SetAssistantOffersResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[487]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[486]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32038,7 +31920,7 @@ func (x *SetAssistantOffersResponse) String() string {
 func (*SetAssistantOffersResponse) ProtoMessage() {}
 
 func (x *SetAssistantOffersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[487]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[486]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32051,7 +31933,7 @@ func (x *SetAssistantOffersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAssistantOffersResponse.ProtoReflect.Descriptor instead.
 func (*SetAssistantOffersResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{487}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{486}
 }
 
 func (x *SetAssistantOffersResponse) GetAssistant() *Assistant {
@@ -32069,7 +31951,7 @@ type ListDreamsRequest struct {
 
 func (x *ListDreamsRequest) Reset() {
 	*x = ListDreamsRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[488]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[487]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32081,7 +31963,7 @@ func (x *ListDreamsRequest) String() string {
 func (*ListDreamsRequest) ProtoMessage() {}
 
 func (x *ListDreamsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[488]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[487]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32094,7 +31976,7 @@ func (x *ListDreamsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDreamsRequest.ProtoReflect.Descriptor instead.
 func (*ListDreamsRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{488}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{487}
 }
 
 type ListDreamsResponse struct {
@@ -32109,7 +31991,7 @@ type ListDreamsResponse struct {
 
 func (x *ListDreamsResponse) Reset() {
 	*x = ListDreamsResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[489]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[488]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32121,7 +32003,7 @@ func (x *ListDreamsResponse) String() string {
 func (*ListDreamsResponse) ProtoMessage() {}
 
 func (x *ListDreamsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[489]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[488]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32134,7 +32016,7 @@ func (x *ListDreamsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDreamsResponse.ProtoReflect.Descriptor instead.
 func (*ListDreamsResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{489}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{488}
 }
 
 func (x *ListDreamsResponse) GetDreams() []*Dream {
@@ -32197,7 +32079,7 @@ type Dream struct {
 
 func (x *Dream) Reset() {
 	*x = Dream{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[490]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[489]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32209,7 +32091,7 @@ func (x *Dream) String() string {
 func (*Dream) ProtoMessage() {}
 
 func (x *Dream) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[490]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[489]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32222,7 +32104,7 @@ func (x *Dream) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Dream.ProtoReflect.Descriptor instead.
 func (*Dream) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{490}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{489}
 }
 
 func (x *Dream) GetRun() string {
@@ -32359,7 +32241,7 @@ type DreamFile struct {
 
 func (x *DreamFile) Reset() {
 	*x = DreamFile{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[491]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[490]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32371,7 +32253,7 @@ func (x *DreamFile) String() string {
 func (*DreamFile) ProtoMessage() {}
 
 func (x *DreamFile) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[491]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[490]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32384,7 +32266,7 @@ func (x *DreamFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DreamFile.ProtoReflect.Descriptor instead.
 func (*DreamFile) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{491}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{490}
 }
 
 func (x *DreamFile) GetPath() string {
@@ -32425,7 +32307,7 @@ type UndoDreamRequest struct {
 
 func (x *UndoDreamRequest) Reset() {
 	*x = UndoDreamRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[492]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[491]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32437,7 +32319,7 @@ func (x *UndoDreamRequest) String() string {
 func (*UndoDreamRequest) ProtoMessage() {}
 
 func (x *UndoDreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[492]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[491]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32450,7 +32332,7 @@ func (x *UndoDreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoDreamRequest.ProtoReflect.Descriptor instead.
 func (*UndoDreamRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{492}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{491}
 }
 
 func (x *UndoDreamRequest) GetRun() string {
@@ -32470,7 +32352,7 @@ type UndoDreamResponse struct {
 
 func (x *UndoDreamResponse) Reset() {
 	*x = UndoDreamResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[493]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[492]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32482,7 +32364,7 @@ func (x *UndoDreamResponse) String() string {
 func (*UndoDreamResponse) ProtoMessage() {}
 
 func (x *UndoDreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[493]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[492]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32495,7 +32377,7 @@ func (x *UndoDreamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoDreamResponse.ProtoReflect.Descriptor instead.
 func (*UndoDreamResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{493}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{492}
 }
 
 func (x *UndoDreamResponse) GetDream() *Dream {
@@ -32518,7 +32400,7 @@ type RestoreAssistantFileRequest struct {
 
 func (x *RestoreAssistantFileRequest) Reset() {
 	*x = RestoreAssistantFileRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[494]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[493]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32530,7 +32412,7 @@ func (x *RestoreAssistantFileRequest) String() string {
 func (*RestoreAssistantFileRequest) ProtoMessage() {}
 
 func (x *RestoreAssistantFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[494]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[493]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32543,7 +32425,7 @@ func (x *RestoreAssistantFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreAssistantFileRequest.ProtoReflect.Descriptor instead.
 func (*RestoreAssistantFileRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{494}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{493}
 }
 
 func (x *RestoreAssistantFileRequest) GetWhat() string {
@@ -32568,7 +32450,7 @@ type RestoreAssistantFileResponse struct {
 
 func (x *RestoreAssistantFileResponse) Reset() {
 	*x = RestoreAssistantFileResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[495]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[494]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32580,7 +32462,7 @@ func (x *RestoreAssistantFileResponse) String() string {
 func (*RestoreAssistantFileResponse) ProtoMessage() {}
 
 func (x *RestoreAssistantFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[495]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[494]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32593,7 +32475,7 @@ func (x *RestoreAssistantFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreAssistantFileResponse.ProtoReflect.Descriptor instead.
 func (*RestoreAssistantFileResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{495}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{494}
 }
 
 type SaveScheduleRequest struct {
@@ -32620,7 +32502,7 @@ type SaveScheduleRequest struct {
 
 func (x *SaveScheduleRequest) Reset() {
 	*x = SaveScheduleRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[496]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[495]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32632,7 +32514,7 @@ func (x *SaveScheduleRequest) String() string {
 func (*SaveScheduleRequest) ProtoMessage() {}
 
 func (x *SaveScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[496]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[495]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32645,7 +32527,7 @@ func (x *SaveScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveScheduleRequest.ProtoReflect.Descriptor instead.
 func (*SaveScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{496}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{495}
 }
 
 func (x *SaveScheduleRequest) GetFile() string {
@@ -32714,7 +32596,7 @@ type SaveScheduleResponse struct {
 
 func (x *SaveScheduleResponse) Reset() {
 	*x = SaveScheduleResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[497]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[496]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32726,7 +32608,7 @@ func (x *SaveScheduleResponse) String() string {
 func (*SaveScheduleResponse) ProtoMessage() {}
 
 func (x *SaveScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[497]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[496]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32739,7 +32621,7 @@ func (x *SaveScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveScheduleResponse.ProtoReflect.Descriptor instead.
 func (*SaveScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{497}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{496}
 }
 
 func (x *SaveScheduleResponse) GetSchedule() *Schedule {
@@ -32759,7 +32641,7 @@ type DeleteScheduleRequest struct {
 
 func (x *DeleteScheduleRequest) Reset() {
 	*x = DeleteScheduleRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[498]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[497]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32771,7 +32653,7 @@ func (x *DeleteScheduleRequest) String() string {
 func (*DeleteScheduleRequest) ProtoMessage() {}
 
 func (x *DeleteScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[498]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[497]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32784,7 +32666,7 @@ func (x *DeleteScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScheduleRequest.ProtoReflect.Descriptor instead.
 func (*DeleteScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{498}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{497}
 }
 
 func (x *DeleteScheduleRequest) GetFile() string {
@@ -32802,7 +32684,7 @@ type DeleteScheduleResponse struct {
 
 func (x *DeleteScheduleResponse) Reset() {
 	*x = DeleteScheduleResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[499]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[498]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32814,7 +32696,7 @@ func (x *DeleteScheduleResponse) String() string {
 func (*DeleteScheduleResponse) ProtoMessage() {}
 
 func (x *DeleteScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[499]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[498]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32827,7 +32709,7 @@ func (x *DeleteScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScheduleResponse.ProtoReflect.Descriptor instead.
 func (*DeleteScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{499}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{498}
 }
 
 type StopScheduleRunRequest struct {
@@ -32840,7 +32722,7 @@ type StopScheduleRunRequest struct {
 
 func (x *StopScheduleRunRequest) Reset() {
 	*x = StopScheduleRunRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[500]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[499]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32852,7 +32734,7 @@ func (x *StopScheduleRunRequest) String() string {
 func (*StopScheduleRunRequest) ProtoMessage() {}
 
 func (x *StopScheduleRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[500]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[499]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32865,7 +32747,7 @@ func (x *StopScheduleRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopScheduleRunRequest.ProtoReflect.Descriptor instead.
 func (*StopScheduleRunRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{500}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{499}
 }
 
 func (x *StopScheduleRunRequest) GetFile() string {
@@ -32883,7 +32765,7 @@ type StopScheduleRunResponse struct {
 
 func (x *StopScheduleRunResponse) Reset() {
 	*x = StopScheduleRunResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[501]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[500]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32895,7 +32777,7 @@ func (x *StopScheduleRunResponse) String() string {
 func (*StopScheduleRunResponse) ProtoMessage() {}
 
 func (x *StopScheduleRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[501]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[500]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32908,7 +32790,7 @@ func (x *StopScheduleRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopScheduleRunResponse.ProtoReflect.Descriptor instead.
 func (*StopScheduleRunResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{501}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{500}
 }
 
 type ListAssistantNotesRequest struct {
@@ -32921,7 +32803,7 @@ type ListAssistantNotesRequest struct {
 
 func (x *ListAssistantNotesRequest) Reset() {
 	*x = ListAssistantNotesRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[502]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[501]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32933,7 +32815,7 @@ func (x *ListAssistantNotesRequest) String() string {
 func (*ListAssistantNotesRequest) ProtoMessage() {}
 
 func (x *ListAssistantNotesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[502]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[501]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32946,7 +32828,7 @@ func (x *ListAssistantNotesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAssistantNotesRequest.ProtoReflect.Descriptor instead.
 func (*ListAssistantNotesRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{502}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{501}
 }
 
 func (x *ListAssistantNotesRequest) GetLimit() int32 {
@@ -32969,7 +32851,7 @@ type ListAssistantNotesResponse struct {
 
 func (x *ListAssistantNotesResponse) Reset() {
 	*x = ListAssistantNotesResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[503]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[502]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32981,7 +32863,7 @@ func (x *ListAssistantNotesResponse) String() string {
 func (*ListAssistantNotesResponse) ProtoMessage() {}
 
 func (x *ListAssistantNotesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[503]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[502]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32994,7 +32876,7 @@ func (x *ListAssistantNotesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAssistantNotesResponse.ProtoReflect.Descriptor instead.
 func (*ListAssistantNotesResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{503}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{502}
 }
 
 func (x *ListAssistantNotesResponse) GetNotes() []*AssistantNote {
@@ -33027,7 +32909,7 @@ type AssistantNote struct {
 
 func (x *AssistantNote) Reset() {
 	*x = AssistantNote{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[504]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[503]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33039,7 +32921,7 @@ func (x *AssistantNote) String() string {
 func (*AssistantNote) ProtoMessage() {}
 
 func (x *AssistantNote) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[504]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[503]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33052,7 +32934,7 @@ func (x *AssistantNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantNote.ProtoReflect.Descriptor instead.
 func (*AssistantNote) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{504}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{503}
 }
 
 func (x *AssistantNote) GetPath() string {
@@ -33084,7 +32966,7 @@ type ListTodoRequest struct {
 
 func (x *ListTodoRequest) Reset() {
 	*x = ListTodoRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[505]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[504]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33096,7 +32978,7 @@ func (x *ListTodoRequest) String() string {
 func (*ListTodoRequest) ProtoMessage() {}
 
 func (x *ListTodoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[505]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[504]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33109,7 +32991,7 @@ func (x *ListTodoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTodoRequest.ProtoReflect.Descriptor instead.
 func (*ListTodoRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{505}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{504}
 }
 
 type ListTodoResponse struct {
@@ -33131,7 +33013,7 @@ type ListTodoResponse struct {
 
 func (x *ListTodoResponse) Reset() {
 	*x = ListTodoResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[506]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[505]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33143,7 +33025,7 @@ func (x *ListTodoResponse) String() string {
 func (*ListTodoResponse) ProtoMessage() {}
 
 func (x *ListTodoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[506]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[505]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33156,7 +33038,7 @@ func (x *ListTodoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTodoResponse.ProtoReflect.Descriptor instead.
 func (*ListTodoResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{506}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{505}
 }
 
 func (x *ListTodoResponse) GetVersion() string {
@@ -33247,7 +33129,7 @@ type TodoEntry struct {
 
 func (x *TodoEntry) Reset() {
 	*x = TodoEntry{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[507]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[506]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33259,7 +33141,7 @@ func (x *TodoEntry) String() string {
 func (*TodoEntry) ProtoMessage() {}
 
 func (x *TodoEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[507]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[506]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33272,7 +33154,7 @@ func (x *TodoEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TodoEntry.ProtoReflect.Descriptor instead.
 func (*TodoEntry) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{507}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{506}
 }
 
 func (x *TodoEntry) GetIndex() int32 {
@@ -33453,7 +33335,7 @@ type AddTodoRequest struct {
 
 func (x *AddTodoRequest) Reset() {
 	*x = AddTodoRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[508]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[507]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33465,7 +33347,7 @@ func (x *AddTodoRequest) String() string {
 func (*AddTodoRequest) ProtoMessage() {}
 
 func (x *AddTodoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[508]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[507]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33478,7 +33360,7 @@ func (x *AddTodoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTodoRequest.ProtoReflect.Descriptor instead.
 func (*AddTodoRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{508}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{507}
 }
 
 func (x *AddTodoRequest) GetText() string {
@@ -33506,7 +33388,7 @@ type AddTodoResponse struct {
 
 func (x *AddTodoResponse) Reset() {
 	*x = AddTodoResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[509]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[508]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33518,7 +33400,7 @@ func (x *AddTodoResponse) String() string {
 func (*AddTodoResponse) ProtoMessage() {}
 
 func (x *AddTodoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[509]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[508]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33531,7 +33413,7 @@ func (x *AddTodoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTodoResponse.ProtoReflect.Descriptor instead.
 func (*AddTodoResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{509}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{508}
 }
 
 func (x *AddTodoResponse) GetList() *ListTodoResponse {
@@ -33583,7 +33465,7 @@ type ChangeTodoRequest struct {
 
 func (x *ChangeTodoRequest) Reset() {
 	*x = ChangeTodoRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[510]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[509]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33595,7 +33477,7 @@ func (x *ChangeTodoRequest) String() string {
 func (*ChangeTodoRequest) ProtoMessage() {}
 
 func (x *ChangeTodoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[510]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[509]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33608,7 +33490,7 @@ func (x *ChangeTodoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeTodoRequest.ProtoReflect.Descriptor instead.
 func (*ChangeTodoRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{510}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{509}
 }
 
 func (x *ChangeTodoRequest) GetVersion() string {
@@ -33669,7 +33551,7 @@ type ChangeTodoResponse struct {
 
 func (x *ChangeTodoResponse) Reset() {
 	*x = ChangeTodoResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[511]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[510]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33681,7 +33563,7 @@ func (x *ChangeTodoResponse) String() string {
 func (*ChangeTodoResponse) ProtoMessage() {}
 
 func (x *ChangeTodoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[511]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[510]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33694,7 +33576,7 @@ func (x *ChangeTodoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeTodoResponse.ProtoReflect.Descriptor instead.
 func (*ChangeTodoResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{511}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{510}
 }
 
 func (x *ChangeTodoResponse) GetList() *ListTodoResponse {
@@ -33739,7 +33621,7 @@ type OpenTodoFocusRequest struct {
 
 func (x *OpenTodoFocusRequest) Reset() {
 	*x = OpenTodoFocusRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[512]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[511]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33751,7 +33633,7 @@ func (x *OpenTodoFocusRequest) String() string {
 func (*OpenTodoFocusRequest) ProtoMessage() {}
 
 func (x *OpenTodoFocusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[512]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[511]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33764,7 +33646,7 @@ func (x *OpenTodoFocusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenTodoFocusRequest.ProtoReflect.Descriptor instead.
 func (*OpenTodoFocusRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{512}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{511}
 }
 
 func (x *OpenTodoFocusRequest) GetVersion() string {
@@ -33812,7 +33694,7 @@ type OpenTodoFocusResponse struct {
 
 func (x *OpenTodoFocusResponse) Reset() {
 	*x = OpenTodoFocusResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[513]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[512]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33824,7 +33706,7 @@ func (x *OpenTodoFocusResponse) String() string {
 func (*OpenTodoFocusResponse) ProtoMessage() {}
 
 func (x *OpenTodoFocusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[513]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[512]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33837,7 +33719,7 @@ func (x *OpenTodoFocusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenTodoFocusResponse.ProtoReflect.Descriptor instead.
 func (*OpenTodoFocusResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{513}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{512}
 }
 
 func (x *OpenTodoFocusResponse) GetChatId() string {
@@ -33902,7 +33784,7 @@ type Connection struct {
 
 func (x *Connection) Reset() {
 	*x = Connection{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[514]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[513]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -33914,7 +33796,7 @@ func (x *Connection) String() string {
 func (*Connection) ProtoMessage() {}
 
 func (x *Connection) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[514]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[513]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -33927,7 +33809,7 @@ func (x *Connection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Connection.ProtoReflect.Descriptor instead.
 func (*Connection) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{514}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{513}
 }
 
 func (x *Connection) GetName() string {
@@ -34011,7 +33893,7 @@ type ListedModel struct {
 
 func (x *ListedModel) Reset() {
 	*x = ListedModel{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[515]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[514]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34023,7 +33905,7 @@ func (x *ListedModel) String() string {
 func (*ListedModel) ProtoMessage() {}
 
 func (x *ListedModel) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[515]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[514]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34036,7 +33918,7 @@ func (x *ListedModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListedModel.ProtoReflect.Descriptor instead.
 func (*ListedModel) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{515}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{514}
 }
 
 func (x *ListedModel) GetId() string {
@@ -34068,7 +33950,7 @@ type TypedModel struct {
 
 func (x *TypedModel) Reset() {
 	*x = TypedModel{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[516]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[515]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34080,7 +33962,7 @@ func (x *TypedModel) String() string {
 func (*TypedModel) ProtoMessage() {}
 
 func (x *TypedModel) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[516]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[515]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34093,7 +33975,7 @@ func (x *TypedModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypedModel.ProtoReflect.Descriptor instead.
 func (*TypedModel) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{516}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{515}
 }
 
 func (x *TypedModel) GetId() string {
@@ -34135,7 +34017,7 @@ type ListConnectionsRequest struct {
 
 func (x *ListConnectionsRequest) Reset() {
 	*x = ListConnectionsRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[517]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[516]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34147,7 +34029,7 @@ func (x *ListConnectionsRequest) String() string {
 func (*ListConnectionsRequest) ProtoMessage() {}
 
 func (x *ListConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[517]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[516]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34160,7 +34042,7 @@ func (x *ListConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*ListConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{517}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{516}
 }
 
 func (x *ListConnectionsRequest) GetRefreshEnvironment() bool {
@@ -34188,7 +34070,7 @@ type ListConnectionsResponse struct {
 
 func (x *ListConnectionsResponse) Reset() {
 	*x = ListConnectionsResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[518]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[517]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34200,7 +34082,7 @@ func (x *ListConnectionsResponse) String() string {
 func (*ListConnectionsResponse) ProtoMessage() {}
 
 func (x *ListConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[518]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[517]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34213,7 +34095,7 @@ func (x *ListConnectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionsResponse.ProtoReflect.Descriptor instead.
 func (*ListConnectionsResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{518}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{517}
 }
 
 func (x *ListConnectionsResponse) GetConnections() []*Connection {
@@ -34261,7 +34143,7 @@ type SaveConnectionRequest struct {
 
 func (x *SaveConnectionRequest) Reset() {
 	*x = SaveConnectionRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[519]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[518]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34273,7 +34155,7 @@ func (x *SaveConnectionRequest) String() string {
 func (*SaveConnectionRequest) ProtoMessage() {}
 
 func (x *SaveConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[519]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[518]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34286,7 +34168,7 @@ func (x *SaveConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveConnectionRequest.ProtoReflect.Descriptor instead.
 func (*SaveConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{519}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{518}
 }
 
 func (x *SaveConnectionRequest) GetConnection() *Connection {
@@ -34326,7 +34208,7 @@ type SaveConnectionResponse struct {
 
 func (x *SaveConnectionResponse) Reset() {
 	*x = SaveConnectionResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[520]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[519]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34338,7 +34220,7 @@ func (x *SaveConnectionResponse) String() string {
 func (*SaveConnectionResponse) ProtoMessage() {}
 
 func (x *SaveConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[520]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[519]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34351,7 +34233,7 @@ func (x *SaveConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveConnectionResponse.ProtoReflect.Descriptor instead.
 func (*SaveConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{520}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{519}
 }
 
 func (x *SaveConnectionResponse) GetConnection() *Connection {
@@ -34370,7 +34252,7 @@ type DeleteConnectionRequest struct {
 
 func (x *DeleteConnectionRequest) Reset() {
 	*x = DeleteConnectionRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[521]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[520]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34382,7 +34264,7 @@ func (x *DeleteConnectionRequest) String() string {
 func (*DeleteConnectionRequest) ProtoMessage() {}
 
 func (x *DeleteConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[521]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[520]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34395,7 +34277,7 @@ func (x *DeleteConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteConnectionRequest.ProtoReflect.Descriptor instead.
 func (*DeleteConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{521}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{520}
 }
 
 func (x *DeleteConnectionRequest) GetName() string {
@@ -34413,7 +34295,7 @@ type DeleteConnectionResponse struct {
 
 func (x *DeleteConnectionResponse) Reset() {
 	*x = DeleteConnectionResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[522]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[521]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34425,7 +34307,7 @@ func (x *DeleteConnectionResponse) String() string {
 func (*DeleteConnectionResponse) ProtoMessage() {}
 
 func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[522]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[521]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34438,7 +34320,7 @@ func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteConnectionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{522}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{521}
 }
 
 type TestConnectionRequest struct {
@@ -34455,7 +34337,7 @@ type TestConnectionRequest struct {
 
 func (x *TestConnectionRequest) Reset() {
 	*x = TestConnectionRequest{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[523]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[522]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34467,7 +34349,7 @@ func (x *TestConnectionRequest) String() string {
 func (*TestConnectionRequest) ProtoMessage() {}
 
 func (x *TestConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[523]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[522]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34480,7 +34362,7 @@ func (x *TestConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestConnectionRequest.ProtoReflect.Descriptor instead.
 func (*TestConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{523}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{522}
 }
 
 func (x *TestConnectionRequest) GetName() string {
@@ -34518,7 +34400,7 @@ type TestConnectionResponse struct {
 
 func (x *TestConnectionResponse) Reset() {
 	*x = TestConnectionResponse{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[524]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[523]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34530,7 +34412,7 @@ func (x *TestConnectionResponse) String() string {
 func (*TestConnectionResponse) ProtoMessage() {}
 
 func (x *TestConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[524]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[523]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34543,7 +34425,7 @@ func (x *TestConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestConnectionResponse.ProtoReflect.Descriptor instead.
 func (*TestConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{524}
+	return file_nushi_v1_nushi_proto_rawDescGZIP(), []int{523}
 }
 
 func (x *TestConnectionResponse) GetModels() int32 {
@@ -34585,7 +34467,7 @@ type WriteChatFileResponse_Saved struct {
 
 func (x *WriteChatFileResponse_Saved) Reset() {
 	*x = WriteChatFileResponse_Saved{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[528]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[527]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34597,7 +34479,7 @@ func (x *WriteChatFileResponse_Saved) String() string {
 func (*WriteChatFileResponse_Saved) ProtoMessage() {}
 
 func (x *WriteChatFileResponse_Saved) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[528]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[527]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -34633,7 +34515,7 @@ type WriteChatFileResponse_Stale struct {
 
 func (x *WriteChatFileResponse_Stale) Reset() {
 	*x = WriteChatFileResponse_Stale{}
-	mi := &file_nushi_v1_nushi_proto_msgTypes[529]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[528]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -34645,7 +34527,7 @@ func (x *WriteChatFileResponse_Stale) String() string {
 func (*WriteChatFileResponse_Stale) ProtoMessage() {}
 
 func (x *WriteChatFileResponse_Stale) ProtoReflect() protoreflect.Message {
-	mi := &file_nushi_v1_nushi_proto_msgTypes[529]
+	mi := &file_nushi_v1_nushi_proto_msgTypes[528]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -35882,7 +35764,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x04item\x18\x01 \x01(\v2\x0e.nushi.v1.ItemR\x04item\x12\x16\n" +
 	"\x06append\x18\x02 \x01(\bR\x06append\x12\x14\n" +
 	"\x05index\x18\x03 \x01(\x05R\x05index\x12%\n" +
-	"\x0eworkflow_ended\x18\x04 \x01(\bR\rworkflowEnded\"\x97\x06\n" +
+	"\x0eworkflow_ended\x18\x04 \x01(\bR\rworkflowEnded\"\xe7\x05\n" +
 	"\n" +
 	"ChatStatus\x12(\n" +
 	"\x10can_write_commit\x18\x0f \x01(\bR\x0ecanWriteCommit\x12\x12\n" +
@@ -35911,18 +35793,9 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x06worked\x18\x14 \x01(\x03H\x00R\x06worked\x88\x01\x01\x12#\n" +
 	"\rworking_since\x18\x15 \x01(\x03R\fworkingSince\x12\x1b\n" +
 	"\tside_chat\x18\x16 \x01(\tR\bsideChat\x12\x14\n" +
-	"\x05quiet\x18\x17 \x01(\bR\x05quiet\x12.\n" +
-	"\apending\x18\x1b \x01(\v2\x14.nushi.v1.PendingAskR\apendingB\t\n" +
+	"\x05quiet\x18\x17 \x01(\bR\x05quietB\t\n" +
 	"\a_workedJ\x04\b\x02\x10\x03J\x04\b\x18\x10\x1bR\x05errorR\n" +
-	"turn_firstR\tturn_lastR\tside_todo\"\x97\x01\n" +
-	"\n" +
-	"PendingAsk\x12-\n" +
-	"\x04kind\x18\x01 \x01(\x0e2\x19.nushi.v1.PendingAsk.KindR\x04kind\x12\x14\n" +
-	"\x05label\x18\x02 \x01(\tR\x05label\"D\n" +
-	"\x04Kind\x12\x14\n" +
-	"\x10KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
-	"\x0fKIND_PERMISSION\x10\x01\x12\x11\n" +
-	"\rKIND_QUESTION\x10\x02\"\xde\x01\n" +
+	"turn_firstR\tturn_lastR\tside_todo\"\xde\x01\n" +
 	"\bTerminal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\achat_id\x18\x02 \x01(\tR\x06chatId\x12\x16\n" +
@@ -37370,1200 +37243,1196 @@ func file_nushi_v1_nushi_proto_rawDescGZIP() []byte {
 	return file_nushi_v1_nushi_proto_rawDescData
 }
 
-var file_nushi_v1_nushi_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_nushi_v1_nushi_proto_msgTypes = make([]protoimpl.MessageInfo, 533)
+var file_nushi_v1_nushi_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_nushi_v1_nushi_proto_msgTypes = make([]protoimpl.MessageInfo, 532)
 var file_nushi_v1_nushi_proto_goTypes = []any{
 	(McpUserSwitch)(0),                      // 0: nushi.v1.McpUserSwitch
 	(ItemKind)(0),                           // 1: nushi.v1.ItemKind
 	(FieldType)(0),                          // 2: nushi.v1.FieldType
 	(TurnEnd)(0),                            // 3: nushi.v1.TurnEnd
 	(DevServerState)(0),                     // 4: nushi.v1.DevServerState
-	(PendingAsk_Kind)(0),                    // 5: nushi.v1.PendingAsk.Kind
-	(*PingRequest)(nil),                     // 6: nushi.v1.PingRequest
-	(*PingResponse)(nil),                    // 7: nushi.v1.PingResponse
-	(*UpdateCheck)(nil),                     // 8: nushi.v1.UpdateCheck
-	(*CheckForUpdatesRequest)(nil),          // 9: nushi.v1.CheckForUpdatesRequest
-	(*InstallUpdateRequest)(nil),            // 10: nushi.v1.InstallUpdateRequest
-	(*InstallUpdateResponse)(nil),           // 11: nushi.v1.InstallUpdateResponse
-	(*CheckForUpdatesResponse)(nil),         // 12: nushi.v1.CheckForUpdatesResponse
-	(*RestartWhenIdleRequest)(nil),          // 13: nushi.v1.RestartWhenIdleRequest
-	(*RestartWhenIdleResponse)(nil),         // 14: nushi.v1.RestartWhenIdleResponse
-	(*RestartHold)(nil),                     // 15: nushi.v1.RestartHold
-	(*ListChatsRequest)(nil),                // 16: nushi.v1.ListChatsRequest
-	(*ListChatsResponse)(nil),               // 17: nushi.v1.ListChatsResponse
-	(*RemovedChat)(nil),                     // 18: nushi.v1.RemovedChat
-	(*RemovedChats)(nil),                    // 19: nushi.v1.RemovedChats
-	(*DismissRemovedChatsRequest)(nil),      // 20: nushi.v1.DismissRemovedChatsRequest
-	(*DismissRemovedChatsResponse)(nil),     // 21: nushi.v1.DismissRemovedChatsResponse
-	(*Chat)(nil),                            // 22: nushi.v1.Chat
-	(*MessagePin)(nil),                      // 23: nushi.v1.MessagePin
-	(*Worktree)(nil),                        // 24: nushi.v1.Worktree
-	(*GetChatRequest)(nil),                  // 25: nushi.v1.GetChatRequest
-	(*GetChatResponse)(nil),                 // 26: nushi.v1.GetChatResponse
-	(*GetChatItemsRequest)(nil),             // 27: nushi.v1.GetChatItemsRequest
-	(*GetChatImageRequest)(nil),             // 28: nushi.v1.GetChatImageRequest
-	(*GetChatImageResponse)(nil),            // 29: nushi.v1.GetChatImageResponse
-	(*FindInChatRequest)(nil),               // 30: nushi.v1.FindInChatRequest
-	(*FindInChatResponse)(nil),              // 31: nushi.v1.FindInChatResponse
-	(*ChatMatch)(nil),                       // 32: nushi.v1.ChatMatch
-	(*GetChatItemsResponse)(nil),            // 33: nushi.v1.GetChatItemsResponse
-	(*Usage)(nil),                           // 34: nushi.v1.Usage
-	(*Command)(nil),                         // 35: nushi.v1.Command
-	(*ChatCommands)(nil),                    // 36: nushi.v1.ChatCommands
-	(*ListAgentsRequest)(nil),               // 37: nushi.v1.ListAgentsRequest
-	(*ListAgentsResponse)(nil),              // 38: nushi.v1.ListAgentsResponse
-	(*ShellEnvironment)(nil),                // 39: nushi.v1.ShellEnvironment
-	(*Agent)(nil),                           // 40: nushi.v1.Agent
-	(*SignInAgentRequest)(nil),              // 41: nushi.v1.SignInAgentRequest
-	(*SignInAgentResponse)(nil),             // 42: nushi.v1.SignInAgentResponse
-	(*AgentSignIn)(nil),                     // 43: nushi.v1.AgentSignIn
-	(*AgentStartError)(nil),                 // 44: nushi.v1.AgentStartError
-	(*StartChatRequest)(nil),                // 45: nushi.v1.StartChatRequest
-	(*ListAgentSessionsRequest)(nil),        // 46: nushi.v1.ListAgentSessionsRequest
-	(*ListAgentSessionsResponse)(nil),       // 47: nushi.v1.ListAgentSessionsResponse
-	(*FoundSession)(nil),                    // 48: nushi.v1.FoundSession
-	(*SearchAgentSessionsRequest)(nil),      // 49: nushi.v1.SearchAgentSessionsRequest
-	(*SearchAgentSessionsResponse)(nil),     // 50: nushi.v1.SearchAgentSessionsResponse
-	(*SessionHit)(nil),                      // 51: nushi.v1.SessionHit
-	(*OpenAgentSessionRequest)(nil),         // 52: nushi.v1.OpenAgentSessionRequest
-	(*OpenAgentSessionResponse)(nil),        // 53: nushi.v1.OpenAgentSessionResponse
-	(*MoveChatRequest)(nil),                 // 54: nushi.v1.MoveChatRequest
-	(*MoveChatResponse)(nil),                // 55: nushi.v1.MoveChatResponse
-	(*StartChatResponse)(nil),               // 56: nushi.v1.StartChatResponse
-	(*SendPromptRequest)(nil),               // 57: nushi.v1.SendPromptRequest
-	(*FileUpload)(nil),                      // 58: nushi.v1.FileUpload
-	(*QueuedMessage)(nil),                   // 59: nushi.v1.QueuedMessage
-	(*ChatQueue)(nil),                       // 60: nushi.v1.ChatQueue
-	(*RewindChatRequest)(nil),               // 61: nushi.v1.RewindChatRequest
-	(*RewindChatResponse)(nil),              // 62: nushi.v1.RewindChatResponse
-	(*UnqueueRequest)(nil),                  // 63: nushi.v1.UnqueueRequest
-	(*UnqueueResponse)(nil),                 // 64: nushi.v1.UnqueueResponse
-	(*ImageData)(nil),                       // 65: nushi.v1.ImageData
-	(*ListFilesRequest)(nil),                // 66: nushi.v1.ListFilesRequest
-	(*ListFilesResponse)(nil),               // 67: nushi.v1.ListFilesResponse
-	(*SendPromptResponse)(nil),              // 68: nushi.v1.SendPromptResponse
-	(*CancelTurnRequest)(nil),               // 69: nushi.v1.CancelTurnRequest
-	(*ContinueTurnRequest)(nil),             // 70: nushi.v1.ContinueTurnRequest
-	(*ContinueTurnResponse)(nil),            // 71: nushi.v1.ContinueTurnResponse
-	(*CompactWithoutModelRequest)(nil),      // 72: nushi.v1.CompactWithoutModelRequest
-	(*CompactWithoutModelResponse)(nil),     // 73: nushi.v1.CompactWithoutModelResponse
-	(*StopTaskRequest)(nil),                 // 74: nushi.v1.StopTaskRequest
-	(*StopTaskResponse)(nil),                // 75: nushi.v1.StopTaskResponse
-	(*CancelTurnResponse)(nil),              // 76: nushi.v1.CancelTurnResponse
-	(*ForkChatRequest)(nil),                 // 77: nushi.v1.ForkChatRequest
-	(*ForkChatResponse)(nil),                // 78: nushi.v1.ForkChatResponse
-	(*ForkAsChatRequest)(nil),               // 79: nushi.v1.ForkAsChatRequest
-	(*ForkAsChatResponse)(nil),              // 80: nushi.v1.ForkAsChatResponse
-	(*KeepSideChatRequest)(nil),             // 81: nushi.v1.KeepSideChatRequest
-	(*KeepSideChatResponse)(nil),            // 82: nushi.v1.KeepSideChatResponse
-	(*CloseSideChatRequest)(nil),            // 83: nushi.v1.CloseSideChatRequest
-	(*CloseSideChatResponse)(nil),           // 84: nushi.v1.CloseSideChatResponse
-	(*ArchiveSideChatRequest)(nil),          // 85: nushi.v1.ArchiveSideChatRequest
-	(*ArchiveSideChatResponse)(nil),         // 86: nushi.v1.ArchiveSideChatResponse
-	(*RestoreSideChatRequest)(nil),          // 87: nushi.v1.RestoreSideChatRequest
-	(*RestoreSideChatResponse)(nil),         // 88: nushi.v1.RestoreSideChatResponse
-	(*RenameChatRequest)(nil),               // 89: nushi.v1.RenameChatRequest
-	(*RenameChatResponse)(nil),              // 90: nushi.v1.RenameChatResponse
-	(*RenameBranchRequest)(nil),             // 91: nushi.v1.RenameBranchRequest
-	(*RenameBranchResponse)(nil),            // 92: nushi.v1.RenameBranchResponse
-	(*SwitchBranchRequest)(nil),             // 93: nushi.v1.SwitchBranchRequest
-	(*SwitchBranchResponse)(nil),            // 94: nushi.v1.SwitchBranchResponse
-	(*PinChatsRequest)(nil),                 // 95: nushi.v1.PinChatsRequest
-	(*PinChatsResponse)(nil),                // 96: nushi.v1.PinChatsResponse
-	(*SetChatColorRequest)(nil),             // 97: nushi.v1.SetChatColorRequest
-	(*SetChatColorResponse)(nil),            // 98: nushi.v1.SetChatColorResponse
-	(*PinMessageRequest)(nil),               // 99: nushi.v1.PinMessageRequest
-	(*PinMessageResponse)(nil),              // 100: nushi.v1.PinMessageResponse
-	(*ArchiveChatRequest)(nil),              // 101: nushi.v1.ArchiveChatRequest
-	(*ArchiveChatResponse)(nil),             // 102: nushi.v1.ArchiveChatResponse
-	(*SleepChatRequest)(nil),                // 103: nushi.v1.SleepChatRequest
-	(*SleepChatResponse)(nil),               // 104: nushi.v1.SleepChatResponse
-	(*ReopenChatRequest)(nil),               // 105: nushi.v1.ReopenChatRequest
-	(*ReopenChatResponse)(nil),              // 106: nushi.v1.ReopenChatResponse
-	(*WakeChatRequest)(nil),                 // 107: nushi.v1.WakeChatRequest
-	(*WakeChatResponse)(nil),                // 108: nushi.v1.WakeChatResponse
-	(*GetMemoryRequest)(nil),                // 109: nushi.v1.GetMemoryRequest
-	(*GetMemoryResponse)(nil),               // 110: nushi.v1.GetMemoryResponse
-	(*GetSettingsRequest)(nil),              // 111: nushi.v1.GetSettingsRequest
-	(*Settings)(nil),                        // 112: nushi.v1.Settings
-	(*ListTranscriptsRequest)(nil),          // 113: nushi.v1.ListTranscriptsRequest
-	(*ListTranscriptsResponse)(nil),         // 114: nushi.v1.ListTranscriptsResponse
-	(*TranscriptCopy)(nil),                  // 115: nushi.v1.TranscriptCopy
-	(*ClearTranscriptsRequest)(nil),         // 116: nushi.v1.ClearTranscriptsRequest
-	(*ClearTranscriptsResponse)(nil),        // 117: nushi.v1.ClearTranscriptsResponse
-	(*GetSettingsResponse)(nil),             // 118: nushi.v1.GetSettingsResponse
-	(*SetSettingsRequest)(nil),              // 119: nushi.v1.SetSettingsRequest
-	(*SetSettingsResponse)(nil),             // 120: nushi.v1.SetSettingsResponse
-	(*WatchSettingsRequest)(nil),            // 121: nushi.v1.WatchSettingsRequest
-	(*WatchSettingsResponse)(nil),           // 122: nushi.v1.WatchSettingsResponse
-	(*SettingsFile)(nil),                    // 123: nushi.v1.SettingsFile
-	(*SettingsProblem)(nil),                 // 124: nushi.v1.SettingsProblem
-	(*SettingsEdit)(nil),                    // 125: nushi.v1.SettingsEdit
-	(*EditSettingsRequest)(nil),             // 126: nushi.v1.EditSettingsRequest
-	(*EditSettingsResponse)(nil),            // 127: nushi.v1.EditSettingsResponse
-	(*ReadSettingsTextRequest)(nil),         // 128: nushi.v1.ReadSettingsTextRequest
-	(*ReadSettingsTextResponse)(nil),        // 129: nushi.v1.ReadSettingsTextResponse
-	(*SaveSettingsTextRequest)(nil),         // 130: nushi.v1.SaveSettingsTextRequest
-	(*SaveSettingsTextResponse)(nil),        // 131: nushi.v1.SaveSettingsTextResponse
-	(*PlanDeleteChatRequest)(nil),           // 132: nushi.v1.PlanDeleteChatRequest
-	(*PlanDeleteChatResponse)(nil),          // 133: nushi.v1.PlanDeleteChatResponse
-	(*WorktreePlan)(nil),                    // 134: nushi.v1.WorktreePlan
-	(*WorktreeState)(nil),                   // 135: nushi.v1.WorktreeState
-	(*AgentSession)(nil),                    // 136: nushi.v1.AgentSession
-	(*DeleteChatRequest)(nil),               // 137: nushi.v1.DeleteChatRequest
-	(*WorktreeChoice)(nil),                  // 138: nushi.v1.WorktreeChoice
-	(*DeleteChatResponse)(nil),              // 139: nushi.v1.DeleteChatResponse
-	(*AnswerPermissionRequest)(nil),         // 140: nushi.v1.AnswerPermissionRequest
-	(*AnswerPermissionResponse)(nil),        // 141: nushi.v1.AnswerPermissionResponse
-	(*AnswerQuestionRequest)(nil),           // 142: nushi.v1.AnswerQuestionRequest
-	(*FieldAnswer)(nil),                     // 143: nushi.v1.FieldAnswer
-	(*AnswerQuestionResponse)(nil),          // 144: nushi.v1.AnswerQuestionResponse
-	(*SetConfigOptionRequest)(nil),          // 145: nushi.v1.SetConfigOptionRequest
-	(*SetConfigOptionResponse)(nil),         // 146: nushi.v1.SetConfigOptionResponse
-	(*GetContextUsageRequest)(nil),          // 147: nushi.v1.GetContextUsageRequest
-	(*GetContextUsageResponse)(nil),         // 148: nushi.v1.GetContextUsageResponse
-	(*AutoCompact)(nil),                     // 149: nushi.v1.AutoCompact
-	(*ContextList)(nil),                     // 150: nushi.v1.ContextList
-	(*ContextListRow)(nil),                  // 151: nushi.v1.ContextListRow
-	(*ListMcpServersRequest)(nil),           // 152: nushi.v1.ListMcpServersRequest
-	(*ListMcpServersResponse)(nil),          // 153: nushi.v1.ListMcpServersResponse
-	(*McpServer)(nil),                       // 154: nushi.v1.McpServer
-	(*McpShape)(nil),                        // 155: nushi.v1.McpShape
-	(*AddMcpServerRequest)(nil),             // 156: nushi.v1.AddMcpServerRequest
-	(*AddMcpServerResponse)(nil),            // 157: nushi.v1.AddMcpServerResponse
-	(*EditMcpServerRequest)(nil),            // 158: nushi.v1.EditMcpServerRequest
-	(*EditMcpServerResponse)(nil),           // 159: nushi.v1.EditMcpServerResponse
-	(*RemoveMcpServerRequest)(nil),          // 160: nushi.v1.RemoveMcpServerRequest
-	(*RemoveMcpServerResponse)(nil),         // 161: nushi.v1.RemoveMcpServerResponse
-	(*SetMcpServerOnRequest)(nil),           // 162: nushi.v1.SetMcpServerOnRequest
-	(*SetMcpServerOnResponse)(nil),          // 163: nushi.v1.SetMcpServerOnResponse
-	(*LoginMcpServerRequest)(nil),           // 164: nushi.v1.LoginMcpServerRequest
-	(*LoginMcpServerResponse)(nil),          // 165: nushi.v1.LoginMcpServerResponse
-	(*LogoutMcpServerRequest)(nil),          // 166: nushi.v1.LogoutMcpServerRequest
-	(*LogoutMcpServerResponse)(nil),         // 167: nushi.v1.LogoutMcpServerResponse
-	(*ListSkillsRequest)(nil),               // 168: nushi.v1.ListSkillsRequest
-	(*ListSkillsResponse)(nil),              // 169: nushi.v1.ListSkillsResponse
-	(*Skill)(nil),                           // 170: nushi.v1.Skill
-	(*SkillAgent)(nil),                      // 171: nushi.v1.SkillAgent
-	(*Plugin)(nil),                          // 172: nushi.v1.Plugin
-	(*SetSkillOnRequest)(nil),               // 173: nushi.v1.SetSkillOnRequest
-	(*SetSkillOnResponse)(nil),              // 174: nushi.v1.SetSkillOnResponse
-	(*SetPluginOnRequest)(nil),              // 175: nushi.v1.SetPluginOnRequest
-	(*SetPluginOnResponse)(nil),             // 176: nushi.v1.SetPluginOnResponse
-	(*UninstallPluginRequest)(nil),          // 177: nushi.v1.UninstallPluginRequest
-	(*UninstallPluginResponse)(nil),         // 178: nushi.v1.UninstallPluginResponse
-	(*TrashSkillRequest)(nil),               // 179: nushi.v1.TrashSkillRequest
-	(*TrashSkillResponse)(nil),              // 180: nushi.v1.TrashSkillResponse
-	(*LinkSkillRequest)(nil),                // 181: nushi.v1.LinkSkillRequest
-	(*LinkSkillResponse)(nil),               // 182: nushi.v1.LinkSkillResponse
-	(*ReloadChatRequest)(nil),               // 183: nushi.v1.ReloadChatRequest
-	(*ReloadChatResponse)(nil),              // 184: nushi.v1.ReloadChatResponse
-	(*ContextCategory)(nil),                 // 185: nushi.v1.ContextCategory
-	(*GetRelatedWorktreesRequest)(nil),      // 186: nushi.v1.GetRelatedWorktreesRequest
-	(*GetRelatedWorktreesResponse)(nil),     // 187: nushi.v1.GetRelatedWorktreesResponse
-	(*ChatRelatedWorktrees)(nil),            // 188: nushi.v1.ChatRelatedWorktrees
-	(*RelatedWorktree)(nil),                 // 189: nushi.v1.RelatedWorktree
-	(*GetRelatedWorktreeStatsRequest)(nil),  // 190: nushi.v1.GetRelatedWorktreeStatsRequest
-	(*GetRelatedWorktreeStatsResponse)(nil), // 191: nushi.v1.GetRelatedWorktreeStatsResponse
-	(*RelatedWorktreeStats)(nil),            // 192: nushi.v1.RelatedWorktreeStats
-	(*GetProjectIconRequest)(nil),           // 193: nushi.v1.GetProjectIconRequest
-	(*GetProjectIconResponse)(nil),          // 194: nushi.v1.GetProjectIconResponse
-	(*GetFolderStatusRequest)(nil),          // 195: nushi.v1.GetFolderStatusRequest
-	(*GetFolderStatusResponse)(nil),         // 196: nushi.v1.GetFolderStatusResponse
-	(*ListBranchesRequest)(nil),             // 197: nushi.v1.ListBranchesRequest
-	(*ListBranchesResponse)(nil),            // 198: nushi.v1.ListBranchesResponse
-	(*GitBranch)(nil),                       // 199: nushi.v1.GitBranch
-	(*GitWorktree)(nil),                     // 200: nushi.v1.GitWorktree
-	(*GetDiffRequest)(nil),                  // 201: nushi.v1.GetDiffRequest
-	(*StageFilesRequest)(nil),               // 202: nushi.v1.StageFilesRequest
-	(*StageFilesResponse)(nil),              // 203: nushi.v1.StageFilesResponse
-	(*WriteCommitMessageRequest)(nil),       // 204: nushi.v1.WriteCommitMessageRequest
-	(*WriteCommitMessageResponse)(nil),      // 205: nushi.v1.WriteCommitMessageResponse
-	(*CommitStagedRequest)(nil),             // 206: nushi.v1.CommitStagedRequest
-	(*CommitStagedResponse)(nil),            // 207: nushi.v1.CommitStagedResponse
-	(*ChangeBlock)(nil),                     // 208: nushi.v1.ChangeBlock
-	(*GetHunksRequest)(nil),                 // 209: nushi.v1.GetHunksRequest
-	(*GetHunksResponse)(nil),                // 210: nushi.v1.GetHunksResponse
-	(*StageHunksRequest)(nil),               // 211: nushi.v1.StageHunksRequest
-	(*StageHunksResponse)(nil),              // 212: nushi.v1.StageHunksResponse
-	(*PushBranchRequest)(nil),               // 213: nushi.v1.PushBranchRequest
-	(*PushBranchResponse)(nil),              // 214: nushi.v1.PushBranchResponse
-	(*GetFileRequest)(nil),                  // 215: nushi.v1.GetFileRequest
-	(*GetBlameRequest)(nil),                 // 216: nushi.v1.GetBlameRequest
-	(*GetBlameResponse)(nil),                // 217: nushi.v1.GetBlameResponse
-	(*BlameRun)(nil),                        // 218: nushi.v1.BlameRun
-	(*WatchChatFileRequest)(nil),            // 219: nushi.v1.WatchChatFileRequest
-	(*FindChatFilesRequest)(nil),            // 220: nushi.v1.FindChatFilesRequest
-	(*FindChatFilesResponse)(nil),           // 221: nushi.v1.FindChatFilesResponse
-	(*WatchChatFolderRequest)(nil),          // 222: nushi.v1.WatchChatFolderRequest
-	(*WatchChatFolderResponse)(nil),         // 223: nushi.v1.WatchChatFolderResponse
-	(*FolderListing)(nil),                   // 224: nushi.v1.FolderListing
-	(*FolderEntry)(nil),                     // 225: nushi.v1.FolderEntry
-	(*WatchChatFileResponse)(nil),           // 226: nushi.v1.WatchChatFileResponse
-	(*WriteChatFileRequest)(nil),            // 227: nushi.v1.WriteChatFileRequest
-	(*WriteChatFileResponse)(nil),           // 228: nushi.v1.WriteChatFileResponse
-	(*GetFileResponse)(nil),                 // 229: nushi.v1.GetFileResponse
-	(*GetDiffResponse)(nil),                 // 230: nushi.v1.GetDiffResponse
-	(*FileChange)(nil),                      // 231: nushi.v1.FileChange
-	(*ListCommitsRequest)(nil),              // 232: nushi.v1.ListCommitsRequest
-	(*ListCommitsResponse)(nil),             // 233: nushi.v1.ListCommitsResponse
-	(*Commit)(nil),                          // 234: nushi.v1.Commit
-	(*EventsRequest)(nil),                   // 235: nushi.v1.EventsRequest
-	(*EventsResponse)(nil),                  // 236: nushi.v1.EventsResponse
-	(*ChatConfig)(nil),                      // 237: nushi.v1.ChatConfig
-	(*ConfigOption)(nil),                    // 238: nushi.v1.ConfigOption
-	(*ConfigValue)(nil),                     // 239: nushi.v1.ConfigValue
-	(*Item)(nil),                            // 240: nushi.v1.Item
-	(*FromChat)(nil),                        // 241: nushi.v1.FromChat
-	(*WorksIn)(nil),                         // 242: nushi.v1.WorksIn
-	(*Workflow)(nil),                        // 243: nushi.v1.Workflow
-	(*WrittenFile)(nil),                     // 244: nushi.v1.WrittenFile
-	(*WorkflowPhase)(nil),                   // 245: nushi.v1.WorkflowPhase
-	(*WorkflowAgent)(nil),                   // 246: nushi.v1.WorkflowAgent
-	(*GetWorkflowRequest)(nil),              // 247: nushi.v1.GetWorkflowRequest
-	(*GetWorkflowResponse)(nil),             // 248: nushi.v1.GetWorkflowResponse
-	(*GetWorkflowAgentRequest)(nil),         // 249: nushi.v1.GetWorkflowAgentRequest
-	(*GetWorkflowAgentResponse)(nil),        // 250: nushi.v1.GetWorkflowAgentResponse
-	(*Findings)(nil),                        // 251: nushi.v1.Findings
-	(*Finding)(nil),                         // 252: nushi.v1.Finding
-	(*BackgroundCommand)(nil),               // 253: nushi.v1.BackgroundCommand
-	(*Subagent)(nil),                        // 254: nushi.v1.Subagent
-	(*PlanEntry)(nil),                       // 255: nushi.v1.PlanEntry
-	(*Option)(nil),                          // 256: nushi.v1.Option
-	(*Field)(nil),                           // 257: nushi.v1.Field
-	(*ItemEvent)(nil),                       // 258: nushi.v1.ItemEvent
-	(*ChatStatus)(nil),                      // 259: nushi.v1.ChatStatus
-	(*PendingAsk)(nil),                      // 260: nushi.v1.PendingAsk
-	(*Terminal)(nil),                        // 261: nushi.v1.Terminal
-	(*ChatTerminals)(nil),                   // 262: nushi.v1.ChatTerminals
-	(*OpenTerminalRequest)(nil),             // 263: nushi.v1.OpenTerminalRequest
-	(*OpenTerminalResponse)(nil),            // 264: nushi.v1.OpenTerminalResponse
-	(*ListTerminalsRequest)(nil),            // 265: nushi.v1.ListTerminalsRequest
-	(*ListTerminalsResponse)(nil),           // 266: nushi.v1.ListTerminalsResponse
-	(*AttachTerminalRequest)(nil),           // 267: nushi.v1.AttachTerminalRequest
-	(*AttachTerminalResponse)(nil),          // 268: nushi.v1.AttachTerminalResponse
-	(*WriteTerminalRequest)(nil),            // 269: nushi.v1.WriteTerminalRequest
-	(*WriteTerminalResponse)(nil),           // 270: nushi.v1.WriteTerminalResponse
-	(*ClearTerminalRequest)(nil),            // 271: nushi.v1.ClearTerminalRequest
-	(*ClearTerminalResponse)(nil),           // 272: nushi.v1.ClearTerminalResponse
-	(*ResizeTerminalRequest)(nil),           // 273: nushi.v1.ResizeTerminalRequest
-	(*ResizeTerminalResponse)(nil),          // 274: nushi.v1.ResizeTerminalResponse
-	(*RenameTerminalRequest)(nil),           // 275: nushi.v1.RenameTerminalRequest
-	(*RenameTerminalResponse)(nil),          // 276: nushi.v1.RenameTerminalResponse
-	(*ArrangeTerminalsRequest)(nil),         // 277: nushi.v1.ArrangeTerminalsRequest
-	(*ArrangeTerminalsResponse)(nil),        // 278: nushi.v1.ArrangeTerminalsResponse
-	(*RestartTerminalRequest)(nil),          // 279: nushi.v1.RestartTerminalRequest
-	(*RestartTerminalResponse)(nil),         // 280: nushi.v1.RestartTerminalResponse
-	(*CloseTerminalRequest)(nil),            // 281: nushi.v1.CloseTerminalRequest
-	(*CloseTerminalResponse)(nil),           // 282: nushi.v1.CloseTerminalResponse
-	(*ListServersRequest)(nil),              // 283: nushi.v1.ListServersRequest
-	(*ListServersResponse)(nil),             // 284: nushi.v1.ListServersResponse
-	(*LaunchFile)(nil),                      // 285: nushi.v1.LaunchFile
-	(*DevServer)(nil),                       // 286: nushi.v1.DevServer
-	(*StartServerRequest)(nil),              // 287: nushi.v1.StartServerRequest
-	(*StartServerResponse)(nil),             // 288: nushi.v1.StartServerResponse
-	(*StopServerRequest)(nil),               // 289: nushi.v1.StopServerRequest
-	(*StopServerResponse)(nil),              // 290: nushi.v1.StopServerResponse
-	(*StopAllServersRequest)(nil),           // 291: nushi.v1.StopAllServersRequest
-	(*StopAllServersResponse)(nil),          // 292: nushi.v1.StopAllServersResponse
-	(*WatchServerLogRequest)(nil),           // 293: nushi.v1.WatchServerLogRequest
-	(*WatchServerLogResponse)(nil),          // 294: nushi.v1.WatchServerLogResponse
-	(*CheckFolderRequest)(nil),              // 295: nushi.v1.CheckFolderRequest
-	(*CheckFolderResponse)(nil),             // 296: nushi.v1.CheckFolderResponse
-	(*FolderRun)(nil),                       // 297: nushi.v1.FolderRun
-	(*TrustFolderRequest)(nil),              // 298: nushi.v1.TrustFolderRequest
-	(*TrustFolderResponse)(nil),             // 299: nushi.v1.TrustFolderResponse
-	(*Remote)(nil),                          // 300: nushi.v1.Remote
-	(*RemoteReset)(nil),                     // 301: nushi.v1.RemoteReset
-	(*Device)(nil),                          // 302: nushi.v1.Device
-	(*Pairing)(nil),                         // 303: nushi.v1.Pairing
-	(*GetRemoteRequest)(nil),                // 304: nushi.v1.GetRemoteRequest
-	(*GetRemoteResponse)(nil),               // 305: nushi.v1.GetRemoteResponse
-	(*SetRemoteRequest)(nil),                // 306: nushi.v1.SetRemoteRequest
-	(*SetRemoteResponse)(nil),               // 307: nushi.v1.SetRemoteResponse
-	(*StartPairingRequest)(nil),             // 308: nushi.v1.StartPairingRequest
-	(*StartPairingResponse)(nil),            // 309: nushi.v1.StartPairingResponse
-	(*ConfirmPairingRequest)(nil),           // 310: nushi.v1.ConfirmPairingRequest
-	(*ConfirmPairingResponse)(nil),          // 311: nushi.v1.ConfirmPairingResponse
-	(*RevokeDeviceRequest)(nil),             // 312: nushi.v1.RevokeDeviceRequest
-	(*RevokeDeviceResponse)(nil),            // 313: nushi.v1.RevokeDeviceResponse
-	(*MarkDeviceKnownRequest)(nil),          // 314: nushi.v1.MarkDeviceKnownRequest
-	(*MarkDeviceKnownResponse)(nil),         // 315: nushi.v1.MarkDeviceKnownResponse
-	(*ResetRemoteRequest)(nil),              // 316: nushi.v1.ResetRemoteRequest
-	(*ResetRemoteResponse)(nil),             // 317: nushi.v1.ResetRemoteResponse
-	(*GetPushKeyRequest)(nil),               // 318: nushi.v1.GetPushKeyRequest
-	(*GetPushKeyResponse)(nil),              // 319: nushi.v1.GetPushKeyResponse
-	(*SetPushSubscriptionRequest)(nil),      // 320: nushi.v1.SetPushSubscriptionRequest
-	(*SetPushSubscriptionResponse)(nil),     // 321: nushi.v1.SetPushSubscriptionResponse
-	(*SetDeviceViewRequest)(nil),            // 322: nushi.v1.SetDeviceViewRequest
-	(*SetDeviceViewResponse)(nil),           // 323: nushi.v1.SetDeviceViewResponse
-	(*SendTestPushRequest)(nil),             // 324: nushi.v1.SendTestPushRequest
-	(*SendTestPushResponse)(nil),            // 325: nushi.v1.SendTestPushResponse
-	(*UnpairThisDeviceRequest)(nil),         // 326: nushi.v1.UnpairThisDeviceRequest
-	(*UnpairThisDeviceResponse)(nil),        // 327: nushi.v1.UnpairThisDeviceResponse
-	(*LogRequest)(nil),                      // 328: nushi.v1.LogRequest
-	(*LogResponse)(nil),                     // 329: nushi.v1.LogResponse
-	(*JiraSite)(nil),                        // 330: nushi.v1.JiraSite
-	(*JiraSearch)(nil),                      // 331: nushi.v1.JiraSearch
-	(*JiraIssueRef)(nil),                    // 332: nushi.v1.JiraIssueRef
-	(*JiraIssue)(nil),                       // 333: nushi.v1.JiraIssue
-	(*JiraLink)(nil),                        // 334: nushi.v1.JiraLink
-	(*JiraAttachment)(nil),                  // 335: nushi.v1.JiraAttachment
-	(*JiraComment)(nil),                     // 336: nushi.v1.JiraComment
-	(*JiraRemoteLink)(nil),                  // 337: nushi.v1.JiraRemoteLink
-	(*JiraTransition)(nil),                  // 338: nushi.v1.JiraTransition
-	(*JiraField)(nil),                       // 339: nushi.v1.JiraField
-	(*JiraOption)(nil),                      // 340: nushi.v1.JiraOption
-	(*JiraBoard)(nil),                       // 341: nushi.v1.JiraBoard
-	(*ListJiraSitesRequest)(nil),            // 342: nushi.v1.ListJiraSitesRequest
-	(*ListJiraSitesResponse)(nil),           // 343: nushi.v1.ListJiraSitesResponse
-	(*AddJiraSiteRequest)(nil),              // 344: nushi.v1.AddJiraSiteRequest
-	(*AddJiraSiteResponse)(nil),             // 345: nushi.v1.AddJiraSiteResponse
-	(*RemoveJiraSiteRequest)(nil),           // 346: nushi.v1.RemoveJiraSiteRequest
-	(*RemoveJiraSiteResponse)(nil),          // 347: nushi.v1.RemoveJiraSiteResponse
-	(*CheckJiraSiteRequest)(nil),            // 348: nushi.v1.CheckJiraSiteRequest
-	(*CheckJiraSiteResponse)(nil),           // 349: nushi.v1.CheckJiraSiteResponse
-	(*AllowJiraTokenRequest)(nil),           // 350: nushi.v1.AllowJiraTokenRequest
-	(*AllowJiraTokenResponse)(nil),          // 351: nushi.v1.AllowJiraTokenResponse
-	(*ListJiraBoardsRequest)(nil),           // 352: nushi.v1.ListJiraBoardsRequest
-	(*ListJiraBoardsResponse)(nil),          // 353: nushi.v1.ListJiraBoardsResponse
-	(*SetJiraBoardRequest)(nil),             // 354: nushi.v1.SetJiraBoardRequest
-	(*SetJiraBoardResponse)(nil),            // 355: nushi.v1.SetJiraBoardResponse
-	(*SetJiraSearchesRequest)(nil),          // 356: nushi.v1.SetJiraSearchesRequest
-	(*SetJiraSearchesResponse)(nil),         // 357: nushi.v1.SetJiraSearchesResponse
-	(*ListJiraIssuesRequest)(nil),           // 358: nushi.v1.ListJiraIssuesRequest
-	(*ListJiraIssuesResponse)(nil),          // 359: nushi.v1.ListJiraIssuesResponse
-	(*GetJiraJqlRequest)(nil),               // 360: nushi.v1.GetJiraJqlRequest
-	(*GetJiraJqlResponse)(nil),              // 361: nushi.v1.GetJiraJqlResponse
-	(*JiraJqlField)(nil),                    // 362: nushi.v1.JiraJqlField
-	(*SuggestJiraJqlRequest)(nil),           // 363: nushi.v1.SuggestJiraJqlRequest
-	(*SuggestJiraJqlResponse)(nil),          // 364: nushi.v1.SuggestJiraJqlResponse
-	(*GetJiraIssueRequest)(nil),             // 365: nushi.v1.GetJiraIssueRequest
-	(*GetJiraIssueResponse)(nil),            // 366: nushi.v1.GetJiraIssueResponse
-	(*JiraWrite)(nil),                       // 367: nushi.v1.JiraWrite
-	(*ListJiraTransitionsRequest)(nil),      // 368: nushi.v1.ListJiraTransitionsRequest
-	(*ListJiraTransitionsResponse)(nil),     // 369: nushi.v1.ListJiraTransitionsResponse
-	(*TransitionJiraIssueRequest)(nil),      // 370: nushi.v1.TransitionJiraIssueRequest
-	(*TransitionJiraIssueResponse)(nil),     // 371: nushi.v1.TransitionJiraIssueResponse
-	(*AddJiraCommentRequest)(nil),           // 372: nushi.v1.AddJiraCommentRequest
-	(*AddJiraCommentResponse)(nil),          // 373: nushi.v1.AddJiraCommentResponse
-	(*GetJiraAttachmentRequest)(nil),        // 374: nushi.v1.GetJiraAttachmentRequest
-	(*GetJiraAttachmentResponse)(nil),       // 375: nushi.v1.GetJiraAttachmentResponse
-	(*FindJiraIssuesRequest)(nil),           // 376: nushi.v1.FindJiraIssuesRequest
-	(*FindJiraIssuesResponse)(nil),          // 377: nushi.v1.FindJiraIssuesResponse
-	(*FoundJiraIssue)(nil),                  // 378: nushi.v1.FoundJiraIssue
-	(*GitHubBucket)(nil),                    // 379: nushi.v1.GitHubBucket
-	(*GitHubHost)(nil),                      // 380: nushi.v1.GitHubHost
-	(*ListGitHubHostsRequest)(nil),          // 381: nushi.v1.ListGitHubHostsRequest
-	(*ListGitHubHostsResponse)(nil),         // 382: nushi.v1.ListGitHubHostsResponse
-	(*AddGitHubTokenRequest)(nil),           // 383: nushi.v1.AddGitHubTokenRequest
-	(*AddGitHubTokenResponse)(nil),          // 384: nushi.v1.AddGitHubTokenResponse
-	(*RemoveGitHubTokenRequest)(nil),        // 385: nushi.v1.RemoveGitHubTokenRequest
-	(*RemoveGitHubTokenResponse)(nil),       // 386: nushi.v1.RemoveGitHubTokenResponse
-	(*AllowGitHubTokenRequest)(nil),         // 387: nushi.v1.AllowGitHubTokenRequest
-	(*AllowGitHubTokenResponse)(nil),        // 388: nushi.v1.AllowGitHubTokenResponse
-	(*GitHubRepo)(nil),                      // 389: nushi.v1.GitHubRepo
-	(*ListGitHubReposRequest)(nil),          // 390: nushi.v1.ListGitHubReposRequest
-	(*ListGitHubReposResponse)(nil),         // 391: nushi.v1.ListGitHubReposResponse
-	(*GitHubRef)(nil),                       // 392: nushi.v1.GitHubRef
-	(*GitHubItem)(nil),                      // 393: nushi.v1.GitHubItem
-	(*GitHubCheckCounts)(nil),               // 394: nushi.v1.GitHubCheckCounts
-	(*ListGitHubInboxRequest)(nil),          // 395: nushi.v1.ListGitHubInboxRequest
-	(*ListGitHubInboxResponse)(nil),         // 396: nushi.v1.ListGitHubInboxResponse
-	(*GitHubLink)(nil),                      // 397: nushi.v1.GitHubLink
-	(*FindChatPullRequest)(nil),             // 398: nushi.v1.FindChatPullRequest
-	(*FindChatPullResponse)(nil),            // 399: nushi.v1.FindChatPullResponse
-	(*LinkChatPullRequest)(nil),             // 400: nushi.v1.LinkChatPullRequest
-	(*LinkChatPullResponse)(nil),            // 401: nushi.v1.LinkChatPullResponse
-	(*GetGitHubItemsRequest)(nil),           // 402: nushi.v1.GetGitHubItemsRequest
-	(*GetGitHubItemsResponse)(nil),          // 403: nushi.v1.GetGitHubItemsResponse
-	(*GetGitHubStatesRequest)(nil),          // 404: nushi.v1.GetGitHubStatesRequest
-	(*GetGitHubStatesResponse)(nil),         // 405: nushi.v1.GetGitHubStatesResponse
-	(*GitHubComment)(nil),                   // 406: nushi.v1.GitHubComment
-	(*GitHubReaction)(nil),                  // 407: nushi.v1.GitHubReaction
-	(*ReactGitHubRequest)(nil),              // 408: nushi.v1.ReactGitHubRequest
-	(*ReactGitHubResponse)(nil),             // 409: nushi.v1.ReactGitHubResponse
-	(*GitHubThread)(nil),                    // 410: nushi.v1.GitHubThread
-	(*GitHubAnnotation)(nil),                // 411: nushi.v1.GitHubAnnotation
-	(*GitHubCheck)(nil),                     // 412: nushi.v1.GitHubCheck
-	(*GitHubReviewer)(nil),                  // 413: nushi.v1.GitHubReviewer
-	(*GitHubPull)(nil),                      // 414: nushi.v1.GitHubPull
-	(*GitHubLabel)(nil),                     // 415: nushi.v1.GitHubLabel
-	(*GitHubCommit)(nil),                    // 416: nushi.v1.GitHubCommit
-	(*GetGitHubCommitsRequest)(nil),         // 417: nushi.v1.GetGitHubCommitsRequest
-	(*GetGitHubCommitsResponse)(nil),        // 418: nushi.v1.GetGitHubCommitsResponse
-	(*GitHubMerge)(nil),                     // 419: nushi.v1.GitHubMerge
-	(*GitHubAutoMerge)(nil),                 // 420: nushi.v1.GitHubAutoMerge
-	(*GitHubQueueEntry)(nil),                // 421: nushi.v1.GitHubQueueEntry
-	(*GetGitHubPullRequest)(nil),            // 422: nushi.v1.GetGitHubPullRequest
-	(*GetGitHubPullResponse)(nil),           // 423: nushi.v1.GetGitHubPullResponse
-	(*GitHubIssue)(nil),                     // 424: nushi.v1.GitHubIssue
-	(*GetGitHubIssueRequest)(nil),           // 425: nushi.v1.GetGitHubIssueRequest
-	(*GetGitHubIssueResponse)(nil),          // 426: nushi.v1.GetGitHubIssueResponse
-	(*GetGitHubFilesRequest)(nil),           // 427: nushi.v1.GetGitHubFilesRequest
-	(*GetGitHubFilesResponse)(nil),          // 428: nushi.v1.GetGitHubFilesResponse
-	(*GetGitHubViewedRequest)(nil),          // 429: nushi.v1.GetGitHubViewedRequest
-	(*GetGitHubViewedResponse)(nil),         // 430: nushi.v1.GetGitHubViewedResponse
-	(*SetGitHubViewedRequest)(nil),          // 431: nushi.v1.SetGitHubViewedRequest
-	(*SetGitHubViewedResponse)(nil),         // 432: nushi.v1.SetGitHubViewedResponse
-	(*GetGitHubJobLogRequest)(nil),          // 433: nushi.v1.GetGitHubJobLogRequest
-	(*GetGitHubJobLogResponse)(nil),         // 434: nushi.v1.GetGitHubJobLogResponse
-	(*ReplyGitHubThreadRequest)(nil),        // 435: nushi.v1.ReplyGitHubThreadRequest
-	(*ReplyGitHubThreadResponse)(nil),       // 436: nushi.v1.ReplyGitHubThreadResponse
-	(*ResolveGitHubThreadRequest)(nil),      // 437: nushi.v1.ResolveGitHubThreadRequest
-	(*ResolveGitHubThreadResponse)(nil),     // 438: nushi.v1.ResolveGitHubThreadResponse
-	(*RerunGitHubChecksRequest)(nil),        // 439: nushi.v1.RerunGitHubChecksRequest
-	(*GetGitHubMergeTextRequest)(nil),       // 440: nushi.v1.GetGitHubMergeTextRequest
-	(*GetGitHubMergeTextResponse)(nil),      // 441: nushi.v1.GetGitHubMergeTextResponse
-	(*MergeGitHubPullRequest)(nil),          // 442: nushi.v1.MergeGitHubPullRequest
-	(*MergeGitHubPullResponse)(nil),         // 443: nushi.v1.MergeGitHubPullResponse
-	(*EnableGitHubAutoMergeRequest)(nil),    // 444: nushi.v1.EnableGitHubAutoMergeRequest
-	(*EnableGitHubAutoMergeResponse)(nil),   // 445: nushi.v1.EnableGitHubAutoMergeResponse
-	(*DisableGitHubAutoMergeRequest)(nil),   // 446: nushi.v1.DisableGitHubAutoMergeRequest
-	(*DisableGitHubAutoMergeResponse)(nil),  // 447: nushi.v1.DisableGitHubAutoMergeResponse
-	(*EnqueueGitHubPullRequest)(nil),        // 448: nushi.v1.EnqueueGitHubPullRequest
-	(*EnqueueGitHubPullResponse)(nil),       // 449: nushi.v1.EnqueueGitHubPullResponse
-	(*DequeueGitHubPullRequest)(nil),        // 450: nushi.v1.DequeueGitHubPullRequest
-	(*DequeueGitHubPullResponse)(nil),       // 451: nushi.v1.DequeueGitHubPullResponse
-	(*GetCleanUpRequest)(nil),               // 452: nushi.v1.GetCleanUpRequest
-	(*GetCleanUpResponse)(nil),              // 453: nushi.v1.GetCleanUpResponse
-	(*RemoveChatWorktreeRequest)(nil),       // 454: nushi.v1.RemoveChatWorktreeRequest
-	(*RemoveChatWorktreeResponse)(nil),      // 455: nushi.v1.RemoveChatWorktreeResponse
-	(*DeleteChatBranchRequest)(nil),         // 456: nushi.v1.DeleteChatBranchRequest
-	(*DeleteChatBranchResponse)(nil),        // 457: nushi.v1.DeleteChatBranchResponse
-	(*DeleteGitHubBranchRequest)(nil),       // 458: nushi.v1.DeleteGitHubBranchRequest
-	(*DeleteGitHubBranchResponse)(nil),      // 459: nushi.v1.DeleteGitHubBranchResponse
-	(*RestoreGitHubBranchRequest)(nil),      // 460: nushi.v1.RestoreGitHubBranchRequest
-	(*RestoreGitHubBranchResponse)(nil),     // 461: nushi.v1.RestoreGitHubBranchResponse
-	(*RerunGitHubChecksResponse)(nil),       // 462: nushi.v1.RerunGitHubChecksResponse
-	(*AddGitHubCommentRequest)(nil),         // 463: nushi.v1.AddGitHubCommentRequest
-	(*EditGitHubPullRequest)(nil),           // 464: nushi.v1.EditGitHubPullRequest
-	(*EditGitHubPullResponse)(nil),          // 465: nushi.v1.EditGitHubPullResponse
-	(*AddGitHubCommentResponse)(nil),        // 466: nushi.v1.AddGitHubCommentResponse
-	(*GitHubDraft)(nil),                     // 467: nushi.v1.GitHubDraft
-	(*SubmitGitHubReviewRequest)(nil),       // 468: nushi.v1.SubmitGitHubReviewRequest
-	(*SubmitGitHubReviewResponse)(nil),      // 469: nushi.v1.SubmitGitHubReviewResponse
-	(*GetUsageRequest)(nil),                 // 470: nushi.v1.GetUsageRequest
-	(*GetUsageResponse)(nil),                // 471: nushi.v1.GetUsageResponse
-	(*UsageTotals)(nil),                     // 472: nushi.v1.UsageTotals
-	(*UsageCost)(nil),                       // 473: nushi.v1.UsageCost
-	(*UsageGroup)(nil),                      // 474: nushi.v1.UsageGroup
-	(*UsageChat)(nil),                       // 475: nushi.v1.UsageChat
-	(*UsageLimit)(nil),                      // 476: nushi.v1.UsageLimit
-	(*GetAssistantRequest)(nil),             // 477: nushi.v1.GetAssistantRequest
-	(*GetAssistantResponse)(nil),            // 478: nushi.v1.GetAssistantResponse
-	(*Assistant)(nil),                       // 479: nushi.v1.Assistant
-	(*SetAssistantRequest)(nil),             // 480: nushi.v1.SetAssistantRequest
-	(*SetAssistantResponse)(nil),            // 481: nushi.v1.SetAssistantResponse
-	(*ListSchedulesRequest)(nil),            // 482: nushi.v1.ListSchedulesRequest
-	(*ListSchedulesResponse)(nil),           // 483: nushi.v1.ListSchedulesResponse
-	(*Schedule)(nil),                        // 484: nushi.v1.Schedule
-	(*ScheduleRun)(nil),                     // 485: nushi.v1.ScheduleRun
-	(*SetScheduleOnRequest)(nil),            // 486: nushi.v1.SetScheduleOnRequest
-	(*SetScheduleOnResponse)(nil),           // 487: nushi.v1.SetScheduleOnResponse
-	(*RunScheduleNowRequest)(nil),           // 488: nushi.v1.RunScheduleNowRequest
-	(*RunScheduleNowResponse)(nil),          // 489: nushi.v1.RunScheduleNowResponse
-	(*SetAssistantAgentRequest)(nil),        // 490: nushi.v1.SetAssistantAgentRequest
-	(*SetAssistantAgentResponse)(nil),       // 491: nushi.v1.SetAssistantAgentResponse
-	(*SetAssistantOffersRequest)(nil),       // 492: nushi.v1.SetAssistantOffersRequest
-	(*SetAssistantOffersResponse)(nil),      // 493: nushi.v1.SetAssistantOffersResponse
-	(*ListDreamsRequest)(nil),               // 494: nushi.v1.ListDreamsRequest
-	(*ListDreamsResponse)(nil),              // 495: nushi.v1.ListDreamsResponse
-	(*Dream)(nil),                           // 496: nushi.v1.Dream
-	(*DreamFile)(nil),                       // 497: nushi.v1.DreamFile
-	(*UndoDreamRequest)(nil),                // 498: nushi.v1.UndoDreamRequest
-	(*UndoDreamResponse)(nil),               // 499: nushi.v1.UndoDreamResponse
-	(*RestoreAssistantFileRequest)(nil),     // 500: nushi.v1.RestoreAssistantFileRequest
-	(*RestoreAssistantFileResponse)(nil),    // 501: nushi.v1.RestoreAssistantFileResponse
-	(*SaveScheduleRequest)(nil),             // 502: nushi.v1.SaveScheduleRequest
-	(*SaveScheduleResponse)(nil),            // 503: nushi.v1.SaveScheduleResponse
-	(*DeleteScheduleRequest)(nil),           // 504: nushi.v1.DeleteScheduleRequest
-	(*DeleteScheduleResponse)(nil),          // 505: nushi.v1.DeleteScheduleResponse
-	(*StopScheduleRunRequest)(nil),          // 506: nushi.v1.StopScheduleRunRequest
-	(*StopScheduleRunResponse)(nil),         // 507: nushi.v1.StopScheduleRunResponse
-	(*ListAssistantNotesRequest)(nil),       // 508: nushi.v1.ListAssistantNotesRequest
-	(*ListAssistantNotesResponse)(nil),      // 509: nushi.v1.ListAssistantNotesResponse
-	(*AssistantNote)(nil),                   // 510: nushi.v1.AssistantNote
-	(*ListTodoRequest)(nil),                 // 511: nushi.v1.ListTodoRequest
-	(*ListTodoResponse)(nil),                // 512: nushi.v1.ListTodoResponse
-	(*TodoEntry)(nil),                       // 513: nushi.v1.TodoEntry
-	(*AddTodoRequest)(nil),                  // 514: nushi.v1.AddTodoRequest
-	(*AddTodoResponse)(nil),                 // 515: nushi.v1.AddTodoResponse
-	(*ChangeTodoRequest)(nil),               // 516: nushi.v1.ChangeTodoRequest
-	(*ChangeTodoResponse)(nil),              // 517: nushi.v1.ChangeTodoResponse
-	(*OpenTodoFocusRequest)(nil),            // 518: nushi.v1.OpenTodoFocusRequest
-	(*OpenTodoFocusResponse)(nil),           // 519: nushi.v1.OpenTodoFocusResponse
-	(*Connection)(nil),                      // 520: nushi.v1.Connection
-	(*ListedModel)(nil),                     // 521: nushi.v1.ListedModel
-	(*TypedModel)(nil),                      // 522: nushi.v1.TypedModel
-	(*ListConnectionsRequest)(nil),          // 523: nushi.v1.ListConnectionsRequest
-	(*ListConnectionsResponse)(nil),         // 524: nushi.v1.ListConnectionsResponse
-	(*SaveConnectionRequest)(nil),           // 525: nushi.v1.SaveConnectionRequest
-	(*SaveConnectionResponse)(nil),          // 526: nushi.v1.SaveConnectionResponse
-	(*DeleteConnectionRequest)(nil),         // 527: nushi.v1.DeleteConnectionRequest
-	(*DeleteConnectionResponse)(nil),        // 528: nushi.v1.DeleteConnectionResponse
-	(*TestConnectionRequest)(nil),           // 529: nushi.v1.TestConnectionRequest
-	(*TestConnectionResponse)(nil),          // 530: nushi.v1.TestConnectionResponse
-	nil,                                     // 531: nushi.v1.GetMemoryResponse.ChatsEntry
-	nil,                                     // 532: nushi.v1.SettingsFile.ValuesEntry
-	nil,                                     // 533: nushi.v1.ListSkillsResponse.AboutEntry
-	(*WriteChatFileResponse_Saved)(nil),     // 534: nushi.v1.WriteChatFileResponse.Saved
-	(*WriteChatFileResponse_Stale)(nil),     // 535: nushi.v1.WriteChatFileResponse.Stale
-	nil,                                     // 536: nushi.v1.DevServer.EnvEntry
-	nil,                                     // 537: nushi.v1.LogRequest.AttrsEntry
-	nil,                                     // 538: nushi.v1.TransitionJiraIssueRequest.ValuesEntry
+	(*PingRequest)(nil),                     // 5: nushi.v1.PingRequest
+	(*PingResponse)(nil),                    // 6: nushi.v1.PingResponse
+	(*UpdateCheck)(nil),                     // 7: nushi.v1.UpdateCheck
+	(*CheckForUpdatesRequest)(nil),          // 8: nushi.v1.CheckForUpdatesRequest
+	(*InstallUpdateRequest)(nil),            // 9: nushi.v1.InstallUpdateRequest
+	(*InstallUpdateResponse)(nil),           // 10: nushi.v1.InstallUpdateResponse
+	(*CheckForUpdatesResponse)(nil),         // 11: nushi.v1.CheckForUpdatesResponse
+	(*RestartWhenIdleRequest)(nil),          // 12: nushi.v1.RestartWhenIdleRequest
+	(*RestartWhenIdleResponse)(nil),         // 13: nushi.v1.RestartWhenIdleResponse
+	(*RestartHold)(nil),                     // 14: nushi.v1.RestartHold
+	(*ListChatsRequest)(nil),                // 15: nushi.v1.ListChatsRequest
+	(*ListChatsResponse)(nil),               // 16: nushi.v1.ListChatsResponse
+	(*RemovedChat)(nil),                     // 17: nushi.v1.RemovedChat
+	(*RemovedChats)(nil),                    // 18: nushi.v1.RemovedChats
+	(*DismissRemovedChatsRequest)(nil),      // 19: nushi.v1.DismissRemovedChatsRequest
+	(*DismissRemovedChatsResponse)(nil),     // 20: nushi.v1.DismissRemovedChatsResponse
+	(*Chat)(nil),                            // 21: nushi.v1.Chat
+	(*MessagePin)(nil),                      // 22: nushi.v1.MessagePin
+	(*Worktree)(nil),                        // 23: nushi.v1.Worktree
+	(*GetChatRequest)(nil),                  // 24: nushi.v1.GetChatRequest
+	(*GetChatResponse)(nil),                 // 25: nushi.v1.GetChatResponse
+	(*GetChatItemsRequest)(nil),             // 26: nushi.v1.GetChatItemsRequest
+	(*GetChatImageRequest)(nil),             // 27: nushi.v1.GetChatImageRequest
+	(*GetChatImageResponse)(nil),            // 28: nushi.v1.GetChatImageResponse
+	(*FindInChatRequest)(nil),               // 29: nushi.v1.FindInChatRequest
+	(*FindInChatResponse)(nil),              // 30: nushi.v1.FindInChatResponse
+	(*ChatMatch)(nil),                       // 31: nushi.v1.ChatMatch
+	(*GetChatItemsResponse)(nil),            // 32: nushi.v1.GetChatItemsResponse
+	(*Usage)(nil),                           // 33: nushi.v1.Usage
+	(*Command)(nil),                         // 34: nushi.v1.Command
+	(*ChatCommands)(nil),                    // 35: nushi.v1.ChatCommands
+	(*ListAgentsRequest)(nil),               // 36: nushi.v1.ListAgentsRequest
+	(*ListAgentsResponse)(nil),              // 37: nushi.v1.ListAgentsResponse
+	(*ShellEnvironment)(nil),                // 38: nushi.v1.ShellEnvironment
+	(*Agent)(nil),                           // 39: nushi.v1.Agent
+	(*SignInAgentRequest)(nil),              // 40: nushi.v1.SignInAgentRequest
+	(*SignInAgentResponse)(nil),             // 41: nushi.v1.SignInAgentResponse
+	(*AgentSignIn)(nil),                     // 42: nushi.v1.AgentSignIn
+	(*AgentStartError)(nil),                 // 43: nushi.v1.AgentStartError
+	(*StartChatRequest)(nil),                // 44: nushi.v1.StartChatRequest
+	(*ListAgentSessionsRequest)(nil),        // 45: nushi.v1.ListAgentSessionsRequest
+	(*ListAgentSessionsResponse)(nil),       // 46: nushi.v1.ListAgentSessionsResponse
+	(*FoundSession)(nil),                    // 47: nushi.v1.FoundSession
+	(*SearchAgentSessionsRequest)(nil),      // 48: nushi.v1.SearchAgentSessionsRequest
+	(*SearchAgentSessionsResponse)(nil),     // 49: nushi.v1.SearchAgentSessionsResponse
+	(*SessionHit)(nil),                      // 50: nushi.v1.SessionHit
+	(*OpenAgentSessionRequest)(nil),         // 51: nushi.v1.OpenAgentSessionRequest
+	(*OpenAgentSessionResponse)(nil),        // 52: nushi.v1.OpenAgentSessionResponse
+	(*MoveChatRequest)(nil),                 // 53: nushi.v1.MoveChatRequest
+	(*MoveChatResponse)(nil),                // 54: nushi.v1.MoveChatResponse
+	(*StartChatResponse)(nil),               // 55: nushi.v1.StartChatResponse
+	(*SendPromptRequest)(nil),               // 56: nushi.v1.SendPromptRequest
+	(*FileUpload)(nil),                      // 57: nushi.v1.FileUpload
+	(*QueuedMessage)(nil),                   // 58: nushi.v1.QueuedMessage
+	(*ChatQueue)(nil),                       // 59: nushi.v1.ChatQueue
+	(*RewindChatRequest)(nil),               // 60: nushi.v1.RewindChatRequest
+	(*RewindChatResponse)(nil),              // 61: nushi.v1.RewindChatResponse
+	(*UnqueueRequest)(nil),                  // 62: nushi.v1.UnqueueRequest
+	(*UnqueueResponse)(nil),                 // 63: nushi.v1.UnqueueResponse
+	(*ImageData)(nil),                       // 64: nushi.v1.ImageData
+	(*ListFilesRequest)(nil),                // 65: nushi.v1.ListFilesRequest
+	(*ListFilesResponse)(nil),               // 66: nushi.v1.ListFilesResponse
+	(*SendPromptResponse)(nil),              // 67: nushi.v1.SendPromptResponse
+	(*CancelTurnRequest)(nil),               // 68: nushi.v1.CancelTurnRequest
+	(*ContinueTurnRequest)(nil),             // 69: nushi.v1.ContinueTurnRequest
+	(*ContinueTurnResponse)(nil),            // 70: nushi.v1.ContinueTurnResponse
+	(*CompactWithoutModelRequest)(nil),      // 71: nushi.v1.CompactWithoutModelRequest
+	(*CompactWithoutModelResponse)(nil),     // 72: nushi.v1.CompactWithoutModelResponse
+	(*StopTaskRequest)(nil),                 // 73: nushi.v1.StopTaskRequest
+	(*StopTaskResponse)(nil),                // 74: nushi.v1.StopTaskResponse
+	(*CancelTurnResponse)(nil),              // 75: nushi.v1.CancelTurnResponse
+	(*ForkChatRequest)(nil),                 // 76: nushi.v1.ForkChatRequest
+	(*ForkChatResponse)(nil),                // 77: nushi.v1.ForkChatResponse
+	(*ForkAsChatRequest)(nil),               // 78: nushi.v1.ForkAsChatRequest
+	(*ForkAsChatResponse)(nil),              // 79: nushi.v1.ForkAsChatResponse
+	(*KeepSideChatRequest)(nil),             // 80: nushi.v1.KeepSideChatRequest
+	(*KeepSideChatResponse)(nil),            // 81: nushi.v1.KeepSideChatResponse
+	(*CloseSideChatRequest)(nil),            // 82: nushi.v1.CloseSideChatRequest
+	(*CloseSideChatResponse)(nil),           // 83: nushi.v1.CloseSideChatResponse
+	(*ArchiveSideChatRequest)(nil),          // 84: nushi.v1.ArchiveSideChatRequest
+	(*ArchiveSideChatResponse)(nil),         // 85: nushi.v1.ArchiveSideChatResponse
+	(*RestoreSideChatRequest)(nil),          // 86: nushi.v1.RestoreSideChatRequest
+	(*RestoreSideChatResponse)(nil),         // 87: nushi.v1.RestoreSideChatResponse
+	(*RenameChatRequest)(nil),               // 88: nushi.v1.RenameChatRequest
+	(*RenameChatResponse)(nil),              // 89: nushi.v1.RenameChatResponse
+	(*RenameBranchRequest)(nil),             // 90: nushi.v1.RenameBranchRequest
+	(*RenameBranchResponse)(nil),            // 91: nushi.v1.RenameBranchResponse
+	(*SwitchBranchRequest)(nil),             // 92: nushi.v1.SwitchBranchRequest
+	(*SwitchBranchResponse)(nil),            // 93: nushi.v1.SwitchBranchResponse
+	(*PinChatsRequest)(nil),                 // 94: nushi.v1.PinChatsRequest
+	(*PinChatsResponse)(nil),                // 95: nushi.v1.PinChatsResponse
+	(*SetChatColorRequest)(nil),             // 96: nushi.v1.SetChatColorRequest
+	(*SetChatColorResponse)(nil),            // 97: nushi.v1.SetChatColorResponse
+	(*PinMessageRequest)(nil),               // 98: nushi.v1.PinMessageRequest
+	(*PinMessageResponse)(nil),              // 99: nushi.v1.PinMessageResponse
+	(*ArchiveChatRequest)(nil),              // 100: nushi.v1.ArchiveChatRequest
+	(*ArchiveChatResponse)(nil),             // 101: nushi.v1.ArchiveChatResponse
+	(*SleepChatRequest)(nil),                // 102: nushi.v1.SleepChatRequest
+	(*SleepChatResponse)(nil),               // 103: nushi.v1.SleepChatResponse
+	(*ReopenChatRequest)(nil),               // 104: nushi.v1.ReopenChatRequest
+	(*ReopenChatResponse)(nil),              // 105: nushi.v1.ReopenChatResponse
+	(*WakeChatRequest)(nil),                 // 106: nushi.v1.WakeChatRequest
+	(*WakeChatResponse)(nil),                // 107: nushi.v1.WakeChatResponse
+	(*GetMemoryRequest)(nil),                // 108: nushi.v1.GetMemoryRequest
+	(*GetMemoryResponse)(nil),               // 109: nushi.v1.GetMemoryResponse
+	(*GetSettingsRequest)(nil),              // 110: nushi.v1.GetSettingsRequest
+	(*Settings)(nil),                        // 111: nushi.v1.Settings
+	(*ListTranscriptsRequest)(nil),          // 112: nushi.v1.ListTranscriptsRequest
+	(*ListTranscriptsResponse)(nil),         // 113: nushi.v1.ListTranscriptsResponse
+	(*TranscriptCopy)(nil),                  // 114: nushi.v1.TranscriptCopy
+	(*ClearTranscriptsRequest)(nil),         // 115: nushi.v1.ClearTranscriptsRequest
+	(*ClearTranscriptsResponse)(nil),        // 116: nushi.v1.ClearTranscriptsResponse
+	(*GetSettingsResponse)(nil),             // 117: nushi.v1.GetSettingsResponse
+	(*SetSettingsRequest)(nil),              // 118: nushi.v1.SetSettingsRequest
+	(*SetSettingsResponse)(nil),             // 119: nushi.v1.SetSettingsResponse
+	(*WatchSettingsRequest)(nil),            // 120: nushi.v1.WatchSettingsRequest
+	(*WatchSettingsResponse)(nil),           // 121: nushi.v1.WatchSettingsResponse
+	(*SettingsFile)(nil),                    // 122: nushi.v1.SettingsFile
+	(*SettingsProblem)(nil),                 // 123: nushi.v1.SettingsProblem
+	(*SettingsEdit)(nil),                    // 124: nushi.v1.SettingsEdit
+	(*EditSettingsRequest)(nil),             // 125: nushi.v1.EditSettingsRequest
+	(*EditSettingsResponse)(nil),            // 126: nushi.v1.EditSettingsResponse
+	(*ReadSettingsTextRequest)(nil),         // 127: nushi.v1.ReadSettingsTextRequest
+	(*ReadSettingsTextResponse)(nil),        // 128: nushi.v1.ReadSettingsTextResponse
+	(*SaveSettingsTextRequest)(nil),         // 129: nushi.v1.SaveSettingsTextRequest
+	(*SaveSettingsTextResponse)(nil),        // 130: nushi.v1.SaveSettingsTextResponse
+	(*PlanDeleteChatRequest)(nil),           // 131: nushi.v1.PlanDeleteChatRequest
+	(*PlanDeleteChatResponse)(nil),          // 132: nushi.v1.PlanDeleteChatResponse
+	(*WorktreePlan)(nil),                    // 133: nushi.v1.WorktreePlan
+	(*WorktreeState)(nil),                   // 134: nushi.v1.WorktreeState
+	(*AgentSession)(nil),                    // 135: nushi.v1.AgentSession
+	(*DeleteChatRequest)(nil),               // 136: nushi.v1.DeleteChatRequest
+	(*WorktreeChoice)(nil),                  // 137: nushi.v1.WorktreeChoice
+	(*DeleteChatResponse)(nil),              // 138: nushi.v1.DeleteChatResponse
+	(*AnswerPermissionRequest)(nil),         // 139: nushi.v1.AnswerPermissionRequest
+	(*AnswerPermissionResponse)(nil),        // 140: nushi.v1.AnswerPermissionResponse
+	(*AnswerQuestionRequest)(nil),           // 141: nushi.v1.AnswerQuestionRequest
+	(*FieldAnswer)(nil),                     // 142: nushi.v1.FieldAnswer
+	(*AnswerQuestionResponse)(nil),          // 143: nushi.v1.AnswerQuestionResponse
+	(*SetConfigOptionRequest)(nil),          // 144: nushi.v1.SetConfigOptionRequest
+	(*SetConfigOptionResponse)(nil),         // 145: nushi.v1.SetConfigOptionResponse
+	(*GetContextUsageRequest)(nil),          // 146: nushi.v1.GetContextUsageRequest
+	(*GetContextUsageResponse)(nil),         // 147: nushi.v1.GetContextUsageResponse
+	(*AutoCompact)(nil),                     // 148: nushi.v1.AutoCompact
+	(*ContextList)(nil),                     // 149: nushi.v1.ContextList
+	(*ContextListRow)(nil),                  // 150: nushi.v1.ContextListRow
+	(*ListMcpServersRequest)(nil),           // 151: nushi.v1.ListMcpServersRequest
+	(*ListMcpServersResponse)(nil),          // 152: nushi.v1.ListMcpServersResponse
+	(*McpServer)(nil),                       // 153: nushi.v1.McpServer
+	(*McpShape)(nil),                        // 154: nushi.v1.McpShape
+	(*AddMcpServerRequest)(nil),             // 155: nushi.v1.AddMcpServerRequest
+	(*AddMcpServerResponse)(nil),            // 156: nushi.v1.AddMcpServerResponse
+	(*EditMcpServerRequest)(nil),            // 157: nushi.v1.EditMcpServerRequest
+	(*EditMcpServerResponse)(nil),           // 158: nushi.v1.EditMcpServerResponse
+	(*RemoveMcpServerRequest)(nil),          // 159: nushi.v1.RemoveMcpServerRequest
+	(*RemoveMcpServerResponse)(nil),         // 160: nushi.v1.RemoveMcpServerResponse
+	(*SetMcpServerOnRequest)(nil),           // 161: nushi.v1.SetMcpServerOnRequest
+	(*SetMcpServerOnResponse)(nil),          // 162: nushi.v1.SetMcpServerOnResponse
+	(*LoginMcpServerRequest)(nil),           // 163: nushi.v1.LoginMcpServerRequest
+	(*LoginMcpServerResponse)(nil),          // 164: nushi.v1.LoginMcpServerResponse
+	(*LogoutMcpServerRequest)(nil),          // 165: nushi.v1.LogoutMcpServerRequest
+	(*LogoutMcpServerResponse)(nil),         // 166: nushi.v1.LogoutMcpServerResponse
+	(*ListSkillsRequest)(nil),               // 167: nushi.v1.ListSkillsRequest
+	(*ListSkillsResponse)(nil),              // 168: nushi.v1.ListSkillsResponse
+	(*Skill)(nil),                           // 169: nushi.v1.Skill
+	(*SkillAgent)(nil),                      // 170: nushi.v1.SkillAgent
+	(*Plugin)(nil),                          // 171: nushi.v1.Plugin
+	(*SetSkillOnRequest)(nil),               // 172: nushi.v1.SetSkillOnRequest
+	(*SetSkillOnResponse)(nil),              // 173: nushi.v1.SetSkillOnResponse
+	(*SetPluginOnRequest)(nil),              // 174: nushi.v1.SetPluginOnRequest
+	(*SetPluginOnResponse)(nil),             // 175: nushi.v1.SetPluginOnResponse
+	(*UninstallPluginRequest)(nil),          // 176: nushi.v1.UninstallPluginRequest
+	(*UninstallPluginResponse)(nil),         // 177: nushi.v1.UninstallPluginResponse
+	(*TrashSkillRequest)(nil),               // 178: nushi.v1.TrashSkillRequest
+	(*TrashSkillResponse)(nil),              // 179: nushi.v1.TrashSkillResponse
+	(*LinkSkillRequest)(nil),                // 180: nushi.v1.LinkSkillRequest
+	(*LinkSkillResponse)(nil),               // 181: nushi.v1.LinkSkillResponse
+	(*ReloadChatRequest)(nil),               // 182: nushi.v1.ReloadChatRequest
+	(*ReloadChatResponse)(nil),              // 183: nushi.v1.ReloadChatResponse
+	(*ContextCategory)(nil),                 // 184: nushi.v1.ContextCategory
+	(*GetRelatedWorktreesRequest)(nil),      // 185: nushi.v1.GetRelatedWorktreesRequest
+	(*GetRelatedWorktreesResponse)(nil),     // 186: nushi.v1.GetRelatedWorktreesResponse
+	(*ChatRelatedWorktrees)(nil),            // 187: nushi.v1.ChatRelatedWorktrees
+	(*RelatedWorktree)(nil),                 // 188: nushi.v1.RelatedWorktree
+	(*GetRelatedWorktreeStatsRequest)(nil),  // 189: nushi.v1.GetRelatedWorktreeStatsRequest
+	(*GetRelatedWorktreeStatsResponse)(nil), // 190: nushi.v1.GetRelatedWorktreeStatsResponse
+	(*RelatedWorktreeStats)(nil),            // 191: nushi.v1.RelatedWorktreeStats
+	(*GetProjectIconRequest)(nil),           // 192: nushi.v1.GetProjectIconRequest
+	(*GetProjectIconResponse)(nil),          // 193: nushi.v1.GetProjectIconResponse
+	(*GetFolderStatusRequest)(nil),          // 194: nushi.v1.GetFolderStatusRequest
+	(*GetFolderStatusResponse)(nil),         // 195: nushi.v1.GetFolderStatusResponse
+	(*ListBranchesRequest)(nil),             // 196: nushi.v1.ListBranchesRequest
+	(*ListBranchesResponse)(nil),            // 197: nushi.v1.ListBranchesResponse
+	(*GitBranch)(nil),                       // 198: nushi.v1.GitBranch
+	(*GitWorktree)(nil),                     // 199: nushi.v1.GitWorktree
+	(*GetDiffRequest)(nil),                  // 200: nushi.v1.GetDiffRequest
+	(*StageFilesRequest)(nil),               // 201: nushi.v1.StageFilesRequest
+	(*StageFilesResponse)(nil),              // 202: nushi.v1.StageFilesResponse
+	(*WriteCommitMessageRequest)(nil),       // 203: nushi.v1.WriteCommitMessageRequest
+	(*WriteCommitMessageResponse)(nil),      // 204: nushi.v1.WriteCommitMessageResponse
+	(*CommitStagedRequest)(nil),             // 205: nushi.v1.CommitStagedRequest
+	(*CommitStagedResponse)(nil),            // 206: nushi.v1.CommitStagedResponse
+	(*ChangeBlock)(nil),                     // 207: nushi.v1.ChangeBlock
+	(*GetHunksRequest)(nil),                 // 208: nushi.v1.GetHunksRequest
+	(*GetHunksResponse)(nil),                // 209: nushi.v1.GetHunksResponse
+	(*StageHunksRequest)(nil),               // 210: nushi.v1.StageHunksRequest
+	(*StageHunksResponse)(nil),              // 211: nushi.v1.StageHunksResponse
+	(*PushBranchRequest)(nil),               // 212: nushi.v1.PushBranchRequest
+	(*PushBranchResponse)(nil),              // 213: nushi.v1.PushBranchResponse
+	(*GetFileRequest)(nil),                  // 214: nushi.v1.GetFileRequest
+	(*GetBlameRequest)(nil),                 // 215: nushi.v1.GetBlameRequest
+	(*GetBlameResponse)(nil),                // 216: nushi.v1.GetBlameResponse
+	(*BlameRun)(nil),                        // 217: nushi.v1.BlameRun
+	(*WatchChatFileRequest)(nil),            // 218: nushi.v1.WatchChatFileRequest
+	(*FindChatFilesRequest)(nil),            // 219: nushi.v1.FindChatFilesRequest
+	(*FindChatFilesResponse)(nil),           // 220: nushi.v1.FindChatFilesResponse
+	(*WatchChatFolderRequest)(nil),          // 221: nushi.v1.WatchChatFolderRequest
+	(*WatchChatFolderResponse)(nil),         // 222: nushi.v1.WatchChatFolderResponse
+	(*FolderListing)(nil),                   // 223: nushi.v1.FolderListing
+	(*FolderEntry)(nil),                     // 224: nushi.v1.FolderEntry
+	(*WatchChatFileResponse)(nil),           // 225: nushi.v1.WatchChatFileResponse
+	(*WriteChatFileRequest)(nil),            // 226: nushi.v1.WriteChatFileRequest
+	(*WriteChatFileResponse)(nil),           // 227: nushi.v1.WriteChatFileResponse
+	(*GetFileResponse)(nil),                 // 228: nushi.v1.GetFileResponse
+	(*GetDiffResponse)(nil),                 // 229: nushi.v1.GetDiffResponse
+	(*FileChange)(nil),                      // 230: nushi.v1.FileChange
+	(*ListCommitsRequest)(nil),              // 231: nushi.v1.ListCommitsRequest
+	(*ListCommitsResponse)(nil),             // 232: nushi.v1.ListCommitsResponse
+	(*Commit)(nil),                          // 233: nushi.v1.Commit
+	(*EventsRequest)(nil),                   // 234: nushi.v1.EventsRequest
+	(*EventsResponse)(nil),                  // 235: nushi.v1.EventsResponse
+	(*ChatConfig)(nil),                      // 236: nushi.v1.ChatConfig
+	(*ConfigOption)(nil),                    // 237: nushi.v1.ConfigOption
+	(*ConfigValue)(nil),                     // 238: nushi.v1.ConfigValue
+	(*Item)(nil),                            // 239: nushi.v1.Item
+	(*FromChat)(nil),                        // 240: nushi.v1.FromChat
+	(*WorksIn)(nil),                         // 241: nushi.v1.WorksIn
+	(*Workflow)(nil),                        // 242: nushi.v1.Workflow
+	(*WrittenFile)(nil),                     // 243: nushi.v1.WrittenFile
+	(*WorkflowPhase)(nil),                   // 244: nushi.v1.WorkflowPhase
+	(*WorkflowAgent)(nil),                   // 245: nushi.v1.WorkflowAgent
+	(*GetWorkflowRequest)(nil),              // 246: nushi.v1.GetWorkflowRequest
+	(*GetWorkflowResponse)(nil),             // 247: nushi.v1.GetWorkflowResponse
+	(*GetWorkflowAgentRequest)(nil),         // 248: nushi.v1.GetWorkflowAgentRequest
+	(*GetWorkflowAgentResponse)(nil),        // 249: nushi.v1.GetWorkflowAgentResponse
+	(*Findings)(nil),                        // 250: nushi.v1.Findings
+	(*Finding)(nil),                         // 251: nushi.v1.Finding
+	(*BackgroundCommand)(nil),               // 252: nushi.v1.BackgroundCommand
+	(*Subagent)(nil),                        // 253: nushi.v1.Subagent
+	(*PlanEntry)(nil),                       // 254: nushi.v1.PlanEntry
+	(*Option)(nil),                          // 255: nushi.v1.Option
+	(*Field)(nil),                           // 256: nushi.v1.Field
+	(*ItemEvent)(nil),                       // 257: nushi.v1.ItemEvent
+	(*ChatStatus)(nil),                      // 258: nushi.v1.ChatStatus
+	(*Terminal)(nil),                        // 259: nushi.v1.Terminal
+	(*ChatTerminals)(nil),                   // 260: nushi.v1.ChatTerminals
+	(*OpenTerminalRequest)(nil),             // 261: nushi.v1.OpenTerminalRequest
+	(*OpenTerminalResponse)(nil),            // 262: nushi.v1.OpenTerminalResponse
+	(*ListTerminalsRequest)(nil),            // 263: nushi.v1.ListTerminalsRequest
+	(*ListTerminalsResponse)(nil),           // 264: nushi.v1.ListTerminalsResponse
+	(*AttachTerminalRequest)(nil),           // 265: nushi.v1.AttachTerminalRequest
+	(*AttachTerminalResponse)(nil),          // 266: nushi.v1.AttachTerminalResponse
+	(*WriteTerminalRequest)(nil),            // 267: nushi.v1.WriteTerminalRequest
+	(*WriteTerminalResponse)(nil),           // 268: nushi.v1.WriteTerminalResponse
+	(*ClearTerminalRequest)(nil),            // 269: nushi.v1.ClearTerminalRequest
+	(*ClearTerminalResponse)(nil),           // 270: nushi.v1.ClearTerminalResponse
+	(*ResizeTerminalRequest)(nil),           // 271: nushi.v1.ResizeTerminalRequest
+	(*ResizeTerminalResponse)(nil),          // 272: nushi.v1.ResizeTerminalResponse
+	(*RenameTerminalRequest)(nil),           // 273: nushi.v1.RenameTerminalRequest
+	(*RenameTerminalResponse)(nil),          // 274: nushi.v1.RenameTerminalResponse
+	(*ArrangeTerminalsRequest)(nil),         // 275: nushi.v1.ArrangeTerminalsRequest
+	(*ArrangeTerminalsResponse)(nil),        // 276: nushi.v1.ArrangeTerminalsResponse
+	(*RestartTerminalRequest)(nil),          // 277: nushi.v1.RestartTerminalRequest
+	(*RestartTerminalResponse)(nil),         // 278: nushi.v1.RestartTerminalResponse
+	(*CloseTerminalRequest)(nil),            // 279: nushi.v1.CloseTerminalRequest
+	(*CloseTerminalResponse)(nil),           // 280: nushi.v1.CloseTerminalResponse
+	(*ListServersRequest)(nil),              // 281: nushi.v1.ListServersRequest
+	(*ListServersResponse)(nil),             // 282: nushi.v1.ListServersResponse
+	(*LaunchFile)(nil),                      // 283: nushi.v1.LaunchFile
+	(*DevServer)(nil),                       // 284: nushi.v1.DevServer
+	(*StartServerRequest)(nil),              // 285: nushi.v1.StartServerRequest
+	(*StartServerResponse)(nil),             // 286: nushi.v1.StartServerResponse
+	(*StopServerRequest)(nil),               // 287: nushi.v1.StopServerRequest
+	(*StopServerResponse)(nil),              // 288: nushi.v1.StopServerResponse
+	(*StopAllServersRequest)(nil),           // 289: nushi.v1.StopAllServersRequest
+	(*StopAllServersResponse)(nil),          // 290: nushi.v1.StopAllServersResponse
+	(*WatchServerLogRequest)(nil),           // 291: nushi.v1.WatchServerLogRequest
+	(*WatchServerLogResponse)(nil),          // 292: nushi.v1.WatchServerLogResponse
+	(*CheckFolderRequest)(nil),              // 293: nushi.v1.CheckFolderRequest
+	(*CheckFolderResponse)(nil),             // 294: nushi.v1.CheckFolderResponse
+	(*FolderRun)(nil),                       // 295: nushi.v1.FolderRun
+	(*TrustFolderRequest)(nil),              // 296: nushi.v1.TrustFolderRequest
+	(*TrustFolderResponse)(nil),             // 297: nushi.v1.TrustFolderResponse
+	(*Remote)(nil),                          // 298: nushi.v1.Remote
+	(*RemoteReset)(nil),                     // 299: nushi.v1.RemoteReset
+	(*Device)(nil),                          // 300: nushi.v1.Device
+	(*Pairing)(nil),                         // 301: nushi.v1.Pairing
+	(*GetRemoteRequest)(nil),                // 302: nushi.v1.GetRemoteRequest
+	(*GetRemoteResponse)(nil),               // 303: nushi.v1.GetRemoteResponse
+	(*SetRemoteRequest)(nil),                // 304: nushi.v1.SetRemoteRequest
+	(*SetRemoteResponse)(nil),               // 305: nushi.v1.SetRemoteResponse
+	(*StartPairingRequest)(nil),             // 306: nushi.v1.StartPairingRequest
+	(*StartPairingResponse)(nil),            // 307: nushi.v1.StartPairingResponse
+	(*ConfirmPairingRequest)(nil),           // 308: nushi.v1.ConfirmPairingRequest
+	(*ConfirmPairingResponse)(nil),          // 309: nushi.v1.ConfirmPairingResponse
+	(*RevokeDeviceRequest)(nil),             // 310: nushi.v1.RevokeDeviceRequest
+	(*RevokeDeviceResponse)(nil),            // 311: nushi.v1.RevokeDeviceResponse
+	(*MarkDeviceKnownRequest)(nil),          // 312: nushi.v1.MarkDeviceKnownRequest
+	(*MarkDeviceKnownResponse)(nil),         // 313: nushi.v1.MarkDeviceKnownResponse
+	(*ResetRemoteRequest)(nil),              // 314: nushi.v1.ResetRemoteRequest
+	(*ResetRemoteResponse)(nil),             // 315: nushi.v1.ResetRemoteResponse
+	(*GetPushKeyRequest)(nil),               // 316: nushi.v1.GetPushKeyRequest
+	(*GetPushKeyResponse)(nil),              // 317: nushi.v1.GetPushKeyResponse
+	(*SetPushSubscriptionRequest)(nil),      // 318: nushi.v1.SetPushSubscriptionRequest
+	(*SetPushSubscriptionResponse)(nil),     // 319: nushi.v1.SetPushSubscriptionResponse
+	(*SetDeviceViewRequest)(nil),            // 320: nushi.v1.SetDeviceViewRequest
+	(*SetDeviceViewResponse)(nil),           // 321: nushi.v1.SetDeviceViewResponse
+	(*SendTestPushRequest)(nil),             // 322: nushi.v1.SendTestPushRequest
+	(*SendTestPushResponse)(nil),            // 323: nushi.v1.SendTestPushResponse
+	(*UnpairThisDeviceRequest)(nil),         // 324: nushi.v1.UnpairThisDeviceRequest
+	(*UnpairThisDeviceResponse)(nil),        // 325: nushi.v1.UnpairThisDeviceResponse
+	(*LogRequest)(nil),                      // 326: nushi.v1.LogRequest
+	(*LogResponse)(nil),                     // 327: nushi.v1.LogResponse
+	(*JiraSite)(nil),                        // 328: nushi.v1.JiraSite
+	(*JiraSearch)(nil),                      // 329: nushi.v1.JiraSearch
+	(*JiraIssueRef)(nil),                    // 330: nushi.v1.JiraIssueRef
+	(*JiraIssue)(nil),                       // 331: nushi.v1.JiraIssue
+	(*JiraLink)(nil),                        // 332: nushi.v1.JiraLink
+	(*JiraAttachment)(nil),                  // 333: nushi.v1.JiraAttachment
+	(*JiraComment)(nil),                     // 334: nushi.v1.JiraComment
+	(*JiraRemoteLink)(nil),                  // 335: nushi.v1.JiraRemoteLink
+	(*JiraTransition)(nil),                  // 336: nushi.v1.JiraTransition
+	(*JiraField)(nil),                       // 337: nushi.v1.JiraField
+	(*JiraOption)(nil),                      // 338: nushi.v1.JiraOption
+	(*JiraBoard)(nil),                       // 339: nushi.v1.JiraBoard
+	(*ListJiraSitesRequest)(nil),            // 340: nushi.v1.ListJiraSitesRequest
+	(*ListJiraSitesResponse)(nil),           // 341: nushi.v1.ListJiraSitesResponse
+	(*AddJiraSiteRequest)(nil),              // 342: nushi.v1.AddJiraSiteRequest
+	(*AddJiraSiteResponse)(nil),             // 343: nushi.v1.AddJiraSiteResponse
+	(*RemoveJiraSiteRequest)(nil),           // 344: nushi.v1.RemoveJiraSiteRequest
+	(*RemoveJiraSiteResponse)(nil),          // 345: nushi.v1.RemoveJiraSiteResponse
+	(*CheckJiraSiteRequest)(nil),            // 346: nushi.v1.CheckJiraSiteRequest
+	(*CheckJiraSiteResponse)(nil),           // 347: nushi.v1.CheckJiraSiteResponse
+	(*AllowJiraTokenRequest)(nil),           // 348: nushi.v1.AllowJiraTokenRequest
+	(*AllowJiraTokenResponse)(nil),          // 349: nushi.v1.AllowJiraTokenResponse
+	(*ListJiraBoardsRequest)(nil),           // 350: nushi.v1.ListJiraBoardsRequest
+	(*ListJiraBoardsResponse)(nil),          // 351: nushi.v1.ListJiraBoardsResponse
+	(*SetJiraBoardRequest)(nil),             // 352: nushi.v1.SetJiraBoardRequest
+	(*SetJiraBoardResponse)(nil),            // 353: nushi.v1.SetJiraBoardResponse
+	(*SetJiraSearchesRequest)(nil),          // 354: nushi.v1.SetJiraSearchesRequest
+	(*SetJiraSearchesResponse)(nil),         // 355: nushi.v1.SetJiraSearchesResponse
+	(*ListJiraIssuesRequest)(nil),           // 356: nushi.v1.ListJiraIssuesRequest
+	(*ListJiraIssuesResponse)(nil),          // 357: nushi.v1.ListJiraIssuesResponse
+	(*GetJiraJqlRequest)(nil),               // 358: nushi.v1.GetJiraJqlRequest
+	(*GetJiraJqlResponse)(nil),              // 359: nushi.v1.GetJiraJqlResponse
+	(*JiraJqlField)(nil),                    // 360: nushi.v1.JiraJqlField
+	(*SuggestJiraJqlRequest)(nil),           // 361: nushi.v1.SuggestJiraJqlRequest
+	(*SuggestJiraJqlResponse)(nil),          // 362: nushi.v1.SuggestJiraJqlResponse
+	(*GetJiraIssueRequest)(nil),             // 363: nushi.v1.GetJiraIssueRequest
+	(*GetJiraIssueResponse)(nil),            // 364: nushi.v1.GetJiraIssueResponse
+	(*JiraWrite)(nil),                       // 365: nushi.v1.JiraWrite
+	(*ListJiraTransitionsRequest)(nil),      // 366: nushi.v1.ListJiraTransitionsRequest
+	(*ListJiraTransitionsResponse)(nil),     // 367: nushi.v1.ListJiraTransitionsResponse
+	(*TransitionJiraIssueRequest)(nil),      // 368: nushi.v1.TransitionJiraIssueRequest
+	(*TransitionJiraIssueResponse)(nil),     // 369: nushi.v1.TransitionJiraIssueResponse
+	(*AddJiraCommentRequest)(nil),           // 370: nushi.v1.AddJiraCommentRequest
+	(*AddJiraCommentResponse)(nil),          // 371: nushi.v1.AddJiraCommentResponse
+	(*GetJiraAttachmentRequest)(nil),        // 372: nushi.v1.GetJiraAttachmentRequest
+	(*GetJiraAttachmentResponse)(nil),       // 373: nushi.v1.GetJiraAttachmentResponse
+	(*FindJiraIssuesRequest)(nil),           // 374: nushi.v1.FindJiraIssuesRequest
+	(*FindJiraIssuesResponse)(nil),          // 375: nushi.v1.FindJiraIssuesResponse
+	(*FoundJiraIssue)(nil),                  // 376: nushi.v1.FoundJiraIssue
+	(*GitHubBucket)(nil),                    // 377: nushi.v1.GitHubBucket
+	(*GitHubHost)(nil),                      // 378: nushi.v1.GitHubHost
+	(*ListGitHubHostsRequest)(nil),          // 379: nushi.v1.ListGitHubHostsRequest
+	(*ListGitHubHostsResponse)(nil),         // 380: nushi.v1.ListGitHubHostsResponse
+	(*AddGitHubTokenRequest)(nil),           // 381: nushi.v1.AddGitHubTokenRequest
+	(*AddGitHubTokenResponse)(nil),          // 382: nushi.v1.AddGitHubTokenResponse
+	(*RemoveGitHubTokenRequest)(nil),        // 383: nushi.v1.RemoveGitHubTokenRequest
+	(*RemoveGitHubTokenResponse)(nil),       // 384: nushi.v1.RemoveGitHubTokenResponse
+	(*AllowGitHubTokenRequest)(nil),         // 385: nushi.v1.AllowGitHubTokenRequest
+	(*AllowGitHubTokenResponse)(nil),        // 386: nushi.v1.AllowGitHubTokenResponse
+	(*GitHubRepo)(nil),                      // 387: nushi.v1.GitHubRepo
+	(*ListGitHubReposRequest)(nil),          // 388: nushi.v1.ListGitHubReposRequest
+	(*ListGitHubReposResponse)(nil),         // 389: nushi.v1.ListGitHubReposResponse
+	(*GitHubRef)(nil),                       // 390: nushi.v1.GitHubRef
+	(*GitHubItem)(nil),                      // 391: nushi.v1.GitHubItem
+	(*GitHubCheckCounts)(nil),               // 392: nushi.v1.GitHubCheckCounts
+	(*ListGitHubInboxRequest)(nil),          // 393: nushi.v1.ListGitHubInboxRequest
+	(*ListGitHubInboxResponse)(nil),         // 394: nushi.v1.ListGitHubInboxResponse
+	(*GitHubLink)(nil),                      // 395: nushi.v1.GitHubLink
+	(*FindChatPullRequest)(nil),             // 396: nushi.v1.FindChatPullRequest
+	(*FindChatPullResponse)(nil),            // 397: nushi.v1.FindChatPullResponse
+	(*LinkChatPullRequest)(nil),             // 398: nushi.v1.LinkChatPullRequest
+	(*LinkChatPullResponse)(nil),            // 399: nushi.v1.LinkChatPullResponse
+	(*GetGitHubItemsRequest)(nil),           // 400: nushi.v1.GetGitHubItemsRequest
+	(*GetGitHubItemsResponse)(nil),          // 401: nushi.v1.GetGitHubItemsResponse
+	(*GetGitHubStatesRequest)(nil),          // 402: nushi.v1.GetGitHubStatesRequest
+	(*GetGitHubStatesResponse)(nil),         // 403: nushi.v1.GetGitHubStatesResponse
+	(*GitHubComment)(nil),                   // 404: nushi.v1.GitHubComment
+	(*GitHubReaction)(nil),                  // 405: nushi.v1.GitHubReaction
+	(*ReactGitHubRequest)(nil),              // 406: nushi.v1.ReactGitHubRequest
+	(*ReactGitHubResponse)(nil),             // 407: nushi.v1.ReactGitHubResponse
+	(*GitHubThread)(nil),                    // 408: nushi.v1.GitHubThread
+	(*GitHubAnnotation)(nil),                // 409: nushi.v1.GitHubAnnotation
+	(*GitHubCheck)(nil),                     // 410: nushi.v1.GitHubCheck
+	(*GitHubReviewer)(nil),                  // 411: nushi.v1.GitHubReviewer
+	(*GitHubPull)(nil),                      // 412: nushi.v1.GitHubPull
+	(*GitHubLabel)(nil),                     // 413: nushi.v1.GitHubLabel
+	(*GitHubCommit)(nil),                    // 414: nushi.v1.GitHubCommit
+	(*GetGitHubCommitsRequest)(nil),         // 415: nushi.v1.GetGitHubCommitsRequest
+	(*GetGitHubCommitsResponse)(nil),        // 416: nushi.v1.GetGitHubCommitsResponse
+	(*GitHubMerge)(nil),                     // 417: nushi.v1.GitHubMerge
+	(*GitHubAutoMerge)(nil),                 // 418: nushi.v1.GitHubAutoMerge
+	(*GitHubQueueEntry)(nil),                // 419: nushi.v1.GitHubQueueEntry
+	(*GetGitHubPullRequest)(nil),            // 420: nushi.v1.GetGitHubPullRequest
+	(*GetGitHubPullResponse)(nil),           // 421: nushi.v1.GetGitHubPullResponse
+	(*GitHubIssue)(nil),                     // 422: nushi.v1.GitHubIssue
+	(*GetGitHubIssueRequest)(nil),           // 423: nushi.v1.GetGitHubIssueRequest
+	(*GetGitHubIssueResponse)(nil),          // 424: nushi.v1.GetGitHubIssueResponse
+	(*GetGitHubFilesRequest)(nil),           // 425: nushi.v1.GetGitHubFilesRequest
+	(*GetGitHubFilesResponse)(nil),          // 426: nushi.v1.GetGitHubFilesResponse
+	(*GetGitHubViewedRequest)(nil),          // 427: nushi.v1.GetGitHubViewedRequest
+	(*GetGitHubViewedResponse)(nil),         // 428: nushi.v1.GetGitHubViewedResponse
+	(*SetGitHubViewedRequest)(nil),          // 429: nushi.v1.SetGitHubViewedRequest
+	(*SetGitHubViewedResponse)(nil),         // 430: nushi.v1.SetGitHubViewedResponse
+	(*GetGitHubJobLogRequest)(nil),          // 431: nushi.v1.GetGitHubJobLogRequest
+	(*GetGitHubJobLogResponse)(nil),         // 432: nushi.v1.GetGitHubJobLogResponse
+	(*ReplyGitHubThreadRequest)(nil),        // 433: nushi.v1.ReplyGitHubThreadRequest
+	(*ReplyGitHubThreadResponse)(nil),       // 434: nushi.v1.ReplyGitHubThreadResponse
+	(*ResolveGitHubThreadRequest)(nil),      // 435: nushi.v1.ResolveGitHubThreadRequest
+	(*ResolveGitHubThreadResponse)(nil),     // 436: nushi.v1.ResolveGitHubThreadResponse
+	(*RerunGitHubChecksRequest)(nil),        // 437: nushi.v1.RerunGitHubChecksRequest
+	(*GetGitHubMergeTextRequest)(nil),       // 438: nushi.v1.GetGitHubMergeTextRequest
+	(*GetGitHubMergeTextResponse)(nil),      // 439: nushi.v1.GetGitHubMergeTextResponse
+	(*MergeGitHubPullRequest)(nil),          // 440: nushi.v1.MergeGitHubPullRequest
+	(*MergeGitHubPullResponse)(nil),         // 441: nushi.v1.MergeGitHubPullResponse
+	(*EnableGitHubAutoMergeRequest)(nil),    // 442: nushi.v1.EnableGitHubAutoMergeRequest
+	(*EnableGitHubAutoMergeResponse)(nil),   // 443: nushi.v1.EnableGitHubAutoMergeResponse
+	(*DisableGitHubAutoMergeRequest)(nil),   // 444: nushi.v1.DisableGitHubAutoMergeRequest
+	(*DisableGitHubAutoMergeResponse)(nil),  // 445: nushi.v1.DisableGitHubAutoMergeResponse
+	(*EnqueueGitHubPullRequest)(nil),        // 446: nushi.v1.EnqueueGitHubPullRequest
+	(*EnqueueGitHubPullResponse)(nil),       // 447: nushi.v1.EnqueueGitHubPullResponse
+	(*DequeueGitHubPullRequest)(nil),        // 448: nushi.v1.DequeueGitHubPullRequest
+	(*DequeueGitHubPullResponse)(nil),       // 449: nushi.v1.DequeueGitHubPullResponse
+	(*GetCleanUpRequest)(nil),               // 450: nushi.v1.GetCleanUpRequest
+	(*GetCleanUpResponse)(nil),              // 451: nushi.v1.GetCleanUpResponse
+	(*RemoveChatWorktreeRequest)(nil),       // 452: nushi.v1.RemoveChatWorktreeRequest
+	(*RemoveChatWorktreeResponse)(nil),      // 453: nushi.v1.RemoveChatWorktreeResponse
+	(*DeleteChatBranchRequest)(nil),         // 454: nushi.v1.DeleteChatBranchRequest
+	(*DeleteChatBranchResponse)(nil),        // 455: nushi.v1.DeleteChatBranchResponse
+	(*DeleteGitHubBranchRequest)(nil),       // 456: nushi.v1.DeleteGitHubBranchRequest
+	(*DeleteGitHubBranchResponse)(nil),      // 457: nushi.v1.DeleteGitHubBranchResponse
+	(*RestoreGitHubBranchRequest)(nil),      // 458: nushi.v1.RestoreGitHubBranchRequest
+	(*RestoreGitHubBranchResponse)(nil),     // 459: nushi.v1.RestoreGitHubBranchResponse
+	(*RerunGitHubChecksResponse)(nil),       // 460: nushi.v1.RerunGitHubChecksResponse
+	(*AddGitHubCommentRequest)(nil),         // 461: nushi.v1.AddGitHubCommentRequest
+	(*EditGitHubPullRequest)(nil),           // 462: nushi.v1.EditGitHubPullRequest
+	(*EditGitHubPullResponse)(nil),          // 463: nushi.v1.EditGitHubPullResponse
+	(*AddGitHubCommentResponse)(nil),        // 464: nushi.v1.AddGitHubCommentResponse
+	(*GitHubDraft)(nil),                     // 465: nushi.v1.GitHubDraft
+	(*SubmitGitHubReviewRequest)(nil),       // 466: nushi.v1.SubmitGitHubReviewRequest
+	(*SubmitGitHubReviewResponse)(nil),      // 467: nushi.v1.SubmitGitHubReviewResponse
+	(*GetUsageRequest)(nil),                 // 468: nushi.v1.GetUsageRequest
+	(*GetUsageResponse)(nil),                // 469: nushi.v1.GetUsageResponse
+	(*UsageTotals)(nil),                     // 470: nushi.v1.UsageTotals
+	(*UsageCost)(nil),                       // 471: nushi.v1.UsageCost
+	(*UsageGroup)(nil),                      // 472: nushi.v1.UsageGroup
+	(*UsageChat)(nil),                       // 473: nushi.v1.UsageChat
+	(*UsageLimit)(nil),                      // 474: nushi.v1.UsageLimit
+	(*GetAssistantRequest)(nil),             // 475: nushi.v1.GetAssistantRequest
+	(*GetAssistantResponse)(nil),            // 476: nushi.v1.GetAssistantResponse
+	(*Assistant)(nil),                       // 477: nushi.v1.Assistant
+	(*SetAssistantRequest)(nil),             // 478: nushi.v1.SetAssistantRequest
+	(*SetAssistantResponse)(nil),            // 479: nushi.v1.SetAssistantResponse
+	(*ListSchedulesRequest)(nil),            // 480: nushi.v1.ListSchedulesRequest
+	(*ListSchedulesResponse)(nil),           // 481: nushi.v1.ListSchedulesResponse
+	(*Schedule)(nil),                        // 482: nushi.v1.Schedule
+	(*ScheduleRun)(nil),                     // 483: nushi.v1.ScheduleRun
+	(*SetScheduleOnRequest)(nil),            // 484: nushi.v1.SetScheduleOnRequest
+	(*SetScheduleOnResponse)(nil),           // 485: nushi.v1.SetScheduleOnResponse
+	(*RunScheduleNowRequest)(nil),           // 486: nushi.v1.RunScheduleNowRequest
+	(*RunScheduleNowResponse)(nil),          // 487: nushi.v1.RunScheduleNowResponse
+	(*SetAssistantAgentRequest)(nil),        // 488: nushi.v1.SetAssistantAgentRequest
+	(*SetAssistantAgentResponse)(nil),       // 489: nushi.v1.SetAssistantAgentResponse
+	(*SetAssistantOffersRequest)(nil),       // 490: nushi.v1.SetAssistantOffersRequest
+	(*SetAssistantOffersResponse)(nil),      // 491: nushi.v1.SetAssistantOffersResponse
+	(*ListDreamsRequest)(nil),               // 492: nushi.v1.ListDreamsRequest
+	(*ListDreamsResponse)(nil),              // 493: nushi.v1.ListDreamsResponse
+	(*Dream)(nil),                           // 494: nushi.v1.Dream
+	(*DreamFile)(nil),                       // 495: nushi.v1.DreamFile
+	(*UndoDreamRequest)(nil),                // 496: nushi.v1.UndoDreamRequest
+	(*UndoDreamResponse)(nil),               // 497: nushi.v1.UndoDreamResponse
+	(*RestoreAssistantFileRequest)(nil),     // 498: nushi.v1.RestoreAssistantFileRequest
+	(*RestoreAssistantFileResponse)(nil),    // 499: nushi.v1.RestoreAssistantFileResponse
+	(*SaveScheduleRequest)(nil),             // 500: nushi.v1.SaveScheduleRequest
+	(*SaveScheduleResponse)(nil),            // 501: nushi.v1.SaveScheduleResponse
+	(*DeleteScheduleRequest)(nil),           // 502: nushi.v1.DeleteScheduleRequest
+	(*DeleteScheduleResponse)(nil),          // 503: nushi.v1.DeleteScheduleResponse
+	(*StopScheduleRunRequest)(nil),          // 504: nushi.v1.StopScheduleRunRequest
+	(*StopScheduleRunResponse)(nil),         // 505: nushi.v1.StopScheduleRunResponse
+	(*ListAssistantNotesRequest)(nil),       // 506: nushi.v1.ListAssistantNotesRequest
+	(*ListAssistantNotesResponse)(nil),      // 507: nushi.v1.ListAssistantNotesResponse
+	(*AssistantNote)(nil),                   // 508: nushi.v1.AssistantNote
+	(*ListTodoRequest)(nil),                 // 509: nushi.v1.ListTodoRequest
+	(*ListTodoResponse)(nil),                // 510: nushi.v1.ListTodoResponse
+	(*TodoEntry)(nil),                       // 511: nushi.v1.TodoEntry
+	(*AddTodoRequest)(nil),                  // 512: nushi.v1.AddTodoRequest
+	(*AddTodoResponse)(nil),                 // 513: nushi.v1.AddTodoResponse
+	(*ChangeTodoRequest)(nil),               // 514: nushi.v1.ChangeTodoRequest
+	(*ChangeTodoResponse)(nil),              // 515: nushi.v1.ChangeTodoResponse
+	(*OpenTodoFocusRequest)(nil),            // 516: nushi.v1.OpenTodoFocusRequest
+	(*OpenTodoFocusResponse)(nil),           // 517: nushi.v1.OpenTodoFocusResponse
+	(*Connection)(nil),                      // 518: nushi.v1.Connection
+	(*ListedModel)(nil),                     // 519: nushi.v1.ListedModel
+	(*TypedModel)(nil),                      // 520: nushi.v1.TypedModel
+	(*ListConnectionsRequest)(nil),          // 521: nushi.v1.ListConnectionsRequest
+	(*ListConnectionsResponse)(nil),         // 522: nushi.v1.ListConnectionsResponse
+	(*SaveConnectionRequest)(nil),           // 523: nushi.v1.SaveConnectionRequest
+	(*SaveConnectionResponse)(nil),          // 524: nushi.v1.SaveConnectionResponse
+	(*DeleteConnectionRequest)(nil),         // 525: nushi.v1.DeleteConnectionRequest
+	(*DeleteConnectionResponse)(nil),        // 526: nushi.v1.DeleteConnectionResponse
+	(*TestConnectionRequest)(nil),           // 527: nushi.v1.TestConnectionRequest
+	(*TestConnectionResponse)(nil),          // 528: nushi.v1.TestConnectionResponse
+	nil,                                     // 529: nushi.v1.GetMemoryResponse.ChatsEntry
+	nil,                                     // 530: nushi.v1.SettingsFile.ValuesEntry
+	nil,                                     // 531: nushi.v1.ListSkillsResponse.AboutEntry
+	(*WriteChatFileResponse_Saved)(nil),     // 532: nushi.v1.WriteChatFileResponse.Saved
+	(*WriteChatFileResponse_Stale)(nil),     // 533: nushi.v1.WriteChatFileResponse.Stale
+	nil,                                     // 534: nushi.v1.DevServer.EnvEntry
+	nil,                                     // 535: nushi.v1.LogRequest.AttrsEntry
+	nil,                                     // 536: nushi.v1.TransitionJiraIssueRequest.ValuesEntry
 }
 var file_nushi_v1_nushi_proto_depIdxs = []int32{
-	8,   // 0: nushi.v1.PingResponse.update:type_name -> nushi.v1.UpdateCheck
-	8,   // 1: nushi.v1.CheckForUpdatesResponse.update:type_name -> nushi.v1.UpdateCheck
-	15,  // 2: nushi.v1.RestartWhenIdleResponse.holds:type_name -> nushi.v1.RestartHold
-	22,  // 3: nushi.v1.ListChatsResponse.chats:type_name -> nushi.v1.Chat
-	18,  // 4: nushi.v1.ListChatsResponse.removed:type_name -> nushi.v1.RemovedChat
-	18,  // 5: nushi.v1.RemovedChats.chats:type_name -> nushi.v1.RemovedChat
-	259, // 6: nushi.v1.Chat.status:type_name -> nushi.v1.ChatStatus
-	24,  // 7: nushi.v1.Chat.worktree:type_name -> nushi.v1.Worktree
-	397, // 8: nushi.v1.Chat.github:type_name -> nushi.v1.GitHubLink
-	397, // 9: nushi.v1.Chat.pull:type_name -> nushi.v1.GitHubLink
-	23,  // 10: nushi.v1.Chat.message_pins:type_name -> nushi.v1.MessagePin
-	397, // 11: nushi.v1.Chat.pulls:type_name -> nushi.v1.GitHubLink
-	22,  // 12: nushi.v1.GetChatResponse.chat:type_name -> nushi.v1.Chat
-	240, // 13: nushi.v1.GetChatResponse.items:type_name -> nushi.v1.Item
-	238, // 14: nushi.v1.GetChatResponse.config:type_name -> nushi.v1.ConfigOption
-	259, // 15: nushi.v1.GetChatResponse.status:type_name -> nushi.v1.ChatStatus
-	35,  // 16: nushi.v1.GetChatResponse.commands:type_name -> nushi.v1.Command
-	34,  // 17: nushi.v1.GetChatResponse.usage:type_name -> nushi.v1.Usage
-	60,  // 18: nushi.v1.GetChatResponse.queue:type_name -> nushi.v1.ChatQueue
-	240, // 19: nushi.v1.GetChatResponse.running:type_name -> nushi.v1.Item
-	32,  // 20: nushi.v1.FindInChatResponse.matches:type_name -> nushi.v1.ChatMatch
-	240, // 21: nushi.v1.GetChatItemsResponse.items:type_name -> nushi.v1.Item
-	35,  // 22: nushi.v1.ChatCommands.commands:type_name -> nushi.v1.Command
-	40,  // 23: nushi.v1.ListAgentsResponse.agents:type_name -> nushi.v1.Agent
-	39,  // 24: nushi.v1.ListAgentsResponse.environment:type_name -> nushi.v1.ShellEnvironment
-	155, // 25: nushi.v1.Agent.mcp_shape:type_name -> nushi.v1.McpShape
-	256, // 26: nushi.v1.AgentSignIn.methods:type_name -> nushi.v1.Option
-	397, // 27: nushi.v1.StartChatRequest.github:type_name -> nushi.v1.GitHubLink
-	48,  // 28: nushi.v1.ListAgentSessionsResponse.sessions:type_name -> nushi.v1.FoundSession
-	51,  // 29: nushi.v1.SearchAgentSessionsResponse.hits:type_name -> nushi.v1.SessionHit
-	48,  // 30: nushi.v1.SessionHit.session:type_name -> nushi.v1.FoundSession
-	297, // 31: nushi.v1.StartChatResponse.head_runs:type_name -> nushi.v1.FolderRun
-	65,  // 32: nushi.v1.SendPromptRequest.images:type_name -> nushi.v1.ImageData
-	58,  // 33: nushi.v1.SendPromptRequest.uploads:type_name -> nushi.v1.FileUpload
-	65,  // 34: nushi.v1.QueuedMessage.images:type_name -> nushi.v1.ImageData
-	241, // 35: nushi.v1.QueuedMessage.from_chat:type_name -> nushi.v1.FromChat
-	59,  // 36: nushi.v1.ChatQueue.messages:type_name -> nushi.v1.QueuedMessage
-	59,  // 37: nushi.v1.RewindChatResponse.message:type_name -> nushi.v1.QueuedMessage
-	59,  // 38: nushi.v1.UnqueueResponse.message:type_name -> nushi.v1.QueuedMessage
-	59,  // 39: nushi.v1.CancelTurnResponse.message:type_name -> nushi.v1.QueuedMessage
-	531, // 40: nushi.v1.GetMemoryResponse.chats:type_name -> nushi.v1.GetMemoryResponse.ChatsEntry
-	115, // 41: nushi.v1.ListTranscriptsResponse.copies:type_name -> nushi.v1.TranscriptCopy
-	112, // 42: nushi.v1.GetSettingsResponse.settings:type_name -> nushi.v1.Settings
-	112, // 43: nushi.v1.SetSettingsRequest.settings:type_name -> nushi.v1.Settings
-	123, // 44: nushi.v1.WatchSettingsResponse.file:type_name -> nushi.v1.SettingsFile
-	532, // 45: nushi.v1.SettingsFile.values:type_name -> nushi.v1.SettingsFile.ValuesEntry
-	124, // 46: nushi.v1.SettingsFile.problems:type_name -> nushi.v1.SettingsProblem
-	125, // 47: nushi.v1.EditSettingsRequest.edits:type_name -> nushi.v1.SettingsEdit
-	123, // 48: nushi.v1.EditSettingsResponse.file:type_name -> nushi.v1.SettingsFile
-	123, // 49: nushi.v1.SaveSettingsTextResponse.file:type_name -> nushi.v1.SettingsFile
-	136, // 50: nushi.v1.PlanDeleteChatResponse.sessions:type_name -> nushi.v1.AgentSession
-	134, // 51: nushi.v1.PlanDeleteChatResponse.worktrees:type_name -> nushi.v1.WorktreePlan
-	261, // 52: nushi.v1.PlanDeleteChatResponse.terminals:type_name -> nushi.v1.Terminal
-	24,  // 53: nushi.v1.WorktreePlan.worktree:type_name -> nushi.v1.Worktree
-	135, // 54: nushi.v1.WorktreePlan.state:type_name -> nushi.v1.WorktreeState
-	138, // 55: nushi.v1.DeleteChatRequest.worktrees:type_name -> nushi.v1.WorktreeChoice
-	143, // 56: nushi.v1.AnswerQuestionRequest.answers:type_name -> nushi.v1.FieldAnswer
-	185, // 57: nushi.v1.GetContextUsageResponse.categories:type_name -> nushi.v1.ContextCategory
-	150, // 58: nushi.v1.GetContextUsageResponse.lists:type_name -> nushi.v1.ContextList
-	149, // 59: nushi.v1.GetContextUsageResponse.auto_compact:type_name -> nushi.v1.AutoCompact
-	151, // 60: nushi.v1.ContextList.rows:type_name -> nushi.v1.ContextListRow
-	154, // 61: nushi.v1.ListMcpServersResponse.servers:type_name -> nushi.v1.McpServer
+	7,   // 0: nushi.v1.PingResponse.update:type_name -> nushi.v1.UpdateCheck
+	7,   // 1: nushi.v1.CheckForUpdatesResponse.update:type_name -> nushi.v1.UpdateCheck
+	14,  // 2: nushi.v1.RestartWhenIdleResponse.holds:type_name -> nushi.v1.RestartHold
+	21,  // 3: nushi.v1.ListChatsResponse.chats:type_name -> nushi.v1.Chat
+	17,  // 4: nushi.v1.ListChatsResponse.removed:type_name -> nushi.v1.RemovedChat
+	17,  // 5: nushi.v1.RemovedChats.chats:type_name -> nushi.v1.RemovedChat
+	258, // 6: nushi.v1.Chat.status:type_name -> nushi.v1.ChatStatus
+	23,  // 7: nushi.v1.Chat.worktree:type_name -> nushi.v1.Worktree
+	395, // 8: nushi.v1.Chat.github:type_name -> nushi.v1.GitHubLink
+	395, // 9: nushi.v1.Chat.pull:type_name -> nushi.v1.GitHubLink
+	22,  // 10: nushi.v1.Chat.message_pins:type_name -> nushi.v1.MessagePin
+	395, // 11: nushi.v1.Chat.pulls:type_name -> nushi.v1.GitHubLink
+	21,  // 12: nushi.v1.GetChatResponse.chat:type_name -> nushi.v1.Chat
+	239, // 13: nushi.v1.GetChatResponse.items:type_name -> nushi.v1.Item
+	237, // 14: nushi.v1.GetChatResponse.config:type_name -> nushi.v1.ConfigOption
+	258, // 15: nushi.v1.GetChatResponse.status:type_name -> nushi.v1.ChatStatus
+	34,  // 16: nushi.v1.GetChatResponse.commands:type_name -> nushi.v1.Command
+	33,  // 17: nushi.v1.GetChatResponse.usage:type_name -> nushi.v1.Usage
+	59,  // 18: nushi.v1.GetChatResponse.queue:type_name -> nushi.v1.ChatQueue
+	239, // 19: nushi.v1.GetChatResponse.running:type_name -> nushi.v1.Item
+	31,  // 20: nushi.v1.FindInChatResponse.matches:type_name -> nushi.v1.ChatMatch
+	239, // 21: nushi.v1.GetChatItemsResponse.items:type_name -> nushi.v1.Item
+	34,  // 22: nushi.v1.ChatCommands.commands:type_name -> nushi.v1.Command
+	39,  // 23: nushi.v1.ListAgentsResponse.agents:type_name -> nushi.v1.Agent
+	38,  // 24: nushi.v1.ListAgentsResponse.environment:type_name -> nushi.v1.ShellEnvironment
+	154, // 25: nushi.v1.Agent.mcp_shape:type_name -> nushi.v1.McpShape
+	255, // 26: nushi.v1.AgentSignIn.methods:type_name -> nushi.v1.Option
+	395, // 27: nushi.v1.StartChatRequest.github:type_name -> nushi.v1.GitHubLink
+	47,  // 28: nushi.v1.ListAgentSessionsResponse.sessions:type_name -> nushi.v1.FoundSession
+	50,  // 29: nushi.v1.SearchAgentSessionsResponse.hits:type_name -> nushi.v1.SessionHit
+	47,  // 30: nushi.v1.SessionHit.session:type_name -> nushi.v1.FoundSession
+	295, // 31: nushi.v1.StartChatResponse.head_runs:type_name -> nushi.v1.FolderRun
+	64,  // 32: nushi.v1.SendPromptRequest.images:type_name -> nushi.v1.ImageData
+	57,  // 33: nushi.v1.SendPromptRequest.uploads:type_name -> nushi.v1.FileUpload
+	64,  // 34: nushi.v1.QueuedMessage.images:type_name -> nushi.v1.ImageData
+	240, // 35: nushi.v1.QueuedMessage.from_chat:type_name -> nushi.v1.FromChat
+	58,  // 36: nushi.v1.ChatQueue.messages:type_name -> nushi.v1.QueuedMessage
+	58,  // 37: nushi.v1.RewindChatResponse.message:type_name -> nushi.v1.QueuedMessage
+	58,  // 38: nushi.v1.UnqueueResponse.message:type_name -> nushi.v1.QueuedMessage
+	58,  // 39: nushi.v1.CancelTurnResponse.message:type_name -> nushi.v1.QueuedMessage
+	529, // 40: nushi.v1.GetMemoryResponse.chats:type_name -> nushi.v1.GetMemoryResponse.ChatsEntry
+	114, // 41: nushi.v1.ListTranscriptsResponse.copies:type_name -> nushi.v1.TranscriptCopy
+	111, // 42: nushi.v1.GetSettingsResponse.settings:type_name -> nushi.v1.Settings
+	111, // 43: nushi.v1.SetSettingsRequest.settings:type_name -> nushi.v1.Settings
+	122, // 44: nushi.v1.WatchSettingsResponse.file:type_name -> nushi.v1.SettingsFile
+	530, // 45: nushi.v1.SettingsFile.values:type_name -> nushi.v1.SettingsFile.ValuesEntry
+	123, // 46: nushi.v1.SettingsFile.problems:type_name -> nushi.v1.SettingsProblem
+	124, // 47: nushi.v1.EditSettingsRequest.edits:type_name -> nushi.v1.SettingsEdit
+	122, // 48: nushi.v1.EditSettingsResponse.file:type_name -> nushi.v1.SettingsFile
+	122, // 49: nushi.v1.SaveSettingsTextResponse.file:type_name -> nushi.v1.SettingsFile
+	135, // 50: nushi.v1.PlanDeleteChatResponse.sessions:type_name -> nushi.v1.AgentSession
+	133, // 51: nushi.v1.PlanDeleteChatResponse.worktrees:type_name -> nushi.v1.WorktreePlan
+	259, // 52: nushi.v1.PlanDeleteChatResponse.terminals:type_name -> nushi.v1.Terminal
+	23,  // 53: nushi.v1.WorktreePlan.worktree:type_name -> nushi.v1.Worktree
+	134, // 54: nushi.v1.WorktreePlan.state:type_name -> nushi.v1.WorktreeState
+	137, // 55: nushi.v1.DeleteChatRequest.worktrees:type_name -> nushi.v1.WorktreeChoice
+	142, // 56: nushi.v1.AnswerQuestionRequest.answers:type_name -> nushi.v1.FieldAnswer
+	184, // 57: nushi.v1.GetContextUsageResponse.categories:type_name -> nushi.v1.ContextCategory
+	149, // 58: nushi.v1.GetContextUsageResponse.lists:type_name -> nushi.v1.ContextList
+	148, // 59: nushi.v1.GetContextUsageResponse.auto_compact:type_name -> nushi.v1.AutoCompact
+	150, // 60: nushi.v1.ContextList.rows:type_name -> nushi.v1.ContextListRow
+	153, // 61: nushi.v1.ListMcpServersResponse.servers:type_name -> nushi.v1.McpServer
 	0,   // 62: nushi.v1.McpShape.user_switch:type_name -> nushi.v1.McpUserSwitch
-	170, // 63: nushi.v1.ListSkillsResponse.skills:type_name -> nushi.v1.Skill
-	172, // 64: nushi.v1.ListSkillsResponse.plugins:type_name -> nushi.v1.Plugin
-	533, // 65: nushi.v1.ListSkillsResponse.about:type_name -> nushi.v1.ListSkillsResponse.AboutEntry
-	171, // 66: nushi.v1.Skill.agents:type_name -> nushi.v1.SkillAgent
-	189, // 67: nushi.v1.GetRelatedWorktreesResponse.worktrees:type_name -> nushi.v1.RelatedWorktree
-	189, // 68: nushi.v1.ChatRelatedWorktrees.worktrees:type_name -> nushi.v1.RelatedWorktree
-	192, // 69: nushi.v1.GetRelatedWorktreeStatsResponse.stats:type_name -> nushi.v1.RelatedWorktreeStats
-	199, // 70: nushi.v1.ListBranchesResponse.branches:type_name -> nushi.v1.GitBranch
-	200, // 71: nushi.v1.ListBranchesResponse.worktrees:type_name -> nushi.v1.GitWorktree
-	208, // 72: nushi.v1.GetHunksRequest.blocks:type_name -> nushi.v1.ChangeBlock
-	208, // 73: nushi.v1.StageHunksRequest.blocks:type_name -> nushi.v1.ChangeBlock
-	218, // 74: nushi.v1.GetBlameResponse.runs:type_name -> nushi.v1.BlameRun
-	224, // 75: nushi.v1.WatchChatFolderResponse.folders:type_name -> nushi.v1.FolderListing
-	225, // 76: nushi.v1.FolderListing.entries:type_name -> nushi.v1.FolderEntry
-	534, // 77: nushi.v1.WriteChatFileResponse.saved:type_name -> nushi.v1.WriteChatFileResponse.Saved
-	535, // 78: nushi.v1.WriteChatFileResponse.stale:type_name -> nushi.v1.WriteChatFileResponse.Stale
-	231, // 79: nushi.v1.GetFileResponse.file:type_name -> nushi.v1.FileChange
-	231, // 80: nushi.v1.GetDiffResponse.files:type_name -> nushi.v1.FileChange
-	234, // 81: nushi.v1.ListCommitsResponse.commits:type_name -> nushi.v1.Commit
-	258, // 82: nushi.v1.EventsResponse.item:type_name -> nushi.v1.ItemEvent
-	259, // 83: nushi.v1.EventsResponse.status:type_name -> nushi.v1.ChatStatus
-	237, // 84: nushi.v1.EventsResponse.config:type_name -> nushi.v1.ChatConfig
-	22,  // 85: nushi.v1.EventsResponse.chat:type_name -> nushi.v1.Chat
-	36,  // 86: nushi.v1.EventsResponse.commands:type_name -> nushi.v1.ChatCommands
-	34,  // 87: nushi.v1.EventsResponse.usage:type_name -> nushi.v1.Usage
-	60,  // 88: nushi.v1.EventsResponse.queue:type_name -> nushi.v1.ChatQueue
-	262, // 89: nushi.v1.EventsResponse.terminals:type_name -> nushi.v1.ChatTerminals
-	300, // 90: nushi.v1.EventsResponse.remote:type_name -> nushi.v1.Remote
-	19,  // 91: nushi.v1.EventsResponse.removed_chats:type_name -> nushi.v1.RemovedChats
-	8,   // 92: nushi.v1.EventsResponse.update:type_name -> nushi.v1.UpdateCheck
-	188, // 93: nushi.v1.EventsResponse.related_worktrees:type_name -> nushi.v1.ChatRelatedWorktrees
-	479, // 94: nushi.v1.EventsResponse.assistant:type_name -> nushi.v1.Assistant
-	238, // 95: nushi.v1.ChatConfig.options:type_name -> nushi.v1.ConfigOption
-	239, // 96: nushi.v1.ConfigOption.values:type_name -> nushi.v1.ConfigValue
+	169, // 63: nushi.v1.ListSkillsResponse.skills:type_name -> nushi.v1.Skill
+	171, // 64: nushi.v1.ListSkillsResponse.plugins:type_name -> nushi.v1.Plugin
+	531, // 65: nushi.v1.ListSkillsResponse.about:type_name -> nushi.v1.ListSkillsResponse.AboutEntry
+	170, // 66: nushi.v1.Skill.agents:type_name -> nushi.v1.SkillAgent
+	188, // 67: nushi.v1.GetRelatedWorktreesResponse.worktrees:type_name -> nushi.v1.RelatedWorktree
+	188, // 68: nushi.v1.ChatRelatedWorktrees.worktrees:type_name -> nushi.v1.RelatedWorktree
+	191, // 69: nushi.v1.GetRelatedWorktreeStatsResponse.stats:type_name -> nushi.v1.RelatedWorktreeStats
+	198, // 70: nushi.v1.ListBranchesResponse.branches:type_name -> nushi.v1.GitBranch
+	199, // 71: nushi.v1.ListBranchesResponse.worktrees:type_name -> nushi.v1.GitWorktree
+	207, // 72: nushi.v1.GetHunksRequest.blocks:type_name -> nushi.v1.ChangeBlock
+	207, // 73: nushi.v1.StageHunksRequest.blocks:type_name -> nushi.v1.ChangeBlock
+	217, // 74: nushi.v1.GetBlameResponse.runs:type_name -> nushi.v1.BlameRun
+	223, // 75: nushi.v1.WatchChatFolderResponse.folders:type_name -> nushi.v1.FolderListing
+	224, // 76: nushi.v1.FolderListing.entries:type_name -> nushi.v1.FolderEntry
+	532, // 77: nushi.v1.WriteChatFileResponse.saved:type_name -> nushi.v1.WriteChatFileResponse.Saved
+	533, // 78: nushi.v1.WriteChatFileResponse.stale:type_name -> nushi.v1.WriteChatFileResponse.Stale
+	230, // 79: nushi.v1.GetFileResponse.file:type_name -> nushi.v1.FileChange
+	230, // 80: nushi.v1.GetDiffResponse.files:type_name -> nushi.v1.FileChange
+	233, // 81: nushi.v1.ListCommitsResponse.commits:type_name -> nushi.v1.Commit
+	257, // 82: nushi.v1.EventsResponse.item:type_name -> nushi.v1.ItemEvent
+	258, // 83: nushi.v1.EventsResponse.status:type_name -> nushi.v1.ChatStatus
+	236, // 84: nushi.v1.EventsResponse.config:type_name -> nushi.v1.ChatConfig
+	21,  // 85: nushi.v1.EventsResponse.chat:type_name -> nushi.v1.Chat
+	35,  // 86: nushi.v1.EventsResponse.commands:type_name -> nushi.v1.ChatCommands
+	33,  // 87: nushi.v1.EventsResponse.usage:type_name -> nushi.v1.Usage
+	59,  // 88: nushi.v1.EventsResponse.queue:type_name -> nushi.v1.ChatQueue
+	260, // 89: nushi.v1.EventsResponse.terminals:type_name -> nushi.v1.ChatTerminals
+	298, // 90: nushi.v1.EventsResponse.remote:type_name -> nushi.v1.Remote
+	18,  // 91: nushi.v1.EventsResponse.removed_chats:type_name -> nushi.v1.RemovedChats
+	7,   // 92: nushi.v1.EventsResponse.update:type_name -> nushi.v1.UpdateCheck
+	187, // 93: nushi.v1.EventsResponse.related_worktrees:type_name -> nushi.v1.ChatRelatedWorktrees
+	477, // 94: nushi.v1.EventsResponse.assistant:type_name -> nushi.v1.Assistant
+	237, // 95: nushi.v1.ChatConfig.options:type_name -> nushi.v1.ConfigOption
+	238, // 96: nushi.v1.ConfigOption.values:type_name -> nushi.v1.ConfigValue
 	1,   // 97: nushi.v1.Item.kind:type_name -> nushi.v1.ItemKind
-	256, // 98: nushi.v1.Item.options:type_name -> nushi.v1.Option
-	257, // 99: nushi.v1.Item.fields:type_name -> nushi.v1.Field
-	231, // 100: nushi.v1.Item.diffs:type_name -> nushi.v1.FileChange
-	255, // 101: nushi.v1.Item.plan:type_name -> nushi.v1.PlanEntry
-	65,  // 102: nushi.v1.Item.images:type_name -> nushi.v1.ImageData
-	254, // 103: nushi.v1.Item.subagent:type_name -> nushi.v1.Subagent
-	253, // 104: nushi.v1.Item.background_command:type_name -> nushi.v1.BackgroundCommand
-	251, // 105: nushi.v1.Item.findings:type_name -> nushi.v1.Findings
-	243, // 106: nushi.v1.Item.workflow:type_name -> nushi.v1.Workflow
-	242, // 107: nushi.v1.Item.works_in:type_name -> nushi.v1.WorksIn
-	241, // 108: nushi.v1.Item.from_chat:type_name -> nushi.v1.FromChat
-	245, // 109: nushi.v1.Workflow.phases:type_name -> nushi.v1.WorkflowPhase
-	245, // 110: nushi.v1.Workflow.planned:type_name -> nushi.v1.WorkflowPhase
-	244, // 111: nushi.v1.Workflow.written:type_name -> nushi.v1.WrittenFile
-	243, // 112: nushi.v1.GetWorkflowResponse.workflow:type_name -> nushi.v1.Workflow
-	246, // 113: nushi.v1.GetWorkflowResponse.agents:type_name -> nushi.v1.WorkflowAgent
-	240, // 114: nushi.v1.GetWorkflowAgentResponse.items:type_name -> nushi.v1.Item
-	246, // 115: nushi.v1.GetWorkflowAgentResponse.agent:type_name -> nushi.v1.WorkflowAgent
-	252, // 116: nushi.v1.Findings.items:type_name -> nushi.v1.Finding
+	255, // 98: nushi.v1.Item.options:type_name -> nushi.v1.Option
+	256, // 99: nushi.v1.Item.fields:type_name -> nushi.v1.Field
+	230, // 100: nushi.v1.Item.diffs:type_name -> nushi.v1.FileChange
+	254, // 101: nushi.v1.Item.plan:type_name -> nushi.v1.PlanEntry
+	64,  // 102: nushi.v1.Item.images:type_name -> nushi.v1.ImageData
+	253, // 103: nushi.v1.Item.subagent:type_name -> nushi.v1.Subagent
+	252, // 104: nushi.v1.Item.background_command:type_name -> nushi.v1.BackgroundCommand
+	250, // 105: nushi.v1.Item.findings:type_name -> nushi.v1.Findings
+	242, // 106: nushi.v1.Item.workflow:type_name -> nushi.v1.Workflow
+	241, // 107: nushi.v1.Item.works_in:type_name -> nushi.v1.WorksIn
+	240, // 108: nushi.v1.Item.from_chat:type_name -> nushi.v1.FromChat
+	244, // 109: nushi.v1.Workflow.phases:type_name -> nushi.v1.WorkflowPhase
+	244, // 110: nushi.v1.Workflow.planned:type_name -> nushi.v1.WorkflowPhase
+	243, // 111: nushi.v1.Workflow.written:type_name -> nushi.v1.WrittenFile
+	242, // 112: nushi.v1.GetWorkflowResponse.workflow:type_name -> nushi.v1.Workflow
+	245, // 113: nushi.v1.GetWorkflowResponse.agents:type_name -> nushi.v1.WorkflowAgent
+	239, // 114: nushi.v1.GetWorkflowAgentResponse.items:type_name -> nushi.v1.Item
+	245, // 115: nushi.v1.GetWorkflowAgentResponse.agent:type_name -> nushi.v1.WorkflowAgent
+	251, // 116: nushi.v1.Findings.items:type_name -> nushi.v1.Finding
 	2,   // 117: nushi.v1.Field.type:type_name -> nushi.v1.FieldType
-	256, // 118: nushi.v1.Field.options:type_name -> nushi.v1.Option
-	240, // 119: nushi.v1.ItemEvent.item:type_name -> nushi.v1.Item
+	255, // 118: nushi.v1.Field.options:type_name -> nushi.v1.Option
+	239, // 119: nushi.v1.ItemEvent.item:type_name -> nushi.v1.Item
 	3,   // 120: nushi.v1.ChatStatus.ended:type_name -> nushi.v1.TurnEnd
-	260, // 121: nushi.v1.ChatStatus.pending:type_name -> nushi.v1.PendingAsk
-	5,   // 122: nushi.v1.PendingAsk.kind:type_name -> nushi.v1.PendingAsk.Kind
-	261, // 123: nushi.v1.ChatTerminals.terminals:type_name -> nushi.v1.Terminal
-	261, // 124: nushi.v1.OpenTerminalResponse.terminal:type_name -> nushi.v1.Terminal
-	261, // 125: nushi.v1.ListTerminalsResponse.terminals:type_name -> nushi.v1.Terminal
-	286, // 126: nushi.v1.ListServersResponse.servers:type_name -> nushi.v1.DevServer
-	285, // 127: nushi.v1.ListServersResponse.files:type_name -> nushi.v1.LaunchFile
-	536, // 128: nushi.v1.DevServer.env:type_name -> nushi.v1.DevServer.EnvEntry
-	4,   // 129: nushi.v1.DevServer.state:type_name -> nushi.v1.DevServerState
-	286, // 130: nushi.v1.StartServerResponse.server:type_name -> nushi.v1.DevServer
-	297, // 131: nushi.v1.CheckFolderResponse.runs:type_name -> nushi.v1.FolderRun
-	302, // 132: nushi.v1.Remote.devices:type_name -> nushi.v1.Device
-	303, // 133: nushi.v1.Remote.pairing:type_name -> nushi.v1.Pairing
-	301, // 134: nushi.v1.Remote.was_reset:type_name -> nushi.v1.RemoteReset
-	300, // 135: nushi.v1.GetRemoteResponse.remote:type_name -> nushi.v1.Remote
-	537, // 136: nushi.v1.LogRequest.attrs:type_name -> nushi.v1.LogRequest.AttrsEntry
-	331, // 137: nushi.v1.JiraSite.searches:type_name -> nushi.v1.JiraSearch
-	332, // 138: nushi.v1.JiraIssue.parent:type_name -> nushi.v1.JiraIssueRef
-	332, // 139: nushi.v1.JiraIssue.subtasks:type_name -> nushi.v1.JiraIssueRef
-	334, // 140: nushi.v1.JiraIssue.links:type_name -> nushi.v1.JiraLink
-	335, // 141: nushi.v1.JiraIssue.attachments:type_name -> nushi.v1.JiraAttachment
-	336, // 142: nushi.v1.JiraIssue.comments:type_name -> nushi.v1.JiraComment
-	337, // 143: nushi.v1.JiraIssue.remote_links:type_name -> nushi.v1.JiraRemoteLink
-	332, // 144: nushi.v1.JiraLink.issue:type_name -> nushi.v1.JiraIssueRef
-	339, // 145: nushi.v1.JiraTransition.fields:type_name -> nushi.v1.JiraField
-	340, // 146: nushi.v1.JiraField.options:type_name -> nushi.v1.JiraOption
-	330, // 147: nushi.v1.ListJiraSitesResponse.sites:type_name -> nushi.v1.JiraSite
-	330, // 148: nushi.v1.AddJiraSiteResponse.site:type_name -> nushi.v1.JiraSite
-	341, // 149: nushi.v1.ListJiraBoardsResponse.boards:type_name -> nushi.v1.JiraBoard
-	341, // 150: nushi.v1.SetJiraBoardRequest.board:type_name -> nushi.v1.JiraBoard
-	331, // 151: nushi.v1.SetJiraSearchesRequest.searches:type_name -> nushi.v1.JiraSearch
-	333, // 152: nushi.v1.ListJiraIssuesResponse.issues:type_name -> nushi.v1.JiraIssue
-	362, // 153: nushi.v1.GetJiraJqlResponse.fields:type_name -> nushi.v1.JiraJqlField
-	340, // 154: nushi.v1.SuggestJiraJqlResponse.values:type_name -> nushi.v1.JiraOption
-	333, // 155: nushi.v1.GetJiraIssueResponse.issue:type_name -> nushi.v1.JiraIssue
-	367, // 156: nushi.v1.GetJiraIssueResponse.agent_writes:type_name -> nushi.v1.JiraWrite
-	338, // 157: nushi.v1.ListJiraTransitionsResponse.transitions:type_name -> nushi.v1.JiraTransition
-	538, // 158: nushi.v1.TransitionJiraIssueRequest.values:type_name -> nushi.v1.TransitionJiraIssueRequest.ValuesEntry
-	378, // 159: nushi.v1.FindJiraIssuesResponse.issues:type_name -> nushi.v1.FoundJiraIssue
-	333, // 160: nushi.v1.FoundJiraIssue.issue:type_name -> nushi.v1.JiraIssue
-	379, // 161: nushi.v1.GitHubHost.budget:type_name -> nushi.v1.GitHubBucket
-	380, // 162: nushi.v1.ListGitHubHostsResponse.hosts:type_name -> nushi.v1.GitHubHost
-	389, // 163: nushi.v1.ListGitHubReposResponse.repos:type_name -> nushi.v1.GitHubRepo
-	392, // 164: nushi.v1.GitHubItem.ref:type_name -> nushi.v1.GitHubRef
-	394, // 165: nushi.v1.GitHubItem.check_counts:type_name -> nushi.v1.GitHubCheckCounts
-	393, // 166: nushi.v1.ListGitHubInboxResponse.review:type_name -> nushi.v1.GitHubItem
-	393, // 167: nushi.v1.ListGitHubInboxResponse.mine:type_name -> nushi.v1.GitHubItem
-	393, // 168: nushi.v1.ListGitHubInboxResponse.assigned:type_name -> nushi.v1.GitHubItem
-	397, // 169: nushi.v1.FindChatPullResponse.pull:type_name -> nushi.v1.GitHubLink
-	397, // 170: nushi.v1.FindChatPullResponse.pulls:type_name -> nushi.v1.GitHubLink
-	397, // 171: nushi.v1.FindChatPullResponse.branch_pull:type_name -> nushi.v1.GitHubLink
-	397, // 172: nushi.v1.LinkChatPullRequest.pull:type_name -> nushi.v1.GitHubLink
-	397, // 173: nushi.v1.LinkChatPullRequest.unlink:type_name -> nushi.v1.GitHubLink
-	392, // 174: nushi.v1.GetGitHubItemsRequest.refs:type_name -> nushi.v1.GitHubRef
-	393, // 175: nushi.v1.GetGitHubItemsResponse.items:type_name -> nushi.v1.GitHubItem
-	392, // 176: nushi.v1.GetGitHubItemsResponse.unseen:type_name -> nushi.v1.GitHubRef
-	397, // 177: nushi.v1.GetGitHubStatesRequest.items:type_name -> nushi.v1.GitHubLink
-	393, // 178: nushi.v1.GetGitHubStatesResponse.items:type_name -> nushi.v1.GitHubItem
-	407, // 179: nushi.v1.GitHubComment.reactions:type_name -> nushi.v1.GitHubReaction
-	406, // 180: nushi.v1.GitHubThread.comments:type_name -> nushi.v1.GitHubComment
-	411, // 181: nushi.v1.GitHubCheck.annotations:type_name -> nushi.v1.GitHubAnnotation
-	393, // 182: nushi.v1.GitHubPull.item:type_name -> nushi.v1.GitHubItem
-	413, // 183: nushi.v1.GitHubPull.reviewers:type_name -> nushi.v1.GitHubReviewer
-	406, // 184: nushi.v1.GitHubPull.conversation:type_name -> nushi.v1.GitHubComment
-	410, // 185: nushi.v1.GitHubPull.threads:type_name -> nushi.v1.GitHubThread
-	412, // 186: nushi.v1.GitHubPull.checks:type_name -> nushi.v1.GitHubCheck
-	419, // 187: nushi.v1.GitHubPull.merge:type_name -> nushi.v1.GitHubMerge
-	415, // 188: nushi.v1.GitHubPull.labels:type_name -> nushi.v1.GitHubLabel
-	406, // 189: nushi.v1.GitHubPull.reviews:type_name -> nushi.v1.GitHubComment
-	407, // 190: nushi.v1.GitHubPull.reactions:type_name -> nushi.v1.GitHubReaction
-	392, // 191: nushi.v1.GetGitHubCommitsRequest.ref:type_name -> nushi.v1.GitHubRef
-	416, // 192: nushi.v1.GetGitHubCommitsResponse.commits:type_name -> nushi.v1.GitHubCommit
-	416, // 193: nushi.v1.GetGitHubCommitsResponse.first:type_name -> nushi.v1.GitHubCommit
-	420, // 194: nushi.v1.GitHubMerge.auto:type_name -> nushi.v1.GitHubAutoMerge
-	421, // 195: nushi.v1.GitHubMerge.entry:type_name -> nushi.v1.GitHubQueueEntry
-	392, // 196: nushi.v1.GetGitHubPullRequest.ref:type_name -> nushi.v1.GitHubRef
-	414, // 197: nushi.v1.GetGitHubPullResponse.pull:type_name -> nushi.v1.GitHubPull
-	393, // 198: nushi.v1.GitHubIssue.item:type_name -> nushi.v1.GitHubItem
-	406, // 199: nushi.v1.GitHubIssue.conversation:type_name -> nushi.v1.GitHubComment
-	407, // 200: nushi.v1.GitHubIssue.reactions:type_name -> nushi.v1.GitHubReaction
-	392, // 201: nushi.v1.GetGitHubIssueRequest.ref:type_name -> nushi.v1.GitHubRef
-	424, // 202: nushi.v1.GetGitHubIssueResponse.issue:type_name -> nushi.v1.GitHubIssue
-	392, // 203: nushi.v1.GetGitHubFilesRequest.ref:type_name -> nushi.v1.GitHubRef
-	231, // 204: nushi.v1.GetGitHubFilesResponse.files:type_name -> nushi.v1.FileChange
-	392, // 205: nushi.v1.GetGitHubViewedRequest.ref:type_name -> nushi.v1.GitHubRef
-	392, // 206: nushi.v1.GetGitHubJobLogRequest.ref:type_name -> nushi.v1.GitHubRef
-	392, // 207: nushi.v1.RerunGitHubChecksRequest.ref:type_name -> nushi.v1.GitHubRef
-	392, // 208: nushi.v1.GetGitHubMergeTextRequest.ref:type_name -> nushi.v1.GitHubRef
-	392, // 209: nushi.v1.MergeGitHubPullRequest.ref:type_name -> nushi.v1.GitHubRef
-	392, // 210: nushi.v1.EnableGitHubAutoMergeRequest.ref:type_name -> nushi.v1.GitHubRef
-	392, // 211: nushi.v1.DisableGitHubAutoMergeRequest.ref:type_name -> nushi.v1.GitHubRef
-	392, // 212: nushi.v1.EnqueueGitHubPullRequest.ref:type_name -> nushi.v1.GitHubRef
-	392, // 213: nushi.v1.DequeueGitHubPullRequest.ref:type_name -> nushi.v1.GitHubRef
-	24,  // 214: nushi.v1.GetCleanUpResponse.worktree:type_name -> nushi.v1.Worktree
-	135, // 215: nushi.v1.GetCleanUpResponse.state:type_name -> nushi.v1.WorktreeState
-	392, // 216: nushi.v1.DeleteGitHubBranchRequest.ref:type_name -> nushi.v1.GitHubRef
-	392, // 217: nushi.v1.RestoreGitHubBranchRequest.ref:type_name -> nushi.v1.GitHubRef
-	392, // 218: nushi.v1.EditGitHubPullRequest.ref:type_name -> nushi.v1.GitHubRef
-	467, // 219: nushi.v1.SubmitGitHubReviewRequest.drafts:type_name -> nushi.v1.GitHubDraft
-	472, // 220: nushi.v1.GetUsageResponse.totals:type_name -> nushi.v1.UsageTotals
-	474, // 221: nushi.v1.GetUsageResponse.days:type_name -> nushi.v1.UsageGroup
-	474, // 222: nushi.v1.GetUsageResponse.agents:type_name -> nushi.v1.UsageGroup
-	474, // 223: nushi.v1.GetUsageResponse.models:type_name -> nushi.v1.UsageGroup
-	474, // 224: nushi.v1.GetUsageResponse.folders:type_name -> nushi.v1.UsageGroup
-	475, // 225: nushi.v1.GetUsageResponse.chats:type_name -> nushi.v1.UsageChat
-	476, // 226: nushi.v1.GetUsageResponse.limits:type_name -> nushi.v1.UsageLimit
-	473, // 227: nushi.v1.UsageTotals.cost:type_name -> nushi.v1.UsageCost
-	472, // 228: nushi.v1.UsageGroup.totals:type_name -> nushi.v1.UsageTotals
-	472, // 229: nushi.v1.UsageChat.totals:type_name -> nushi.v1.UsageTotals
-	479, // 230: nushi.v1.GetAssistantResponse.assistant:type_name -> nushi.v1.Assistant
-	479, // 231: nushi.v1.SetAssistantResponse.assistant:type_name -> nushi.v1.Assistant
-	484, // 232: nushi.v1.ListSchedulesResponse.schedules:type_name -> nushi.v1.Schedule
-	485, // 233: nushi.v1.Schedule.last:type_name -> nushi.v1.ScheduleRun
-	485, // 234: nushi.v1.Schedule.running:type_name -> nushi.v1.ScheduleRun
-	479, // 235: nushi.v1.SetAssistantAgentResponse.assistant:type_name -> nushi.v1.Assistant
-	479, // 236: nushi.v1.SetAssistantOffersResponse.assistant:type_name -> nushi.v1.Assistant
-	496, // 237: nushi.v1.ListDreamsResponse.dreams:type_name -> nushi.v1.Dream
-	497, // 238: nushi.v1.Dream.files:type_name -> nushi.v1.DreamFile
-	496, // 239: nushi.v1.UndoDreamResponse.dream:type_name -> nushi.v1.Dream
-	484, // 240: nushi.v1.SaveScheduleResponse.schedule:type_name -> nushi.v1.Schedule
-	510, // 241: nushi.v1.ListAssistantNotesResponse.notes:type_name -> nushi.v1.AssistantNote
-	513, // 242: nushi.v1.ListTodoResponse.entries:type_name -> nushi.v1.TodoEntry
-	512, // 243: nushi.v1.AddTodoResponse.list:type_name -> nushi.v1.ListTodoResponse
-	512, // 244: nushi.v1.ChangeTodoResponse.list:type_name -> nushi.v1.ListTodoResponse
-	512, // 245: nushi.v1.OpenTodoFocusResponse.list:type_name -> nushi.v1.ListTodoResponse
-	522, // 246: nushi.v1.Connection.typed:type_name -> nushi.v1.TypedModel
-	521, // 247: nushi.v1.Connection.listed:type_name -> nushi.v1.ListedModel
-	520, // 248: nushi.v1.ListConnectionsResponse.connections:type_name -> nushi.v1.Connection
-	520, // 249: nushi.v1.SaveConnectionRequest.connection:type_name -> nushi.v1.Connection
-	520, // 250: nushi.v1.SaveConnectionResponse.connection:type_name -> nushi.v1.Connection
-	6,   // 251: nushi.v1.NushiService.Ping:input_type -> nushi.v1.PingRequest
-	13,  // 252: nushi.v1.NushiService.RestartWhenIdle:input_type -> nushi.v1.RestartWhenIdleRequest
-	9,   // 253: nushi.v1.NushiService.CheckForUpdates:input_type -> nushi.v1.CheckForUpdatesRequest
-	10,  // 254: nushi.v1.NushiService.InstallUpdate:input_type -> nushi.v1.InstallUpdateRequest
-	16,  // 255: nushi.v1.NushiService.ListChats:input_type -> nushi.v1.ListChatsRequest
-	25,  // 256: nushi.v1.NushiService.GetChat:input_type -> nushi.v1.GetChatRequest
-	27,  // 257: nushi.v1.NushiService.GetChatItems:input_type -> nushi.v1.GetChatItemsRequest
-	30,  // 258: nushi.v1.NushiService.FindInChat:input_type -> nushi.v1.FindInChatRequest
-	28,  // 259: nushi.v1.NushiService.GetChatImage:input_type -> nushi.v1.GetChatImageRequest
-	45,  // 260: nushi.v1.NushiService.StartChat:input_type -> nushi.v1.StartChatRequest
-	37,  // 261: nushi.v1.NushiService.ListAgents:input_type -> nushi.v1.ListAgentsRequest
-	41,  // 262: nushi.v1.NushiService.SignInAgent:input_type -> nushi.v1.SignInAgentRequest
-	46,  // 263: nushi.v1.NushiService.ListAgentSessions:input_type -> nushi.v1.ListAgentSessionsRequest
-	52,  // 264: nushi.v1.NushiService.OpenAgentSession:input_type -> nushi.v1.OpenAgentSessionRequest
-	49,  // 265: nushi.v1.NushiService.SearchAgentSessions:input_type -> nushi.v1.SearchAgentSessionsRequest
-	54,  // 266: nushi.v1.NushiService.MoveChat:input_type -> nushi.v1.MoveChatRequest
-	57,  // 267: nushi.v1.NushiService.SendPrompt:input_type -> nushi.v1.SendPromptRequest
-	61,  // 268: nushi.v1.NushiService.RewindChat:input_type -> nushi.v1.RewindChatRequest
-	63,  // 269: nushi.v1.NushiService.Unqueue:input_type -> nushi.v1.UnqueueRequest
-	69,  // 270: nushi.v1.NushiService.CancelTurn:input_type -> nushi.v1.CancelTurnRequest
-	70,  // 271: nushi.v1.NushiService.ContinueTurn:input_type -> nushi.v1.ContinueTurnRequest
-	72,  // 272: nushi.v1.NushiService.CompactWithoutModel:input_type -> nushi.v1.CompactWithoutModelRequest
-	74,  // 273: nushi.v1.NushiService.StopTask:input_type -> nushi.v1.StopTaskRequest
-	247, // 274: nushi.v1.NushiService.GetWorkflow:input_type -> nushi.v1.GetWorkflowRequest
-	249, // 275: nushi.v1.NushiService.GetWorkflowAgent:input_type -> nushi.v1.GetWorkflowAgentRequest
-	77,  // 276: nushi.v1.NushiService.ForkChat:input_type -> nushi.v1.ForkChatRequest
-	83,  // 277: nushi.v1.NushiService.CloseSideChat:input_type -> nushi.v1.CloseSideChatRequest
-	79,  // 278: nushi.v1.NushiService.ForkAsChat:input_type -> nushi.v1.ForkAsChatRequest
-	81,  // 279: nushi.v1.NushiService.KeepSideChat:input_type -> nushi.v1.KeepSideChatRequest
-	85,  // 280: nushi.v1.NushiService.ArchiveSideChat:input_type -> nushi.v1.ArchiveSideChatRequest
-	87,  // 281: nushi.v1.NushiService.RestoreSideChat:input_type -> nushi.v1.RestoreSideChatRequest
-	89,  // 282: nushi.v1.NushiService.RenameChat:input_type -> nushi.v1.RenameChatRequest
-	95,  // 283: nushi.v1.NushiService.PinChats:input_type -> nushi.v1.PinChatsRequest
-	97,  // 284: nushi.v1.NushiService.SetChatColor:input_type -> nushi.v1.SetChatColorRequest
-	99,  // 285: nushi.v1.NushiService.PinMessage:input_type -> nushi.v1.PinMessageRequest
-	91,  // 286: nushi.v1.NushiService.RenameBranch:input_type -> nushi.v1.RenameBranchRequest
-	93,  // 287: nushi.v1.NushiService.SwitchBranch:input_type -> nushi.v1.SwitchBranchRequest
-	101, // 288: nushi.v1.NushiService.ArchiveChat:input_type -> nushi.v1.ArchiveChatRequest
-	103, // 289: nushi.v1.NushiService.SleepChat:input_type -> nushi.v1.SleepChatRequest
-	105, // 290: nushi.v1.NushiService.ReopenChat:input_type -> nushi.v1.ReopenChatRequest
-	107, // 291: nushi.v1.NushiService.WakeChat:input_type -> nushi.v1.WakeChatRequest
-	109, // 292: nushi.v1.NushiService.GetMemory:input_type -> nushi.v1.GetMemoryRequest
-	111, // 293: nushi.v1.NushiService.GetSettings:input_type -> nushi.v1.GetSettingsRequest
-	119, // 294: nushi.v1.NushiService.SetSettings:input_type -> nushi.v1.SetSettingsRequest
-	121, // 295: nushi.v1.NushiService.WatchSettings:input_type -> nushi.v1.WatchSettingsRequest
-	126, // 296: nushi.v1.NushiService.EditSettings:input_type -> nushi.v1.EditSettingsRequest
-	128, // 297: nushi.v1.NushiService.ReadSettingsText:input_type -> nushi.v1.ReadSettingsTextRequest
-	130, // 298: nushi.v1.NushiService.SaveSettingsText:input_type -> nushi.v1.SaveSettingsTextRequest
-	113, // 299: nushi.v1.NushiService.ListTranscripts:input_type -> nushi.v1.ListTranscriptsRequest
-	116, // 300: nushi.v1.NushiService.ClearTranscripts:input_type -> nushi.v1.ClearTranscriptsRequest
-	132, // 301: nushi.v1.NushiService.PlanDeleteChat:input_type -> nushi.v1.PlanDeleteChatRequest
-	137, // 302: nushi.v1.NushiService.DeleteChat:input_type -> nushi.v1.DeleteChatRequest
-	20,  // 303: nushi.v1.NushiService.DismissRemovedChats:input_type -> nushi.v1.DismissRemovedChatsRequest
-	140, // 304: nushi.v1.NushiService.AnswerPermission:input_type -> nushi.v1.AnswerPermissionRequest
-	142, // 305: nushi.v1.NushiService.AnswerQuestion:input_type -> nushi.v1.AnswerQuestionRequest
-	145, // 306: nushi.v1.NushiService.SetConfigOption:input_type -> nushi.v1.SetConfigOptionRequest
-	201, // 307: nushi.v1.NushiService.GetDiff:input_type -> nushi.v1.GetDiffRequest
-	202, // 308: nushi.v1.NushiService.StageFiles:input_type -> nushi.v1.StageFilesRequest
-	204, // 309: nushi.v1.NushiService.WriteCommitMessage:input_type -> nushi.v1.WriteCommitMessageRequest
-	206, // 310: nushi.v1.NushiService.CommitStaged:input_type -> nushi.v1.CommitStagedRequest
-	209, // 311: nushi.v1.NushiService.GetHunks:input_type -> nushi.v1.GetHunksRequest
-	211, // 312: nushi.v1.NushiService.StageHunks:input_type -> nushi.v1.StageHunksRequest
-	213, // 313: nushi.v1.NushiService.PushBranch:input_type -> nushi.v1.PushBranchRequest
-	215, // 314: nushi.v1.NushiService.GetFile:input_type -> nushi.v1.GetFileRequest
-	216, // 315: nushi.v1.NushiService.GetBlame:input_type -> nushi.v1.GetBlameRequest
-	219, // 316: nushi.v1.NushiService.WatchChatFile:input_type -> nushi.v1.WatchChatFileRequest
-	220, // 317: nushi.v1.NushiService.FindChatFiles:input_type -> nushi.v1.FindChatFilesRequest
-	227, // 318: nushi.v1.NushiService.WriteChatFile:input_type -> nushi.v1.WriteChatFileRequest
-	222, // 319: nushi.v1.NushiService.WatchChatFolder:input_type -> nushi.v1.WatchChatFolderRequest
-	232, // 320: nushi.v1.NushiService.ListCommits:input_type -> nushi.v1.ListCommitsRequest
-	195, // 321: nushi.v1.NushiService.GetFolderStatus:input_type -> nushi.v1.GetFolderStatusRequest
-	193, // 322: nushi.v1.NushiService.GetProjectIcon:input_type -> nushi.v1.GetProjectIconRequest
-	186, // 323: nushi.v1.NushiService.GetRelatedWorktrees:input_type -> nushi.v1.GetRelatedWorktreesRequest
-	190, // 324: nushi.v1.NushiService.GetRelatedWorktreeStats:input_type -> nushi.v1.GetRelatedWorktreeStatsRequest
-	197, // 325: nushi.v1.NushiService.ListBranches:input_type -> nushi.v1.ListBranchesRequest
-	66,  // 326: nushi.v1.NushiService.ListFiles:input_type -> nushi.v1.ListFilesRequest
-	147, // 327: nushi.v1.NushiService.GetContextUsage:input_type -> nushi.v1.GetContextUsageRequest
-	152, // 328: nushi.v1.NushiService.ListMcpServers:input_type -> nushi.v1.ListMcpServersRequest
-	156, // 329: nushi.v1.NushiService.AddMcpServer:input_type -> nushi.v1.AddMcpServerRequest
-	158, // 330: nushi.v1.NushiService.EditMcpServer:input_type -> nushi.v1.EditMcpServerRequest
-	160, // 331: nushi.v1.NushiService.RemoveMcpServer:input_type -> nushi.v1.RemoveMcpServerRequest
-	162, // 332: nushi.v1.NushiService.SetMcpServerOn:input_type -> nushi.v1.SetMcpServerOnRequest
-	164, // 333: nushi.v1.NushiService.LoginMcpServer:input_type -> nushi.v1.LoginMcpServerRequest
-	166, // 334: nushi.v1.NushiService.LogoutMcpServer:input_type -> nushi.v1.LogoutMcpServerRequest
-	168, // 335: nushi.v1.NushiService.ListSkills:input_type -> nushi.v1.ListSkillsRequest
-	173, // 336: nushi.v1.NushiService.SetSkillOn:input_type -> nushi.v1.SetSkillOnRequest
-	175, // 337: nushi.v1.NushiService.SetPluginOn:input_type -> nushi.v1.SetPluginOnRequest
-	177, // 338: nushi.v1.NushiService.UninstallPlugin:input_type -> nushi.v1.UninstallPluginRequest
-	179, // 339: nushi.v1.NushiService.TrashSkill:input_type -> nushi.v1.TrashSkillRequest
-	181, // 340: nushi.v1.NushiService.LinkSkill:input_type -> nushi.v1.LinkSkillRequest
-	183, // 341: nushi.v1.NushiService.ReloadChat:input_type -> nushi.v1.ReloadChatRequest
-	263, // 342: nushi.v1.NushiService.OpenTerminal:input_type -> nushi.v1.OpenTerminalRequest
-	265, // 343: nushi.v1.NushiService.ListTerminals:input_type -> nushi.v1.ListTerminalsRequest
-	267, // 344: nushi.v1.NushiService.AttachTerminal:input_type -> nushi.v1.AttachTerminalRequest
-	269, // 345: nushi.v1.NushiService.WriteTerminal:input_type -> nushi.v1.WriteTerminalRequest
-	271, // 346: nushi.v1.NushiService.ClearTerminal:input_type -> nushi.v1.ClearTerminalRequest
-	273, // 347: nushi.v1.NushiService.ResizeTerminal:input_type -> nushi.v1.ResizeTerminalRequest
-	275, // 348: nushi.v1.NushiService.RenameTerminal:input_type -> nushi.v1.RenameTerminalRequest
-	277, // 349: nushi.v1.NushiService.ArrangeTerminals:input_type -> nushi.v1.ArrangeTerminalsRequest
-	279, // 350: nushi.v1.NushiService.RestartTerminal:input_type -> nushi.v1.RestartTerminalRequest
-	281, // 351: nushi.v1.NushiService.CloseTerminal:input_type -> nushi.v1.CloseTerminalRequest
-	283, // 352: nushi.v1.NushiService.ListServers:input_type -> nushi.v1.ListServersRequest
-	287, // 353: nushi.v1.NushiService.StartServer:input_type -> nushi.v1.StartServerRequest
-	289, // 354: nushi.v1.NushiService.StopServer:input_type -> nushi.v1.StopServerRequest
-	291, // 355: nushi.v1.NushiService.StopAllServers:input_type -> nushi.v1.StopAllServersRequest
-	293, // 356: nushi.v1.NushiService.WatchServerLog:input_type -> nushi.v1.WatchServerLogRequest
-	295, // 357: nushi.v1.NushiService.CheckFolder:input_type -> nushi.v1.CheckFolderRequest
-	298, // 358: nushi.v1.NushiService.TrustFolder:input_type -> nushi.v1.TrustFolderRequest
-	304, // 359: nushi.v1.NushiService.GetRemote:input_type -> nushi.v1.GetRemoteRequest
-	306, // 360: nushi.v1.NushiService.SetRemote:input_type -> nushi.v1.SetRemoteRequest
-	308, // 361: nushi.v1.NushiService.StartPairing:input_type -> nushi.v1.StartPairingRequest
-	310, // 362: nushi.v1.NushiService.ConfirmPairing:input_type -> nushi.v1.ConfirmPairingRequest
-	312, // 363: nushi.v1.NushiService.RevokeDevice:input_type -> nushi.v1.RevokeDeviceRequest
-	316, // 364: nushi.v1.NushiService.ResetRemote:input_type -> nushi.v1.ResetRemoteRequest
-	314, // 365: nushi.v1.NushiService.MarkDeviceKnown:input_type -> nushi.v1.MarkDeviceKnownRequest
-	318, // 366: nushi.v1.NushiService.GetPushKey:input_type -> nushi.v1.GetPushKeyRequest
-	320, // 367: nushi.v1.NushiService.SetPushSubscription:input_type -> nushi.v1.SetPushSubscriptionRequest
-	322, // 368: nushi.v1.NushiService.SetDeviceView:input_type -> nushi.v1.SetDeviceViewRequest
-	324, // 369: nushi.v1.NushiService.SendTestPush:input_type -> nushi.v1.SendTestPushRequest
-	326, // 370: nushi.v1.NushiService.UnpairThisDevice:input_type -> nushi.v1.UnpairThisDeviceRequest
-	328, // 371: nushi.v1.NushiService.Log:input_type -> nushi.v1.LogRequest
-	342, // 372: nushi.v1.NushiService.ListJiraSites:input_type -> nushi.v1.ListJiraSitesRequest
-	344, // 373: nushi.v1.NushiService.AddJiraSite:input_type -> nushi.v1.AddJiraSiteRequest
-	346, // 374: nushi.v1.NushiService.RemoveJiraSite:input_type -> nushi.v1.RemoveJiraSiteRequest
-	348, // 375: nushi.v1.NushiService.CheckJiraSite:input_type -> nushi.v1.CheckJiraSiteRequest
-	350, // 376: nushi.v1.NushiService.AllowJiraToken:input_type -> nushi.v1.AllowJiraTokenRequest
-	352, // 377: nushi.v1.NushiService.ListJiraBoards:input_type -> nushi.v1.ListJiraBoardsRequest
-	354, // 378: nushi.v1.NushiService.SetJiraBoard:input_type -> nushi.v1.SetJiraBoardRequest
-	356, // 379: nushi.v1.NushiService.SetJiraSearches:input_type -> nushi.v1.SetJiraSearchesRequest
-	358, // 380: nushi.v1.NushiService.ListJiraIssues:input_type -> nushi.v1.ListJiraIssuesRequest
-	360, // 381: nushi.v1.NushiService.GetJiraJql:input_type -> nushi.v1.GetJiraJqlRequest
-	363, // 382: nushi.v1.NushiService.SuggestJiraJql:input_type -> nushi.v1.SuggestJiraJqlRequest
-	365, // 383: nushi.v1.NushiService.GetJiraIssue:input_type -> nushi.v1.GetJiraIssueRequest
-	368, // 384: nushi.v1.NushiService.ListJiraTransitions:input_type -> nushi.v1.ListJiraTransitionsRequest
-	370, // 385: nushi.v1.NushiService.TransitionJiraIssue:input_type -> nushi.v1.TransitionJiraIssueRequest
-	372, // 386: nushi.v1.NushiService.AddJiraComment:input_type -> nushi.v1.AddJiraCommentRequest
-	376, // 387: nushi.v1.NushiService.FindJiraIssues:input_type -> nushi.v1.FindJiraIssuesRequest
-	374, // 388: nushi.v1.NushiService.GetJiraAttachment:input_type -> nushi.v1.GetJiraAttachmentRequest
-	381, // 389: nushi.v1.NushiService.ListGitHubHosts:input_type -> nushi.v1.ListGitHubHostsRequest
-	383, // 390: nushi.v1.NushiService.AddGitHubToken:input_type -> nushi.v1.AddGitHubTokenRequest
-	385, // 391: nushi.v1.NushiService.RemoveGitHubToken:input_type -> nushi.v1.RemoveGitHubTokenRequest
-	387, // 392: nushi.v1.NushiService.AllowGitHubToken:input_type -> nushi.v1.AllowGitHubTokenRequest
-	390, // 393: nushi.v1.NushiService.ListGitHubRepos:input_type -> nushi.v1.ListGitHubReposRequest
-	395, // 394: nushi.v1.NushiService.ListGitHubInbox:input_type -> nushi.v1.ListGitHubInboxRequest
-	404, // 395: nushi.v1.NushiService.GetGitHubStates:input_type -> nushi.v1.GetGitHubStatesRequest
-	402, // 396: nushi.v1.NushiService.GetGitHubItems:input_type -> nushi.v1.GetGitHubItemsRequest
-	422, // 397: nushi.v1.NushiService.GetGitHubPull:input_type -> nushi.v1.GetGitHubPullRequest
-	425, // 398: nushi.v1.NushiService.GetGitHubIssue:input_type -> nushi.v1.GetGitHubIssueRequest
-	417, // 399: nushi.v1.NushiService.GetGitHubCommits:input_type -> nushi.v1.GetGitHubCommitsRequest
-	427, // 400: nushi.v1.NushiService.GetGitHubFiles:input_type -> nushi.v1.GetGitHubFilesRequest
-	429, // 401: nushi.v1.NushiService.GetGitHubViewed:input_type -> nushi.v1.GetGitHubViewedRequest
-	431, // 402: nushi.v1.NushiService.SetGitHubViewed:input_type -> nushi.v1.SetGitHubViewedRequest
-	408, // 403: nushi.v1.NushiService.ReactGitHub:input_type -> nushi.v1.ReactGitHubRequest
-	433, // 404: nushi.v1.NushiService.GetGitHubJobLog:input_type -> nushi.v1.GetGitHubJobLogRequest
-	435, // 405: nushi.v1.NushiService.ReplyGitHubThread:input_type -> nushi.v1.ReplyGitHubThreadRequest
-	437, // 406: nushi.v1.NushiService.ResolveGitHubThread:input_type -> nushi.v1.ResolveGitHubThreadRequest
-	463, // 407: nushi.v1.NushiService.AddGitHubComment:input_type -> nushi.v1.AddGitHubCommentRequest
-	468, // 408: nushi.v1.NushiService.SubmitGitHubReview:input_type -> nushi.v1.SubmitGitHubReviewRequest
-	464, // 409: nushi.v1.NushiService.EditGitHubPull:input_type -> nushi.v1.EditGitHubPullRequest
-	439, // 410: nushi.v1.NushiService.RerunGitHubChecks:input_type -> nushi.v1.RerunGitHubChecksRequest
-	440, // 411: nushi.v1.NushiService.GetGitHubMergeText:input_type -> nushi.v1.GetGitHubMergeTextRequest
-	442, // 412: nushi.v1.NushiService.MergeGitHubPull:input_type -> nushi.v1.MergeGitHubPullRequest
-	444, // 413: nushi.v1.NushiService.EnableGitHubAutoMerge:input_type -> nushi.v1.EnableGitHubAutoMergeRequest
-	446, // 414: nushi.v1.NushiService.DisableGitHubAutoMerge:input_type -> nushi.v1.DisableGitHubAutoMergeRequest
-	448, // 415: nushi.v1.NushiService.EnqueueGitHubPull:input_type -> nushi.v1.EnqueueGitHubPullRequest
-	450, // 416: nushi.v1.NushiService.DequeueGitHubPull:input_type -> nushi.v1.DequeueGitHubPullRequest
-	452, // 417: nushi.v1.NushiService.GetCleanUp:input_type -> nushi.v1.GetCleanUpRequest
-	454, // 418: nushi.v1.NushiService.RemoveChatWorktree:input_type -> nushi.v1.RemoveChatWorktreeRequest
-	456, // 419: nushi.v1.NushiService.DeleteChatBranch:input_type -> nushi.v1.DeleteChatBranchRequest
-	458, // 420: nushi.v1.NushiService.DeleteGitHubBranch:input_type -> nushi.v1.DeleteGitHubBranchRequest
-	460, // 421: nushi.v1.NushiService.RestoreGitHubBranch:input_type -> nushi.v1.RestoreGitHubBranchRequest
-	398, // 422: nushi.v1.NushiService.FindChatPull:input_type -> nushi.v1.FindChatPullRequest
-	400, // 423: nushi.v1.NushiService.LinkChatPull:input_type -> nushi.v1.LinkChatPullRequest
-	470, // 424: nushi.v1.NushiService.GetUsage:input_type -> nushi.v1.GetUsageRequest
-	477, // 425: nushi.v1.NushiService.GetAssistant:input_type -> nushi.v1.GetAssistantRequest
-	480, // 426: nushi.v1.NushiService.SetAssistant:input_type -> nushi.v1.SetAssistantRequest
-	482, // 427: nushi.v1.NushiService.ListSchedules:input_type -> nushi.v1.ListSchedulesRequest
-	486, // 428: nushi.v1.NushiService.SetScheduleOn:input_type -> nushi.v1.SetScheduleOnRequest
-	488, // 429: nushi.v1.NushiService.RunScheduleNow:input_type -> nushi.v1.RunScheduleNowRequest
-	490, // 430: nushi.v1.NushiService.SetAssistantAgent:input_type -> nushi.v1.SetAssistantAgentRequest
-	492, // 431: nushi.v1.NushiService.SetAssistantOffers:input_type -> nushi.v1.SetAssistantOffersRequest
-	494, // 432: nushi.v1.NushiService.ListDreams:input_type -> nushi.v1.ListDreamsRequest
-	498, // 433: nushi.v1.NushiService.UndoDream:input_type -> nushi.v1.UndoDreamRequest
-	500, // 434: nushi.v1.NushiService.RestoreAssistantFile:input_type -> nushi.v1.RestoreAssistantFileRequest
-	502, // 435: nushi.v1.NushiService.SaveSchedule:input_type -> nushi.v1.SaveScheduleRequest
-	504, // 436: nushi.v1.NushiService.DeleteSchedule:input_type -> nushi.v1.DeleteScheduleRequest
-	506, // 437: nushi.v1.NushiService.StopScheduleRun:input_type -> nushi.v1.StopScheduleRunRequest
-	508, // 438: nushi.v1.NushiService.ListAssistantNotes:input_type -> nushi.v1.ListAssistantNotesRequest
-	511, // 439: nushi.v1.NushiService.ListTodo:input_type -> nushi.v1.ListTodoRequest
-	514, // 440: nushi.v1.NushiService.AddTodo:input_type -> nushi.v1.AddTodoRequest
-	516, // 441: nushi.v1.NushiService.ChangeTodo:input_type -> nushi.v1.ChangeTodoRequest
-	518, // 442: nushi.v1.NushiService.OpenTodoFocus:input_type -> nushi.v1.OpenTodoFocusRequest
-	523, // 443: nushi.v1.NushiService.ListConnections:input_type -> nushi.v1.ListConnectionsRequest
-	525, // 444: nushi.v1.NushiService.SaveConnection:input_type -> nushi.v1.SaveConnectionRequest
-	527, // 445: nushi.v1.NushiService.DeleteConnection:input_type -> nushi.v1.DeleteConnectionRequest
-	529, // 446: nushi.v1.NushiService.TestConnection:input_type -> nushi.v1.TestConnectionRequest
-	235, // 447: nushi.v1.NushiService.Events:input_type -> nushi.v1.EventsRequest
-	7,   // 448: nushi.v1.NushiService.Ping:output_type -> nushi.v1.PingResponse
-	14,  // 449: nushi.v1.NushiService.RestartWhenIdle:output_type -> nushi.v1.RestartWhenIdleResponse
-	12,  // 450: nushi.v1.NushiService.CheckForUpdates:output_type -> nushi.v1.CheckForUpdatesResponse
-	11,  // 451: nushi.v1.NushiService.InstallUpdate:output_type -> nushi.v1.InstallUpdateResponse
-	17,  // 452: nushi.v1.NushiService.ListChats:output_type -> nushi.v1.ListChatsResponse
-	26,  // 453: nushi.v1.NushiService.GetChat:output_type -> nushi.v1.GetChatResponse
-	33,  // 454: nushi.v1.NushiService.GetChatItems:output_type -> nushi.v1.GetChatItemsResponse
-	31,  // 455: nushi.v1.NushiService.FindInChat:output_type -> nushi.v1.FindInChatResponse
-	29,  // 456: nushi.v1.NushiService.GetChatImage:output_type -> nushi.v1.GetChatImageResponse
-	56,  // 457: nushi.v1.NushiService.StartChat:output_type -> nushi.v1.StartChatResponse
-	38,  // 458: nushi.v1.NushiService.ListAgents:output_type -> nushi.v1.ListAgentsResponse
-	42,  // 459: nushi.v1.NushiService.SignInAgent:output_type -> nushi.v1.SignInAgentResponse
-	47,  // 460: nushi.v1.NushiService.ListAgentSessions:output_type -> nushi.v1.ListAgentSessionsResponse
-	53,  // 461: nushi.v1.NushiService.OpenAgentSession:output_type -> nushi.v1.OpenAgentSessionResponse
-	50,  // 462: nushi.v1.NushiService.SearchAgentSessions:output_type -> nushi.v1.SearchAgentSessionsResponse
-	55,  // 463: nushi.v1.NushiService.MoveChat:output_type -> nushi.v1.MoveChatResponse
-	68,  // 464: nushi.v1.NushiService.SendPrompt:output_type -> nushi.v1.SendPromptResponse
-	62,  // 465: nushi.v1.NushiService.RewindChat:output_type -> nushi.v1.RewindChatResponse
-	64,  // 466: nushi.v1.NushiService.Unqueue:output_type -> nushi.v1.UnqueueResponse
-	76,  // 467: nushi.v1.NushiService.CancelTurn:output_type -> nushi.v1.CancelTurnResponse
-	71,  // 468: nushi.v1.NushiService.ContinueTurn:output_type -> nushi.v1.ContinueTurnResponse
-	73,  // 469: nushi.v1.NushiService.CompactWithoutModel:output_type -> nushi.v1.CompactWithoutModelResponse
-	75,  // 470: nushi.v1.NushiService.StopTask:output_type -> nushi.v1.StopTaskResponse
-	248, // 471: nushi.v1.NushiService.GetWorkflow:output_type -> nushi.v1.GetWorkflowResponse
-	250, // 472: nushi.v1.NushiService.GetWorkflowAgent:output_type -> nushi.v1.GetWorkflowAgentResponse
-	78,  // 473: nushi.v1.NushiService.ForkChat:output_type -> nushi.v1.ForkChatResponse
-	84,  // 474: nushi.v1.NushiService.CloseSideChat:output_type -> nushi.v1.CloseSideChatResponse
-	80,  // 475: nushi.v1.NushiService.ForkAsChat:output_type -> nushi.v1.ForkAsChatResponse
-	82,  // 476: nushi.v1.NushiService.KeepSideChat:output_type -> nushi.v1.KeepSideChatResponse
-	86,  // 477: nushi.v1.NushiService.ArchiveSideChat:output_type -> nushi.v1.ArchiveSideChatResponse
-	88,  // 478: nushi.v1.NushiService.RestoreSideChat:output_type -> nushi.v1.RestoreSideChatResponse
-	90,  // 479: nushi.v1.NushiService.RenameChat:output_type -> nushi.v1.RenameChatResponse
-	96,  // 480: nushi.v1.NushiService.PinChats:output_type -> nushi.v1.PinChatsResponse
-	98,  // 481: nushi.v1.NushiService.SetChatColor:output_type -> nushi.v1.SetChatColorResponse
-	100, // 482: nushi.v1.NushiService.PinMessage:output_type -> nushi.v1.PinMessageResponse
-	92,  // 483: nushi.v1.NushiService.RenameBranch:output_type -> nushi.v1.RenameBranchResponse
-	94,  // 484: nushi.v1.NushiService.SwitchBranch:output_type -> nushi.v1.SwitchBranchResponse
-	102, // 485: nushi.v1.NushiService.ArchiveChat:output_type -> nushi.v1.ArchiveChatResponse
-	104, // 486: nushi.v1.NushiService.SleepChat:output_type -> nushi.v1.SleepChatResponse
-	106, // 487: nushi.v1.NushiService.ReopenChat:output_type -> nushi.v1.ReopenChatResponse
-	108, // 488: nushi.v1.NushiService.WakeChat:output_type -> nushi.v1.WakeChatResponse
-	110, // 489: nushi.v1.NushiService.GetMemory:output_type -> nushi.v1.GetMemoryResponse
-	118, // 490: nushi.v1.NushiService.GetSettings:output_type -> nushi.v1.GetSettingsResponse
-	120, // 491: nushi.v1.NushiService.SetSettings:output_type -> nushi.v1.SetSettingsResponse
-	122, // 492: nushi.v1.NushiService.WatchSettings:output_type -> nushi.v1.WatchSettingsResponse
-	127, // 493: nushi.v1.NushiService.EditSettings:output_type -> nushi.v1.EditSettingsResponse
-	129, // 494: nushi.v1.NushiService.ReadSettingsText:output_type -> nushi.v1.ReadSettingsTextResponse
-	131, // 495: nushi.v1.NushiService.SaveSettingsText:output_type -> nushi.v1.SaveSettingsTextResponse
-	114, // 496: nushi.v1.NushiService.ListTranscripts:output_type -> nushi.v1.ListTranscriptsResponse
-	117, // 497: nushi.v1.NushiService.ClearTranscripts:output_type -> nushi.v1.ClearTranscriptsResponse
-	133, // 498: nushi.v1.NushiService.PlanDeleteChat:output_type -> nushi.v1.PlanDeleteChatResponse
-	139, // 499: nushi.v1.NushiService.DeleteChat:output_type -> nushi.v1.DeleteChatResponse
-	21,  // 500: nushi.v1.NushiService.DismissRemovedChats:output_type -> nushi.v1.DismissRemovedChatsResponse
-	141, // 501: nushi.v1.NushiService.AnswerPermission:output_type -> nushi.v1.AnswerPermissionResponse
-	144, // 502: nushi.v1.NushiService.AnswerQuestion:output_type -> nushi.v1.AnswerQuestionResponse
-	146, // 503: nushi.v1.NushiService.SetConfigOption:output_type -> nushi.v1.SetConfigOptionResponse
-	230, // 504: nushi.v1.NushiService.GetDiff:output_type -> nushi.v1.GetDiffResponse
-	203, // 505: nushi.v1.NushiService.StageFiles:output_type -> nushi.v1.StageFilesResponse
-	205, // 506: nushi.v1.NushiService.WriteCommitMessage:output_type -> nushi.v1.WriteCommitMessageResponse
-	207, // 507: nushi.v1.NushiService.CommitStaged:output_type -> nushi.v1.CommitStagedResponse
-	210, // 508: nushi.v1.NushiService.GetHunks:output_type -> nushi.v1.GetHunksResponse
-	212, // 509: nushi.v1.NushiService.StageHunks:output_type -> nushi.v1.StageHunksResponse
-	214, // 510: nushi.v1.NushiService.PushBranch:output_type -> nushi.v1.PushBranchResponse
-	229, // 511: nushi.v1.NushiService.GetFile:output_type -> nushi.v1.GetFileResponse
-	217, // 512: nushi.v1.NushiService.GetBlame:output_type -> nushi.v1.GetBlameResponse
-	226, // 513: nushi.v1.NushiService.WatchChatFile:output_type -> nushi.v1.WatchChatFileResponse
-	221, // 514: nushi.v1.NushiService.FindChatFiles:output_type -> nushi.v1.FindChatFilesResponse
-	228, // 515: nushi.v1.NushiService.WriteChatFile:output_type -> nushi.v1.WriteChatFileResponse
-	223, // 516: nushi.v1.NushiService.WatchChatFolder:output_type -> nushi.v1.WatchChatFolderResponse
-	233, // 517: nushi.v1.NushiService.ListCommits:output_type -> nushi.v1.ListCommitsResponse
-	196, // 518: nushi.v1.NushiService.GetFolderStatus:output_type -> nushi.v1.GetFolderStatusResponse
-	194, // 519: nushi.v1.NushiService.GetProjectIcon:output_type -> nushi.v1.GetProjectIconResponse
-	187, // 520: nushi.v1.NushiService.GetRelatedWorktrees:output_type -> nushi.v1.GetRelatedWorktreesResponse
-	191, // 521: nushi.v1.NushiService.GetRelatedWorktreeStats:output_type -> nushi.v1.GetRelatedWorktreeStatsResponse
-	198, // 522: nushi.v1.NushiService.ListBranches:output_type -> nushi.v1.ListBranchesResponse
-	67,  // 523: nushi.v1.NushiService.ListFiles:output_type -> nushi.v1.ListFilesResponse
-	148, // 524: nushi.v1.NushiService.GetContextUsage:output_type -> nushi.v1.GetContextUsageResponse
-	153, // 525: nushi.v1.NushiService.ListMcpServers:output_type -> nushi.v1.ListMcpServersResponse
-	157, // 526: nushi.v1.NushiService.AddMcpServer:output_type -> nushi.v1.AddMcpServerResponse
-	159, // 527: nushi.v1.NushiService.EditMcpServer:output_type -> nushi.v1.EditMcpServerResponse
-	161, // 528: nushi.v1.NushiService.RemoveMcpServer:output_type -> nushi.v1.RemoveMcpServerResponse
-	163, // 529: nushi.v1.NushiService.SetMcpServerOn:output_type -> nushi.v1.SetMcpServerOnResponse
-	165, // 530: nushi.v1.NushiService.LoginMcpServer:output_type -> nushi.v1.LoginMcpServerResponse
-	167, // 531: nushi.v1.NushiService.LogoutMcpServer:output_type -> nushi.v1.LogoutMcpServerResponse
-	169, // 532: nushi.v1.NushiService.ListSkills:output_type -> nushi.v1.ListSkillsResponse
-	174, // 533: nushi.v1.NushiService.SetSkillOn:output_type -> nushi.v1.SetSkillOnResponse
-	176, // 534: nushi.v1.NushiService.SetPluginOn:output_type -> nushi.v1.SetPluginOnResponse
-	178, // 535: nushi.v1.NushiService.UninstallPlugin:output_type -> nushi.v1.UninstallPluginResponse
-	180, // 536: nushi.v1.NushiService.TrashSkill:output_type -> nushi.v1.TrashSkillResponse
-	182, // 537: nushi.v1.NushiService.LinkSkill:output_type -> nushi.v1.LinkSkillResponse
-	184, // 538: nushi.v1.NushiService.ReloadChat:output_type -> nushi.v1.ReloadChatResponse
-	264, // 539: nushi.v1.NushiService.OpenTerminal:output_type -> nushi.v1.OpenTerminalResponse
-	266, // 540: nushi.v1.NushiService.ListTerminals:output_type -> nushi.v1.ListTerminalsResponse
-	268, // 541: nushi.v1.NushiService.AttachTerminal:output_type -> nushi.v1.AttachTerminalResponse
-	270, // 542: nushi.v1.NushiService.WriteTerminal:output_type -> nushi.v1.WriteTerminalResponse
-	272, // 543: nushi.v1.NushiService.ClearTerminal:output_type -> nushi.v1.ClearTerminalResponse
-	274, // 544: nushi.v1.NushiService.ResizeTerminal:output_type -> nushi.v1.ResizeTerminalResponse
-	276, // 545: nushi.v1.NushiService.RenameTerminal:output_type -> nushi.v1.RenameTerminalResponse
-	278, // 546: nushi.v1.NushiService.ArrangeTerminals:output_type -> nushi.v1.ArrangeTerminalsResponse
-	280, // 547: nushi.v1.NushiService.RestartTerminal:output_type -> nushi.v1.RestartTerminalResponse
-	282, // 548: nushi.v1.NushiService.CloseTerminal:output_type -> nushi.v1.CloseTerminalResponse
-	284, // 549: nushi.v1.NushiService.ListServers:output_type -> nushi.v1.ListServersResponse
-	288, // 550: nushi.v1.NushiService.StartServer:output_type -> nushi.v1.StartServerResponse
-	290, // 551: nushi.v1.NushiService.StopServer:output_type -> nushi.v1.StopServerResponse
-	292, // 552: nushi.v1.NushiService.StopAllServers:output_type -> nushi.v1.StopAllServersResponse
-	294, // 553: nushi.v1.NushiService.WatchServerLog:output_type -> nushi.v1.WatchServerLogResponse
-	296, // 554: nushi.v1.NushiService.CheckFolder:output_type -> nushi.v1.CheckFolderResponse
-	299, // 555: nushi.v1.NushiService.TrustFolder:output_type -> nushi.v1.TrustFolderResponse
-	305, // 556: nushi.v1.NushiService.GetRemote:output_type -> nushi.v1.GetRemoteResponse
-	307, // 557: nushi.v1.NushiService.SetRemote:output_type -> nushi.v1.SetRemoteResponse
-	309, // 558: nushi.v1.NushiService.StartPairing:output_type -> nushi.v1.StartPairingResponse
-	311, // 559: nushi.v1.NushiService.ConfirmPairing:output_type -> nushi.v1.ConfirmPairingResponse
-	313, // 560: nushi.v1.NushiService.RevokeDevice:output_type -> nushi.v1.RevokeDeviceResponse
-	317, // 561: nushi.v1.NushiService.ResetRemote:output_type -> nushi.v1.ResetRemoteResponse
-	315, // 562: nushi.v1.NushiService.MarkDeviceKnown:output_type -> nushi.v1.MarkDeviceKnownResponse
-	319, // 563: nushi.v1.NushiService.GetPushKey:output_type -> nushi.v1.GetPushKeyResponse
-	321, // 564: nushi.v1.NushiService.SetPushSubscription:output_type -> nushi.v1.SetPushSubscriptionResponse
-	323, // 565: nushi.v1.NushiService.SetDeviceView:output_type -> nushi.v1.SetDeviceViewResponse
-	325, // 566: nushi.v1.NushiService.SendTestPush:output_type -> nushi.v1.SendTestPushResponse
-	327, // 567: nushi.v1.NushiService.UnpairThisDevice:output_type -> nushi.v1.UnpairThisDeviceResponse
-	329, // 568: nushi.v1.NushiService.Log:output_type -> nushi.v1.LogResponse
-	343, // 569: nushi.v1.NushiService.ListJiraSites:output_type -> nushi.v1.ListJiraSitesResponse
-	345, // 570: nushi.v1.NushiService.AddJiraSite:output_type -> nushi.v1.AddJiraSiteResponse
-	347, // 571: nushi.v1.NushiService.RemoveJiraSite:output_type -> nushi.v1.RemoveJiraSiteResponse
-	349, // 572: nushi.v1.NushiService.CheckJiraSite:output_type -> nushi.v1.CheckJiraSiteResponse
-	351, // 573: nushi.v1.NushiService.AllowJiraToken:output_type -> nushi.v1.AllowJiraTokenResponse
-	353, // 574: nushi.v1.NushiService.ListJiraBoards:output_type -> nushi.v1.ListJiraBoardsResponse
-	355, // 575: nushi.v1.NushiService.SetJiraBoard:output_type -> nushi.v1.SetJiraBoardResponse
-	357, // 576: nushi.v1.NushiService.SetJiraSearches:output_type -> nushi.v1.SetJiraSearchesResponse
-	359, // 577: nushi.v1.NushiService.ListJiraIssues:output_type -> nushi.v1.ListJiraIssuesResponse
-	361, // 578: nushi.v1.NushiService.GetJiraJql:output_type -> nushi.v1.GetJiraJqlResponse
-	364, // 579: nushi.v1.NushiService.SuggestJiraJql:output_type -> nushi.v1.SuggestJiraJqlResponse
-	366, // 580: nushi.v1.NushiService.GetJiraIssue:output_type -> nushi.v1.GetJiraIssueResponse
-	369, // 581: nushi.v1.NushiService.ListJiraTransitions:output_type -> nushi.v1.ListJiraTransitionsResponse
-	371, // 582: nushi.v1.NushiService.TransitionJiraIssue:output_type -> nushi.v1.TransitionJiraIssueResponse
-	373, // 583: nushi.v1.NushiService.AddJiraComment:output_type -> nushi.v1.AddJiraCommentResponse
-	377, // 584: nushi.v1.NushiService.FindJiraIssues:output_type -> nushi.v1.FindJiraIssuesResponse
-	375, // 585: nushi.v1.NushiService.GetJiraAttachment:output_type -> nushi.v1.GetJiraAttachmentResponse
-	382, // 586: nushi.v1.NushiService.ListGitHubHosts:output_type -> nushi.v1.ListGitHubHostsResponse
-	384, // 587: nushi.v1.NushiService.AddGitHubToken:output_type -> nushi.v1.AddGitHubTokenResponse
-	386, // 588: nushi.v1.NushiService.RemoveGitHubToken:output_type -> nushi.v1.RemoveGitHubTokenResponse
-	388, // 589: nushi.v1.NushiService.AllowGitHubToken:output_type -> nushi.v1.AllowGitHubTokenResponse
-	391, // 590: nushi.v1.NushiService.ListGitHubRepos:output_type -> nushi.v1.ListGitHubReposResponse
-	396, // 591: nushi.v1.NushiService.ListGitHubInbox:output_type -> nushi.v1.ListGitHubInboxResponse
-	405, // 592: nushi.v1.NushiService.GetGitHubStates:output_type -> nushi.v1.GetGitHubStatesResponse
-	403, // 593: nushi.v1.NushiService.GetGitHubItems:output_type -> nushi.v1.GetGitHubItemsResponse
-	423, // 594: nushi.v1.NushiService.GetGitHubPull:output_type -> nushi.v1.GetGitHubPullResponse
-	426, // 595: nushi.v1.NushiService.GetGitHubIssue:output_type -> nushi.v1.GetGitHubIssueResponse
-	418, // 596: nushi.v1.NushiService.GetGitHubCommits:output_type -> nushi.v1.GetGitHubCommitsResponse
-	428, // 597: nushi.v1.NushiService.GetGitHubFiles:output_type -> nushi.v1.GetGitHubFilesResponse
-	430, // 598: nushi.v1.NushiService.GetGitHubViewed:output_type -> nushi.v1.GetGitHubViewedResponse
-	432, // 599: nushi.v1.NushiService.SetGitHubViewed:output_type -> nushi.v1.SetGitHubViewedResponse
-	409, // 600: nushi.v1.NushiService.ReactGitHub:output_type -> nushi.v1.ReactGitHubResponse
-	434, // 601: nushi.v1.NushiService.GetGitHubJobLog:output_type -> nushi.v1.GetGitHubJobLogResponse
-	436, // 602: nushi.v1.NushiService.ReplyGitHubThread:output_type -> nushi.v1.ReplyGitHubThreadResponse
-	438, // 603: nushi.v1.NushiService.ResolveGitHubThread:output_type -> nushi.v1.ResolveGitHubThreadResponse
-	466, // 604: nushi.v1.NushiService.AddGitHubComment:output_type -> nushi.v1.AddGitHubCommentResponse
-	469, // 605: nushi.v1.NushiService.SubmitGitHubReview:output_type -> nushi.v1.SubmitGitHubReviewResponse
-	465, // 606: nushi.v1.NushiService.EditGitHubPull:output_type -> nushi.v1.EditGitHubPullResponse
-	462, // 607: nushi.v1.NushiService.RerunGitHubChecks:output_type -> nushi.v1.RerunGitHubChecksResponse
-	441, // 608: nushi.v1.NushiService.GetGitHubMergeText:output_type -> nushi.v1.GetGitHubMergeTextResponse
-	443, // 609: nushi.v1.NushiService.MergeGitHubPull:output_type -> nushi.v1.MergeGitHubPullResponse
-	445, // 610: nushi.v1.NushiService.EnableGitHubAutoMerge:output_type -> nushi.v1.EnableGitHubAutoMergeResponse
-	447, // 611: nushi.v1.NushiService.DisableGitHubAutoMerge:output_type -> nushi.v1.DisableGitHubAutoMergeResponse
-	449, // 612: nushi.v1.NushiService.EnqueueGitHubPull:output_type -> nushi.v1.EnqueueGitHubPullResponse
-	451, // 613: nushi.v1.NushiService.DequeueGitHubPull:output_type -> nushi.v1.DequeueGitHubPullResponse
-	453, // 614: nushi.v1.NushiService.GetCleanUp:output_type -> nushi.v1.GetCleanUpResponse
-	455, // 615: nushi.v1.NushiService.RemoveChatWorktree:output_type -> nushi.v1.RemoveChatWorktreeResponse
-	457, // 616: nushi.v1.NushiService.DeleteChatBranch:output_type -> nushi.v1.DeleteChatBranchResponse
-	459, // 617: nushi.v1.NushiService.DeleteGitHubBranch:output_type -> nushi.v1.DeleteGitHubBranchResponse
-	461, // 618: nushi.v1.NushiService.RestoreGitHubBranch:output_type -> nushi.v1.RestoreGitHubBranchResponse
-	399, // 619: nushi.v1.NushiService.FindChatPull:output_type -> nushi.v1.FindChatPullResponse
-	401, // 620: nushi.v1.NushiService.LinkChatPull:output_type -> nushi.v1.LinkChatPullResponse
-	471, // 621: nushi.v1.NushiService.GetUsage:output_type -> nushi.v1.GetUsageResponse
-	478, // 622: nushi.v1.NushiService.GetAssistant:output_type -> nushi.v1.GetAssistantResponse
-	481, // 623: nushi.v1.NushiService.SetAssistant:output_type -> nushi.v1.SetAssistantResponse
-	483, // 624: nushi.v1.NushiService.ListSchedules:output_type -> nushi.v1.ListSchedulesResponse
-	487, // 625: nushi.v1.NushiService.SetScheduleOn:output_type -> nushi.v1.SetScheduleOnResponse
-	489, // 626: nushi.v1.NushiService.RunScheduleNow:output_type -> nushi.v1.RunScheduleNowResponse
-	491, // 627: nushi.v1.NushiService.SetAssistantAgent:output_type -> nushi.v1.SetAssistantAgentResponse
-	493, // 628: nushi.v1.NushiService.SetAssistantOffers:output_type -> nushi.v1.SetAssistantOffersResponse
-	495, // 629: nushi.v1.NushiService.ListDreams:output_type -> nushi.v1.ListDreamsResponse
-	499, // 630: nushi.v1.NushiService.UndoDream:output_type -> nushi.v1.UndoDreamResponse
-	501, // 631: nushi.v1.NushiService.RestoreAssistantFile:output_type -> nushi.v1.RestoreAssistantFileResponse
-	503, // 632: nushi.v1.NushiService.SaveSchedule:output_type -> nushi.v1.SaveScheduleResponse
-	505, // 633: nushi.v1.NushiService.DeleteSchedule:output_type -> nushi.v1.DeleteScheduleResponse
-	507, // 634: nushi.v1.NushiService.StopScheduleRun:output_type -> nushi.v1.StopScheduleRunResponse
-	509, // 635: nushi.v1.NushiService.ListAssistantNotes:output_type -> nushi.v1.ListAssistantNotesResponse
-	512, // 636: nushi.v1.NushiService.ListTodo:output_type -> nushi.v1.ListTodoResponse
-	515, // 637: nushi.v1.NushiService.AddTodo:output_type -> nushi.v1.AddTodoResponse
-	517, // 638: nushi.v1.NushiService.ChangeTodo:output_type -> nushi.v1.ChangeTodoResponse
-	519, // 639: nushi.v1.NushiService.OpenTodoFocus:output_type -> nushi.v1.OpenTodoFocusResponse
-	524, // 640: nushi.v1.NushiService.ListConnections:output_type -> nushi.v1.ListConnectionsResponse
-	526, // 641: nushi.v1.NushiService.SaveConnection:output_type -> nushi.v1.SaveConnectionResponse
-	528, // 642: nushi.v1.NushiService.DeleteConnection:output_type -> nushi.v1.DeleteConnectionResponse
-	530, // 643: nushi.v1.NushiService.TestConnection:output_type -> nushi.v1.TestConnectionResponse
-	236, // 644: nushi.v1.NushiService.Events:output_type -> nushi.v1.EventsResponse
-	448, // [448:645] is the sub-list for method output_type
-	251, // [251:448] is the sub-list for method input_type
-	251, // [251:251] is the sub-list for extension type_name
-	251, // [251:251] is the sub-list for extension extendee
-	0,   // [0:251] is the sub-list for field type_name
+	259, // 121: nushi.v1.ChatTerminals.terminals:type_name -> nushi.v1.Terminal
+	259, // 122: nushi.v1.OpenTerminalResponse.terminal:type_name -> nushi.v1.Terminal
+	259, // 123: nushi.v1.ListTerminalsResponse.terminals:type_name -> nushi.v1.Terminal
+	284, // 124: nushi.v1.ListServersResponse.servers:type_name -> nushi.v1.DevServer
+	283, // 125: nushi.v1.ListServersResponse.files:type_name -> nushi.v1.LaunchFile
+	534, // 126: nushi.v1.DevServer.env:type_name -> nushi.v1.DevServer.EnvEntry
+	4,   // 127: nushi.v1.DevServer.state:type_name -> nushi.v1.DevServerState
+	284, // 128: nushi.v1.StartServerResponse.server:type_name -> nushi.v1.DevServer
+	295, // 129: nushi.v1.CheckFolderResponse.runs:type_name -> nushi.v1.FolderRun
+	300, // 130: nushi.v1.Remote.devices:type_name -> nushi.v1.Device
+	301, // 131: nushi.v1.Remote.pairing:type_name -> nushi.v1.Pairing
+	299, // 132: nushi.v1.Remote.was_reset:type_name -> nushi.v1.RemoteReset
+	298, // 133: nushi.v1.GetRemoteResponse.remote:type_name -> nushi.v1.Remote
+	535, // 134: nushi.v1.LogRequest.attrs:type_name -> nushi.v1.LogRequest.AttrsEntry
+	329, // 135: nushi.v1.JiraSite.searches:type_name -> nushi.v1.JiraSearch
+	330, // 136: nushi.v1.JiraIssue.parent:type_name -> nushi.v1.JiraIssueRef
+	330, // 137: nushi.v1.JiraIssue.subtasks:type_name -> nushi.v1.JiraIssueRef
+	332, // 138: nushi.v1.JiraIssue.links:type_name -> nushi.v1.JiraLink
+	333, // 139: nushi.v1.JiraIssue.attachments:type_name -> nushi.v1.JiraAttachment
+	334, // 140: nushi.v1.JiraIssue.comments:type_name -> nushi.v1.JiraComment
+	335, // 141: nushi.v1.JiraIssue.remote_links:type_name -> nushi.v1.JiraRemoteLink
+	330, // 142: nushi.v1.JiraLink.issue:type_name -> nushi.v1.JiraIssueRef
+	337, // 143: nushi.v1.JiraTransition.fields:type_name -> nushi.v1.JiraField
+	338, // 144: nushi.v1.JiraField.options:type_name -> nushi.v1.JiraOption
+	328, // 145: nushi.v1.ListJiraSitesResponse.sites:type_name -> nushi.v1.JiraSite
+	328, // 146: nushi.v1.AddJiraSiteResponse.site:type_name -> nushi.v1.JiraSite
+	339, // 147: nushi.v1.ListJiraBoardsResponse.boards:type_name -> nushi.v1.JiraBoard
+	339, // 148: nushi.v1.SetJiraBoardRequest.board:type_name -> nushi.v1.JiraBoard
+	329, // 149: nushi.v1.SetJiraSearchesRequest.searches:type_name -> nushi.v1.JiraSearch
+	331, // 150: nushi.v1.ListJiraIssuesResponse.issues:type_name -> nushi.v1.JiraIssue
+	360, // 151: nushi.v1.GetJiraJqlResponse.fields:type_name -> nushi.v1.JiraJqlField
+	338, // 152: nushi.v1.SuggestJiraJqlResponse.values:type_name -> nushi.v1.JiraOption
+	331, // 153: nushi.v1.GetJiraIssueResponse.issue:type_name -> nushi.v1.JiraIssue
+	365, // 154: nushi.v1.GetJiraIssueResponse.agent_writes:type_name -> nushi.v1.JiraWrite
+	336, // 155: nushi.v1.ListJiraTransitionsResponse.transitions:type_name -> nushi.v1.JiraTransition
+	536, // 156: nushi.v1.TransitionJiraIssueRequest.values:type_name -> nushi.v1.TransitionJiraIssueRequest.ValuesEntry
+	376, // 157: nushi.v1.FindJiraIssuesResponse.issues:type_name -> nushi.v1.FoundJiraIssue
+	331, // 158: nushi.v1.FoundJiraIssue.issue:type_name -> nushi.v1.JiraIssue
+	377, // 159: nushi.v1.GitHubHost.budget:type_name -> nushi.v1.GitHubBucket
+	378, // 160: nushi.v1.ListGitHubHostsResponse.hosts:type_name -> nushi.v1.GitHubHost
+	387, // 161: nushi.v1.ListGitHubReposResponse.repos:type_name -> nushi.v1.GitHubRepo
+	390, // 162: nushi.v1.GitHubItem.ref:type_name -> nushi.v1.GitHubRef
+	392, // 163: nushi.v1.GitHubItem.check_counts:type_name -> nushi.v1.GitHubCheckCounts
+	391, // 164: nushi.v1.ListGitHubInboxResponse.review:type_name -> nushi.v1.GitHubItem
+	391, // 165: nushi.v1.ListGitHubInboxResponse.mine:type_name -> nushi.v1.GitHubItem
+	391, // 166: nushi.v1.ListGitHubInboxResponse.assigned:type_name -> nushi.v1.GitHubItem
+	395, // 167: nushi.v1.FindChatPullResponse.pull:type_name -> nushi.v1.GitHubLink
+	395, // 168: nushi.v1.FindChatPullResponse.pulls:type_name -> nushi.v1.GitHubLink
+	395, // 169: nushi.v1.FindChatPullResponse.branch_pull:type_name -> nushi.v1.GitHubLink
+	395, // 170: nushi.v1.LinkChatPullRequest.pull:type_name -> nushi.v1.GitHubLink
+	395, // 171: nushi.v1.LinkChatPullRequest.unlink:type_name -> nushi.v1.GitHubLink
+	390, // 172: nushi.v1.GetGitHubItemsRequest.refs:type_name -> nushi.v1.GitHubRef
+	391, // 173: nushi.v1.GetGitHubItemsResponse.items:type_name -> nushi.v1.GitHubItem
+	390, // 174: nushi.v1.GetGitHubItemsResponse.unseen:type_name -> nushi.v1.GitHubRef
+	395, // 175: nushi.v1.GetGitHubStatesRequest.items:type_name -> nushi.v1.GitHubLink
+	391, // 176: nushi.v1.GetGitHubStatesResponse.items:type_name -> nushi.v1.GitHubItem
+	405, // 177: nushi.v1.GitHubComment.reactions:type_name -> nushi.v1.GitHubReaction
+	404, // 178: nushi.v1.GitHubThread.comments:type_name -> nushi.v1.GitHubComment
+	409, // 179: nushi.v1.GitHubCheck.annotations:type_name -> nushi.v1.GitHubAnnotation
+	391, // 180: nushi.v1.GitHubPull.item:type_name -> nushi.v1.GitHubItem
+	411, // 181: nushi.v1.GitHubPull.reviewers:type_name -> nushi.v1.GitHubReviewer
+	404, // 182: nushi.v1.GitHubPull.conversation:type_name -> nushi.v1.GitHubComment
+	408, // 183: nushi.v1.GitHubPull.threads:type_name -> nushi.v1.GitHubThread
+	410, // 184: nushi.v1.GitHubPull.checks:type_name -> nushi.v1.GitHubCheck
+	417, // 185: nushi.v1.GitHubPull.merge:type_name -> nushi.v1.GitHubMerge
+	413, // 186: nushi.v1.GitHubPull.labels:type_name -> nushi.v1.GitHubLabel
+	404, // 187: nushi.v1.GitHubPull.reviews:type_name -> nushi.v1.GitHubComment
+	405, // 188: nushi.v1.GitHubPull.reactions:type_name -> nushi.v1.GitHubReaction
+	390, // 189: nushi.v1.GetGitHubCommitsRequest.ref:type_name -> nushi.v1.GitHubRef
+	414, // 190: nushi.v1.GetGitHubCommitsResponse.commits:type_name -> nushi.v1.GitHubCommit
+	414, // 191: nushi.v1.GetGitHubCommitsResponse.first:type_name -> nushi.v1.GitHubCommit
+	418, // 192: nushi.v1.GitHubMerge.auto:type_name -> nushi.v1.GitHubAutoMerge
+	419, // 193: nushi.v1.GitHubMerge.entry:type_name -> nushi.v1.GitHubQueueEntry
+	390, // 194: nushi.v1.GetGitHubPullRequest.ref:type_name -> nushi.v1.GitHubRef
+	412, // 195: nushi.v1.GetGitHubPullResponse.pull:type_name -> nushi.v1.GitHubPull
+	391, // 196: nushi.v1.GitHubIssue.item:type_name -> nushi.v1.GitHubItem
+	404, // 197: nushi.v1.GitHubIssue.conversation:type_name -> nushi.v1.GitHubComment
+	405, // 198: nushi.v1.GitHubIssue.reactions:type_name -> nushi.v1.GitHubReaction
+	390, // 199: nushi.v1.GetGitHubIssueRequest.ref:type_name -> nushi.v1.GitHubRef
+	422, // 200: nushi.v1.GetGitHubIssueResponse.issue:type_name -> nushi.v1.GitHubIssue
+	390, // 201: nushi.v1.GetGitHubFilesRequest.ref:type_name -> nushi.v1.GitHubRef
+	230, // 202: nushi.v1.GetGitHubFilesResponse.files:type_name -> nushi.v1.FileChange
+	390, // 203: nushi.v1.GetGitHubViewedRequest.ref:type_name -> nushi.v1.GitHubRef
+	390, // 204: nushi.v1.GetGitHubJobLogRequest.ref:type_name -> nushi.v1.GitHubRef
+	390, // 205: nushi.v1.RerunGitHubChecksRequest.ref:type_name -> nushi.v1.GitHubRef
+	390, // 206: nushi.v1.GetGitHubMergeTextRequest.ref:type_name -> nushi.v1.GitHubRef
+	390, // 207: nushi.v1.MergeGitHubPullRequest.ref:type_name -> nushi.v1.GitHubRef
+	390, // 208: nushi.v1.EnableGitHubAutoMergeRequest.ref:type_name -> nushi.v1.GitHubRef
+	390, // 209: nushi.v1.DisableGitHubAutoMergeRequest.ref:type_name -> nushi.v1.GitHubRef
+	390, // 210: nushi.v1.EnqueueGitHubPullRequest.ref:type_name -> nushi.v1.GitHubRef
+	390, // 211: nushi.v1.DequeueGitHubPullRequest.ref:type_name -> nushi.v1.GitHubRef
+	23,  // 212: nushi.v1.GetCleanUpResponse.worktree:type_name -> nushi.v1.Worktree
+	134, // 213: nushi.v1.GetCleanUpResponse.state:type_name -> nushi.v1.WorktreeState
+	390, // 214: nushi.v1.DeleteGitHubBranchRequest.ref:type_name -> nushi.v1.GitHubRef
+	390, // 215: nushi.v1.RestoreGitHubBranchRequest.ref:type_name -> nushi.v1.GitHubRef
+	390, // 216: nushi.v1.EditGitHubPullRequest.ref:type_name -> nushi.v1.GitHubRef
+	465, // 217: nushi.v1.SubmitGitHubReviewRequest.drafts:type_name -> nushi.v1.GitHubDraft
+	470, // 218: nushi.v1.GetUsageResponse.totals:type_name -> nushi.v1.UsageTotals
+	472, // 219: nushi.v1.GetUsageResponse.days:type_name -> nushi.v1.UsageGroup
+	472, // 220: nushi.v1.GetUsageResponse.agents:type_name -> nushi.v1.UsageGroup
+	472, // 221: nushi.v1.GetUsageResponse.models:type_name -> nushi.v1.UsageGroup
+	472, // 222: nushi.v1.GetUsageResponse.folders:type_name -> nushi.v1.UsageGroup
+	473, // 223: nushi.v1.GetUsageResponse.chats:type_name -> nushi.v1.UsageChat
+	474, // 224: nushi.v1.GetUsageResponse.limits:type_name -> nushi.v1.UsageLimit
+	471, // 225: nushi.v1.UsageTotals.cost:type_name -> nushi.v1.UsageCost
+	470, // 226: nushi.v1.UsageGroup.totals:type_name -> nushi.v1.UsageTotals
+	470, // 227: nushi.v1.UsageChat.totals:type_name -> nushi.v1.UsageTotals
+	477, // 228: nushi.v1.GetAssistantResponse.assistant:type_name -> nushi.v1.Assistant
+	477, // 229: nushi.v1.SetAssistantResponse.assistant:type_name -> nushi.v1.Assistant
+	482, // 230: nushi.v1.ListSchedulesResponse.schedules:type_name -> nushi.v1.Schedule
+	483, // 231: nushi.v1.Schedule.last:type_name -> nushi.v1.ScheduleRun
+	483, // 232: nushi.v1.Schedule.running:type_name -> nushi.v1.ScheduleRun
+	477, // 233: nushi.v1.SetAssistantAgentResponse.assistant:type_name -> nushi.v1.Assistant
+	477, // 234: nushi.v1.SetAssistantOffersResponse.assistant:type_name -> nushi.v1.Assistant
+	494, // 235: nushi.v1.ListDreamsResponse.dreams:type_name -> nushi.v1.Dream
+	495, // 236: nushi.v1.Dream.files:type_name -> nushi.v1.DreamFile
+	494, // 237: nushi.v1.UndoDreamResponse.dream:type_name -> nushi.v1.Dream
+	482, // 238: nushi.v1.SaveScheduleResponse.schedule:type_name -> nushi.v1.Schedule
+	508, // 239: nushi.v1.ListAssistantNotesResponse.notes:type_name -> nushi.v1.AssistantNote
+	511, // 240: nushi.v1.ListTodoResponse.entries:type_name -> nushi.v1.TodoEntry
+	510, // 241: nushi.v1.AddTodoResponse.list:type_name -> nushi.v1.ListTodoResponse
+	510, // 242: nushi.v1.ChangeTodoResponse.list:type_name -> nushi.v1.ListTodoResponse
+	510, // 243: nushi.v1.OpenTodoFocusResponse.list:type_name -> nushi.v1.ListTodoResponse
+	520, // 244: nushi.v1.Connection.typed:type_name -> nushi.v1.TypedModel
+	519, // 245: nushi.v1.Connection.listed:type_name -> nushi.v1.ListedModel
+	518, // 246: nushi.v1.ListConnectionsResponse.connections:type_name -> nushi.v1.Connection
+	518, // 247: nushi.v1.SaveConnectionRequest.connection:type_name -> nushi.v1.Connection
+	518, // 248: nushi.v1.SaveConnectionResponse.connection:type_name -> nushi.v1.Connection
+	5,   // 249: nushi.v1.NushiService.Ping:input_type -> nushi.v1.PingRequest
+	12,  // 250: nushi.v1.NushiService.RestartWhenIdle:input_type -> nushi.v1.RestartWhenIdleRequest
+	8,   // 251: nushi.v1.NushiService.CheckForUpdates:input_type -> nushi.v1.CheckForUpdatesRequest
+	9,   // 252: nushi.v1.NushiService.InstallUpdate:input_type -> nushi.v1.InstallUpdateRequest
+	15,  // 253: nushi.v1.NushiService.ListChats:input_type -> nushi.v1.ListChatsRequest
+	24,  // 254: nushi.v1.NushiService.GetChat:input_type -> nushi.v1.GetChatRequest
+	26,  // 255: nushi.v1.NushiService.GetChatItems:input_type -> nushi.v1.GetChatItemsRequest
+	29,  // 256: nushi.v1.NushiService.FindInChat:input_type -> nushi.v1.FindInChatRequest
+	27,  // 257: nushi.v1.NushiService.GetChatImage:input_type -> nushi.v1.GetChatImageRequest
+	44,  // 258: nushi.v1.NushiService.StartChat:input_type -> nushi.v1.StartChatRequest
+	36,  // 259: nushi.v1.NushiService.ListAgents:input_type -> nushi.v1.ListAgentsRequest
+	40,  // 260: nushi.v1.NushiService.SignInAgent:input_type -> nushi.v1.SignInAgentRequest
+	45,  // 261: nushi.v1.NushiService.ListAgentSessions:input_type -> nushi.v1.ListAgentSessionsRequest
+	51,  // 262: nushi.v1.NushiService.OpenAgentSession:input_type -> nushi.v1.OpenAgentSessionRequest
+	48,  // 263: nushi.v1.NushiService.SearchAgentSessions:input_type -> nushi.v1.SearchAgentSessionsRequest
+	53,  // 264: nushi.v1.NushiService.MoveChat:input_type -> nushi.v1.MoveChatRequest
+	56,  // 265: nushi.v1.NushiService.SendPrompt:input_type -> nushi.v1.SendPromptRequest
+	60,  // 266: nushi.v1.NushiService.RewindChat:input_type -> nushi.v1.RewindChatRequest
+	62,  // 267: nushi.v1.NushiService.Unqueue:input_type -> nushi.v1.UnqueueRequest
+	68,  // 268: nushi.v1.NushiService.CancelTurn:input_type -> nushi.v1.CancelTurnRequest
+	69,  // 269: nushi.v1.NushiService.ContinueTurn:input_type -> nushi.v1.ContinueTurnRequest
+	71,  // 270: nushi.v1.NushiService.CompactWithoutModel:input_type -> nushi.v1.CompactWithoutModelRequest
+	73,  // 271: nushi.v1.NushiService.StopTask:input_type -> nushi.v1.StopTaskRequest
+	246, // 272: nushi.v1.NushiService.GetWorkflow:input_type -> nushi.v1.GetWorkflowRequest
+	248, // 273: nushi.v1.NushiService.GetWorkflowAgent:input_type -> nushi.v1.GetWorkflowAgentRequest
+	76,  // 274: nushi.v1.NushiService.ForkChat:input_type -> nushi.v1.ForkChatRequest
+	82,  // 275: nushi.v1.NushiService.CloseSideChat:input_type -> nushi.v1.CloseSideChatRequest
+	78,  // 276: nushi.v1.NushiService.ForkAsChat:input_type -> nushi.v1.ForkAsChatRequest
+	80,  // 277: nushi.v1.NushiService.KeepSideChat:input_type -> nushi.v1.KeepSideChatRequest
+	84,  // 278: nushi.v1.NushiService.ArchiveSideChat:input_type -> nushi.v1.ArchiveSideChatRequest
+	86,  // 279: nushi.v1.NushiService.RestoreSideChat:input_type -> nushi.v1.RestoreSideChatRequest
+	88,  // 280: nushi.v1.NushiService.RenameChat:input_type -> nushi.v1.RenameChatRequest
+	94,  // 281: nushi.v1.NushiService.PinChats:input_type -> nushi.v1.PinChatsRequest
+	96,  // 282: nushi.v1.NushiService.SetChatColor:input_type -> nushi.v1.SetChatColorRequest
+	98,  // 283: nushi.v1.NushiService.PinMessage:input_type -> nushi.v1.PinMessageRequest
+	90,  // 284: nushi.v1.NushiService.RenameBranch:input_type -> nushi.v1.RenameBranchRequest
+	92,  // 285: nushi.v1.NushiService.SwitchBranch:input_type -> nushi.v1.SwitchBranchRequest
+	100, // 286: nushi.v1.NushiService.ArchiveChat:input_type -> nushi.v1.ArchiveChatRequest
+	102, // 287: nushi.v1.NushiService.SleepChat:input_type -> nushi.v1.SleepChatRequest
+	104, // 288: nushi.v1.NushiService.ReopenChat:input_type -> nushi.v1.ReopenChatRequest
+	106, // 289: nushi.v1.NushiService.WakeChat:input_type -> nushi.v1.WakeChatRequest
+	108, // 290: nushi.v1.NushiService.GetMemory:input_type -> nushi.v1.GetMemoryRequest
+	110, // 291: nushi.v1.NushiService.GetSettings:input_type -> nushi.v1.GetSettingsRequest
+	118, // 292: nushi.v1.NushiService.SetSettings:input_type -> nushi.v1.SetSettingsRequest
+	120, // 293: nushi.v1.NushiService.WatchSettings:input_type -> nushi.v1.WatchSettingsRequest
+	125, // 294: nushi.v1.NushiService.EditSettings:input_type -> nushi.v1.EditSettingsRequest
+	127, // 295: nushi.v1.NushiService.ReadSettingsText:input_type -> nushi.v1.ReadSettingsTextRequest
+	129, // 296: nushi.v1.NushiService.SaveSettingsText:input_type -> nushi.v1.SaveSettingsTextRequest
+	112, // 297: nushi.v1.NushiService.ListTranscripts:input_type -> nushi.v1.ListTranscriptsRequest
+	115, // 298: nushi.v1.NushiService.ClearTranscripts:input_type -> nushi.v1.ClearTranscriptsRequest
+	131, // 299: nushi.v1.NushiService.PlanDeleteChat:input_type -> nushi.v1.PlanDeleteChatRequest
+	136, // 300: nushi.v1.NushiService.DeleteChat:input_type -> nushi.v1.DeleteChatRequest
+	19,  // 301: nushi.v1.NushiService.DismissRemovedChats:input_type -> nushi.v1.DismissRemovedChatsRequest
+	139, // 302: nushi.v1.NushiService.AnswerPermission:input_type -> nushi.v1.AnswerPermissionRequest
+	141, // 303: nushi.v1.NushiService.AnswerQuestion:input_type -> nushi.v1.AnswerQuestionRequest
+	144, // 304: nushi.v1.NushiService.SetConfigOption:input_type -> nushi.v1.SetConfigOptionRequest
+	200, // 305: nushi.v1.NushiService.GetDiff:input_type -> nushi.v1.GetDiffRequest
+	201, // 306: nushi.v1.NushiService.StageFiles:input_type -> nushi.v1.StageFilesRequest
+	203, // 307: nushi.v1.NushiService.WriteCommitMessage:input_type -> nushi.v1.WriteCommitMessageRequest
+	205, // 308: nushi.v1.NushiService.CommitStaged:input_type -> nushi.v1.CommitStagedRequest
+	208, // 309: nushi.v1.NushiService.GetHunks:input_type -> nushi.v1.GetHunksRequest
+	210, // 310: nushi.v1.NushiService.StageHunks:input_type -> nushi.v1.StageHunksRequest
+	212, // 311: nushi.v1.NushiService.PushBranch:input_type -> nushi.v1.PushBranchRequest
+	214, // 312: nushi.v1.NushiService.GetFile:input_type -> nushi.v1.GetFileRequest
+	215, // 313: nushi.v1.NushiService.GetBlame:input_type -> nushi.v1.GetBlameRequest
+	218, // 314: nushi.v1.NushiService.WatchChatFile:input_type -> nushi.v1.WatchChatFileRequest
+	219, // 315: nushi.v1.NushiService.FindChatFiles:input_type -> nushi.v1.FindChatFilesRequest
+	226, // 316: nushi.v1.NushiService.WriteChatFile:input_type -> nushi.v1.WriteChatFileRequest
+	221, // 317: nushi.v1.NushiService.WatchChatFolder:input_type -> nushi.v1.WatchChatFolderRequest
+	231, // 318: nushi.v1.NushiService.ListCommits:input_type -> nushi.v1.ListCommitsRequest
+	194, // 319: nushi.v1.NushiService.GetFolderStatus:input_type -> nushi.v1.GetFolderStatusRequest
+	192, // 320: nushi.v1.NushiService.GetProjectIcon:input_type -> nushi.v1.GetProjectIconRequest
+	185, // 321: nushi.v1.NushiService.GetRelatedWorktrees:input_type -> nushi.v1.GetRelatedWorktreesRequest
+	189, // 322: nushi.v1.NushiService.GetRelatedWorktreeStats:input_type -> nushi.v1.GetRelatedWorktreeStatsRequest
+	196, // 323: nushi.v1.NushiService.ListBranches:input_type -> nushi.v1.ListBranchesRequest
+	65,  // 324: nushi.v1.NushiService.ListFiles:input_type -> nushi.v1.ListFilesRequest
+	146, // 325: nushi.v1.NushiService.GetContextUsage:input_type -> nushi.v1.GetContextUsageRequest
+	151, // 326: nushi.v1.NushiService.ListMcpServers:input_type -> nushi.v1.ListMcpServersRequest
+	155, // 327: nushi.v1.NushiService.AddMcpServer:input_type -> nushi.v1.AddMcpServerRequest
+	157, // 328: nushi.v1.NushiService.EditMcpServer:input_type -> nushi.v1.EditMcpServerRequest
+	159, // 329: nushi.v1.NushiService.RemoveMcpServer:input_type -> nushi.v1.RemoveMcpServerRequest
+	161, // 330: nushi.v1.NushiService.SetMcpServerOn:input_type -> nushi.v1.SetMcpServerOnRequest
+	163, // 331: nushi.v1.NushiService.LoginMcpServer:input_type -> nushi.v1.LoginMcpServerRequest
+	165, // 332: nushi.v1.NushiService.LogoutMcpServer:input_type -> nushi.v1.LogoutMcpServerRequest
+	167, // 333: nushi.v1.NushiService.ListSkills:input_type -> nushi.v1.ListSkillsRequest
+	172, // 334: nushi.v1.NushiService.SetSkillOn:input_type -> nushi.v1.SetSkillOnRequest
+	174, // 335: nushi.v1.NushiService.SetPluginOn:input_type -> nushi.v1.SetPluginOnRequest
+	176, // 336: nushi.v1.NushiService.UninstallPlugin:input_type -> nushi.v1.UninstallPluginRequest
+	178, // 337: nushi.v1.NushiService.TrashSkill:input_type -> nushi.v1.TrashSkillRequest
+	180, // 338: nushi.v1.NushiService.LinkSkill:input_type -> nushi.v1.LinkSkillRequest
+	182, // 339: nushi.v1.NushiService.ReloadChat:input_type -> nushi.v1.ReloadChatRequest
+	261, // 340: nushi.v1.NushiService.OpenTerminal:input_type -> nushi.v1.OpenTerminalRequest
+	263, // 341: nushi.v1.NushiService.ListTerminals:input_type -> nushi.v1.ListTerminalsRequest
+	265, // 342: nushi.v1.NushiService.AttachTerminal:input_type -> nushi.v1.AttachTerminalRequest
+	267, // 343: nushi.v1.NushiService.WriteTerminal:input_type -> nushi.v1.WriteTerminalRequest
+	269, // 344: nushi.v1.NushiService.ClearTerminal:input_type -> nushi.v1.ClearTerminalRequest
+	271, // 345: nushi.v1.NushiService.ResizeTerminal:input_type -> nushi.v1.ResizeTerminalRequest
+	273, // 346: nushi.v1.NushiService.RenameTerminal:input_type -> nushi.v1.RenameTerminalRequest
+	275, // 347: nushi.v1.NushiService.ArrangeTerminals:input_type -> nushi.v1.ArrangeTerminalsRequest
+	277, // 348: nushi.v1.NushiService.RestartTerminal:input_type -> nushi.v1.RestartTerminalRequest
+	279, // 349: nushi.v1.NushiService.CloseTerminal:input_type -> nushi.v1.CloseTerminalRequest
+	281, // 350: nushi.v1.NushiService.ListServers:input_type -> nushi.v1.ListServersRequest
+	285, // 351: nushi.v1.NushiService.StartServer:input_type -> nushi.v1.StartServerRequest
+	287, // 352: nushi.v1.NushiService.StopServer:input_type -> nushi.v1.StopServerRequest
+	289, // 353: nushi.v1.NushiService.StopAllServers:input_type -> nushi.v1.StopAllServersRequest
+	291, // 354: nushi.v1.NushiService.WatchServerLog:input_type -> nushi.v1.WatchServerLogRequest
+	293, // 355: nushi.v1.NushiService.CheckFolder:input_type -> nushi.v1.CheckFolderRequest
+	296, // 356: nushi.v1.NushiService.TrustFolder:input_type -> nushi.v1.TrustFolderRequest
+	302, // 357: nushi.v1.NushiService.GetRemote:input_type -> nushi.v1.GetRemoteRequest
+	304, // 358: nushi.v1.NushiService.SetRemote:input_type -> nushi.v1.SetRemoteRequest
+	306, // 359: nushi.v1.NushiService.StartPairing:input_type -> nushi.v1.StartPairingRequest
+	308, // 360: nushi.v1.NushiService.ConfirmPairing:input_type -> nushi.v1.ConfirmPairingRequest
+	310, // 361: nushi.v1.NushiService.RevokeDevice:input_type -> nushi.v1.RevokeDeviceRequest
+	314, // 362: nushi.v1.NushiService.ResetRemote:input_type -> nushi.v1.ResetRemoteRequest
+	312, // 363: nushi.v1.NushiService.MarkDeviceKnown:input_type -> nushi.v1.MarkDeviceKnownRequest
+	316, // 364: nushi.v1.NushiService.GetPushKey:input_type -> nushi.v1.GetPushKeyRequest
+	318, // 365: nushi.v1.NushiService.SetPushSubscription:input_type -> nushi.v1.SetPushSubscriptionRequest
+	320, // 366: nushi.v1.NushiService.SetDeviceView:input_type -> nushi.v1.SetDeviceViewRequest
+	322, // 367: nushi.v1.NushiService.SendTestPush:input_type -> nushi.v1.SendTestPushRequest
+	324, // 368: nushi.v1.NushiService.UnpairThisDevice:input_type -> nushi.v1.UnpairThisDeviceRequest
+	326, // 369: nushi.v1.NushiService.Log:input_type -> nushi.v1.LogRequest
+	340, // 370: nushi.v1.NushiService.ListJiraSites:input_type -> nushi.v1.ListJiraSitesRequest
+	342, // 371: nushi.v1.NushiService.AddJiraSite:input_type -> nushi.v1.AddJiraSiteRequest
+	344, // 372: nushi.v1.NushiService.RemoveJiraSite:input_type -> nushi.v1.RemoveJiraSiteRequest
+	346, // 373: nushi.v1.NushiService.CheckJiraSite:input_type -> nushi.v1.CheckJiraSiteRequest
+	348, // 374: nushi.v1.NushiService.AllowJiraToken:input_type -> nushi.v1.AllowJiraTokenRequest
+	350, // 375: nushi.v1.NushiService.ListJiraBoards:input_type -> nushi.v1.ListJiraBoardsRequest
+	352, // 376: nushi.v1.NushiService.SetJiraBoard:input_type -> nushi.v1.SetJiraBoardRequest
+	354, // 377: nushi.v1.NushiService.SetJiraSearches:input_type -> nushi.v1.SetJiraSearchesRequest
+	356, // 378: nushi.v1.NushiService.ListJiraIssues:input_type -> nushi.v1.ListJiraIssuesRequest
+	358, // 379: nushi.v1.NushiService.GetJiraJql:input_type -> nushi.v1.GetJiraJqlRequest
+	361, // 380: nushi.v1.NushiService.SuggestJiraJql:input_type -> nushi.v1.SuggestJiraJqlRequest
+	363, // 381: nushi.v1.NushiService.GetJiraIssue:input_type -> nushi.v1.GetJiraIssueRequest
+	366, // 382: nushi.v1.NushiService.ListJiraTransitions:input_type -> nushi.v1.ListJiraTransitionsRequest
+	368, // 383: nushi.v1.NushiService.TransitionJiraIssue:input_type -> nushi.v1.TransitionJiraIssueRequest
+	370, // 384: nushi.v1.NushiService.AddJiraComment:input_type -> nushi.v1.AddJiraCommentRequest
+	374, // 385: nushi.v1.NushiService.FindJiraIssues:input_type -> nushi.v1.FindJiraIssuesRequest
+	372, // 386: nushi.v1.NushiService.GetJiraAttachment:input_type -> nushi.v1.GetJiraAttachmentRequest
+	379, // 387: nushi.v1.NushiService.ListGitHubHosts:input_type -> nushi.v1.ListGitHubHostsRequest
+	381, // 388: nushi.v1.NushiService.AddGitHubToken:input_type -> nushi.v1.AddGitHubTokenRequest
+	383, // 389: nushi.v1.NushiService.RemoveGitHubToken:input_type -> nushi.v1.RemoveGitHubTokenRequest
+	385, // 390: nushi.v1.NushiService.AllowGitHubToken:input_type -> nushi.v1.AllowGitHubTokenRequest
+	388, // 391: nushi.v1.NushiService.ListGitHubRepos:input_type -> nushi.v1.ListGitHubReposRequest
+	393, // 392: nushi.v1.NushiService.ListGitHubInbox:input_type -> nushi.v1.ListGitHubInboxRequest
+	402, // 393: nushi.v1.NushiService.GetGitHubStates:input_type -> nushi.v1.GetGitHubStatesRequest
+	400, // 394: nushi.v1.NushiService.GetGitHubItems:input_type -> nushi.v1.GetGitHubItemsRequest
+	420, // 395: nushi.v1.NushiService.GetGitHubPull:input_type -> nushi.v1.GetGitHubPullRequest
+	423, // 396: nushi.v1.NushiService.GetGitHubIssue:input_type -> nushi.v1.GetGitHubIssueRequest
+	415, // 397: nushi.v1.NushiService.GetGitHubCommits:input_type -> nushi.v1.GetGitHubCommitsRequest
+	425, // 398: nushi.v1.NushiService.GetGitHubFiles:input_type -> nushi.v1.GetGitHubFilesRequest
+	427, // 399: nushi.v1.NushiService.GetGitHubViewed:input_type -> nushi.v1.GetGitHubViewedRequest
+	429, // 400: nushi.v1.NushiService.SetGitHubViewed:input_type -> nushi.v1.SetGitHubViewedRequest
+	406, // 401: nushi.v1.NushiService.ReactGitHub:input_type -> nushi.v1.ReactGitHubRequest
+	431, // 402: nushi.v1.NushiService.GetGitHubJobLog:input_type -> nushi.v1.GetGitHubJobLogRequest
+	433, // 403: nushi.v1.NushiService.ReplyGitHubThread:input_type -> nushi.v1.ReplyGitHubThreadRequest
+	435, // 404: nushi.v1.NushiService.ResolveGitHubThread:input_type -> nushi.v1.ResolveGitHubThreadRequest
+	461, // 405: nushi.v1.NushiService.AddGitHubComment:input_type -> nushi.v1.AddGitHubCommentRequest
+	466, // 406: nushi.v1.NushiService.SubmitGitHubReview:input_type -> nushi.v1.SubmitGitHubReviewRequest
+	462, // 407: nushi.v1.NushiService.EditGitHubPull:input_type -> nushi.v1.EditGitHubPullRequest
+	437, // 408: nushi.v1.NushiService.RerunGitHubChecks:input_type -> nushi.v1.RerunGitHubChecksRequest
+	438, // 409: nushi.v1.NushiService.GetGitHubMergeText:input_type -> nushi.v1.GetGitHubMergeTextRequest
+	440, // 410: nushi.v1.NushiService.MergeGitHubPull:input_type -> nushi.v1.MergeGitHubPullRequest
+	442, // 411: nushi.v1.NushiService.EnableGitHubAutoMerge:input_type -> nushi.v1.EnableGitHubAutoMergeRequest
+	444, // 412: nushi.v1.NushiService.DisableGitHubAutoMerge:input_type -> nushi.v1.DisableGitHubAutoMergeRequest
+	446, // 413: nushi.v1.NushiService.EnqueueGitHubPull:input_type -> nushi.v1.EnqueueGitHubPullRequest
+	448, // 414: nushi.v1.NushiService.DequeueGitHubPull:input_type -> nushi.v1.DequeueGitHubPullRequest
+	450, // 415: nushi.v1.NushiService.GetCleanUp:input_type -> nushi.v1.GetCleanUpRequest
+	452, // 416: nushi.v1.NushiService.RemoveChatWorktree:input_type -> nushi.v1.RemoveChatWorktreeRequest
+	454, // 417: nushi.v1.NushiService.DeleteChatBranch:input_type -> nushi.v1.DeleteChatBranchRequest
+	456, // 418: nushi.v1.NushiService.DeleteGitHubBranch:input_type -> nushi.v1.DeleteGitHubBranchRequest
+	458, // 419: nushi.v1.NushiService.RestoreGitHubBranch:input_type -> nushi.v1.RestoreGitHubBranchRequest
+	396, // 420: nushi.v1.NushiService.FindChatPull:input_type -> nushi.v1.FindChatPullRequest
+	398, // 421: nushi.v1.NushiService.LinkChatPull:input_type -> nushi.v1.LinkChatPullRequest
+	468, // 422: nushi.v1.NushiService.GetUsage:input_type -> nushi.v1.GetUsageRequest
+	475, // 423: nushi.v1.NushiService.GetAssistant:input_type -> nushi.v1.GetAssistantRequest
+	478, // 424: nushi.v1.NushiService.SetAssistant:input_type -> nushi.v1.SetAssistantRequest
+	480, // 425: nushi.v1.NushiService.ListSchedules:input_type -> nushi.v1.ListSchedulesRequest
+	484, // 426: nushi.v1.NushiService.SetScheduleOn:input_type -> nushi.v1.SetScheduleOnRequest
+	486, // 427: nushi.v1.NushiService.RunScheduleNow:input_type -> nushi.v1.RunScheduleNowRequest
+	488, // 428: nushi.v1.NushiService.SetAssistantAgent:input_type -> nushi.v1.SetAssistantAgentRequest
+	490, // 429: nushi.v1.NushiService.SetAssistantOffers:input_type -> nushi.v1.SetAssistantOffersRequest
+	492, // 430: nushi.v1.NushiService.ListDreams:input_type -> nushi.v1.ListDreamsRequest
+	496, // 431: nushi.v1.NushiService.UndoDream:input_type -> nushi.v1.UndoDreamRequest
+	498, // 432: nushi.v1.NushiService.RestoreAssistantFile:input_type -> nushi.v1.RestoreAssistantFileRequest
+	500, // 433: nushi.v1.NushiService.SaveSchedule:input_type -> nushi.v1.SaveScheduleRequest
+	502, // 434: nushi.v1.NushiService.DeleteSchedule:input_type -> nushi.v1.DeleteScheduleRequest
+	504, // 435: nushi.v1.NushiService.StopScheduleRun:input_type -> nushi.v1.StopScheduleRunRequest
+	506, // 436: nushi.v1.NushiService.ListAssistantNotes:input_type -> nushi.v1.ListAssistantNotesRequest
+	509, // 437: nushi.v1.NushiService.ListTodo:input_type -> nushi.v1.ListTodoRequest
+	512, // 438: nushi.v1.NushiService.AddTodo:input_type -> nushi.v1.AddTodoRequest
+	514, // 439: nushi.v1.NushiService.ChangeTodo:input_type -> nushi.v1.ChangeTodoRequest
+	516, // 440: nushi.v1.NushiService.OpenTodoFocus:input_type -> nushi.v1.OpenTodoFocusRequest
+	521, // 441: nushi.v1.NushiService.ListConnections:input_type -> nushi.v1.ListConnectionsRequest
+	523, // 442: nushi.v1.NushiService.SaveConnection:input_type -> nushi.v1.SaveConnectionRequest
+	525, // 443: nushi.v1.NushiService.DeleteConnection:input_type -> nushi.v1.DeleteConnectionRequest
+	527, // 444: nushi.v1.NushiService.TestConnection:input_type -> nushi.v1.TestConnectionRequest
+	234, // 445: nushi.v1.NushiService.Events:input_type -> nushi.v1.EventsRequest
+	6,   // 446: nushi.v1.NushiService.Ping:output_type -> nushi.v1.PingResponse
+	13,  // 447: nushi.v1.NushiService.RestartWhenIdle:output_type -> nushi.v1.RestartWhenIdleResponse
+	11,  // 448: nushi.v1.NushiService.CheckForUpdates:output_type -> nushi.v1.CheckForUpdatesResponse
+	10,  // 449: nushi.v1.NushiService.InstallUpdate:output_type -> nushi.v1.InstallUpdateResponse
+	16,  // 450: nushi.v1.NushiService.ListChats:output_type -> nushi.v1.ListChatsResponse
+	25,  // 451: nushi.v1.NushiService.GetChat:output_type -> nushi.v1.GetChatResponse
+	32,  // 452: nushi.v1.NushiService.GetChatItems:output_type -> nushi.v1.GetChatItemsResponse
+	30,  // 453: nushi.v1.NushiService.FindInChat:output_type -> nushi.v1.FindInChatResponse
+	28,  // 454: nushi.v1.NushiService.GetChatImage:output_type -> nushi.v1.GetChatImageResponse
+	55,  // 455: nushi.v1.NushiService.StartChat:output_type -> nushi.v1.StartChatResponse
+	37,  // 456: nushi.v1.NushiService.ListAgents:output_type -> nushi.v1.ListAgentsResponse
+	41,  // 457: nushi.v1.NushiService.SignInAgent:output_type -> nushi.v1.SignInAgentResponse
+	46,  // 458: nushi.v1.NushiService.ListAgentSessions:output_type -> nushi.v1.ListAgentSessionsResponse
+	52,  // 459: nushi.v1.NushiService.OpenAgentSession:output_type -> nushi.v1.OpenAgentSessionResponse
+	49,  // 460: nushi.v1.NushiService.SearchAgentSessions:output_type -> nushi.v1.SearchAgentSessionsResponse
+	54,  // 461: nushi.v1.NushiService.MoveChat:output_type -> nushi.v1.MoveChatResponse
+	67,  // 462: nushi.v1.NushiService.SendPrompt:output_type -> nushi.v1.SendPromptResponse
+	61,  // 463: nushi.v1.NushiService.RewindChat:output_type -> nushi.v1.RewindChatResponse
+	63,  // 464: nushi.v1.NushiService.Unqueue:output_type -> nushi.v1.UnqueueResponse
+	75,  // 465: nushi.v1.NushiService.CancelTurn:output_type -> nushi.v1.CancelTurnResponse
+	70,  // 466: nushi.v1.NushiService.ContinueTurn:output_type -> nushi.v1.ContinueTurnResponse
+	72,  // 467: nushi.v1.NushiService.CompactWithoutModel:output_type -> nushi.v1.CompactWithoutModelResponse
+	74,  // 468: nushi.v1.NushiService.StopTask:output_type -> nushi.v1.StopTaskResponse
+	247, // 469: nushi.v1.NushiService.GetWorkflow:output_type -> nushi.v1.GetWorkflowResponse
+	249, // 470: nushi.v1.NushiService.GetWorkflowAgent:output_type -> nushi.v1.GetWorkflowAgentResponse
+	77,  // 471: nushi.v1.NushiService.ForkChat:output_type -> nushi.v1.ForkChatResponse
+	83,  // 472: nushi.v1.NushiService.CloseSideChat:output_type -> nushi.v1.CloseSideChatResponse
+	79,  // 473: nushi.v1.NushiService.ForkAsChat:output_type -> nushi.v1.ForkAsChatResponse
+	81,  // 474: nushi.v1.NushiService.KeepSideChat:output_type -> nushi.v1.KeepSideChatResponse
+	85,  // 475: nushi.v1.NushiService.ArchiveSideChat:output_type -> nushi.v1.ArchiveSideChatResponse
+	87,  // 476: nushi.v1.NushiService.RestoreSideChat:output_type -> nushi.v1.RestoreSideChatResponse
+	89,  // 477: nushi.v1.NushiService.RenameChat:output_type -> nushi.v1.RenameChatResponse
+	95,  // 478: nushi.v1.NushiService.PinChats:output_type -> nushi.v1.PinChatsResponse
+	97,  // 479: nushi.v1.NushiService.SetChatColor:output_type -> nushi.v1.SetChatColorResponse
+	99,  // 480: nushi.v1.NushiService.PinMessage:output_type -> nushi.v1.PinMessageResponse
+	91,  // 481: nushi.v1.NushiService.RenameBranch:output_type -> nushi.v1.RenameBranchResponse
+	93,  // 482: nushi.v1.NushiService.SwitchBranch:output_type -> nushi.v1.SwitchBranchResponse
+	101, // 483: nushi.v1.NushiService.ArchiveChat:output_type -> nushi.v1.ArchiveChatResponse
+	103, // 484: nushi.v1.NushiService.SleepChat:output_type -> nushi.v1.SleepChatResponse
+	105, // 485: nushi.v1.NushiService.ReopenChat:output_type -> nushi.v1.ReopenChatResponse
+	107, // 486: nushi.v1.NushiService.WakeChat:output_type -> nushi.v1.WakeChatResponse
+	109, // 487: nushi.v1.NushiService.GetMemory:output_type -> nushi.v1.GetMemoryResponse
+	117, // 488: nushi.v1.NushiService.GetSettings:output_type -> nushi.v1.GetSettingsResponse
+	119, // 489: nushi.v1.NushiService.SetSettings:output_type -> nushi.v1.SetSettingsResponse
+	121, // 490: nushi.v1.NushiService.WatchSettings:output_type -> nushi.v1.WatchSettingsResponse
+	126, // 491: nushi.v1.NushiService.EditSettings:output_type -> nushi.v1.EditSettingsResponse
+	128, // 492: nushi.v1.NushiService.ReadSettingsText:output_type -> nushi.v1.ReadSettingsTextResponse
+	130, // 493: nushi.v1.NushiService.SaveSettingsText:output_type -> nushi.v1.SaveSettingsTextResponse
+	113, // 494: nushi.v1.NushiService.ListTranscripts:output_type -> nushi.v1.ListTranscriptsResponse
+	116, // 495: nushi.v1.NushiService.ClearTranscripts:output_type -> nushi.v1.ClearTranscriptsResponse
+	132, // 496: nushi.v1.NushiService.PlanDeleteChat:output_type -> nushi.v1.PlanDeleteChatResponse
+	138, // 497: nushi.v1.NushiService.DeleteChat:output_type -> nushi.v1.DeleteChatResponse
+	20,  // 498: nushi.v1.NushiService.DismissRemovedChats:output_type -> nushi.v1.DismissRemovedChatsResponse
+	140, // 499: nushi.v1.NushiService.AnswerPermission:output_type -> nushi.v1.AnswerPermissionResponse
+	143, // 500: nushi.v1.NushiService.AnswerQuestion:output_type -> nushi.v1.AnswerQuestionResponse
+	145, // 501: nushi.v1.NushiService.SetConfigOption:output_type -> nushi.v1.SetConfigOptionResponse
+	229, // 502: nushi.v1.NushiService.GetDiff:output_type -> nushi.v1.GetDiffResponse
+	202, // 503: nushi.v1.NushiService.StageFiles:output_type -> nushi.v1.StageFilesResponse
+	204, // 504: nushi.v1.NushiService.WriteCommitMessage:output_type -> nushi.v1.WriteCommitMessageResponse
+	206, // 505: nushi.v1.NushiService.CommitStaged:output_type -> nushi.v1.CommitStagedResponse
+	209, // 506: nushi.v1.NushiService.GetHunks:output_type -> nushi.v1.GetHunksResponse
+	211, // 507: nushi.v1.NushiService.StageHunks:output_type -> nushi.v1.StageHunksResponse
+	213, // 508: nushi.v1.NushiService.PushBranch:output_type -> nushi.v1.PushBranchResponse
+	228, // 509: nushi.v1.NushiService.GetFile:output_type -> nushi.v1.GetFileResponse
+	216, // 510: nushi.v1.NushiService.GetBlame:output_type -> nushi.v1.GetBlameResponse
+	225, // 511: nushi.v1.NushiService.WatchChatFile:output_type -> nushi.v1.WatchChatFileResponse
+	220, // 512: nushi.v1.NushiService.FindChatFiles:output_type -> nushi.v1.FindChatFilesResponse
+	227, // 513: nushi.v1.NushiService.WriteChatFile:output_type -> nushi.v1.WriteChatFileResponse
+	222, // 514: nushi.v1.NushiService.WatchChatFolder:output_type -> nushi.v1.WatchChatFolderResponse
+	232, // 515: nushi.v1.NushiService.ListCommits:output_type -> nushi.v1.ListCommitsResponse
+	195, // 516: nushi.v1.NushiService.GetFolderStatus:output_type -> nushi.v1.GetFolderStatusResponse
+	193, // 517: nushi.v1.NushiService.GetProjectIcon:output_type -> nushi.v1.GetProjectIconResponse
+	186, // 518: nushi.v1.NushiService.GetRelatedWorktrees:output_type -> nushi.v1.GetRelatedWorktreesResponse
+	190, // 519: nushi.v1.NushiService.GetRelatedWorktreeStats:output_type -> nushi.v1.GetRelatedWorktreeStatsResponse
+	197, // 520: nushi.v1.NushiService.ListBranches:output_type -> nushi.v1.ListBranchesResponse
+	66,  // 521: nushi.v1.NushiService.ListFiles:output_type -> nushi.v1.ListFilesResponse
+	147, // 522: nushi.v1.NushiService.GetContextUsage:output_type -> nushi.v1.GetContextUsageResponse
+	152, // 523: nushi.v1.NushiService.ListMcpServers:output_type -> nushi.v1.ListMcpServersResponse
+	156, // 524: nushi.v1.NushiService.AddMcpServer:output_type -> nushi.v1.AddMcpServerResponse
+	158, // 525: nushi.v1.NushiService.EditMcpServer:output_type -> nushi.v1.EditMcpServerResponse
+	160, // 526: nushi.v1.NushiService.RemoveMcpServer:output_type -> nushi.v1.RemoveMcpServerResponse
+	162, // 527: nushi.v1.NushiService.SetMcpServerOn:output_type -> nushi.v1.SetMcpServerOnResponse
+	164, // 528: nushi.v1.NushiService.LoginMcpServer:output_type -> nushi.v1.LoginMcpServerResponse
+	166, // 529: nushi.v1.NushiService.LogoutMcpServer:output_type -> nushi.v1.LogoutMcpServerResponse
+	168, // 530: nushi.v1.NushiService.ListSkills:output_type -> nushi.v1.ListSkillsResponse
+	173, // 531: nushi.v1.NushiService.SetSkillOn:output_type -> nushi.v1.SetSkillOnResponse
+	175, // 532: nushi.v1.NushiService.SetPluginOn:output_type -> nushi.v1.SetPluginOnResponse
+	177, // 533: nushi.v1.NushiService.UninstallPlugin:output_type -> nushi.v1.UninstallPluginResponse
+	179, // 534: nushi.v1.NushiService.TrashSkill:output_type -> nushi.v1.TrashSkillResponse
+	181, // 535: nushi.v1.NushiService.LinkSkill:output_type -> nushi.v1.LinkSkillResponse
+	183, // 536: nushi.v1.NushiService.ReloadChat:output_type -> nushi.v1.ReloadChatResponse
+	262, // 537: nushi.v1.NushiService.OpenTerminal:output_type -> nushi.v1.OpenTerminalResponse
+	264, // 538: nushi.v1.NushiService.ListTerminals:output_type -> nushi.v1.ListTerminalsResponse
+	266, // 539: nushi.v1.NushiService.AttachTerminal:output_type -> nushi.v1.AttachTerminalResponse
+	268, // 540: nushi.v1.NushiService.WriteTerminal:output_type -> nushi.v1.WriteTerminalResponse
+	270, // 541: nushi.v1.NushiService.ClearTerminal:output_type -> nushi.v1.ClearTerminalResponse
+	272, // 542: nushi.v1.NushiService.ResizeTerminal:output_type -> nushi.v1.ResizeTerminalResponse
+	274, // 543: nushi.v1.NushiService.RenameTerminal:output_type -> nushi.v1.RenameTerminalResponse
+	276, // 544: nushi.v1.NushiService.ArrangeTerminals:output_type -> nushi.v1.ArrangeTerminalsResponse
+	278, // 545: nushi.v1.NushiService.RestartTerminal:output_type -> nushi.v1.RestartTerminalResponse
+	280, // 546: nushi.v1.NushiService.CloseTerminal:output_type -> nushi.v1.CloseTerminalResponse
+	282, // 547: nushi.v1.NushiService.ListServers:output_type -> nushi.v1.ListServersResponse
+	286, // 548: nushi.v1.NushiService.StartServer:output_type -> nushi.v1.StartServerResponse
+	288, // 549: nushi.v1.NushiService.StopServer:output_type -> nushi.v1.StopServerResponse
+	290, // 550: nushi.v1.NushiService.StopAllServers:output_type -> nushi.v1.StopAllServersResponse
+	292, // 551: nushi.v1.NushiService.WatchServerLog:output_type -> nushi.v1.WatchServerLogResponse
+	294, // 552: nushi.v1.NushiService.CheckFolder:output_type -> nushi.v1.CheckFolderResponse
+	297, // 553: nushi.v1.NushiService.TrustFolder:output_type -> nushi.v1.TrustFolderResponse
+	303, // 554: nushi.v1.NushiService.GetRemote:output_type -> nushi.v1.GetRemoteResponse
+	305, // 555: nushi.v1.NushiService.SetRemote:output_type -> nushi.v1.SetRemoteResponse
+	307, // 556: nushi.v1.NushiService.StartPairing:output_type -> nushi.v1.StartPairingResponse
+	309, // 557: nushi.v1.NushiService.ConfirmPairing:output_type -> nushi.v1.ConfirmPairingResponse
+	311, // 558: nushi.v1.NushiService.RevokeDevice:output_type -> nushi.v1.RevokeDeviceResponse
+	315, // 559: nushi.v1.NushiService.ResetRemote:output_type -> nushi.v1.ResetRemoteResponse
+	313, // 560: nushi.v1.NushiService.MarkDeviceKnown:output_type -> nushi.v1.MarkDeviceKnownResponse
+	317, // 561: nushi.v1.NushiService.GetPushKey:output_type -> nushi.v1.GetPushKeyResponse
+	319, // 562: nushi.v1.NushiService.SetPushSubscription:output_type -> nushi.v1.SetPushSubscriptionResponse
+	321, // 563: nushi.v1.NushiService.SetDeviceView:output_type -> nushi.v1.SetDeviceViewResponse
+	323, // 564: nushi.v1.NushiService.SendTestPush:output_type -> nushi.v1.SendTestPushResponse
+	325, // 565: nushi.v1.NushiService.UnpairThisDevice:output_type -> nushi.v1.UnpairThisDeviceResponse
+	327, // 566: nushi.v1.NushiService.Log:output_type -> nushi.v1.LogResponse
+	341, // 567: nushi.v1.NushiService.ListJiraSites:output_type -> nushi.v1.ListJiraSitesResponse
+	343, // 568: nushi.v1.NushiService.AddJiraSite:output_type -> nushi.v1.AddJiraSiteResponse
+	345, // 569: nushi.v1.NushiService.RemoveJiraSite:output_type -> nushi.v1.RemoveJiraSiteResponse
+	347, // 570: nushi.v1.NushiService.CheckJiraSite:output_type -> nushi.v1.CheckJiraSiteResponse
+	349, // 571: nushi.v1.NushiService.AllowJiraToken:output_type -> nushi.v1.AllowJiraTokenResponse
+	351, // 572: nushi.v1.NushiService.ListJiraBoards:output_type -> nushi.v1.ListJiraBoardsResponse
+	353, // 573: nushi.v1.NushiService.SetJiraBoard:output_type -> nushi.v1.SetJiraBoardResponse
+	355, // 574: nushi.v1.NushiService.SetJiraSearches:output_type -> nushi.v1.SetJiraSearchesResponse
+	357, // 575: nushi.v1.NushiService.ListJiraIssues:output_type -> nushi.v1.ListJiraIssuesResponse
+	359, // 576: nushi.v1.NushiService.GetJiraJql:output_type -> nushi.v1.GetJiraJqlResponse
+	362, // 577: nushi.v1.NushiService.SuggestJiraJql:output_type -> nushi.v1.SuggestJiraJqlResponse
+	364, // 578: nushi.v1.NushiService.GetJiraIssue:output_type -> nushi.v1.GetJiraIssueResponse
+	367, // 579: nushi.v1.NushiService.ListJiraTransitions:output_type -> nushi.v1.ListJiraTransitionsResponse
+	369, // 580: nushi.v1.NushiService.TransitionJiraIssue:output_type -> nushi.v1.TransitionJiraIssueResponse
+	371, // 581: nushi.v1.NushiService.AddJiraComment:output_type -> nushi.v1.AddJiraCommentResponse
+	375, // 582: nushi.v1.NushiService.FindJiraIssues:output_type -> nushi.v1.FindJiraIssuesResponse
+	373, // 583: nushi.v1.NushiService.GetJiraAttachment:output_type -> nushi.v1.GetJiraAttachmentResponse
+	380, // 584: nushi.v1.NushiService.ListGitHubHosts:output_type -> nushi.v1.ListGitHubHostsResponse
+	382, // 585: nushi.v1.NushiService.AddGitHubToken:output_type -> nushi.v1.AddGitHubTokenResponse
+	384, // 586: nushi.v1.NushiService.RemoveGitHubToken:output_type -> nushi.v1.RemoveGitHubTokenResponse
+	386, // 587: nushi.v1.NushiService.AllowGitHubToken:output_type -> nushi.v1.AllowGitHubTokenResponse
+	389, // 588: nushi.v1.NushiService.ListGitHubRepos:output_type -> nushi.v1.ListGitHubReposResponse
+	394, // 589: nushi.v1.NushiService.ListGitHubInbox:output_type -> nushi.v1.ListGitHubInboxResponse
+	403, // 590: nushi.v1.NushiService.GetGitHubStates:output_type -> nushi.v1.GetGitHubStatesResponse
+	401, // 591: nushi.v1.NushiService.GetGitHubItems:output_type -> nushi.v1.GetGitHubItemsResponse
+	421, // 592: nushi.v1.NushiService.GetGitHubPull:output_type -> nushi.v1.GetGitHubPullResponse
+	424, // 593: nushi.v1.NushiService.GetGitHubIssue:output_type -> nushi.v1.GetGitHubIssueResponse
+	416, // 594: nushi.v1.NushiService.GetGitHubCommits:output_type -> nushi.v1.GetGitHubCommitsResponse
+	426, // 595: nushi.v1.NushiService.GetGitHubFiles:output_type -> nushi.v1.GetGitHubFilesResponse
+	428, // 596: nushi.v1.NushiService.GetGitHubViewed:output_type -> nushi.v1.GetGitHubViewedResponse
+	430, // 597: nushi.v1.NushiService.SetGitHubViewed:output_type -> nushi.v1.SetGitHubViewedResponse
+	407, // 598: nushi.v1.NushiService.ReactGitHub:output_type -> nushi.v1.ReactGitHubResponse
+	432, // 599: nushi.v1.NushiService.GetGitHubJobLog:output_type -> nushi.v1.GetGitHubJobLogResponse
+	434, // 600: nushi.v1.NushiService.ReplyGitHubThread:output_type -> nushi.v1.ReplyGitHubThreadResponse
+	436, // 601: nushi.v1.NushiService.ResolveGitHubThread:output_type -> nushi.v1.ResolveGitHubThreadResponse
+	464, // 602: nushi.v1.NushiService.AddGitHubComment:output_type -> nushi.v1.AddGitHubCommentResponse
+	467, // 603: nushi.v1.NushiService.SubmitGitHubReview:output_type -> nushi.v1.SubmitGitHubReviewResponse
+	463, // 604: nushi.v1.NushiService.EditGitHubPull:output_type -> nushi.v1.EditGitHubPullResponse
+	460, // 605: nushi.v1.NushiService.RerunGitHubChecks:output_type -> nushi.v1.RerunGitHubChecksResponse
+	439, // 606: nushi.v1.NushiService.GetGitHubMergeText:output_type -> nushi.v1.GetGitHubMergeTextResponse
+	441, // 607: nushi.v1.NushiService.MergeGitHubPull:output_type -> nushi.v1.MergeGitHubPullResponse
+	443, // 608: nushi.v1.NushiService.EnableGitHubAutoMerge:output_type -> nushi.v1.EnableGitHubAutoMergeResponse
+	445, // 609: nushi.v1.NushiService.DisableGitHubAutoMerge:output_type -> nushi.v1.DisableGitHubAutoMergeResponse
+	447, // 610: nushi.v1.NushiService.EnqueueGitHubPull:output_type -> nushi.v1.EnqueueGitHubPullResponse
+	449, // 611: nushi.v1.NushiService.DequeueGitHubPull:output_type -> nushi.v1.DequeueGitHubPullResponse
+	451, // 612: nushi.v1.NushiService.GetCleanUp:output_type -> nushi.v1.GetCleanUpResponse
+	453, // 613: nushi.v1.NushiService.RemoveChatWorktree:output_type -> nushi.v1.RemoveChatWorktreeResponse
+	455, // 614: nushi.v1.NushiService.DeleteChatBranch:output_type -> nushi.v1.DeleteChatBranchResponse
+	457, // 615: nushi.v1.NushiService.DeleteGitHubBranch:output_type -> nushi.v1.DeleteGitHubBranchResponse
+	459, // 616: nushi.v1.NushiService.RestoreGitHubBranch:output_type -> nushi.v1.RestoreGitHubBranchResponse
+	397, // 617: nushi.v1.NushiService.FindChatPull:output_type -> nushi.v1.FindChatPullResponse
+	399, // 618: nushi.v1.NushiService.LinkChatPull:output_type -> nushi.v1.LinkChatPullResponse
+	469, // 619: nushi.v1.NushiService.GetUsage:output_type -> nushi.v1.GetUsageResponse
+	476, // 620: nushi.v1.NushiService.GetAssistant:output_type -> nushi.v1.GetAssistantResponse
+	479, // 621: nushi.v1.NushiService.SetAssistant:output_type -> nushi.v1.SetAssistantResponse
+	481, // 622: nushi.v1.NushiService.ListSchedules:output_type -> nushi.v1.ListSchedulesResponse
+	485, // 623: nushi.v1.NushiService.SetScheduleOn:output_type -> nushi.v1.SetScheduleOnResponse
+	487, // 624: nushi.v1.NushiService.RunScheduleNow:output_type -> nushi.v1.RunScheduleNowResponse
+	489, // 625: nushi.v1.NushiService.SetAssistantAgent:output_type -> nushi.v1.SetAssistantAgentResponse
+	491, // 626: nushi.v1.NushiService.SetAssistantOffers:output_type -> nushi.v1.SetAssistantOffersResponse
+	493, // 627: nushi.v1.NushiService.ListDreams:output_type -> nushi.v1.ListDreamsResponse
+	497, // 628: nushi.v1.NushiService.UndoDream:output_type -> nushi.v1.UndoDreamResponse
+	499, // 629: nushi.v1.NushiService.RestoreAssistantFile:output_type -> nushi.v1.RestoreAssistantFileResponse
+	501, // 630: nushi.v1.NushiService.SaveSchedule:output_type -> nushi.v1.SaveScheduleResponse
+	503, // 631: nushi.v1.NushiService.DeleteSchedule:output_type -> nushi.v1.DeleteScheduleResponse
+	505, // 632: nushi.v1.NushiService.StopScheduleRun:output_type -> nushi.v1.StopScheduleRunResponse
+	507, // 633: nushi.v1.NushiService.ListAssistantNotes:output_type -> nushi.v1.ListAssistantNotesResponse
+	510, // 634: nushi.v1.NushiService.ListTodo:output_type -> nushi.v1.ListTodoResponse
+	513, // 635: nushi.v1.NushiService.AddTodo:output_type -> nushi.v1.AddTodoResponse
+	515, // 636: nushi.v1.NushiService.ChangeTodo:output_type -> nushi.v1.ChangeTodoResponse
+	517, // 637: nushi.v1.NushiService.OpenTodoFocus:output_type -> nushi.v1.OpenTodoFocusResponse
+	522, // 638: nushi.v1.NushiService.ListConnections:output_type -> nushi.v1.ListConnectionsResponse
+	524, // 639: nushi.v1.NushiService.SaveConnection:output_type -> nushi.v1.SaveConnectionResponse
+	526, // 640: nushi.v1.NushiService.DeleteConnection:output_type -> nushi.v1.DeleteConnectionResponse
+	528, // 641: nushi.v1.NushiService.TestConnection:output_type -> nushi.v1.TestConnectionResponse
+	235, // 642: nushi.v1.NushiService.Events:output_type -> nushi.v1.EventsResponse
+	446, // [446:643] is the sub-list for method output_type
+	249, // [249:446] is the sub-list for method input_type
+	249, // [249:249] is the sub-list for extension type_name
+	249, // [249:249] is the sub-list for extension extendee
+	0,   // [0:249] is the sub-list for field type_name
 }
 
 func init() { file_nushi_v1_nushi_proto_init() }
@@ -38601,21 +38470,21 @@ func file_nushi_v1_nushi_proto_init() {
 		(*EventsResponse_TodoChanged)(nil),
 	}
 	file_nushi_v1_nushi_proto_msgTypes[253].OneofWrappers = []any{}
-	file_nushi_v1_nushi_proto_msgTypes[262].OneofWrappers = []any{}
-	file_nushi_v1_nushi_proto_msgTypes[281].OneofWrappers = []any{
+	file_nushi_v1_nushi_proto_msgTypes[261].OneofWrappers = []any{}
+	file_nushi_v1_nushi_proto_msgTypes[280].OneofWrappers = []any{
 		(*StartServerRequest_Name)(nil),
 		(*StartServerRequest_Index)(nil),
 	}
-	file_nushi_v1_nushi_proto_msgTypes[458].OneofWrappers = []any{}
-	file_nushi_v1_nushi_proto_msgTypes[470].OneofWrappers = []any{}
-	file_nushi_v1_nushi_proto_msgTypes[496].OneofWrappers = []any{}
+	file_nushi_v1_nushi_proto_msgTypes[457].OneofWrappers = []any{}
+	file_nushi_v1_nushi_proto_msgTypes[469].OneofWrappers = []any{}
+	file_nushi_v1_nushi_proto_msgTypes[495].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nushi_v1_nushi_proto_rawDesc), len(file_nushi_v1_nushi_proto_rawDesc)),
-			NumEnums:      6,
-			NumMessages:   533,
+			NumEnums:      5,
+			NumMessages:   532,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

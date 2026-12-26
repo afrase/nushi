@@ -83,29 +83,20 @@ void main() {
     await endPhone(tester, phone);
   });
 
-  testWidgets('a waiting chat says what it asks, and the next prompt when '
-      'that one is answered, though it goes on waiting', (tester) async {
-    final chats = inboxChats();
-    final fake = FakeDaemon(chats);
+  testWidgets('a waiting chat says that it waits, no more, and leaves the '
+      'card for Recent once answered', (tester) async {
+    final fake = FakeDaemon(inboxChats());
     final phone = await _start(tester, fake);
-    expect(find.text('Which bed gets the beans first?'), findsOne);
-    expect(find.text('Run the soil tests'), findsOne);
-    expect(find.bySemanticsLabel(RegExp('Permission')), findsOne);
+    expect(find.text('Waiting for your answer'), findsNWidgets(2));
 
-    final ask = chats.first;
-    await sendChat(tester, fake, ask..status = asksPermission('Edit beds.md'));
-    expect(find.text('Which bed gets the beans first?'), findsNothing);
-    expect(find.text('Edit beds.md'), findsOne);
-
-    // Answered: it leaves the card for Recent, first as last touched.
     await sendChat(
       tester,
       fake,
-      ask
+      fake.chats.first
         ..status = ChatStatus()
         ..updatedUnixMs = msAgo(Duration.zero),
     );
-    expect(find.text('Edit beds.md'), findsNothing);
+    expect(find.text('Waiting for your answer'), findsOne);
     expect(needsShown(tester), ['allow']);
     expect(restShown(tester).first, 'ask');
     expect(
@@ -115,33 +106,11 @@ void main() {
     await endPhone(tester, phone);
   });
 
-  testWidgets('without the words, it says the kind; from an older daemon, '
-      'only that it waits', (tester) async {
-    final fake = FakeDaemon([
-      chat('q', 'claude', 'One', status: asksQuestion('')),
-      chat('p', 'claude', 'Two', status: asksPermission('')),
-      chat('o', 'claude', 'Three', status: ChatStatus(waiting: true)),
-    ]);
-    final phone = await _start(tester, fake);
-    for (final (title, words) in [
-      ('One', 'Has a question'),
-      ('Two', 'Asks for permission'),
-      ('Three', 'Waiting for your answer'),
-    ]) {
-      expect(
-        find.descendant(of: _row(title), matching: find.text(words)),
-        findsOne,
-      );
-    }
-    await endPhone(tester, phone);
-  });
-
-  testWidgets('the assistant that waits stays first, says what it asks and '
-      'is not in the card', (tester) async {
+  testWidgets('the assistant that waits stays first, says so and is not '
+      'in the card', (tester) async {
     final fake = FakeDaemon(inboxChats())..assistantOn();
     final phone = await _start(tester, fake);
-    phone.daemon!.assistantChat!.status(asksQuestion('Water today?'));
-    phone.daemon!.assistantChat!.look.notifyListeners();
+    fake.emit(EventsResponse(chatId: assistantChatId, status: waits()));
     await tester.pumpAndSettle();
     expect(
       find.descendant(of: _row('Assistant'), matching: find.text('needs you')),
@@ -150,7 +119,7 @@ void main() {
     expect(
       find.descendant(
         of: _row('Assistant'),
-        matching: find.text('Water today?'),
+        matching: find.text('Waiting for your answer'),
       ),
       findsOne,
     );
@@ -169,7 +138,7 @@ void main() {
       ),
       isEmpty,
     );
-    await tester.tap(find.text('Which bed gets the beans first?'));
+    await tester.tap(find.text('Plan the spring beds'));
     await tester.pumpAndSettle();
     expect(find.byType(ChatScreen), findsOne);
     expect(fake.calls.whereType<SetDeviceViewRequest>().last.chatId, 'ask');
@@ -273,14 +242,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NewChatScreen), findsNothing);
 
-    // Another prompt took the first one's place while it was away.
-    fake.chats.first.status = asksQuestion('Peas or beans?');
+    // One was answered on the computer while it was away.
+    fake.chats.first.status = ChatStatus();
     fake.down = false;
     await phone.link!.check(user: true);
     await tester.pumpAndSettle();
     expect(find.text('Connected'), findsOne);
-    expect(find.text('Peas or beans?'), findsOne);
-    expect(find.text('Which bed gets the beans first?'), findsNothing);
+    expect(needsShown(tester), ['allow']);
+    expect(restShown(tester), contains('ask'));
+    expect(fake.calls.whereType<GetChatRequest>(), isEmpty);
     await endPhone(tester, phone, wait: const Duration(seconds: 40));
   });
 

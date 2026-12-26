@@ -304,10 +304,6 @@ type Status struct {
 	Busy    bool
 	Started time.Time // when the running turn started
 	Waiting bool      // a permission prompt or question waits on the user
-	// Pending is, while Waiting, the oldest of those as a list shows it.
-	// For the clients' lists only: no push, log, record or agent's tool
-	// has its words.
-	Pending PendingAsk
 	// Worked is how long the turn worked before Working, when it began to
 	// work again (zero while it waits on the user, and once it ended): its
 	// time without the user's waits. Once it ends, Worked is all it worked,
@@ -373,26 +369,6 @@ type Status struct {
 	// "" for a turn that made none.
 	TurnFirst, TurnLast string
 }
-
-// PendingAsk is a permission prompt or a question that waits, as a list
-// shows it: which it is, and a line about it made to show ("" when it has
-// no words), as chats' askLabel makes it.
-type PendingAsk struct {
-	Kind  AskKind
-	Label string
-}
-
-// AskKind is what an agent that waits on the user asks for.
-type AskKind int
-
-const (
-	// AsksNothing: no prompt or question waits.
-	AsksNothing AskKind = iota
-	// AsksPermission: a permission prompt.
-	AsksPermission
-	// AsksQuestion: a question.
-	AsksQuestion
-)
 
 // TurnEnd is how a chat judged a turn that just ended.
 type TurnEnd int

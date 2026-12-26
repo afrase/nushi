@@ -4,7 +4,6 @@ import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/sidebar/sidebar_groups.dart' show twinParents;
 import 'package:nushi/sidebar/sidebar_view.dart' show pinnedChats;
 
@@ -126,19 +125,10 @@ class Inbox {
   );
 }
 
-/// What [chat], which needs the user, asks, in a line: the prompt's own
-/// words ([ChatState.pendingAsk]), else what kind of prompt it is, else
-/// (from a daemon that doesn't say) only that it waits.
-String askWords(ChatState chat) {
-  if (!chat.waiting) return "Its pull request's checks failed";
-  final ask = chat.pendingAsk;
-  if (ask != null && ask.label.isNotEmpty) return ask.label;
-  return switch (ask?.kind) {
-    PendingAsk_Kind.KIND_PERMISSION => 'Asks for permission',
-    PendingAsk_Kind.KIND_QUESTION => 'Has a question',
-    _ => 'Waiting for your answer',
-  };
-}
+/// Why [chat], which needs the user, does, in a line: never the agent's
+/// words, which are in the chat, on the prompt itself.
+String needsWords(ChatState chat) =>
+    chat.waiting ? 'Waiting for your answer' : 'Pull request checks failed';
 
 /// Builds with [daemon]'s [Inbox] for [query], again when the daemon's
 /// list changes, or a chat's look does in a way that changes the lists
