@@ -47,6 +47,13 @@ func TestAQuestionRoundTrip(t *testing.T) {
 		it := e.GetItem().GetItem()
 		return it.GetKind() == nushiv1.ItemKind_ITEM_KIND_QUESTION && it.GetStatus() == "pending"
 	}).GetItem().GetItem()
+	// A list knows what it is about with no transcript read.
+	a.waitFor("the status to say what it asks", func(e *nushiv1.EventsResponse) bool {
+		return e.GetStatus().GetPending().GetKind() == nushiv1.PendingAsk_KIND_QUESTION
+	})
+	if p := must(a.c.ListChats(ctx, connect.NewRequest(&nushiv1.ListChatsRequest{}))).Chats[0].GetStatus().GetPending(); p.GetLabel() == "" {
+		t.Errorf("the list's: %v", p)
+	}
 	must(a.c.AnswerQuestion(ctx, connect.NewRequest(&nushiv1.AnswerQuestionRequest{ChatId: id, ItemId: q.Id,
 		Answers: []*nushiv1.FieldAnswer{{FieldId: "color", Values: []string{"green"}}}})))
 	a.waitFor("the turn to end", turnEnded(id))

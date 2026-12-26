@@ -3635,6 +3635,26 @@ message ChatStatus {
   // process, and a focus chat's Chat.todo has the note).
   reserved 24 to 26;
   reserved "turn_first", "turn_last", "side_todo";
+  // What a waiting chat waits on, for a list that has no transcript: the
+  // oldest prompt or question still unanswered. A status says it anew each
+  // time, so one without it has none: the chat doesn't wait, or a daemon
+  // below API 191 can't say. API 191.
+  PendingAsk pending = 27;
+}
+
+// A chat's permission prompt or question as a list shows it. The card with
+// all of it, and the answer, are the chat's own (GetChat). API 191.
+message PendingAsk {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_PERMISSION = 1;
+    KIND_QUESTION = 2;
+  }
+  Kind kind = 1;
+  // The prompt's title or the question, on one line of at most 160
+  // characters with what looks secret masked; empty when it has no words.
+  // Never a tool's input, an option or an answer.
+  string label = 2;
 }
 
 // How a turn ended, as the daemon judged it (ChatStatus.ended).

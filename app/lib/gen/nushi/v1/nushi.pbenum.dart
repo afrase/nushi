@@ -267,5 +267,27 @@ class DevServerState extends $pb.ProtobufEnum {
   const DevServerState._(super.value, super.name);
 }
 
+class PendingAsk_Kind extends $pb.ProtobufEnum {
+  static const PendingAsk_Kind KIND_UNSPECIFIED =
+      PendingAsk_Kind._(0, _omitEnumNames ? '' : 'KIND_UNSPECIFIED');
+  static const PendingAsk_Kind KIND_PERMISSION =
+      PendingAsk_Kind._(1, _omitEnumNames ? '' : 'KIND_PERMISSION');
+  static const PendingAsk_Kind KIND_QUESTION =
+      PendingAsk_Kind._(2, _omitEnumNames ? '' : 'KIND_QUESTION');
+
+  static const $core.List<PendingAsk_Kind> values = <PendingAsk_Kind>[
+    KIND_UNSPECIFIED,
+    KIND_PERMISSION,
+    KIND_QUESTION,
+  ];
+
+  static final $core.List<PendingAsk_Kind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static PendingAsk_Kind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PendingAsk_Kind._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

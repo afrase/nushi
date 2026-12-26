@@ -22391,6 +22391,7 @@ class ChatStatus extends $pb.GeneratedMessage {
     $fixnum.Int64? workingSince,
     $core.String? sideChat,
     $core.bool? quiet,
+    PendingAsk? pending,
   }) {
     final result = ChatStatus._();
     if (busy != null) result.busy = busy;
@@ -22415,6 +22416,7 @@ class ChatStatus extends $pb.GeneratedMessage {
     if (workingSince != null) result.workingSince = workingSince;
     if (sideChat != null) result.sideChat = sideChat;
     if (quiet != null) result.quiet = quiet;
+    if (pending != null) result.pending = pending;
     return result;
   }
 
@@ -22454,6 +22456,8 @@ class ChatStatus extends $pb.GeneratedMessage {
     ..aInt64(21, _omitFieldNames ? '' : 'workingSince')
     ..aOS(22, _omitFieldNames ? '' : 'sideChat')
     ..aOB(23, _omitFieldNames ? '' : 'quiet')
+    ..aOM<PendingAsk>(27, _omitFieldNames ? '' : 'pending',
+        subBuilder: PendingAsk.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -22719,6 +22723,94 @@ class ChatStatus extends $pb.GeneratedMessage {
   $core.bool hasQuiet() => $_has(21);
   @$pb.TagNumber(23)
   void clearQuiet() => $_clearField(23);
+
+  /// What a waiting chat waits on, for a list that has no transcript: the
+  /// oldest prompt or question still unanswered. A status says it anew each
+  /// time, so one without it has none: the chat doesn't wait, or a daemon
+  /// below API 191 can't say. API 191.
+  @$pb.TagNumber(27)
+  PendingAsk get pending => $_getN(22);
+  @$pb.TagNumber(27)
+  set pending(PendingAsk value) => $_setField(27, value);
+  @$pb.TagNumber(27)
+  $core.bool hasPending() => $_has(22);
+  @$pb.TagNumber(27)
+  void clearPending() => $_clearField(27);
+  @$pb.TagNumber(27)
+  PendingAsk ensurePending() => $_ensure(22);
+}
+
+/// A chat's permission prompt or question as a list shows it. The card with
+/// all of it, and the answer, are the chat's own (GetChat). API 191.
+class PendingAsk extends $pb.GeneratedMessage {
+  factory PendingAsk({
+    PendingAsk_Kind? kind,
+    $core.String? label,
+  }) {
+    final result = PendingAsk._();
+    if (kind != null) result.kind = kind;
+    if (label != null) result.label = label;
+    return result;
+  }
+
+  PendingAsk._();
+
+  factory PendingAsk.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PendingAsk()..mergeFromBuffer(data, registry);
+  factory PendingAsk.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PendingAsk()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PendingAsk',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: PendingAsk.$_createMessage)
+    ..aE<PendingAsk_Kind>(1, _omitFieldNames ? '' : 'kind',
+        enumValues: PendingAsk_Kind.values)
+    ..aOS(2, _omitFieldNames ? '' : 'label')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PendingAsk clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PendingAsk copyWith(void Function(PendingAsk) updates) =>
+      super.copyWith((message) => updates(message as PendingAsk)) as PendingAsk;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PendingAsk() / PendingAsk.new instead')
+  static PendingAsk create() => PendingAsk._();
+  static $pb.GeneratedMessage $_createMessage() => PendingAsk._();
+  @$core.override
+  PendingAsk createEmptyInstance() => PendingAsk._();
+  @$core.pragma('dart2js:noInline')
+  static PendingAsk getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PendingAsk>(PendingAsk.$_createMessage);
+  static PendingAsk? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  PendingAsk_Kind get kind => $_getN(0);
+  @$pb.TagNumber(1)
+  set kind(PendingAsk_Kind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKind() => $_clearField(1);
+
+  /// The prompt's title or the question, on one line of at most 160
+  /// characters with what looks secret masked; empty when it has no words.
+  /// Never a tool's input, an option or an answer.
+  @$pb.TagNumber(2)
+  $core.String get label => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set label($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLabel() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLabel() => $_clearField(2);
 }
 
 /// A shell the user runs beside a chat, in the daemon.

@@ -183,10 +183,19 @@ func statusProto(st model.Status) *nushiv1.ChatStatus {
 		McpChanged: st.MCPChanged, Started: unixMs(st.Started), CanAskContext: st.CanAskContext, Asleep: st.Asleep, CanSleep: st.CanSleep, ReopenFailed: st.ReopenFailed, SessionGone: st.SessionGone,
 		Background: int32(st.Background), Ended: turnEndProto[st.Ended], Failure: st.Failure, Workflows: int32(st.Workflows), OwnTurn: st.OwnTurn, SideChat: st.Side,
 		Quiet: st.Quiet}
+	if st.Pending.Kind != model.AsksNothing {
+		out.Pending = &nushiv1.PendingAsk{Kind: askKinds[st.Pending.Kind], Label: st.Pending.Label}
+	}
 	if st.Timed { // unset when not known, as the proto says
 		out.Worked, out.WorkingSince = new(st.Worked.Milliseconds()), unixMs(st.Working)
 	}
 	return out
+}
+
+// askKinds is each kind of ask as the API says it.
+var askKinds = map[model.AskKind]nushiv1.PendingAsk_Kind{
+	model.AsksPermission: nushiv1.PendingAsk_KIND_PERMISSION,
+	model.AsksQuestion:   nushiv1.PendingAsk_KIND_QUESTION,
 }
 
 // turnEndProto is each turn's end as the API says it.
