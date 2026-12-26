@@ -232,6 +232,25 @@ func TestLastUnanswered(t *testing.T) {
 	}
 }
 
+// The row of a skill that the message names is there as soon as the message is, so
+// it is neither an answer to it nor an act of the agent's.
+func TestWhatAMessageLoadsIsNoAnswer(t *testing.T) {
+	loaded := []model.Item{{Kind: model.UserMessage}, {Kind: model.ToolCall, OfMessage: true}}
+	called := append(slices.Clone(loaded), model.Item{Kind: model.ToolCall})
+	if i := lastUnanswered(loaded); i != 0 {
+		t.Errorf("with the skill alone: %d", i)
+	}
+	if i := lastUnanswered(called); i != -1 {
+		t.Errorf("with a call of the agent's: %d", i)
+	}
+	if (&chat{items: loaded}).actedLocked() {
+		t.Error("the skill is an act")
+	}
+	if !(&chat{items: called}).actedLocked() {
+		t.Error("the call is no act")
+	}
+}
+
 // A message steered into a turn (as into Ante's, whose subagents run
 // within their call) whose subagent's steps come after it is answered:
 // they are the turn's work, so a Stop only stops it, as when the turn's

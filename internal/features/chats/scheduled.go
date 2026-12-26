@@ -170,10 +170,11 @@ func (c *chat) runEndLocked(e model.ScheduledEnd) (held bool) {
 }
 
 // actedLocked says the running turn made a tool call: an item since its
-// prompt is one. The harness's own compaction is no act.
+// prompt is one. The harness's own compaction is no act, nor is what the
+// prompt itself loaded.
 func (c *chat) actedLocked() bool {
 	return slices.ContainsFunc(c.items[min(c.turnFrom, len(c.items)):], func(it model.Item) bool {
-		return it.Kind == model.ToolCall && !it.Compaction
+		return it.Kind == model.ToolCall && !it.Compaction && !it.OfMessage
 	})
 }
 
