@@ -43,7 +43,7 @@ func TestChatNewsSchema(t *testing.T) {
 		Properties map[string]json.RawMessage
 	}
 	testcheck.NoErr(t, json.Unmarshal(newListed(nil).InputSchema, &schema))
-	if about := newListed(nil).Description; !strings.Contains(about, "opus, not claude-opus-5-5") {
+	if about := newListed(nil).Description; !strings.Contains(about, "(opus), not the full id") {
 		t.Errorf("described as %s", about)
 	}
 	if strings.Join(schema.Required, " ") != "text title" {

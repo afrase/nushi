@@ -33,9 +33,8 @@ var (
 // does: it writes, a name alone, which can be put back, and the same call
 // twice changes nothing more.
 func renameListed() tools.Tool {
-	return tools.Tool{Name: renameTool, Annotations: &tools.Annotations{IdempotentHint: true}, Description: "Renames a Nushi chat: sets the title the user sees in the sidebar, " +
-		"as the user's own Rename does. Use it when the user asks for a rename. id is a chat from chats_list; left out, this chat. " +
-		"It changes only the title, and works on open chats, not archived ones, side chats or the assistant's. Returns the new title and the old one, which as title puts it back.",
+	return tools.Tool{Name: renameTool, Annotations: &tools.Annotations{IdempotentHint: true}, Description: "Renames a Nushi chat, as the user can in the sidebar. Use it when the user asks. " +
+		"id is a chat from chats_list; left out, this chat. Not for archived chats or the assistant's. Returns the new title and the old one, which as title puts it back.",
 		InputSchema: tools.Schema(fmt.Sprintf(`"title":{"type":"string","minLength":1,"maxLength":%d,"description":"The new title: one line, a few words, what sets the chat apart first."},`+
 			`"id":{"type":"string","maxLength":%d,"description":"The chat's id, from chats_list; this chat when left out."}`, maxTitle, maxID), "title")}
 }

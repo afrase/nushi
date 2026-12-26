@@ -26,15 +26,14 @@ func newListed(ready []string) tools.Tool {
 	if len(ready) > 0 {
 		now = "Ready now: " + strings.Join(ready, ", ") + "."
 	}
-	return tools.Tool{Name: newTool, Annotations: hinted, Description: "Starts a new Nushi chat with a first message, which its agent gets as a turn of its own. " +
+	return tools.Tool{Name: newTool, Annotations: hinted, Description: "Starts a new Nushi chat with a first message, its agent's first turn. " +
 		"Use it when the user asks for a new chat, or to split work off into one. " +
-		"project is a folder or project from chats_list, one that has an open chat; by default this chat's own folder, its worktree included " +
-		"(required from the assistant's chat or a scratch chat). agent is an agent's name as chats_list shows it; by default this chat's own. " +
-		now + " title names the chat in the user's sidebar. " +
-		"model and effort are the new chat's alone; left out, it runs on that agent's remembered ones, and always in its remembered mode. " +
-		"chats_list shows the models other chats run on, a Claude chat's by its full id where model takes the short name (opus, not claude-opus-5-5). A model or effort the agent doesn't offer is refused, with the list of those it does, and starts no chat. " +
-		"The other agent gets the text as written, after a tag naming this chat, and nothing else, so write a complete request. " +
-		"notify works as chat_send's. Returns the new chat's id, and the model and effort it runs on where known, once its session has opened and the message went, in a few seconds.",
+		"project is a folder or project of an open chat from chats_list; by default this chat's own folder, its worktree included " +
+		"(required from the assistant's chat or a scratch chat). agent is an agent's name as chats_list shows it; by default this chat's own. " + now +
+		" model and effort are the new chat's alone; left out, that agent's remembered ones, and always its remembered mode. " +
+		"One the agent doesn't offer is refused with the list of those it does, and starts no chat. For Claude give the short model name (opus), not the full id chats_list shows. " +
+		"The other agent gets only the text, after a tag naming this chat, so write a complete request. " +
+		"notify works as chat_send's. Returns the chat's id, model and effort.",
 		InputSchema: tools.Schema(fmt.Sprintf(`"text":{"type":"string","minLength":1,"maxLength":%d,"description":"The first message."},`+
 			`"title":{"type":"string","minLength":1,"maxLength":%d,"description":"The new chat's title: a few words, what sets this chat apart first, as the sidebar cuts a long one short. Chats started for parts of one job each name their part."},`+
 			`"project":{"type":"string","maxLength":%d,"description":"A folder or project from chats_list; this chat's folder when left out."},`+
