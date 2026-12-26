@@ -67,6 +67,13 @@ type AtConnection interface {
 	AtConnection()
 }
 
+// AtMessage is the error, by shape, of a message that the agent refuses for what is
+// in it, such as a skill that is turned off. Another session would refuse it too.
+type AtMessage interface {
+	error
+	AtMessage()
+}
+
 // failedTurn is the notice of a turn that failed.
 func failedTurn(why string, tooLong, atConnection bool) model.Item {
 	it := model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + why, TooLong: tooLong}

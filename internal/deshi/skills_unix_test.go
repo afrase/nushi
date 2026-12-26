@@ -3,6 +3,7 @@
 package deshi
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -77,9 +78,17 @@ func TestASkillThatCannotBeNamed(t *testing.T) {
 		if err == nil || !strings.HasPrefix(err.Error(), want) || strings.HasPrefix(text, "/glaze") && !strings.HasSuffix(err.Error(), broken) {
 			t.Errorf("%q: %v", text, err)
 		}
+		if _, ok := errors.AsType[messageError](err); !ok {
+			t.Errorf("%q: another session would do no better, but the error is %T", text, err)
+		}
 	}
 	if n := len(g.server.Requests()); n != asked {
 		t.Errorf("%d requests", n-asked)
+	}
+	bad := []acp.ContentBlock{{Type: "image", Image: &acp.ImageContent{MimeType: "image/png", Data: "none"}}}
+	_, err := g.StartPrompt(t.Context(), &acp.PromptRequest{SessionID: sid, Prompt: bad})
+	if _, ok := errors.AsType[messageError](err); !ok {
+		t.Errorf("an image that can't be read: %T, %v", err, err)
 	}
 }
 

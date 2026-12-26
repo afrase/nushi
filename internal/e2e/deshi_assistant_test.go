@@ -40,6 +40,31 @@ func TestTheAssistantKeepsDeshisSessionWithARefusedKey(t *testing.T) {
 	}
 }
 
+// Nor does a message that names a skill which is off or broken: it would be in any
+// session.
+func TestTheAssistantKeepsDeshisSessionOverASkill(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	b := newBakery(t, fake.Reply{fake.Text("Kneaded.")}, fake.Reply{fake.Text("Baked.")})
+	b.skill(home, "proof", proof(proofs, proofSteps))
+	b.skill(home, "glaze", "---\nname: glaze\nGlaze it.\n")
+	testcheck.NoErr(t, b.turnSkill("proof", false))
+	as := turnOnIn(t, b.d, "deshi")
+	as.a.say(as.chat, "Knead it")
+	session := as.session()
+	for text, why := range map[string]string{"/proof the rye page": "the skill proof is turned off", "/glaze the buns": "the skill glaze can't be used"} {
+		as.a.say(as.chat, text)
+		until(t, why, func() bool { return strings.Contains(transcript(as.a.get(as.chat).Items), why) })
+	}
+	as.a.say(as.chat, "Bake it")
+	if sent := b.model(); !strings.Contains(sent, "Knead it") || !strings.Contains(sent, "Bake it") {
+		t.Errorf("the model got %s", sent)
+	}
+	if got := as.session(); got != session || len(as.earlier()) != 0 {
+		t.Errorf("the session is %s, was %s, earlier %v", got, session, as.earlier())
+	}
+}
+
 // Where nobody is there to pick a model, no chat of deshi's starts without
 // one: not another chat's, which hears what there is, nor the assistant's.
 func TestNobodyStartsDeshiWithoutAModel(t *testing.T) {

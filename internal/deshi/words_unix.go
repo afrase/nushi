@@ -114,6 +114,13 @@ func (connectionError) AtConnection() {}
 
 func (e connectionError) Unwrap() error { return e.error }
 
+// messageError is why a message is refused for what is in it (chats.AtMessage).
+type messageError struct{ error }
+
+func (messageError) AtMessage() {}
+
+func (e messageError) Unwrap() error { return e.error }
+
 // maxWords is how much of a server's words is shown.
 const maxWords = 500
 
@@ -206,7 +213,7 @@ func said(err error) error {
 		return &InUseError{b}
 	}
 	if e, ok := errors.AsType[*harness.SkillError](err); ok {
-		return skillRefused(e)
+		return messageError{skillRefused(e)}
 	}
 	if e, ok := errors.AsType[*harness.Error](err); ok {
 		if err = errors.New(failure(e)); atConnection(e) {

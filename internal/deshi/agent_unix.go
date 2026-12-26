@@ -162,8 +162,8 @@ func (a *Agent) StartPrompt(ctx context.Context, req *acp.PromptRequest) (func(c
 		return nil, errNoModel
 	}
 	p, err := prompt(req.Prompt)
-	if err != nil {
-		return nil, err
+	if err != nil { // over an image
+		return nil, messageError{err}
 	}
 	wait, err := s.send(ctx, p, nil)
 	if err != nil {
