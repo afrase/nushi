@@ -105,14 +105,15 @@ class _ChatsScreenState extends State<ChatsScreen> {
     final phone = widget.phone;
     final daemon = phone.daemon!;
     final mq = MediaQuery.of(context);
-    // Over the keyboard, the matches need the room the bar takes.
-    final typing = _searching && mq.viewInsets.bottom > 0;
+    // Over the keyboard, the chats need the room the bar takes. The room
+    // is what the keyboard leaves, not whether the search is open: closed,
+    // the search is gone some frames before the keyboard is.
+    final keyboard = mq.viewInsets.bottom;
+    final typing = keyboard > 0;
     // Read here, above the screen's Scaffold, whose body has the keyboard
     // taken out.
     final roomy =
-        (mq.size.height - (typing ? mq.viewInsets.bottom : 0)) /
-            mq.textScaler.scale(1) >=
-        _roomy;
+        (mq.size.height - keyboard) / mq.textScaler.scale(1) >= _roomy;
     return InboxBuilder(
       daemon: daemon,
       query: _asked,

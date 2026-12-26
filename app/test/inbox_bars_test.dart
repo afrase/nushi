@@ -8,6 +8,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chat_screen.dart';
 import 'package:nushi/phone/connection_bar.dart';
+import 'package:nushi/phone/inbox_parts.dart';
 import 'package:nushi/phone/keyboard.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/phone_app.dart';
@@ -25,6 +26,7 @@ Future<(Phone, FakeDaemon)> _start(
   WidgetTester tester,
   Size size, {
   EdgeInsets? insets,
+  bool still = true,
 }) async {
   final fake = FakeDaemon(dailyChats())
     ..answer = (input) =>
@@ -35,7 +37,7 @@ Future<(Phone, FakeDaemon)> _start(
     size: size,
     insets: insets,
     brightness: Brightness.light,
-    still: true,
+    still: still,
   );
   await tester.pumpAndSettle();
   phone.platform.updateReady.value = true;
@@ -139,6 +141,42 @@ void main() {
       await _end(tester, phone);
     });
   }
+
+  testWidgets('a search closed over the keyboard keeps to the room above it '
+      'until the keyboard is down', (tester) async {
+    const size = Size(320, 568);
+    const visible = 315.0;
+    final (phone, _) = await _start(
+      tester,
+      size,
+      insets: const EdgeInsets.only(top: 20),
+      still: false,
+    );
+    await searchFor(tester, 'ferns');
+    await _keyboard(tester, phone, size, visible);
+    await tester.tap(find.bySemanticsLabel('Close search'));
+    // The browser says the keyboard is going some frames after the field
+    // lets go: an overflow in any of them fails the test.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byType(InboxBar), findsNothing);
+      expect(find.text('Not connected').hitTestable(), findsOne);
+      expect(find.text(_down, skipOffstage: false), findsNothing);
+      final list = tester.getRect(find.byType(CustomScrollView));
+      expect(list.height, greaterThan(90), reason: 'frame $i');
+      expect(list.bottom, lessThanOrEqualTo(visible));
+    }
+    expect(find.byType(TextField), findsNothing);
+    await render(tester, find.byType(PhoneApp), 'inbox_bars_closing_320');
+
+    await _keyboard(tester, phone, size, size.height);
+    expect(find.byType(InboxBar), findsOne);
+    for (final words in [_down, _old, _update]) {
+      expect(find.text(words, skipOffstage: false), findsOne);
+    }
+    expect(tester.getRect(find.byType(InboxBar)).bottom, size.height);
+    await _end(tester, phone);
+  });
 
   testWidgets('on its side, the header and the bar at the bottom going in '
       'one step leave the matches and the field as they were', (tester) async {
