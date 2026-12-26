@@ -141,6 +141,7 @@ Manual sorting works within projects. Global sorts also affect **Archived**, whi
 Use **⇅** on a project to override the sidebar sort or choose **Sidebar’s sort** to restore it. Overrides live in `sidebar.projectSorts` by folder, with `"ascending"` for the alternate direction ([ADR 0120](adr/0120-each-project-sorts-its-own-way.md)).
 
 - **⌘D** toggles a pin. Archiving or moving a chat to a custom section unpins it. Removing a section returns chats to their regular groups.
+- An archived chat keeps its unsent draft and its [side chat](#side-chats) until you delete it.
 - The phone shares pins and colors. Forks and saved or archived side chats inherit the color.
 
 ### Projects and tiles
