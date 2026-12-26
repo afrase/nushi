@@ -36,7 +36,7 @@ Use fill to distinguish adjacent surfaces (ADR [0111](adr/0111-surfaces-and-floa
 | `selected` | selected list row |
 | `hover`, `pressed` | pointer and press tints |
 | `quote` | quoted text |
-| `needsWash` | the phone's Needs you card: `base` half way to `needsSoft`, so a `needsSoft` count still shows on it |
+| `needsWash` | the phone's Needs you card, and a card that waits in its transcript: `base` half way to `needsSoft`, so a `needsSoft` count still shows on it |
 
 Use `line` for internal dividers and the composer edge. Use `floatLine` for floating elements. Fields use `fieldBorder`, `fieldBorderHover`, `focus` with a caret and `crashed` for errors.
 
@@ -280,6 +280,7 @@ Use one level of cards without outlines (ADR [0111](adr/0111-surfaces-and-floati
 
 - Put numbered choices on `lifted`. Use `accentSoft` with an accent chip for the selection. Mute alternatives only for single choices. Use checkboxes for multiple choices. Keep check marks on answers when users reopen the card.
 - A click selects without sending. Show the quoted answer below the field in `PickBar` on `lifted` with a reply arrow, "With note" `NotePill` when applicable and ×. Reserve space beside Send or above it on narrow cards (`PickFoot`).
+- On the phone a waiting card is `needsWash` with `panel` corners (`waitingBox`), its mark and title in `needs`. The pill's words go to screen readers only. Question options are `base` rows with descriptions in `textSecondary`. Permission options stack at `ControlSize.touch`, each the card's width, in the agent's order. One question's Skip and Send share the foot (`PhoneFoot`), under the pick or "Nothing picked yet". With several questions Skip stays by the title, as it skips them all.
 - Show an option's preview on `base` with its muted name above (`OptionsAndPreview`). Place it beside the options from 560 wide, below them otherwise. Give all of a question's previews the same height so the card stays still.
 - Use `subagentTint` for `SubagentLine` and `WorkflowCard`, `accentSoft` with an open pane and `crashedSoft` after failure (ADR [0127](adr/0127-claudes-workflows-show-in-the-chat.md)). Show the name, state, count, tokens and time once. Use a check for success. Wrap status below the name when narrow.
 - The chevron opens the description and `WorkflowPhases` in place. Use `paneIcon` for the separate pane (ADR [0139](adr/0139-the-workflow-card-says-each-thing-once-and-opens-in-place.md)). `TaskMark` reserves its space for Stop on hover.

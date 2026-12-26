@@ -62,34 +62,75 @@ class PickBar extends StatelessWidget {
   }
 }
 
+/// The buttons at the foot of a phone's card, the card's width between
+/// them and a phone button's height, under the thumb that picked; one over
+/// another where text is too large for a word to fit in its share.
+class PhoneFoot extends StatelessWidget {
+  const new(this.buttons, {super.key});
+
+  final List<Widget> buttons;
+
+  /// The narrowest share, for text at its own size, that shows "Submit".
+  static const _share = 84.0;
+
+  @override
+  Widget build(BuildContext context) => ControlScale(
+    size: ControlSize.touch,
+    child: LayoutBuilder(
+      builder: (context, box) =>
+          box.maxWidth / buttons.length <
+              MediaQuery.textScalerOf(context).scale(_share)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: buttons,
+            )
+          : Row(
+              spacing: 8,
+              children: [for (final b in buttons) Expanded(child: b)],
+            ),
+    ),
+  );
+}
+
 /// A one-question card's foot: its pick's [bar] (null where the question
 /// has none) and [send] at its end. The bar keeps its room while not
 /// [shown], so Send stays put as a pick comes and goes: beside Send where
 /// the card is wide enough for a title to read, else on a line of its own
-/// over it (a phone's card).
+/// over it. On the phone [skip] is given too, the two a [PhoneFoot] under
+/// the bar, whose room says while it's empty what Send would send.
 class PickFoot extends StatelessWidget {
   const new({
     required this.bar,
     required this.shown,
     required this.send,
     super.key,
+    this.skip,
+    this.written = false,
   });
 
   final Widget? bar;
   final bool shown;
   final Widget send;
+  final Widget? skip;
+
+  /// The box has text, which is the answer while nothing is picked.
+  final bool written;
 
   /// The narrowest foot that holds the bar beside Send.
   static const besideWidth = 380.0;
 
   @override
   Widget build(BuildContext context) {
-    final end = Align(alignment: AlignmentDirectional.centerEnd, child: send);
+    final end = switch (skip) {
+      final skip? => PhoneFoot([skip, send]),
+      null => Align(alignment: AlignmentDirectional.centerEnd, child: send),
+    };
     final bar = this.bar;
     if (bar == null) return end;
-    final held = shown
+    // Its room only: not seen, pressed, focused or read out.
+    final room = shown
         ? bar
-        // Its room only: not seen, pressed, focused or read out.
         : ExcludeFocus(
             child: Visibility(
               visible: false,
@@ -99,8 +140,23 @@ class PickFoot extends StatelessWidget {
               child: bar,
             ),
           );
+    final held = shown || skip == null
+        ? room
+        : Stack(
+            alignment: Alignment.center,
+            children: [
+              room,
+              Text(
+                written ? 'Your own answer' : 'Nothing picked yet',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: NushiTheme.of(context)
+                    .ui(NushiTheme.of(context).t.textSecondary),
+              ),
+            ],
+          );
     return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= besideWidth
+      builder: (context, box) => skip == null && box.maxWidth >= besideWidth
           ? Row(
               spacing: 8,
               children: [
@@ -110,7 +166,7 @@ class PickFoot extends StatelessWidget {
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
+              spacing: skip == null ? 8 : 12,
               children: [held, end],
             ),
     );

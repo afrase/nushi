@@ -14,11 +14,26 @@ import 'package:nushi/transcript/chat_tools.dart';
 import 'package:nushi/transcript/tool_parts.dart';
 import 'package:nushi/web/web_views.dart' show webEmbedded;
 
+/// The box of a card the agent waits on ([waiting]; answered, a plain
+/// card's): on the phone the wash of the inbox's Needs you card, whose
+/// chats it is what they ask, so its amber says it waits before a word of
+/// it is read.
+BoxDecoration waitingBox(BuildContext context, {bool waiting = true}) {
+  final t = NushiTheme.of(context).t;
+  return waiting && TouchTargets.of(context)
+      ? BoxDecoration(
+          color: t.needsWash,
+          borderRadius: BorderRadius.circular(NushiTheme.panel),
+        )
+      : cardBox(t);
+}
+
 /// A card for something the agent waits on (ADR 0111): a card's fill, no
 /// outline; that it waits is its amber mark and its "Needs you" pill
-/// ([CardTitle]). As it comes ([Arriving]) an amber ring glows around it
-/// once: it grows to 6 px and fades away over 700 ms (not with Reduce
-/// Motion). Answered, it settles into its answered line ([SettleCard]).
+/// ([CardTitle]), on the phone its wash ([waitingBox]). As it comes
+/// ([Arriving]) an amber ring glows around it once: it grows to 6 px and
+/// fades away over 700 ms (not with Reduce Motion). Answered, it settles
+/// into its answered line ([SettleCard]).
 class WaitingCard extends StatefulWidget {
   const new({required this.waiting, required this.children, super.key});
 
@@ -50,7 +65,7 @@ class _WaitingCardState extends State<WaitingCard>
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
     final waiting = widget.waiting;
-    final decoration = cardBox(t);
+    final decoration = waitingBox(context, waiting: waiting);
     // Its spread and alpha: up to 6 px at a third of the way, then gone.
     final v = running
         ? Curves.easeOut.transform(ranMs / WaitingCard.glowFor.inMilliseconds)
@@ -72,7 +87,7 @@ class _WaitingCardState extends State<WaitingCard>
           : decoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
+        spacing: TouchTargets.of(context) && waiting ? 12 : 8,
         children: widget.children,
       ),
     );
@@ -166,24 +181,36 @@ class _SettleCardState extends State<SettleCard>
 /// [waiting] the "Needs you" pill at its end, as the chat's header and
 /// its row in the sidebar say it. With no [detail], the title wraps (an
 /// answered question's is the question, however long), the icon beside its
-/// first line.
+/// first line. On the phone the pill's words are only read out: the card's
+/// wash and the title's amber say them, and the title has the room.
 class CardTitle extends StatelessWidget {
-  const new(this.title, {super.key, this.detail = '', this.waiting = true});
+  const new(
+    this.title, {
+    super.key,
+    this.detail = '',
+    this.waiting = true,
+    this.icon = Icons.warning_amber_rounded,
+  });
 
   final String title;
   final String detail;
   final bool waiting;
 
+  /// While [waiting]; a check once it's answered.
+  final IconData icon;
+
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
+    final washed = waiting && TouchTargets.of(context);
     final icon = Icon(
-      waiting ? Icons.warning_amber_rounded : Icons.check,
+      waiting ? this.icon : Icons.check,
       size: 15,
       color: waiting ? t.needs : t.textMuted,
+      semanticLabel: washed ? 'Needs you' : null,
     );
-    final style = theme.ui(t.text, weight: FontWeight.w600);
+    final style = theme.ui(washed ? t.needs : t.text, weight: FontWeight.w600);
     if (detail.isEmpty) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,7 +228,10 @@ class CardTitle extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(child: Text(title, style: style)),
-          if (waiting) ...[const SizedBox(width: 8), const NeedsYou()],
+          if (waiting && !washed) ...[
+            const SizedBox(width: 8),
+            const NeedsYou(),
+          ],
         ],
       );
     }
@@ -285,7 +315,10 @@ class _PermissionCardState extends State<PermissionCard> {
     final runs =
         shown != null &&
         const {PreviewKind.html, PreviewKind.svg}.contains(previewKind(shown));
-    final muted = theme.ui(theme.t.textMuted, size: 12);
+    final muted = theme.ui(
+      TouchTargets.of(context) ? theme.t.textSecondary : theme.t.textMuted,
+      size: 12,
+    );
     return WaitingCard(
       waiting: pending,
       children: [
@@ -319,25 +352,21 @@ class _PermissionCardState extends State<PermissionCard> {
           // (ADR 0153).
           ValueListenableBuilder(
             valueListenable: _answering,
-            builder: (context, answering, _) => Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final (i, o) in item.options.indexed)
-                  Button(
-                    label: o.name,
-                    runningLabel: o.name, // kept, a spinner beside it
-                    kind: i == 0 ? ButtonKind.primary : ButtonKind.secondary,
-                    onPressed: answering
-                        ? null
-                        : () => _answering.run(
-                            context,
-                            () => widget.onAnswer(o.id),
-                          ),
-                    wrap: true, // a phone shows what it allows whole
-                  ),
-              ],
-            ),
+            builder: (context, answering, _) => _Options([
+              for (final (i, o) in item.options.indexed)
+                Button(
+                  label: o.name,
+                  runningLabel: o.name, // kept, a spinner beside it
+                  kind: i == 0 ? ButtonKind.primary : ButtonKind.secondary,
+                  onPressed: answering
+                      ? null
+                      : () => _answering.run(
+                          context,
+                          () => widget.onAnswer(o.id),
+                        ),
+                  wrap: true, // a phone shows what it allows whole
+                ),
+            ]),
           )
         else
           Text(
@@ -347,4 +376,26 @@ class _PermissionCardState extends State<PermissionCard> {
       ],
     );
   }
+}
+
+/// A permission prompt's [buttons], in the agent's order: a row that wraps,
+/// or on the phone one under another, each the card's width and a phone
+/// button's height, so an answer that says much reads whole and a thumb
+/// never lands between two.
+class _Options extends StatelessWidget {
+  const new(this.buttons);
+
+  final List<Widget> buttons;
+
+  @override
+  Widget build(BuildContext context) => TouchTargets.of(context)
+      ? ControlScale(
+          size: ControlSize.touch,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: buttons,
+          ),
+        )
+      : Wrap(spacing: 6, runSpacing: 6, children: buttons);
 }

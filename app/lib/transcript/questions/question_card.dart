@@ -215,30 +215,43 @@ class _QuestionCardState extends State<QuestionCard> {
         ),
       );
     }
+    final phone = TouchTargets.of(context);
+    final asks = item.text.isEmpty ? '${widget.agent} asks' : item.text;
     return SettleCard(
       state: true,
-      decoration: cardBox(t),
+      decoration: waitingBox(context),
       child: Focus(
         focusNode: _focus,
         onKeyEvent: _onKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
+          spacing: phone ? 12 : 8,
           children: [
-            Row(
-              spacing: 8,
-              children: [
-                Icon(Icons.help_outline, size: 15, color: t.accentInk),
-                Expanded(
-                  child: Text(
-                    item.text.isEmpty ? '${widget.agent} asks' : item.text,
-                    style: theme.ui(t.text, weight: FontWeight.w600),
+            if (phone)
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(child: CardTitle(asks, icon: Icons.help_outline)),
+                  // Of all the questions, so not under the one shown; one
+                  // question's is beside its Send ([PickFoot]).
+                  if (_many) _skip(),
+                ],
+              )
+            else
+              Row(
+                spacing: 8,
+                children: [
+                  Icon(Icons.help_outline, size: 15, color: t.accentInk),
+                  Expanded(
+                    child: Text(
+                      asks,
+                      style: theme.ui(t.text, weight: FontWeight.w600),
+                    ),
                   ),
-                ),
-                const NeedsYou(),
-                _answer('Skip', () => widget.onAnswer(null)),
-              ],
-            ),
+                  const NeedsYou(),
+                  _skip(),
+                ],
+              ),
             if (_many)
               Wrap(
                 spacing: 4,
@@ -296,6 +309,7 @@ class _QuestionCardState extends State<QuestionCard> {
     final picked = _form.picks(q);
     final many = _choices(q);
     final answer = _form.answer;
+    final phone = TouchTargets.of(context);
     Widget field(Field f, String hint) => HeldMarks(
       _text[f.id],
       child: TextField(
@@ -350,7 +364,13 @@ class _QuestionCardState extends State<QuestionCard> {
         ),
     ];
     return [
-      if (about.isNotEmpty) Text(about, style: theme.ui(t.text)),
+      if (about.isNotEmpty)
+        Text(
+          about,
+          style: phone
+              ? theme.ui(t.text, size: 15, weight: FontWeight.w600)
+              : theme.ui(t.text),
+        ),
       if (OptionsAndPreview.shows(f.options))
         OptionsAndPreview(
           rows: options,
@@ -381,6 +401,8 @@ class _QuestionCardState extends State<QuestionCard> {
         PickFoot(
           bar: bar,
           shown: picked.isNotEmpty,
+          skip: phone ? _skip() : null,
+          written: _form.written(q),
           send: _answer(
             'Send',
             answer.isEmpty ? null : () => widget.onAnswer(answer),
@@ -392,14 +414,19 @@ class _QuestionCardState extends State<QuestionCard> {
     ];
   }
 
-  List<Widget> _review(NushiTheme theme) => [
-    for (final q in _qs) reviewLine(theme, q.field.title, _form.answered(q)),
-    _answer(
+  List<Widget> _review(NushiTheme theme) {
+    final submit = _answer(
       'Submit',
       _form.answer.isEmpty ? null : () => widget.onAnswer(_form.answer),
       primary: true,
-    ),
-  ];
+    );
+    return [
+      for (final q in _qs) reviewLine(theme, q.field.title, _form.answered(q)),
+      if (TouchTargets.of(context)) PhoneFoot([submit]) else submit,
+    ];
+  }
+
+  Widget _skip() => _answer('Skip', () => widget.onAnswer(null));
 
   /// An answer's button ([primary]: Send or Submit, with Enter's hint):
   /// off while another answer sends, a key's included; the one pressed

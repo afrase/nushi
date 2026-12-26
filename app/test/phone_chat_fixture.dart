@@ -202,6 +202,36 @@ Item fernQuestion() => Item(
   ],
 );
 
+/// Several questions at once, the first with any number of answers.
+Item fernQuestions() => Item(
+  id: 'qs',
+  kind: ItemKind.ITEM_KIND_QUESTION,
+  status: 'pending',
+  fields: [
+    Field(
+      id: 'question_0',
+      title: 'Beds',
+      description: 'Which beds should the timer water?',
+      type: FieldType.FIELD_TYPE_CHOICES,
+      options: [
+        Option(id: 'ferns', name: 'Ferns', description: 'Twice a day'),
+        Option(id: 'moss', name: 'Moss', description: 'Once a day'),
+        Option(id: 'herbs', name: 'Herbs'),
+      ],
+    ),
+    Field(
+      id: 'question_1',
+      title: 'Start',
+      description: 'When should the first run be?',
+      type: FieldType.FIELD_TYPE_CHOICE,
+      options: [
+        Option(id: 'now', name: 'Now'),
+        Option(id: 'night', name: 'Tonight'),
+      ],
+    ),
+  ],
+);
+
 /// A permission prompt with a long command and a long option.
 Item fernPermission() => Item(
   id: 'p',
