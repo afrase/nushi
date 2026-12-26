@@ -110,13 +110,15 @@ final class TranscriptAnchor {
   /// the phone by one request at most, so a chat that went on for long
   /// meanwhile shows soon. Not reached by it, gone (the chat was rewound
   /// past it) or drawn no longer (its scheduled turn stayed quiet, a
-  /// question took its call's place), the list opens at its bottom.
+  /// question took its call's place), the list opens at its bottom; so it
+  /// does, ahead of all else, once the agent waits on the user.
   void afterLayout() {
     if (_anchor == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final a = _anchor;
       final l = layout();
       if (a == null || !_follower.scroll.hasClients || l == null) return;
+      if (chat.waiting) return _latest();
       final to = anchorTo(
         a,
         l.column,
@@ -153,12 +155,17 @@ final class TranscriptAnchor {
         );
         return;
       }
-      // There before it's seen, and before a scroll still going asks for
-      // the page before.
-      _follower.hold(_follower.scroll.position.maxScrollExtent);
-      _anchor = null;
-      changed();
-      _follower.follow();
+      _latest();
     });
+  }
+
+  /// Gives the anchor up and shows the chat's latest, following it: there
+  /// before it's seen, and before a scroll still going asks for the page
+  /// before.
+  void _latest() {
+    _follower.hold(_follower.scroll.position.maxScrollExtent);
+    _anchor = null;
+    changed();
+    _follower.follow();
   }
 }
