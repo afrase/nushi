@@ -3,6 +3,7 @@
 package deshiskills
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -218,6 +219,37 @@ func TestDeshiReadsASkillAsTheOthersDo(t *testing.T) {
 		f := skillfile.Parse([]byte(files[folder]))
 		if name := f.Name; s.State != "on" || name != "" && s.Name != name || name == "" && s.Name != folder || s.Description != f.Description {
 			t.Errorf("%s: deshi has %s, %q, the others %s, %q", folder, s.Name, s.Description, f.Name, f.Description)
+		}
+	}
+}
+
+// Deshi follows a project's folder of skills that is a link, so its page has them.
+// None of them can be deleted there: the link may lead anywhere.
+func TestAFolderOfSkillsThatIsALink(t *testing.T) {
+	b := newBakery(t)
+	b.skill("pantry/proof")
+	b.skill("bakery/.agents/skills/label")
+	testcheck.Link(t, filepath.Join(b.home, "pantry"), filepath.Join(b.folder, ".claude", "skills"))
+	rye := filepath.Join(b.home, "rye")
+	testcheck.NoErr(t, os.MkdirAll(filepath.Join(rye, ".git"), 0o700))
+	testcheck.Link(t, filepath.Join(b.home, "pantry"), filepath.Join(rye, ".agents", "skills"))
+	page := skills.New([]string{"deshi"}, map[string]skills.Reader{"deshi": b.Deshi}, skillfile.CanTrash, func(context.Context, []string, []string, string) error {
+		t.Error("something was deleted")
+		return nil
+	})
+	for folder, want := range map[string]map[string]bool{b.folder: {"label": false, "proof": true}, rye: {"proof": true}} {
+		l, err := page.List(t.Context(), "deshi", folder)
+		testcheck.NoErr(t, err)
+		if len(l.Skills) != len(want) {
+			t.Errorf("%s: got %+v", folder, l.Skills)
+		}
+		for _, s := range l.Skills {
+			if s.NoTrash != want[s.Name] {
+				t.Errorf("%s: %s can't be deleted: %v, %s", folder, s.Name, s.NoTrash, s.TrashWhy)
+			}
+			if want[s.Name] && page.Trash(t.Context(), "deshi", folder, s.Path) == nil {
+				t.Errorf("%s: %s was deleted", folder, s.Name)
+			}
 		}
 	}
 }

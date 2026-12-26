@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -226,6 +227,48 @@ func TestASkillThatAnAgentCantUse(t *testing.T) {
 		t.Error("codex was given a skill that its page doesn't show")
 	}
 	testcheck.NoErr(t, svc.Trash(t.Context(), "deshi", "/r", crumb)) // it is that page's to delete
+}
+
+// A project's .agents/skills that is a link may lead anywhere, so what is there
+// isn't deleted, unless another agent has it from its own place, which is yours.
+func TestNothingIsDeletedThroughAProjectsLink(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	testcheck.NoErr(t, err)
+	yours, repo := filepath.Join(dir, "home", ".agents", "skills"), filepath.Join(dir, "bakery")
+	testcheck.Write(t, filepath.Join(yours, "proof", "SKILL.md"), "Weigh it.")
+	testcheck.Link(t, yours, filepath.Join(repo, ".agents", "skills"))
+	calls := &[]string{}
+	reader := func(name string, sk model.Skill) *fakeReader {
+		sk.Name, sk.Source, sk.State = "proof", "shared", "on"
+		return &fakeReader{name: name, calls: calls, list: model.Skills{Skills: []model.Skill{sk}}}
+	}
+	through := reader("deshi", model.Skill{Path: filepath.Join(repo, ".agents", "skills", "proof")})
+	direct := reader("codex", model.Skill{Path: filepath.Join(yours, "proof"), Everywhere: true})
+	for _, tc := range []struct {
+		name    string
+		readers map[string]Reader
+		order   []string
+		kept    bool
+	}{
+		{"through the link alone", map[string]Reader{"deshi": through}, []string{"deshi"}, true},
+		{"and from its place", map[string]Reader{"deshi": through, "codex": direct}, []string{"deshi", "codex"}, false},
+		{"from its place first", map[string]Reader{"deshi": through, "codex": direct}, []string{"codex", "deshi"}, false},
+	} {
+		*calls = nil
+		svc := New(tc.order, tc.readers, func([]string, []string, string) error { return nil }, func(_ context.Context, project, yours []string, _ string) error {
+			*calls = append(*calls, fmt.Sprint(project, yours))
+			return nil
+		})
+		l, err := svc.List(t.Context(), "deshi", repo)
+		testcheck.NoErr(t, err)
+		if len(l.Skills) != 1 || l.Skills[0].NoTrash != tc.kept || (l.Skills[0].TrashWhy != "") != tc.kept {
+			t.Errorf("%s: %+v", tc.name, l.Skills)
+		}
+		err = svc.Trash(t.Context(), "deshi", repo, filepath.Join(yours, "proof"))
+		if want := fmt.Sprint([]string(nil), []string{yours}); (err != nil) != tc.kept || !tc.kept && !slices.Equal(*calls, []string{want}) || tc.kept && len(*calls) > 0 {
+			t.Errorf("%s: %v, moved %q", tc.name, err, *calls)
+		}
+	}
 }
 
 type fakePlugins struct{ fakeReader }
