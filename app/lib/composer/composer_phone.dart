@@ -117,11 +117,12 @@ class PhoneBox extends StatefulWidget {
 }
 
 class _PhoneBoxState extends State<PhoneBox> {
-  /// What is offered for what's written, as of this build.
-  List<PhoneWay> _ways = const [];
+  /// What is offered for what's written, as the chat is now.
+  List<PhoneWay> get _ways => PhoneWay.of(widget.chat, written: widget.written);
 
-  /// Goes [way], unless it's no longer offered: its button folds away for
-  /// a moment after, under a finger that may still be on it.
+  /// Goes [way], unless it's no longer offered: its button is there till the
+  /// next frame, and folds away for a moment after, under a finger that may
+  /// still be on it.
   FutureOr<void> _go(PhoneWay way) =>
       _ways.contains(way) ? widget.onSend(now: way == .now) : null;
 
@@ -134,7 +135,7 @@ class _PhoneBoxState extends State<PhoneBox> {
       height: line,
       child: Center(child: button),
     );
-    final ways = _ways = PhoneWay.of(chat, written: written);
+    final ways = _ways;
     final scaler = PhoneBox.beside(
       context,
       ways,
@@ -167,27 +168,38 @@ class _PhoneBoxState extends State<PhoneBox> {
                 ),
               ),
             Expanded(key: const ValueKey('field'), child: widget.field),
-            if (scaler != null)
-              for (final way in ways)
-                Padding(
-                  key: ValueKey(way),
-                  padding: const EdgeInsets.only(left: 8),
-                  child: SizedBox(
-                    height: line,
-                    child: Center(
-                      child: MediaQuery(
-                        data: MediaQuery.of(context)
-                            .copyWith(textScaler: scaler),
-                        child: ControlScale.large(
-                          child: Settled(
-                            what: what,
-                            child: Enter.pop(play: pop, child: way.button(_go)),
+            // One for them all, there without any too: a button that comes
+            // in another's place is no newcomer to it.
+            Settled(
+              key: const ValueKey('beside'),
+              what: what,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (scaler != null)
+                    for (final way in ways)
+                      Padding(
+                        key: ValueKey(way),
+                        padding: const EdgeInsets.only(left: 8),
+                        child: SizedBox(
+                          height: line,
+                          child: Center(
+                            child: MediaQuery(
+                              data: MediaQuery.of(context)
+                                  .copyWith(textScaler: scaler),
+                              child: ControlScale.large(
+                                child: Enter.pop(
+                                  play: pop,
+                                  child: way.button(_go),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
+                ],
+              ),
+            ),
             Settled(
               key: const ValueKey('end'),
               what: what,
