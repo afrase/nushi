@@ -138,6 +138,24 @@ void main() {
     }
   }, variant: onMac);
 
+  testWidgets('an anchor on an item drawn no longer (its turn stayed quiet) '
+      'opens at the end', (tester) async {
+    for (final turns in [10, 60]) {
+      final paged = _chat(turns: turns);
+      paged.items.last.quiet = true;
+      chatLooks.value = {
+        'c': KeptLook(anchor: ScrollAnchor(paged.items.last.id, 0, 0)),
+      };
+      whereYouWere.value = const Where(chat: 'c');
+      final (d, _) = await _launch(tester, paged);
+      final p = transcriptScroll(tester);
+      expect(p.pixels, p.maxScrollExtent, reason: '$turns turns');
+      expect(anchorOf(d.chats['c']!), isNull, reason: 'placed, so it shows');
+      expect(paged.asked.whereType<GetChatItemsRequest>(), isEmpty);
+      await closeView(tester, d);
+    }
+  }, variant: onMac);
+
   // An update's relaunch onto a chat read halfway up with a subagent's
   // pane open: before, nothing picked; after, the chat as it was left.
   renderTest('the relaunch, before and after', (tester) async {

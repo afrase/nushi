@@ -15,12 +15,13 @@ import 'package:nushi/transcript/scroll_anchor.dart';
 
 /// What a transcript has laid out, as an anchor reads it: `column`'s
 /// children from `skip` on are `entries`, the column `padTop` below the
-/// list's top.
+/// list's top; `whole` once they are all the chat's entries.
 typedef AnchorLayout = ({
   RenderFlex column,
   List<Object> entries,
   double padTop,
   int skip,
+  bool whole,
 });
 
 /// A transcript's anchor: the one kept from the last launch, put back
@@ -104,7 +105,9 @@ final class TranscriptAnchor {
 
   /// Puts the list back at the anchor once its entry is laid out, unseen
   /// until then: paging to it if it's above what's loaded, once. Gone
-  /// (the chat was rewound past it), the list opens at its bottom.
+  /// (the chat was rewound past it) or drawn no longer (its scheduled turn
+  /// stayed quiet, a question took its call's place), the list opens at
+  /// its bottom.
   void afterLayout() {
     if (_anchor == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -126,9 +129,10 @@ final class TranscriptAnchor {
         return;
       }
       if (!chat.loaded || chat.olderLoad != null) return; // on its way
+      final has = chat.items.any((it) => it.id == a.item);
       // Above what's built while it fills in: the next frames build it.
-      if (chat.items.any((it) => it.id == a.item)) return;
-      if (!_paged && chat.older > 0) {
+      if (has && !l.whole) return;
+      if (!has && !_paged && chat.older > 0) {
         _paged = true;
         unawaited(
           _daemon

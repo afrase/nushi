@@ -668,6 +668,7 @@ class _TranscriptState extends State<Transcript> {
         entries: _laidOut,
         padTop: _padTop,
         skip: _hadHeader ? 1 : 0,
+        whole: _tail == null,
       ),
       _ => null,
     },
