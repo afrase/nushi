@@ -85,12 +85,18 @@ func TestChatsArchive(t *testing.T) {
 	}
 }
 
-// With archived false it brings chats back, and says nothing in code.
+// With archived false it brings chats back, and says so in code: the line that
+// they were archived would stand last otherwise. Not of the calling chat, which
+// only stays open.
 func TestChatsArchiveBringsBack(t *testing.T) {
 	s, f := sendSet()
 	text, err := callAs(t, s, caller, archiveTool, `{"ids":["gone"],"archived":false}`)
-	if err != nil || text != `{"changed":[{"id":"gone","title":"Archived work"}]}` || !slices.Equal(f.kept, []string{"back gone"}) || len(f.said) > 0 {
+	if err != nil || text != `{"changed":[{"id":"gone","title":"Archived work"}]}` || !slices.Equal(f.kept, []string{"back gone"}) || !slices.Equal(f.said, []string{"caller: Brought back 1 chat: Archived work."}) {
 		t.Errorf("%s, %v; did %q, said %q", text, err, f.kept, f.said)
+	}
+	f.said = nil
+	if _, err := callAs(t, s, caller, archiveTool, `{"archived":false}`); err != nil || len(f.said) > 0 {
+		t.Errorf("itself: %v; said %q", err, f.said)
 	}
 }
 

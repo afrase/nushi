@@ -72,7 +72,7 @@ func (s *Set) archive(ctx context.Context, g tools.Grant, raw json.RawMessage) (
 		Changed []archivedChat `json:"changed"`
 		Left    []leftChat     `json:"left,omitempty"`
 	}{}
-	var titles []string // of those archived now
+	var titles []string // of the others, changed now
 	out.Left = s.each(ctx, archiveTool, ids, records, func(r model.ChatRecord) error {
 		done := archivedChat{ID: r.ID, Title: title(r)}
 		var err error
@@ -95,20 +95,20 @@ func (s *Set) archive(ctx context.Context, g tools.Grant, raw json.RawMessage) (
 			if r.Pin > 0 {
 				done.Was = &wasThen{Pinned: true}
 			}
-			if !done.Later {
-				titles = append(titles, done.Title)
-			}
+		}
+		if r.ID != g.Chat {
+			titles = append(titles, done.Title)
 		}
 		out.Changed = append(out.Changed, done)
 		return nil
 	})
+	did := "archived"
+	if back {
+		did = "brought back"
+	}
 	if len(out.Changed) == 0 {
-		did := "archived"
-		if back {
-			did = "brought back"
-		}
 		return "", nothingDoneError{did: did, left: out.Left}
 	}
-	s.sayDone(g, "Archived", titles)
+	s.sayDone(g, did, titles)
 	return marshal(out), nil
 }

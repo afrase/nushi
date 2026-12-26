@@ -157,7 +157,7 @@ func (s *Set) sayDone(g tools.Grant, did string, titles []string) {
 	if len(titles) == 1 {
 		chats = "chat"
 	}
-	s.chats.SayInCode(g.Chat, fmt.Sprintf("%s %d %s: %s.", did, len(titles), chats, strings.Join(short, ", ")))
+	s.chats.SayInCode(g.Chat, fmt.Sprintf("%s%s %d %s: %s.", strings.ToUpper(did[:1]), did[1:], len(titles), chats, strings.Join(short, ", ")))
 }
 
 // askedBy is the chat g names, as the chats it changes are told of it.

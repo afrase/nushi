@@ -84,11 +84,12 @@ func (s *Set) remove(ctx context.Context, g tools.Grant, raw json.RawMessage) (s
 		titles = append(titles, done.Title)
 		return nil
 	})
+	const did = "deleted"
 	if len(out.Deleted) == 0 {
-		return "", nothingDoneError{did: "deleted", left: out.Left}
+		return "", nothingDoneError{did: did, left: out.Left}
 	}
 	s.sayWhoWorksThere(out.Deleted)
-	s.sayDone(g, "Deleted", titles)
+	s.sayDone(g, did, titles)
 	return marshal(out), nil
 }
 
