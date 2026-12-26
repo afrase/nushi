@@ -511,7 +511,7 @@ void main() {
       ];
       await tester.enterText(find.byType(TextField), 'And this one?');
       await tester.pump();
-      await tester.tap(find.byTooltip('Queue'));
+      await tester.tap(find.text('Queue'));
       await _frames(tester);
       final sent = fake.calls.whereType<SendPromptRequest>().single;
       expect((sent.queue, sent.images.single.data), (true, _shot));

@@ -15,6 +15,7 @@ import 'package:nushi/composer/code_box_panels.dart';
 import 'package:nushi/composer/command_mode.dart';
 import 'package:nushi/composer/completions.dart';
 import 'package:nushi/composer/composer_parts.dart';
+import 'package:nushi/composer/composer_phone.dart';
 import 'package:nushi/composer/composer_plus.dart';
 import 'package:nushi/composer/config_picks.dart';
 import 'package:nushi/composer/copy_command.dart';
@@ -50,7 +51,7 @@ const assistantHint =
 
 /// [assistantHint] on a phone, whose one-row box would cut it off at its
 /// colon.
-const assistantPhoneHint = 'Ask anything, or ask for a routine';
+const assistantPhoneHint = 'Ask, or set up a routine';
 
 /// The composer (ADR 0111): a card with a hairline and a soft shadow, the
 /// text on top and one row of controls under it, inside the box. In the
@@ -61,8 +62,9 @@ const assistantPhoneHint = 'Ask anything, or ask for a routine';
 /// and Stop ([SendButtons]). Reply cards and attached images
 /// show above the text; the replies go first in the message. Under the
 /// box, only a new chat's folder. A box too narrow for that row
-/// ([Composer.pickersFrom]: a phone's, a side chat's) is one row, the text
-/// between the + and what sends it, with the pickers under the box. Enter
+/// ([Composer.pickersFrom]: a side chat's) is one row, the text between the
+/// + and what sends it, with the pickers under the box; so is a phone's,
+/// with what can be done with the text in words under it ([PhoneBox]). Enter
 /// sends (⌘⏎ stops and sends while a turn runs), Shift-Enter starts a line,
 /// or with "Enter starts a new line" on, Enter starts one and ⌘⏎ sends
 /// (⇧⌘⏎ stops and sends; [isSendKey]); a `!` first runs the rest as a
@@ -82,6 +84,7 @@ class Composer extends StatefulWidget {
     this.hint = 'Type / for commands',
     this.folder = false,
     this.commands = true,
+    this.shown,
   });
 
   /// The chat; what's written is its draft, which outlives the box.
@@ -97,6 +100,11 @@ class Composer extends StatefulWidget {
   /// command's terminal in.
   final bool commands;
 
+  /// On the phone, how much of the screen's height its keyboard leaves:
+  /// the text takes about a quarter of it before it scrolls, so there is
+  /// always some of the chat to write about.
+  final double? shown;
+
   /// The narrowest box whose row holds the agent's pickers: the chat's at
   /// the narrowest window with the sidebar shown, not a side chat's or a
   /// phone's.
@@ -109,11 +117,14 @@ class Composer extends StatefulWidget {
 class _ComposerState extends State<Composer> {
   /// What the box says while the chat is idle: the assistant's chat its
   /// own words (ADR 0168), never sent, shorter on a phone ([touch]); else
-  /// [Composer.hint].
+  /// [Composer.hint], or on a phone, which has the commands behind its +,
+  /// whom it writes to.
   String _idleHint({required bool touch}) => _needsModel
       ? pickAModel
       : widget.daemon.isAssistantChat(widget.chat.id)
       ? (touch ? assistantPhoneHint : assistantHint)
+      : touch
+      ? 'Message ${widget.chat.agentName}'
       : widget.hint;
 
   /// Whether nothing can be sent before a model is picked: the agent built
@@ -155,6 +166,7 @@ class _ComposerState extends State<Composer> {
     _completions.addListener(_rebuild);
     widget.chat.rewinding.addListener(_rebuild);
     enterStartsLine.addListener(_rebuild); // the keys the hint names
+    agentList.addListener(_rebuild); // and the agent
     widget.chat.takeBack.addListener(_takeBack);
     _takeBack(); // one taken back while the box wasn't there
     _pasted = pastedFiles.stream.listen(_paste);
@@ -223,6 +235,7 @@ class _ComposerState extends State<Composer> {
     _draft.removeListener(_draftChanged);
     widget.chat.rewinding.removeListener(_rebuild);
     enterStartsLine.removeListener(_rebuild);
+    agentList.removeListener(_rebuild);
     widget.chat.takeBack.removeListener(_takeBack);
     _esc?.cancel();
     unawaited(_pasted.cancel());
@@ -520,7 +533,7 @@ class _ComposerState extends State<Composer> {
     return ChatColumn(
       child: Padding(
         padding: touch
-            ? const EdgeInsets.fromLTRB(16, 4, 16, 8)
+            ? const EdgeInsets.fromLTRB(20, 4, 20, 4)
             : const EdgeInsets.fromLTRB(
                 NushiTheme.gutter,
                 4,
@@ -607,9 +620,9 @@ class _ComposerState extends State<Composer> {
                     contextMenuBuilder: menu.toolbar,
                     autofocus: !touch, // no keyboard popping up
                     minLines: 1,
-                    // A phone's keyboard leaves the transcript little room:
-                    // past six lines the field scrolls.
-                    maxLines: touch ? 6 : 10,
+                    maxLines: touch
+                        ? PhoneBox.lines(context, widget.shown)
+                        : 10,
                     style: theme.ui(t.text, size: 14),
                     textAlignVertical: TextAlignVertical.center,
                     decoration: InputDecoration(
@@ -623,7 +636,7 @@ class _ComposerState extends State<Composer> {
                                 : '$sendKeyLabel takes the question back '
                                       'and sends')
                           : touch
-                          ? 'Queue it, or stop and send'
+                          ? 'Queue a message'
                           : '$sendKeyLabel queues it, '
                                 '$sendNowKeyLabel stops '
                                 '${chat.agentName} and sends',
@@ -634,14 +647,20 @@ class _ComposerState extends State<Composer> {
                       border: InputBorder.none,
                       contentPadding: EdgeInsets.symmetric(
                         horizontal: 6,
-                        vertical: roomy ? 2 : 6,
+                        vertical: touch
+                            ? (PhoneBox.lineHeight(context) -
+                                      PhoneBox.textHeight(context)) /
+                                  2
+                            : roomy
+                            ? 2
+                            : 6,
                       ),
                     ),
                   ),
                 ),
               ),
             );
-            return Column(
+            final all = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // The lines over the box grow in and fold away (grow.dart).
@@ -684,30 +703,40 @@ class _ComposerState extends State<Composer> {
                           onPick: _completions.accept,
                         ),
                 ),
-                Container(
-                  key: _box,
-                  decoration: BoxDecoration(
-                    color: command ? commandBoxLook(t).fill : t.raised,
-                    borderRadius: BorderRadius.circular(NushiTheme.panel),
-                    border: Border.all(color: t.line),
-                    // Soft, and softer on a light theme, where a shadow shows
-                    // more.
-                    boxShadow: [
-                      BoxShadow(
-                        color: t.shadow.withValues(
-                          alpha: t.brightness == Brightness.dark ? 0.3 : 0.08,
-                        ),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
+                ListenableBuilder(
+                  listenable: _focus,
+                  builder: (context, child) => Container(
+                    key: _box,
+                    decoration: BoxDecoration(
+                      color: command ? commandBoxLook(t).fill : t.raised,
+                      borderRadius: BorderRadius.circular(NushiTheme.panel),
+                      // On a phone, whose keyboard comes and goes, the edge
+                      // says the box has it.
+                      border: Border.all(
+                        color: touch && _focus.hasFocus ? t.focus : t.line,
                       ),
-                    ],
+                      // Soft, and softer on a light theme, where a shadow shows
+                      // more.
+                      boxShadow: [
+                        BoxShadow(
+                          color: t.shadow.withValues(
+                            alpha: t.brightness == Brightness.dark ? 0.3 : 0.08,
+                          ),
+                          blurRadius: 24,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    foregroundDecoration: command
+                        ? commandBoxLook(t).ring
+                        : null,
+                    // Roomy, 12 around the text and the row; narrow, the one
+                    // row's buttons (28, a phone's 44) set its height.
+                    padding: roomy
+                        ? const EdgeInsets.fromLTRB(12, 12, 12, 10)
+                        : EdgeInsets.all(touch ? 6 : 8),
+                    child: child,
                   ),
-                  foregroundDecoration: command ? commandBoxLook(t).ring : null,
-                  // Roomy, 12 around the text and the row; narrow, the one
-                  // row's buttons (28, a phone's 44) set its height.
-                  padding: roomy
-                      ? const EdgeInsets.fromLTRB(12, 12, 12, 10)
-                      : EdgeInsets.all(touch ? 6 : 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -739,7 +768,19 @@ class _ComposerState extends State<Composer> {
                             send,
                           ],
                         ),
-                      ] else
+                      ] else if (touch)
+                        PhoneBox(
+                          chat,
+                          widget.daemon,
+                          plus: plus,
+                          field: field,
+                          written: written,
+                          width: room.maxWidth,
+                          pop: pop,
+                          needsModel: _needsModel,
+                          onSend: _send,
+                        )
+                      else
                         // The text between the + and what sends it, on one
                         // row: a narrow box is often a short one too (a
                         // phone's, over its keyboard).
@@ -773,6 +814,10 @@ class _ComposerState extends State<Composer> {
                 ),
               ],
             );
+            // On a phone what's around the text is of it too: a tap on
+            // Send, a queued message or a card's × is no tap elsewhere,
+            // which puts the keyboard away (`phone/touch_outside.dart`).
+            return touch ? TextFieldTapRegion(child: all) : all;
           },
         ),
       ),

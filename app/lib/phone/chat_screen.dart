@@ -142,9 +142,19 @@ class ChatScreen extends StatelessWidget {
             : chat.sessionGone && !assistant
             ? ExpiredBar(phone, chat)
             : Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                // The home indicator's room is room enough.
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom > 0 ? 0 : 6,
+                ),
                 // Its home is no folder the user picked: not shown.
-                child: Composer(chat: chat, daemon: daemon, folder: !assistant),
+                child: Composer(
+                  chat: chat,
+                  daemon: daemon,
+                  folder: !assistant,
+                  shown:
+                      MediaQuery.sizeOf(context).height -
+                      MediaQuery.viewInsetsOf(context).bottom,
+                ),
               ),
       ),
     );
@@ -217,8 +227,11 @@ class TurnFoot extends StatelessWidget {
     // The screen's room is the box's: the line folds between turns.
     final line = TurnStatus(chat, keepsRoom: false);
     final waits = chat.waiting;
+    // A line whole, or none where the box and the keyboard leave no room
+    // for one; what waits on the user always says so.
+    final least = waits ? touch : MediaQuery.textScalerOf(context).scale(26);
     return ChatScreen.atMost(
-      waits ? math.min(most, math.max(touch, most * 0.3)) : most * 0.3,
+      waits || most >= least ? math.min(most, math.max(least, most * 0.3)) : 0,
       // The same row waiting or not, so the line keeps its state.
       Row(
         children: [

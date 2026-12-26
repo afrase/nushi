@@ -274,6 +274,18 @@ A message of the user's is a bubble of `userBand` at the column's right with `pa
 
 On the phone `SpeakerLine` names the agent once a turn, above its first entry after a message: mark, name at 13 w600 in `textSecondary`, then the time at 12 in `textMuted`. Leave the time out when none was seen. A label (`isColumnLabel`) already heads its turn, so no name follows one. Notices keep their own icon and never carry the name.
 
+### The phone's message box
+
+`PhoneBox` is the composer's card on the phone, as wide as the transcript's column, its edge `focus` while it has the keyboard. The rest of its look is the Mac's.
+
+- Keep + and what sends or stops apart at the ends of the text, each in a `TouchTargets.size` slot centred on the last line. Show Send faint until there is something to send. Show Stop in its place while a turn runs. A button that takes the other's place ignores taps for a moment, so the second of two taps never does the other thing.
+- Write out what a draft can do while a turn runs: **Queue** (or **Send instead**) on the accent, **Stop and send** beside it. They go under the text at `ControlSize.touch`, one over another where the labels don't fit. A wide box (a phone on its side) has them beside the text.
+- Keep the field in one place in the tree as buttons come and go. A tap on anything of the box keeps the keyboard.
+- Hints are short: "Message Claude" when idle, "Queue a message" during a turn.
+- The text grows to about a quarter of what the keyboard leaves of the screen, six lines at most, then scrolls.
+- Queued messages are rows as wide as the box with **Send now** in words where it fits. Past two and a half rows they scroll.
+- A card on the draft always shows its × inside its corner (`RemoveBadge`), as a phone has no pointer.
+
 ### Transcript cards
 
 Use one level of cards without outlines (ADR [0111](adr/0111-surfaces-and-floating-panes.md)). Tool rows use `raised` with `control` corners. Show expanded output on `codeBlock`. Use `cardBox`, an amber mark and `NeedsYou` for permissions, questions and trust. Give the main answer a solid fill.

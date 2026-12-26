@@ -251,7 +251,8 @@ class EnterSends extends StatelessWidget {
   );
 }
 
-/// The end of the box's row (ADR 0111): while a turn runs and something is
+/// The end of the box's row (ADR 0111; a phone's box has its own,
+/// `composer_phone.dart`): while a turn runs and something is
 /// [written], Queue (⏎, or ⌘⏎ with "Enter starts a new line" on: it waits
 /// for the agent's next chance) and Stop and send (⌘⏎, or ⇧⌘⏎;
 /// [sendKeyLabel], [sendNowKeyLabel]), pills on the card with their
@@ -296,9 +297,8 @@ class SendButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final touch = TouchTargets.of(context);
     Widget act(String label, String key, IconData icon, VoidCallback run) {
-      final tooltip = touch ? label : withKey(label, key);
+      final tooltip = withKey(label, key);
       return words
           ? PillButton(
               label: label,
@@ -315,12 +315,11 @@ class SendButtons extends StatelessWidget {
 
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: touch ? 0 : 6,
+      spacing: 6,
       children: [
         // Queue (after this turn; Send instead, where it takes the agent's
         // question back) and Stop and send (stop it, and this goes
-        // now): a phone's only way, the Mac's ⏎ and ⌘⏎ as buttons. One
-        // coming pops in (Enter.pop).
+        // now): ⏎ and ⌘⏎ as buttons. One coming pops in (Enter.pop).
         if (run case final run?)
           Enter.pop(key: const ValueKey('run'), play: pop, child: run)
         else if (written && chat.busy) ...[
