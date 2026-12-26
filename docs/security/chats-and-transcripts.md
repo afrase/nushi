@@ -70,7 +70,7 @@ Agents with Nushi's tools can archive chats and bring them back, their own inclu
 
 Agents with Nushi's tools can delete chats for good. Text an agent reads could make it delete chats nobody asked it to, and nothing brings them back.
 
-- **Writes:** It removes what your own Delete… removes with no worktree chosen: the agent's history of the chat's sessions, the scratch folder with its files, uploads, Nushi's record and its transcript copy.
+- **Writes:** It removes what your own Delete… removes with no worktree chosen: the agent's history of the chat's sessions where the agent can delete it, the scratch folder with its files unless another chat works there, uploads, Nushi's record and its transcript copy.
   - Worktrees and branches stay, whatever they hold. The answer gives their paths and branches and the titles of other chats that work there, which goes to the agent's provider.
 - **Runs:** Deleting ends the chat's agent and terminals, then starts the agent once more to delete its history.
 - **Limits:** A call takes 1 to 20 chats and begins no further chat after 90 seconds.
