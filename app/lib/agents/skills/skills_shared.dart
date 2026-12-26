@@ -37,8 +37,8 @@ Future<void> deleteSkill(
 
 /// The shared skills (ADR 0052): the project's .agents/skills (here and in
 /// the folders above it) and yours in ~/.agents/skills, which several
-/// agents read. Each row names the agents that load it; its switch is the
-/// picked agent's, by that agent's own means.
+/// agents read. Each row names the agents that load it, and says of one that
+/// can't why; its switch is the picked agent's, by that agent's own means.
 class SharedGroup extends StatelessWidget {
   const new(this.list, this.skills, {super.key});
 
@@ -70,8 +70,12 @@ class _SharedRow extends StatelessWidget {
   SkillAgent? get _mine =>
       skill.agents.where((a) => a.agent == list.agent).firstOrNull;
 
+  /// The agents that load it: not those that list it and can't use it.
+  Iterable<SkillAgent> get _loading =>
+      skill.agents.where((a) => a.state != unusable);
+
   Future<void> _delete(BuildContext context) async {
-    final losing = andList([for (final a in skill.agents) agentTitle(a.agent)]);
+    final losing = [for (final a in _loading) agentTitle(a.agent)];
     final links = [
       for (final a in skill.agents)
         if (a.via.isNotEmpty)
@@ -82,8 +86,16 @@ class _SharedRow extends StatelessWidget {
       list,
       skill,
       more:
-          '${losing.isEmpty ? 'No agent loads it here.' : '$losing lose it.'}'
-          '${links.isEmpty ? '' : '\n${andList(links)} go too.'}',
+          '${switch (losing) {
+            [] => 'No agent loads it here.',
+            [final one] => '$one loses it.',
+            _ => '${andList(losing)} lose it.',
+          }}'
+          '${switch (links) {
+            [] => '',
+            [final one] => '\n$one goes too.',
+            _ => '\n${andList(links)} go too.',
+          }}',
     );
   }
 
@@ -123,12 +135,26 @@ class _SharedRow extends StatelessWidget {
         if (a.state == 'off')
           'Off for ${agentTitle(a.agent)}'
         else if (a.state == 'untrusted')
-          '${agentTitle(a.agent)} loads it once the folder is trusted',
+          '${agentTitle(a.agent)} loads it once the folder is trusted'
+        // The picked agent's own is the row's problem line.
+        else if (a.state == unusable && a.agent != list.agent)
+          '${agentTitle(a.agent)}: ${_inNote(a.problem)}',
     ];
     final names = [
-      for (final a in skill.agents)
+      for (final a in _loading)
         agentTitle(a.agent) + (a.via.isEmpty ? '' : ' (linked)'),
     ];
+    final used = mine != null && mine.state != unusable;
+    final word = used ? skillStateWord(mine.state) : null;
+    final who = [
+      // Where the row says why the picked agent doesn't use it, that no
+      // other does either goes without saying.
+      if (names.isNotEmpty)
+        names.join(', ')
+      else if (skill.problem.isEmpty)
+        'No agent loads it here',
+      ...notes,
+    ].join('\n');
     final canLink = mine == null && !list.list.readsShared;
     return Row(
       children: [
@@ -140,28 +166,23 @@ class _SharedRow extends StatelessWidget {
                 context,
                 skill.name,
                 skill.description,
-                off: mine == null || mine.state != 'on',
+                off:
+                    mine == null ||
+                    mine.state == 'untrusted' ||
+                    !skillOn(mine.state),
+                problem: skill.problem,
                 after: [
-                  const SizedBox(width: 8),
+                  if (word != null) Text(word, style: muted),
                   if (skill.everywhere) Text('~/.agents/skills', style: muted),
                   if (skill.linked.isNotEmpty)
                     tooltip(
                       context,
                       'A link to ${skill.linked}',
-                      Text(' linked', style: muted),
+                      Text('linked', style: muted),
                     ),
                 ],
               ),
-              Text(
-                [
-                  if (names.isEmpty)
-                    'No agent loads it here'
-                  else
-                    names.join(', '),
-                  ...notes,
-                ].join('\n'),
-                style: muted,
-              ),
+              if (who.isNotEmpty) Text(who, style: muted),
             ],
           ),
         ),
@@ -192,9 +213,11 @@ class _SharedRow extends StatelessWidget {
         else
           SkillSwitch(
             agent: list.agent,
-            on: mine.state != 'off',
+            on: skillOn(mine.state),
             where: 'for $title',
-            why: switchWhy(list, mine.setIn),
+            why: mine.state == unusable
+                ? mine.problem
+                : switchWhy(list, mine.setIn),
             onChanged: ({required on}) => setSkillOn(list, skill, on: on),
           ),
         skillMenu(skill, [
@@ -227,3 +250,13 @@ class _SharedRow extends StatelessWidget {
 /// agent Nushi doesn't link for).
 Widget _why(BuildContext context, String why, Widget child) =>
     why.isEmpty ? child : tooltip(context, why, child);
+
+/// An agent's [problem] after its name in a line of notes: "Not used: its
+/// file is empty." becomes "not used, its file is empty".
+String _inNote(String problem) {
+  final s = problem.replaceFirst(': ', ', ');
+  return s.isEmpty
+      ? 'not used'
+      : s[0].toLowerCase() +
+            s.substring(1, s.endsWith('.') ? s.length - 1 : s.length);
+}

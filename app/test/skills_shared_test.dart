@@ -227,7 +227,7 @@ void main() {
     );
     expect(
       find.textContaining(
-        'Claude’s link $_home/app/.claude/skills/review go too.',
+        'Claude’s link $_home/app/.claude/skills/review goes too.',
       ),
       findsOneWidget,
     );
