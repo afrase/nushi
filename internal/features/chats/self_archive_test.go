@@ -123,6 +123,19 @@ func TestATurnCutOffArchivesNothing(t *testing.T) {
 	}
 }
 
+// The agent can take its wish back while its turn runs.
+func TestAChatsWishToBeArchivedIsTakenBack(t *testing.T) {
+	svc, agent, c, _ := wishing(t, true)
+	testcheck.NoErr(t, svc.BringBack(c.id))
+	wantHeld(t, svc.BringBack(c.id), "it is open already")
+	agent.release()
+	idle(t, c)
+	svc.Close() // what it began in the background has ended
+	if isArchived(c) || len(agentNotices(c)) > 0 {
+		t.Errorf("archived %v, it says %q", isArchived(c), agentNotices(c))
+	}
+}
+
 // What came to run or wait since the call holds the chat, which says so.
 // Asked to stop it, the archive ends it.
 func TestAChatsWishToBeArchivedIsHeld(t *testing.T) {
