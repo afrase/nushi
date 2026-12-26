@@ -2,7 +2,7 @@
 
 ## The Go agent (codex-acp-go's `codexacp`)
 
-Nushi runs `nushid codex-acp` with `codex-acp-go` v0.6.0. It retired the Node adapter on 2026-12-07 before all the checks in ADR 0142 were complete.
+Nushi runs `nushid codex-acp` with `codex-acp-go` v0.7.0. It retired the Node adapter on 2026-12-07 before all the checks in ADR 0142 were complete.
 
 `internal/codex` starts the user's native Codex through `CODEX_PATH`. For npm installations, `codex.Native` bypasses `codex.js` and supplies `CODEX_MANAGED_PACKAGE_ROOT` and `CODEX_MANAGED_BY_NPM`. The binary needs its package files. Homebrew and standalone installations already supply a native executable.
 
