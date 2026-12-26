@@ -160,6 +160,8 @@ Deshi's library reads, changes, checks and signs in to servers inside the daemon
   - Changing a server's address or removing it deletes its sign-in. A sign-in belongs to a name and an address, so other projects with the same server lose it too. It stays when your own file still has the server, or when you remove yours and the trusted project on the page has it.
   - The daemon masks all config values and check results, as [for every agent](#masking-secrets-in-mcp-config). Edits put back hidden values only if nothing else changed.
   - The log gets fixed text for sign-in errors, without the server's words.
+  - Configured values of 16 bytes or more are removed from a server's instructions and tool descriptions, and defaults that contain any configured value are dropped. Shorter values stay there, as do names, enums and the results of calls that worked.
+  - While `.mcp.json` or your own `mcp.json` can't be read, open chats call none of the project's servers, since you may have turned one off.
   - The name `nushi`, in any spelling with separators or capitals, belongs to Nushi's own tools.
 - **Not covered:** A server you add runs with your rights. Plain `http` addresses get headers without encryption.
 - **See:** [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md), [`internal/deshimcp`](../../internal/deshimcp/), [`internal/browser`](../../internal/browser/), [facts](../facts/deshi.md).

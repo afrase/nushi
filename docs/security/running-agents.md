@@ -406,7 +406,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Rewind, compact, fork and move require a known chat or point. Rewind leaves files unchanged.
   - The log retains earlier content through rewind and compaction until Delete. Until then Nushi also keeps paths and senders for the last 100 rewound messages for Undo.
 - **Not covered:** Any process running as you, including agent commands, can read stored keys without asking. Every command inherits keys from environment variables.
-  - A crash can leave commands running until the next chat open. Commands can reach the daemon socket and token file ([ADR 0024](../adr/0024-the-agent-can-read-the-token.md)).
+  - A crash can leave commands running until the next chat open. A command starts only after the chat log has it, so each can be found. Commands can reach the daemon socket and token file ([ADR 0024](../adr/0024-the-agent-can-read-the-token.md)).
 - **See:** [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md), `internal/deshi`, [Deshi facts](../facts/deshi.md).
 
 ### Deshi's connections
