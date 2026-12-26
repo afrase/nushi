@@ -32,7 +32,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Needs you** | A pending permission prompt, question or failed pull request check that triggers Ask to fix. "Needs you ↓" applies only to prompts and questions. | `waiting` (`ChatStatus`, `ChatPhase`), `needsYou`, `WaitingCard` | 0138 |
 | **Recent** | On the phone, every chat that doesn't need you, last active first. Its other view is Pinned. | `Inbox.recent`, `InboxTab` | |
 | **Chat states** | Labels for chat activity and availability. Workflows and autonomous turns count as working. | `ChatPhase`, `phaseWord` | |
-| **Done** | A turn finished or failed while the chat was out of view. Opening the chat clears the mark. | `ChatRecord.Done`, proto `Chat.done`, `ChatState.done`, `ChatPhase.done` | |
+| **Done** | A turn finished or failed while the chat was out of view. Opening the chat clears the mark. Agents see it as `unread` in `chats_list`. | `ChatRecord.Done`, proto `Chat.done`, `ChatState.done`, `ChatPhase.done` | |
 | **Subagent** | A helper the agent starts. Its work time excludes waits. Ante can stop helpers only with the turn. | `Subagent`, `Item.Agent`, `SubagentPane` | 0044 |
 | **Message to a subagent** | A message the parent agent passes to a helper. | `model.ToSubagent`, `Item.ToSubagentName`, `Draft.toSubagent` | |
 | **Background task** | A subagent, command or workflow that continues after its turn. | `ChatStatus.background`, `StopTask` | 0044, 0127 |
@@ -43,17 +43,17 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Queue** | Messages awaiting delivery. Steering delivers a queued message during the current turn. While Deshi waits for an answer, **Send instead** takes its question back. | `QueuedMessage`, `ChatQueue`, `SendPrompt.queue`, `Unqueue`, `QueuePills` | |
 | **Message from a chat** | A separate turn from `chat_send` or `chat_new`. **From** names the sender. **Started by** names the creator. | `Item.FromChat`, `Chat.StartedBy`, `chats.PromptFrom`, `features/otherchats` | 0170 |
 | **Stop and send** | Stop the current turn and start another with your message. Queue can steer a running turn instead. | `SendPrompt.now` | |
-| **Side chat** | A fork beside the original chat. Hiding it keeps it active. Closing it archives any conversation. | `ForkChat`, `CloseSideChat`, `KeepSideChat`, `RestoreSideChat` | 0067, 0115 |
+| **Side chat** | A fork beside the original chat. Hiding it keeps it active. Closing it archives any conversation. Archiving the original keeps it. | `ForkChat`, `CloseSideChat`, `KeepSideChat`, `RestoreSideChat`, `ChatRecord.Side` | 0027, 0067, 0115 |
 | **Fork** | A separate conversation through a chosen reply or the latest message. Both chats share files and start with the same picks. | `ForkAsChat`, `Item.forkable` | 0067 |
 | **Pinned message** | An agent reply you bookmark across desktop and phone. | `ChatRecord.Pins`, `MessagePin`, `PinMessage` | 0085 |
 | **Pins rail** | Navigation for **Session start** and pinned replies. The longest dash marks your position. | `Rail`, `message_pins.dart` | 0085 |
 | **Rewind** | Return to just before your message and restore it to the composer. Files stay unchanged. Deshi also supports individual steps and **Undo**. | `RewindChat`, `Item.ForkAt`, `Rewindable` | 0020 |
 | **Sleep** | Stop the agent while keeping the chat. The default idle interval is 30 minutes. | `SleepChat`, `ChatStatus.asleep` | 0032 |
 | **Wake** | Resume a sleeping session without sending a message. | `WakeChat` | 0032 |
-| **Archive** | Stop the agent and keep the chat read-only at the end of the list. **Unarchive** reopens it. | `ArchiveChat`, `ChatRecord.Archived` | |
+| **Archive** | Stop the agent and keep the chat read-only at the end of the list. **Unarchive** reopens it. Agents can do both with `chats_archive`. | `ArchiveChat`, `ChatRecord.Archived`, `ArchiveBy`, `BringBack` | 0174 |
 | **Reload** | Restart the agent in its session to apply changes to MCP servers. Deshi applies them with the next message. | `ReloadChat` | |
 | **Move** | Continue the chat in another folder or worktree. The agent forks its session there. | `MoveChat`, `moveChat`, `MoveHereButton`, `moveOffer`, `MoveChatHere` | 0014, 0150 |
-| **Delete** | Remove a chat and its agent history where supported. Worktree and branch removal require separate choices. | `PlanDeleteChat`, `DeleteChat` | 0015 |
+| **Delete** | Remove a chat and its agent history where supported. Worktree and branch removal require separate choices. Agents can delete with `chats_delete`, which leaves both. | `PlanDeleteChat`, `DeleteChat`, `DeleteBy` | 0015, 0174 |
 | **Expired** | A chat whose agent removed its session. A saved transcript remains read-only. | `session_gone`, `RemovedChat` | 0015, 0047 |
 | **Transcript** | The conversation as Nushi shows it, including messages, tool calls, subagents and plans. | `transcript.dart`, `items.dart` | 0026 |
 | **Earlier messages** | Transcript entries before the **recent part** that loads first. | `ChatState.older`, `Daemon.loadOlder`, `GetChatItems` | 0026 |
@@ -72,7 +72,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Findings** | The transcript card with results from `/code-review`. | `Findings`, `Finding`, `FindingsCard` | |
 | **Trust card** | A list of hooks, MCP servers and extensions a folder can run. | `features/trust`, `CheckFolder`, `TrustCard` | 0023, 0029, 0031 |
 | **Branch note** | A tag on the next message after a rename or switch, such as `<nushi-branch-renamed from="…" to="…"/>`. | `branchNote`, `branch_switched` | 0016 |
-| **Nushi's tools** | MCP tools for Jira, [previews](chats.md#what-agents-can-open-and-run) and [other chats](chats.md#what-agents-can-read-across-chats). `chats_activity` requires the assistant. | `internal/tools`, `features/otherchats`, `nushid tools-mcp` | 0043, 0068, 0100, 0158, 0170 |
+| **Nushi's tools** | MCP tools for Jira, [previews](chats.md#what-agents-can-open-and-run) and [other chats](chats.md#what-agents-can-read-across-chats). `chats_activity` requires the assistant. | `internal/tools`, `features/otherchats`, `nushid tools-mcp` | 0043, 0068, 0100, 0158, 0170, 0174 |
 
 ## The app's parts
 

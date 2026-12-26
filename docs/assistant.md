@@ -356,7 +356,7 @@ With the assistant on, `chats_activity` lets these agents summarize work across 
 
 Prompt times record sending. Replayed prompts use agent timestamps when available. Missing times count as `untimed`. Reply times mark the first text, so you can't infer exact completion times. Nushi records tool start and end times separately. Notices lack timestamps. A chat's last change reflects its last turn ending.
 
-With messaging available, the assistant and its schedules can use `chat_send`, `chat_new` and `chat_rename` ([ADR 0170](adr/0170-agents-start-chats-and-message-other-chats.md)). Instructions require your request. A message tagged `<nushi-from-chat/>` doesn't authorize setup or schedule changes. Day files label it `From chat "<title>"`.
+The assistant and its schedules can [rename, archive, delete and update other chats](chats.md#what-agents-can-change-across-chats). With messaging available, they can also use `chat_send` and `chat_new` ([ADR 0170](adr/0170-agents-start-chats-and-message-other-chats.md)). Instructions require your request. A message tagged `<nushi-from-chat/>` doesn't authorize setup or schedule changes, archiving or deleting. Day files label it `From chat "<title>"`.
 
 ## Switching the agent
 
