@@ -5,7 +5,7 @@ import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/images/images.dart' show RemoveBadge;
+import 'package:nushi/images/removable.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/terminals/terminal_panel.dart';
 import 'package:nushi/theme/theme.dart';
@@ -54,6 +54,7 @@ class OutputCard extends StatelessWidget {
     final running = !outputDone(o);
     final failed = !running && o.exit != 0;
     final muted = theme.ui(t.textMuted, size: 11.5);
+    final touch = TouchTargets.of(context);
     final command = Text(
       o.command.split('\n').first,
       maxLines: 1,
@@ -61,63 +62,71 @@ class OutputCard extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: theme.code(t.text, size: 11.5),
     );
-    final row = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (running)
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: BusySpinner(size: 12, color: t.accent),
-          )
-        else if (failed)
-          Padding(
-            padding: const EdgeInsets.only(right: 5),
-            child: Icon(Icons.error, size: 13, color: t.crashed),
-          ),
-        if (run == null)
-          Text('Output of ', style: muted)
-        else
-          Text('! ', style: theme.code(t.textMuted, size: 11.5)),
-        // The command shortened to fit, never how it went.
-        Flexible(child: command),
-        if (running && run != null) ...[
-          const SizedBox(width: 6),
-          if (run.terminalId.isNotEmpty)
-            IconTap.line(
-              LineIcon.terminal,
+    final what = [
+      if (running)
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: BusySpinner(size: 12, color: t.accent),
+        )
+      else if (failed)
+        Padding(
+          padding: const EdgeInsets.only(right: 5),
+          child: Icon(Icons.error, size: 13, color: t.crashed),
+        ),
+      if (run == null)
+        Text('Output of ', style: muted)
+      else
+        Text('! ', style: theme.code(t.textMuted, size: 11.5)),
+      // The command shortened to fit, never how it went.
+      Flexible(child: command),
+    ];
+    final how = [
+      Text(
+        'exit ${o.exit}',
+        style: failed
+            ? theme.ui(t.crashed, size: 11.5, weight: FontWeight.w600)
+            : muted,
+      ),
+      Text(', ${o.lines} ${o.lines == 1 ? 'line' : 'lines'}', style: muted),
+    ];
+    Widget line(List<Widget> parts) =>
+        Row(mainAxisSize: MainAxisSize.min, children: parts);
+    final row = running && run != null
+        ? line([
+            ...what,
+            const SizedBox(width: 6),
+            if (run.terminalId.isNotEmpty)
+              IconTap.line(
+                LineIcon.terminal,
+                size: 13,
+                padding: 3,
+                tooltip: 'Show in the terminal',
+                onTap: () => _show(run),
+              ),
+            IconTap(
+              Icons.close,
               size: 13,
               padding: 3,
-              tooltip: 'Show in the terminal',
-              onTap: () => _show(run),
+              tooltip: 'Stop',
+              onTap: () => chat.runs.stopCommand(daemon.terminals, run),
             ),
-          IconTap(
-            Icons.close,
-            size: 13,
-            padding: 3,
-            tooltip: 'Stop',
-            onTap: () => chat.runs.stopCommand(daemon.terminals, run),
-          ),
-        ] else ...[
-          // A gap, not a comma: against the command's code ink a comma
-          // reads as part of the command.
-          const SizedBox(width: 8),
-          Text(
-            'exit ${o.exit}',
-            style: failed
-                ? theme.ui(t.crashed, size: 11.5, weight: FontWeight.w600)
-                : muted,
-          ),
-          Text(', ${o.lines} ${o.lines == 1 ? 'line' : 'lines'}', style: muted),
-        ],
-      ],
-    );
+          ])
+        // A gap, not a comma: against the command's code ink a comma reads
+        // as part of the command. In a phone's large text, under it.
+        : touch
+        ? Wrap(spacing: 8, children: [line(what), line(how)])
+        : line([...what, const SizedBox(width: 8), ...how]);
+    final fill = failed ? t.crashedSoft : t.lifted;
     final box = Container(
       key: ValueKey('output-${o.key}'),
       constraints: const BoxConstraints(maxWidth: 360),
-      decoration: BoxDecoration(
-        color: failed ? t.crashedSoft : t.lifted,
-        borderRadius: BorderRadius.circular(NushiTheme.control),
-      ),
+      // On a phone a done one's × is on the card with it ([Removable]).
+      decoration: running || !touch
+          ? BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(NushiTheme.control),
+            )
+          : null,
       child: running
           ? Padding(padding: const EdgeInsets.fromLTRB(8, 2, 3, 2), child: row)
           : Tap(
@@ -125,23 +134,17 @@ class OutputCard extends StatelessWidget {
                 context: context,
                 builder: (_) => _OutputDialog(o),
               ),
-              padding: EdgeInsets.fromLTRB(
-                8,
-                5,
-                TouchTargets.of(context) ? RemoveBadge.room : 8,
-                5,
-              ),
+              padding: EdgeInsets.fromLTRB(8, 5, touch ? 2 : 8, 5),
               child: row,
             ),
     );
     if (running) return box;
     return Hover(
-      builder: (context, {required hover}) => Stack(
-        clipBehavior: Clip.none,
-        children: [
-          box,
-          if (hover || TouchTargets.of(context)) RemoveBadge(onRemove),
-        ],
+      builder: (context, {required hover}) => Removable(
+        onRemove: onRemove,
+        fill: touch ? fill : null,
+        hover: hover,
+        child: box,
       ),
     );
   }

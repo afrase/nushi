@@ -285,7 +285,7 @@ On the phone `SpeakerLine` names the agent once a turn, above its first entry af
 - Hints are short: "Message Claude" when idle, "Queue a message" during a turn.
 - The text grows to about a quarter of what the keyboard leaves of the screen, six lines at most, then scrolls.
 - Queued messages are rows as wide as the box with **Send now** in words where it fits. Past two and a half rows they scroll.
-- A card on the draft always shows its × inside its corner (`RemoveBadge`), as a phone has no pointer.
+- A card on the draft always shows its ×, as a phone has no pointer (`Removable`). The × has `TouchTargets.size` of the card to itself, at its end. The rest of the card opens what it holds, to its edge. A narrow picture is as wide as a finger's target.
 
 ### Transcript cards
 

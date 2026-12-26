@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,6 +117,39 @@ Future<void> attachAll(WidgetTester tester, Phone phone) async {
     () => Future<void>.delayed(const Duration(milliseconds: 60)),
   );
   await tester.pumpAndSettle();
+}
+
+/// A picture [width] by [height], drawn outside the test's clock.
+Future<ImageData> picture(WidgetTester tester, int width, int height) async {
+  final data = await tester.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawColor(const Color(0xFF9AA5B1), BlendMode.src)
+      ..drawCircle(
+        Offset(width / 2, height / 2),
+        width / 3,
+        Paint()..color = const Color(0xFF2F6FDE),
+      );
+    final image = await recorder.endRecording().toImage(width, height);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return png!.buffer.asUint8List();
+  });
+  return ImageData(mimeType: 'image/png', data: data);
+}
+
+/// [images] on the draft, decoded.
+Future<void> attachImages(
+  WidgetTester tester,
+  Phone phone,
+  List<ImageData> images,
+) async {
+  fernState(phone).draft.images.value = images;
+  await tester.pump();
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 60)),
+  );
+  await settled(tester);
 }
 
 /// What [fake] was asked to send, and to stop.

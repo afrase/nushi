@@ -1,0 +1,185 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/composer/attached_files.dart';
+import 'package:nushi/composer/draft_cards.dart';
+import 'package:nushi/composer/file_cards.dart';
+import 'package:nushi/composer/reply_cards.dart';
+import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/images/images.dart';
+import 'package:nushi/images/removable.dart';
+import 'package:nushi/phone/phone_app.dart';
+
+import 'fake_daemon.dart';
+import 'harness.dart';
+import 'phone_chat_fixture.dart';
+import 'phone_composer_fixture.dart';
+
+// The cards on a phone's draft under a finger: the × has a place of its
+// own, a finger's size, and all of the rest is what the card opens.
+
+/// The ×'s own target on [card].
+Finder _x(Finder card) =>
+    find.descendant(of: card, matching: find.byTooltip('Remove'));
+
+Rect _target(WidgetTester tester, Finder card) => tester.getRect(
+  find.ancestor(of: _x(card), matching: find.byType(Pressable)).first,
+);
+
+/// That [card]'s × is drawn in the middle of its target, which is a
+/// finger's and inside the card, clear of [other].
+void _expectApart(WidgetTester tester, Finder card, Rect other) {
+  final x = _target(tester, card);
+  expect(x.width, greaterThanOrEqualTo(44));
+  expect(x.height, greaterThanOrEqualTo(44));
+  expect(x.overlaps(other.deflate(0.01)), isFalse, reason: '$x $other');
+  final face = tester.getRect(
+    find.descendant(of: card, matching: find.byType(CircleAvatar)),
+  );
+  expect((face.center - x.center).distance, lessThan(0.5));
+  final all = tester.getRect(card);
+  expect(all.expandToInclude(x), all);
+}
+
+void main() {
+  setUpAll(loadFonts);
+
+  for (final (name, size, scale) in const [
+    ('390', Size(390, 844), 1.0),
+    ('320 at 2', Size(320, 568), 2.0),
+  ]) {
+    testWidgets('a small picture opens wherever it’s tapped, its × beside '
+        'it: $name', (tester) async {
+      final (phone, _) = await openFern(tester, size: size, scale: scale);
+      final images = [
+        await picture(tester, 64, 64), // square
+        await picture(tester, 24, 96), // a narrow one, on its end
+        await picture(tester, 160, 60),
+      ];
+      await attachImages(tester, phone, images);
+      final cards = find.byType(Removable);
+      expect(cards, findsNWidgets(3));
+      if (scale == 1) {
+        await render(tester, find.byType(PhoneApp), 'chat_box_pictures_390');
+      }
+      for (var i = 0; i < 3; i++) {
+        final shown = find.descendant(
+          of: cards.at(i),
+          matching: find.byType(ClickableImage),
+        );
+        await tester.ensureVisible(shown);
+        await tester.pumpAndSettle();
+        final r = tester.getRect(shown);
+        expect(r.width, greaterThanOrEqualTo(44));
+        expect(r.height, greaterThanOrEqualTo(44));
+        _expectApart(tester, cards.at(i), r);
+        for (final at in [
+          r.center,
+          r.centerLeft + const Offset(1, 0),
+          r.centerRight - const Offset(1, 0),
+        ]) {
+          await tester.tapAt(at);
+          await tester.pumpAndSettle();
+          expect(find.byType(Dialog, skipOffstage: false), findsNothing);
+          expect(
+            find.byType(Image, skipOffstage: false),
+            findsNWidgets(4),
+            reason: 'picture $i at $at of $r: large, over the three',
+          );
+          await tester.tapAt(const Offset(10, 10));
+          await tester.pumpAndSettle();
+          expect(fernState(phone).draft.images.value, images);
+        }
+      }
+      await tester.tap(_x(cards.at(1)));
+      await settled(tester);
+      expect(fernState(phone).draft.images.value, [images.first, images.last]);
+      expect(find.byType(Image), findsNWidgets(2), reason: 'none opened');
+      await endPhone(tester, phone);
+    });
+
+    testWidgets('a reply is edited from the end of its words, and comes off '
+        'only by its ×: $name', (tester) async {
+      final (phone, _) = await openFern(tester, size: size, scale: scale);
+      final draft = fernState(phone).draft;
+      draft.replies.value = [
+        (
+          quote: 'It’s four lines in nextRun().',
+          text: 'Which four, and is there a test for the last of them?',
+          from: '',
+        ),
+      ];
+      draft.files.value = [
+        const AttachedFile(name: 'watering-log-of-the-ferns.txt', size: 2048),
+      ];
+      draft.outputs.value = [
+        (
+          key: 'run',
+          command: 'dart test test/timer_test.dart',
+          exit: 0,
+          lines: 12,
+          text: 'All tests passed!',
+          run: null,
+        ),
+      ];
+      await settled(tester);
+      final reply = find.descendant(
+        of: find.byType(ReplyCards),
+        matching: find.byType(Removable),
+      );
+      await tester.ensureVisible(reply);
+      await tester.pumpAndSettle();
+      final words = tester.getRect(find.textContaining('Which four'));
+      _expectApart(tester, reply, words);
+      for (final at in [
+        words.centerRight - const Offset(1, 0),
+        // The very end of what isn't the ×'s.
+        _target(tester, reply).centerLeft - const Offset(1, 0),
+      ]) {
+        await tester.tapAt(at);
+        await tester.pumpAndSettle();
+        expect(find.text('Save'), findsOne);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+      }
+      expect(draft.replies.value, hasLength(1));
+
+      final file = find.descendant(
+        of: find.byType(FileCard),
+        matching: find.byType(Removable),
+      );
+      await tester.ensureVisible(file);
+      await tester.pumpAndSettle();
+      _expectApart(
+        tester,
+        file,
+        tester.getRect(find.textContaining('watering-log')),
+      );
+      final output = find.descendant(
+        of: find.byType(DraftCards),
+        matching: find.ancestor(
+          of: find.textContaining('dart test'),
+          matching: find.byType(Removable),
+        ),
+      );
+      await tester.ensureVisible(output);
+      await tester.pumpAndSettle();
+      final exit = tester.getRect(find.textContaining('12 lines'));
+      _expectApart(tester, output, exit);
+      await tester.tapAt(exit.centerRight - const Offset(1, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('All tests passed!'), findsOne);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(draft.outputs.value, hasLength(1));
+
+      await tester.ensureVisible(reply);
+      await tester.pumpAndSettle();
+      await tester.tap(_x(reply));
+      await settled(tester);
+      expect(draft.replies.value, isEmpty);
+      expect((draft.files.value.length, draft.outputs.value.length), (1, 1));
+      expect(find.text('Save'), findsNothing);
+      await endPhone(tester, phone);
+    });
+  }
+}

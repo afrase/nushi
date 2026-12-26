@@ -5,7 +5,6 @@ import 'package:nushi/composer/reply_cards.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
-import 'package:nushi/images/images.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
 
@@ -90,7 +89,7 @@ void main() {
     final mouse = await addMouse(tester);
     await mouse.moveTo(tester.getCenter(inBox(find.text(_cards[0].text))));
     await tester.pumpAndSettle();
-    await tester.tap(inBox(find.byType(RemoveBadge)));
+    await tester.tap(inBox(find.byTooltip('Remove')));
     await tester.pumpAndSettle();
     expect(inBox(find.byType(ReplyNumber)), findsNWidgets(2));
     expect(inBox(_number(3)), findsNothing);
@@ -104,7 +103,7 @@ void main() {
     // One left: no number, as before numbers.
     await mouse.moveTo(tester.getCenter(inBox(find.text(_cards[1].text))));
     await tester.pumpAndSettle();
-    await tester.tap(inBox(find.byType(RemoveBadge)));
+    await tester.tap(inBox(find.byTooltip('Remove')));
     await tester.pumpAndSettle();
     expect(inBox(find.text(_cards[2].text)), findsOneWidget);
     expect(inBox(find.byType(ReplyNumber)), findsNothing);
