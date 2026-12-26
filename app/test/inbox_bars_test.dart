@@ -140,6 +140,51 @@ void main() {
     });
   }
 
+  testWidgets('on its side, the header and the bar at the bottom going in '
+      'one step leave the matches and the field as they were', (tester) async {
+    const size = Size(844, 390);
+    final phone = await startPhone(
+      tester,
+      FakeDaemon([
+        for (var i = 0; i < 60; i++) chat('c$i', 'claude', 'Row $i', age: i),
+      ]),
+      size: size,
+      insets: const EdgeInsets.only(left: 47, right: 47, bottom: 21),
+      still: true,
+    );
+    await tester.pumpAndSettle();
+    await searchFor(tester, 'row');
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    final list = inboxScroll(tester);
+    final read = list.position.pixels;
+    expect(read, greaterThan(500));
+    final field = tester.state<EditableTextState>(find.byType(EditableText));
+
+    // Under and over what a screen drops its header for, both ways.
+    for (final visible in [187.0, size.height, 215.0, 187.0, 215.0, 390.0]) {
+      phone.platform.keyboard.value = size.height - visible;
+      await tester.pump();
+      expect(
+        find.text('Chats'),
+        visible < 200 ? findsNothing : findsOne,
+        reason: '$visible',
+      );
+      expect(inboxScroll(tester), same(list), reason: '$visible');
+      expect(list.position.pixels, read, reason: '$visible');
+      expect(
+        tester.state(find.byType(EditableText)),
+        same(field),
+        reason: '$visible',
+      );
+      expect(field.widget.focusNode.hasFocus, isTrue, reason: '$visible');
+      expect(field.textEditingValue.text, 'row');
+      await tester.pumpAndSettle();
+      expect(list.position.pixels, read, reason: '$visible, settled');
+    }
+    await endPhone(tester, phone);
+  });
+
   testWidgets('with room the bars stay under the header as the list '
       'scrolls, the keyboard up or not', (tester) async {
     const size = Size(390, 844);

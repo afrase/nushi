@@ -111,12 +111,16 @@ class PhoneScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              Expanded(child: body),
+              // Keyed: the bar above and [bottom] can both come or go in one
+              // step (the keyboard, on its side), and unkeyed the body would
+              // be built anew, its scroll and its field's focus gone.
+              Expanded(key: const ValueKey(#body), child: body),
               // A composer taller than the strip left (a reply's card and the
               // field, over the keyboard in landscape) scrolls, its field at
               // the bottom.
               if (bottom case final b?)
                 ConstrainedBox(
+                  key: const ValueKey(#bottom),
                   constraints: BoxConstraints(maxHeight: box.maxHeight),
                   child: SingleChildScrollView(
                     reverse: true,
