@@ -280,6 +280,52 @@ void main() {
     });
   }
 
+  // Nothing after the run to measure it by: its own end is what's held.
+  for (final notices in [0, 1, 2]) {
+    testWidgets('and an open run that ends the chat stays, after $notices '
+        'notices', (tester) async {
+      final c = fernChat(status: ChatStatus());
+      final paged = PagedChat(c, [
+        userSays('u0', 'Count the pots'),
+        for (var i = 0; i < notices; i++) _notice('n$i', 'branch_renamed'),
+        for (var i = notices; i < Daemon.recentItems; i++)
+          call('r$i', 'read', 'Read', paths: ['lib/pot_$i.dart']),
+      ])..hold = Completer<void>();
+      final fake = FakeDaemon([c])..answer = paged.answer;
+      final phone = await startPhone(tester, fake, still: true);
+      phone.opening.value = c.id;
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.textContaining('Read ${Daemon.recentItems - notices} files'),
+      );
+      await tester.pumpAndSettle();
+      tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(Transcript),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position
+          .jumpTo(300);
+      await tester.pump();
+      final file = find.textContaining('pot_${notices + 12}.dart').last;
+      final at = tester.getTopLeft(file).dy;
+      expect(at, inInclusiveRange(0, 844), reason: 'in sight');
+      expect(find.byType(SpeakerLine), findsNothing);
+      paged.hold!.complete();
+      paged.hold = null;
+      await tester.pumpAndSettle();
+      expect(find.byType(SpeakerLine), findsOne);
+      expect(find.textContaining('Count the pots'), findsOne);
+      expect(file, findsOne, reason: 'still open');
+      expect(tester.getTopLeft(file).dy, closeTo(at, 1));
+      await endPhone(tester, phone);
+    });
+  }
+
   testWidgets('the Mac has no such line: its header names the agent', (
     tester,
   ) async {

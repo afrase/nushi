@@ -305,13 +305,11 @@ class _TranscriptState extends State<Transcript> {
       shows: (i) => (topOfChild(column, i + above) ?? end) < end,
     );
     if (held == null) return;
-    // Its bottom: the top of the entry after it (the same one after it
-    // still), or its own top if it was the last.
-    final row = held.was + above;
-    final next = topOfChild(column, row + 1) != null ? 1 : 0;
-    final top = topOfChild(column, row + next);
+    // Its bottom: the top of what's after it, the last one's being the
+    // column's end.
+    final top = topOfChild(column, held.was + above + 1);
     if (top == null) return;
-    final to = held.now + (header ? 1 : 0) + next;
+    final to = held.now + (header ? 1 : 0) + 1;
     _follower.shift = () {
       final by = switch (topOfChild(column, to)) {
         final now? => now - top,
@@ -1261,6 +1259,8 @@ class _TranscriptState extends State<Transcript> {
                                     ),
                                   if (widget.footer case final f?)
                                     Padding(padding: sides, child: f),
+                                  // Where the last one ends ([_keepPlace]).
+                                  const SizedBox.shrink(),
                                 ],
                               ),
                             ),
