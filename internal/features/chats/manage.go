@@ -65,7 +65,8 @@ func (s *Service) Session(id string) (model.ChatRecord, error) {
 
 // Archive stops a chat's agent and marks the chat archived, and removes its
 // scratch folder if it is empty (clearScratch); its transcript stays
-// readable until the daemon restarts. Unarchiving (archived false) reopens
+// readable until the daemon restarts, and its side chat is kept
+// (sidesLeft). Unarchiving (archived false) reopens
 // it through session/load, which replays the transcript, in its scratch
 // folder made again; a side or focus chat of the assistant's chat stays
 // archived (errAssistantSide).

@@ -21,3 +21,6 @@ A side chat's × ended it and had the agent delete its conversation, so one with
 
 ## Amendment (2026-12-02)
 A side chat is kept across a daemon restart ([ADR 0027](0027-what-lives-only-in-memory.md)'s amendment of the same day); one that can't be loaded again ends as its × does here, through `ArchiveSide`: archived when it may have messages, the chat saying so once.
+
+## Amendment (2026-12-26)
+Archiving a chat keeps its side chat ([ADR 0027](0027-what-lives-only-in-memory.md)'s amendment on side chats): it stays the chat's and makes no archived chat of its own, and opens again with the chat.

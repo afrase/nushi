@@ -217,7 +217,7 @@ During a run and when a client opens the pane, the daemon reads the session dire
 ### A side chat closed is kept
 
 - **Writes:** Closing a side chat with messages via × archives it in agent history with its own transcript copy. Both remain until removal. Undo forks the archived session back into a side chat before removing that session.
-- **Limits:** The agent removes empty side chats and side chats that end any other way.
+- **Limits:** The agent removes empty side chats and side chats that end any other way. Archiving the main chat leaves its side chat in the agent's history until the main chat is deleted.
 - **See:** [ADR 0115](../adr/0115-closing-a-side-chat-archives-it.md).
 
 ### Tasks a stop cut short

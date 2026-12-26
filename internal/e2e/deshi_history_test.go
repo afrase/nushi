@@ -236,6 +236,14 @@ func TestDeshiForks(t *testing.T) {
 	if got := transcript(b.get(side).Items); got != strings.Join(aside, "\n") {
 		t.Errorf("back, the side chat shows\n%s", got)
 	}
+	// An archive keeps it too, over a restart.
+	must(b.c.ArchiveChat(ctx, connect.NewRequest(&nushiv1.ArchiveChatRequest{ChatId: b.id, Archived: true})))
+	b.app = b.d.reopen(t)
+	must(b.c.ArchiveChat(ctx, connect.NewRequest(&nushiv1.ArchiveChatRequest{ChatId: b.id})))
+	until(t, "the side chat to be back from the archive", func() bool { return b.get(b.id).Status.SideChat == side })
+	if got := transcript(b.get(side).Items); got != strings.Join(aside, "\n") {
+		t.Errorf("back from the archive, the side chat shows\n%s", got)
+	}
 	kept := must(b.c.KeepSideChat(ctx, connect.NewRequest(&nushiv1.KeepSideChatRequest{ChatId: side}))).ChatId
 	b.shows(kept, append(slices.Clone(all), aside...)...)
 
