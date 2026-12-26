@@ -92,14 +92,17 @@ String? toolArgument(Item it, String key) => switch (toolArguments(it)[key]) {
 
 /// Every argument of such a call, as they came; none when they haven't
 /// come or were cut short.
-Map<String, Object?> toolArguments(Item it) {
-  if (it.input.isEmpty) return const {};
+Map<String, Object?> toolArguments(Item it) => knownArguments(it) ?? const {};
+
+/// The same, null when they haven't come or were cut short.
+Map<String, Object?>? knownArguments(Item it) {
+  if (it.input.isEmpty) return null;
   try {
     final input = jsonDecode(it.input);
     final args = input is Map ? input['arguments'] ?? input : null;
-    return args is Map<String, Object?> ? args : const {};
+    return args is Map<String, Object?> ? args : null;
   } on FormatException {
-    return const {};
+    return null;
   }
 }
 

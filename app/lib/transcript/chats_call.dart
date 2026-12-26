@@ -67,31 +67,44 @@ typedef ChatLeft = ({String id, String title, String why});
 /// chat; [done] and [left] are its answer's, none while it hasn't come, for
 /// a failed call or an answer cut short.
 class ChatsCall {
-  new _(this.tool, Map<String, Object?> args, Map<String, Object?> answer)
-    : ids = {
-        if (args['ids'] case final List<Object?> ids)
-          for (final id in ids) _text(id),
-      }.toList(),
-      back = tool == 'chats_archive' && args['archived'] == false,
-      stop = args['stop'] == true,
-      pinned = switch (args['pinned']) {
-        final bool on => on,
-        _ => null,
-      },
-      color = _text(args['color']),
-      model = _text(args['model']),
-      effort = _text(args['effort']),
-      done = [
-        for (final j in _maps(answer['changed'] ?? answer['deleted']))
-          ChatDone._(j),
-      ],
-      left = [
-        for (final j in _maps(answer['left']))
-          (id: _text(j['id']), title: _text(j['title']), why: _text(j['why'])),
-      ];
+  new _(
+    this.tool,
+    Map<String, Object?> args,
+    Map<String, Object?> answer, {
+    required this.known,
+  }) : ids = {
+         if (args['ids'] case final List<Object?> ids)
+           for (final id in ids) _text(id),
+       }.toList(),
+       back = tool == 'chats_archive' && args['archived'] == false,
+       stop = args['stop'] == true,
+       pinned = switch (args['pinned']) {
+         final bool on => on,
+         _ => null,
+       },
+       color = _text(args['color']),
+       model = _text(args['model']),
+       effort = _text(args['effort']),
+       done = [
+         for (final j in _maps(answer['changed'] ?? answer['deleted']))
+           ChatDone._(j),
+       ],
+       left = [
+         for (final j in _maps(answer['left']))
+           (id: _text(j['id']), title: _text(j['title']), why: _text(j['why'])),
+       ];
 
   final String tool;
   final List<String> ids;
+
+  /// Whether its arguments came whole. Without them no [ids] doesn't mean
+  /// the calling chat.
+  final bool known;
+
+  /// Whether it can't be said which chats it is for, before it answers. A
+  /// delete never means the calling chat.
+  bool get unnamed =>
+      done.isEmpty && ids.isEmpty && (!known || tool == 'chats_delete');
 
   /// Whether it brings archived chats back.
   final bool back;
@@ -117,6 +130,7 @@ class ChatsCall {
           it.status != 'completed' || it.kind == ItemKind.ITEM_KIND_PERMISSION
               ? const {}
               : _object(serverOutput(it.text)),
+          known: knownArguments(it) != null,
         );
 }
 

@@ -42,8 +42,8 @@ String _names(List<String> names) => names.length <= _most
 
 /// The chats [call] is about: those it changed, once it has answered, the
 /// unread first, but for the calling chat it archives later; else those it
-/// names, [ChatNames.own] when it names none. Each with the title its answer
-/// gave.
+/// names, [ChatNames.own] when it names none; and none when that isn't known
+/// ([ChatsCall.unnamed]). Each with the title its answer gave.
 List<(String, String)> chatsOf(ChatsCall call, ChatNames names) {
   final done = [
     for (final c in call.done)
@@ -55,6 +55,8 @@ List<(String, String)> chatsOf(ChatsCall call, ChatNames names) {
             for (final c in done)
               if (c.unread == unread) (c.id, c.title),
         ]
+      : call.unnamed
+      ? const []
       : call.ids.isEmpty
       ? [(names.own, '')]
       : [for (final id in call.ids) (id, '')];
@@ -65,6 +67,7 @@ List<(String, String)> chatsOf(ChatsCall call, ChatNames names) {
 bool archivesItself(ChatsCall call, ChatNames names) =>
     call.tool == 'chats_archive' &&
     !call.back &&
+    !call.unnamed &&
     (call.done.isNotEmpty
         ? call.done.every((c) => c.later)
         : chatsOf(call, names).every((c) => c.$1 == names.self));
@@ -158,14 +161,15 @@ String _said((String, String, String) verb, Said said) => switch (said) {
     final (id, title) = chats.single;
     return (verb, names.of(id, title), tail);
   }
-  final head = '$verb ${_count(chats.length)}';
+  final head = '$verb ${chats.isEmpty ? 'chats' : _count(chats.length)}';
   return (tail.isEmpty ? head : '$head $tail', '', '');
 }
 
 /// What a permission prompt for [call] asks: the row's words with up to
 /// three chats named, everything it changes, and whether it ends what runs
 /// there, which a chat's row wouldn't tell before it is allowed. With more
-/// chats, all their titles follow, each on its line.
+/// chats, all their titles follow, each on its line; when the call doesn't
+/// say which chats, a line says that.
 String chatsAsk(ChatsCall call, ChatNames names) {
   final chats = chatsOf(call, names);
   final known = [
@@ -178,7 +182,9 @@ String chatsAsk(ChatsCall call, ChatNames names) {
     if (unknown > 0 && known.isNotEmpty) _count(unknown, 'unknown chat'),
   ];
   final many = chats.length > _most;
-  final who = many || known.isEmpty && unknown > 1
+  final who = call.unnamed
+      ? 'chats'
+      : many || known.isEmpty && unknown > 1
       ? _count(chats.length)
       : known.isEmpty
       ? 'a chat'
@@ -200,6 +206,7 @@ String chatsAsk(ChatsCall call, ChatNames names) {
       '$line: ${changes.map((c) => _listed(c, Said.tried)).join(', ')}'
     else
       line,
+    if (call.unnamed) "The agent didn't say which chats.",
     if (many) ...all,
   ].join('\n');
 }

@@ -94,10 +94,15 @@ func (c *chat) requestPermission(ctx context.Context, req *acp.RequestPermission
 	if call == nil && item.MCPServer == "" { // no row above the card says what it would do
 		item.Title = saysWhat(item, req.ToolCall.RawInput, c.paths(req.ToolCall.Locations))
 	}
-	if isShow(item) || isPreviewStart(item) { // the card says which file or server: what's being allowed (ADR 0068, 0100)
+	if item.MCPServer == ToolsServer { // the card says which file, server or chats: what's being allowed (ADR 0068, 0100, 0174)
 		item.Input = inputText(req.ToolCall.RawInput)
 		if item.Input == "" && call != nil {
 			item.Input = call.Input
+		}
+		// A call without arguments is about its own chat, one whose
+		// arguments aren't known may be about any: the card tells them apart.
+		if raw := bytes.TrimSpace(req.ToolCall.RawInput); item.Input == "" && string(raw) == "{}" {
+			item.Input = "{}"
 		}
 	}
 	askID := ""

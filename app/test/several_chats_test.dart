@@ -174,6 +174,23 @@ void main() {
       }),
       'Delete a chat',
     );
+    // What isn't known is never taken for the chat that asks.
+    const which = "The agent didn't say which chats.";
+    expect(_ask('chats_delete', {}), 'Delete chats\n$which');
+    for (final (tool, verb) in [
+      ('chats_delete', 'Delete'),
+      ('chats_archive', 'Archive'),
+    ]) {
+      for (final input in ['', '{"ids":["pri']) {
+        final it = chatAsk('p', tool, {})..input = input;
+        expect(chatsAsk(ChatsCall.of(it)!, _names), '$verb chats\n$which');
+        expect(
+          chatToolLine(it..status = 'in_progress'),
+          isNot(contains('this')),
+        );
+      }
+    }
+    expect(_ask('chats_archive', {}), 'Archive this chat when the turn ends');
     expect(
       _ask('chats_update', {
         'ids': ['price', 'rye'],
