@@ -256,20 +256,6 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a row’s press opens its file in the Files pane, from a daemon '
-      'without its sheet', (tester) async {
-    final d = await _open(tester, fake: _fake()..beforeBeta2());
-    expect(find.byType(FilesPane), findsNothing);
-    await tester.tap(find.text('Rain check'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FilesPane), findsOne);
-    expect(d.assistantChat!.files.shown.value?.path, 'schedules/rain-check.md');
-    // Still on Schedules, the pane beside it.
-    expect(d.place, _schedules);
-    expect(find.byType(AssistantSchedules), findsOne);
-    await closeView(tester, d);
-  }, variant: onMac);
-
   testWidgets('a once a day schedule skipped today: its row says why, and '
       'its next run is tomorrow’s', (tester) async {
     final d = await _open(tester, fake: shedKeySkippedToday(_fake()));

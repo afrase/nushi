@@ -932,18 +932,6 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a daemon without the sheet: a row opens its file', (
-    tester,
-  ) async {
-    final fake = _fake()..beforeBeta2();
-    final d = await _open(tester, fake: fake);
-    await tester.tap(_rowNamed('Rain check'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ScheduleSheet), findsNothing);
-    expect(d.assistantChat!.files.shown.value?.path, 'schedules/rain-check.md');
-    await closeView(tester, d);
-  }, variant: onMac);
-
   test('a file’s text read as the daemon reads it', () {
     final cases = {
       'name: A\nwhen: daily 07:30\non: true\n---\nWater the ferns.\n':

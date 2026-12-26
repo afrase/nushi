@@ -198,7 +198,6 @@ class _OnState extends State<_On> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final a = widget.state;
-    final beta2 = daemon.hasAssistantBeta2;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -212,8 +211,6 @@ class _OnState extends State<_On> {
               note: a.agentProblem.isEmpty
                   ? null
                   : "Didn't switch from settings.json: ${a.agentProblem}",
-              // A daemon without the switch keeps Change… in its place,
-              // off, saying why (and the row under Offers).
               control: Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 12,
@@ -225,16 +222,14 @@ class _OnState extends State<_On> {
                   Button(
                     key: const ValueKey('assistant-agent-change'),
                     label: 'Change…',
-                    tooltip: beta2 ? '' : assistantBeta2Why,
                     // design: the sheet opening is the press's effect
-                    onPressed: beta2
-                        ? () => unawaited(switchAssistantAgent(context, daemon))
-                        : null,
+                    onPressed: () =>
+                        unawaited(switchAssistantAgent(context, daemon)),
                   ),
                 ],
               ),
             ),
-            ..._offers(context, daemon, a, beta2: beta2),
+            ..._offers(context, daemon, a),
             SettingsRow(
               'Home',
               description: tildePath(a.home),
@@ -284,14 +279,8 @@ class _OnState extends State<_On> {
 /// The Offers row: its switch, which writes the home's `options.json`
 /// and says so in a toast; while that file doesn't read, a row under it
 /// with why and Restore, which writes it again with the last value that
-/// read. A daemon without beta 2's calls keeps the switch in its place,
-/// off, and a row under it says why, for Change… too.
-List<Widget> _offers(
-  BuildContext context,
-  Daemon daemon,
-  AssistantState a, {
-  required bool beta2,
-}) {
+/// read.
+List<Widget> _offers(BuildContext context, Daemon daemon, AssistantState a) {
   final t = NushiTheme.of(context).t;
   final toasts = Toasts.maybeOf(context);
   Future<void> set({required bool on}) async {
@@ -307,11 +296,11 @@ List<Widget> _offers(
       description: offersAbout,
       control: SettingsSwitch(
         key: const ValueKey('assistant-offers-switch'),
-        value: beta2 && !a.offersOff,
-        run: beta2 ? set : null,
+        value: !a.offersOff,
+        run: set,
       ),
     ),
-    if (beta2 && a.offersProblem.isNotEmpty)
+    if (a.offersProblem.isNotEmpty)
       SettingsRow(
         'options.json',
         key: const ValueKey('assistant-offers-problem'),
@@ -327,20 +316,6 @@ List<Widget> _offers(
           runningLabel: 'Restore',
           onPressed: () => daemon.setAssistantOffers(on: !a.offersOff),
         ),
-      ),
-    // Why Change… and the switch are off, once for both, with the
-    // daemon's restart where the app can do it.
-    if (!beta2)
-      SettingsRow(
-        assistantBeta2Why,
-        key: const ValueKey('assistant-beta2-older'),
-        description: daemon.updatesWhenIdle
-            ? 'Nushi will update its daemon when the chats are idle.'
-            : null,
-        descriptionColor: t.textMuted,
-        control: native.install.restartsDaemon
-            ? RestartDaemonButton(daemon, label: 'Restart now')
-            : null,
       ),
   ];
 }

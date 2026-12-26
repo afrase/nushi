@@ -18,7 +18,7 @@ const switchCarriesOn =
 
 /// The line saying [a]'s agent switch waits for the chat, as Settings'
 /// Agent row and the switch's sheet show it: for an open side chat, which
-/// only closing it frees, it says so (API 181); null when none waits.
+/// only closing it frees, it says so; null when none waits.
 String? switchWaits(AssistantState a) {
   if (a.agentNext.isEmpty) return null;
   final next = agentTitle(a.agentNext);

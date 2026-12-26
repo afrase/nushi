@@ -64,13 +64,6 @@ void main() {
     expect(_card(), findsNothing);
     expect(offersCard(off), isNull);
     await closeView(tester, off);
-    // Beta 1 knows no offers: even one said off draws nothing.
-    final old = _fake()
-      ..beforeBeta2()
-      ..offers(on: false);
-    final again = await _open(tester, old);
-    expect(_card(), findsNothing);
-    await closeView(tester, again);
   }, variant: onMac);
 
   for (final on in [true, false]) {

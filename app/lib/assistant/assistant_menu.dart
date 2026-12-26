@@ -17,8 +17,7 @@ const offersOnToast = 'Offers on.';
 /// home in the Files pane beside the place, its agent's MCP servers for
 /// the home (kept here beside Today's card, as the column can be hidden),
 /// its agent (Settings › Assistant, where it's set), and Turn off, which
-/// asks first. [chat] is the assistant's. A daemon without beta 2's calls
-/// keeps Offers and MCP servers… in their places, off, saying why.
+/// asks first. [chat] is the assistant's.
 List<MenuEntry> assistantMenu(
   BuildContext context,
   Daemon daemon,
@@ -38,15 +37,12 @@ List<MenuEntry> assistantMenu(
   return [
     MenuEntry(
       'Offers',
-      checked: daemon.hasAssistantBeta2 && offersOn,
-      tooltip: daemon.hasAssistantBeta2 ? '' : assistantBeta2Why,
+      checked: offersOn,
       running: '',
-      onPick: daemon.hasAssistantBeta2
-          ? () async {
-              await daemon.setAssistantOffers(on: !offersOn);
-              showToast(toasts, offersOn ? offersOffToast : offersOnToast);
-            }
-          : null,
+      onPick: () async {
+        await daemon.setAssistantOffers(on: !offersOn);
+        showToast(toasts, offersOn ? offersOffToast : offersOnToast);
+      },
     ),
     MenuEntry(
       'Open home in Files',
@@ -56,18 +52,12 @@ List<MenuEntry> assistantMenu(
     MenuEntry(
       'MCP servers…',
       icon: Icons.hub_outlined,
-      // A beta 1 daemon keeps no .mcp.json out of the home's history and
-      // checks its servers through the trust gate: the page waits for 171.
-      tooltip: !daemon.hasAssistantBeta2
-          ? assistantBeta2Why
-          : mcp
+      tooltip: mcp
           ? ''
           : knownAgents[agent]!.builtIn
           ? '${agentTitle(agent)} has none'
           : 'In ${agentTitle(agent)}’s own config',
-      onPick: daemon.hasAssistantBeta2 && mcp
-          ? () => daemon.showMcp(home, agent: agent)
-          : null,
+      onPick: mcp ? () => daemon.showMcp(home, agent: agent) : null,
     ),
     MenuEntry(
       'Agent: ${chat.agentName}',

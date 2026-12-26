@@ -270,7 +270,7 @@ class Daemon extends ChangeNotifier {
   final schedulesSeen = ValueNotifier<int>(0);
 
   /// The assistant's dream runs, the Mac's only: null until they're
-  /// listed, while it's off, and for a daemon below [assistantBeta2Api].
+  /// listed, and while it's off.
   final dreams = ValueNotifier<DreamsState?>(null);
 
   /// Why the last listing of [dreams] failed; empty once one goes.

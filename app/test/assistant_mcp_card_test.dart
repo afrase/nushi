@@ -29,11 +29,9 @@ Future<Daemon> _today(
   FakeDaemon fake, {
   Size size = const Size(1700, 900),
   Brightness? brightness,
-  String? bundled,
 }) async {
   viewport(tester, size, brightness: brightness);
   final d = await fake.connect(tester);
-  if (bundled != null) d.bundled = bundled;
   d
     ..select('c')
     ..go(const AssistantPlace(AssistantPage.today));
@@ -136,16 +134,6 @@ void main() {
     expect(d.settingsOpen?.section, SettingsSection.mcp);
     expect(d.mcpFolder, assistantHome);
     expect(mcpFolded.value, isNot(contains('codex')));
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a daemon of beta 1 has no card', (tester) async {
-    final d = await _today(
-      tester,
-      assistantWithMcp()..beforeBeta2(),
-      bundled: '7-2000', // the app's daemon newer: no update bar
-    );
-    expect(_cards(tester), isNot(contains('MCP servers')));
     await closeView(tester, d);
   }, variant: onMac);
 

@@ -1,7 +1,6 @@
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:nushi/daemon/daemon.dart'
-    show apiVersion, assistantApi, assistantBeta2Api;
+import 'package:nushi/daemon/daemon.dart' show apiVersion, assistantApi;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'fake_daemon.dart' show FakeDaemon, chat;
@@ -16,9 +15,9 @@ const assistantHome = '/Users/me/.nushi/assistant';
 
 /// The assistant's side of [FakeDaemon] (ADR 0168): what GetAssistant,
 /// SetAssistant, ListSchedules, SetScheduleOn and RunScheduleNow answer,
-/// and beta 2's calls (API 171: the agent switch, offers, dreams and the
-/// schedule sheet), what they were asked, and the two events. Never
-/// turned on, and at the app's API, unless a test says otherwise.
+/// and beta 2's calls (the agent switch, offers, dreams and the schedule
+/// sheet), what they were asked, and the two events. Never turned on, and
+/// at the app's API, unless a test says otherwise.
 mixin FakeAssistant {
   /// The daemon's chats ([FakeDaemon.chats]); the assistant's is one,
   /// listed only while it's on.
@@ -84,17 +83,14 @@ mixin FakeAssistant {
   /// Each ListAssistantNotes asked for.
   final notesAsked = <ListAssistantNotesRequest>[];
 
-  /// Each of beta 2's calls asked for, in order (API 171): the agent
-  /// switch, offers, dreams, Restore and the schedule sheet's.
+  /// Each of beta 2's calls asked for, in order: the agent switch,
+  /// offers, dreams, Restore and the schedule sheet's.
   final beta2Calls = <Object>[];
 
   /// What ListMcpServers answers for a folder, by folder (the assistant's
   /// home, [assistantHome], most of all), whatever agent is asked; a
   /// folder not in it goes on to the test's own answer.
   final mcpServersIn = <String, List<McpServer>>{};
-
-  /// A daemon of beta 1 (API 170): the assistant, without beta 2's calls.
-  void beforeBeta2() => api = assistantBeta2Api - 1;
 
   /// The home's `options.json` as the daemon last read it: offers [on],
   /// or with [problem] unreadable (offers keep [on], the last good
@@ -162,13 +158,12 @@ mixin FakeAssistant {
     GetAssistantRequest() => GetAssistantResponse(
       assistant: assistant,
       instructions: assistant.on ? instructions : '',
-      dreamSteps: assistant.on && api >= assistantBeta2Api ? dreamSteps : '',
+      dreamSteps: assistant.on ? dreamSteps : '',
     ),
     final SetAssistantRequest r => _set(r),
     ListSchedulesRequest() => ListSchedulesResponse(schedules: schedules),
     final SetScheduleOnRequest r => _setOn(r),
     final RunScheduleNowRequest r => _runNow(r),
-    _ when api < assistantBeta2Api => null,
     final SetAssistantAgentRequest r => _setAgent(r),
     final SetAssistantOffersRequest r => _setOffers(r),
     ListDreamsRequest() => ListDreamsResponse(dreams: dreams, next: nextDream),

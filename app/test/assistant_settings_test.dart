@@ -244,18 +244,17 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('the sheet again from a daemon of beta 1: the kept agent, '
-      'fixed, and no About you', (tester) async {
+  testWidgets('the sheet again: the kept agent picked, and no About you', (
+    tester,
+  ) async {
     final fake = _fake()
-      ..beforeBeta2()
       ..assistantOn(agent: 'codex')
       ..assistantOff();
-    final d = await _settings(tester, fake, bundled: '7-2000');
+    final d = await _settings(tester, fake);
     await _openSheet(tester);
-    expect(find.byKey(const ValueKey('assistant-agent')), findsNothing);
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('assistant-agent-kept')),
+        of: find.byKey(const ValueKey('assistant-agent')),
         matching: find.text('Codex'),
       ),
       findsOneWidget,
@@ -267,7 +266,7 @@ void main() {
     expect(find.byKey(const ValueKey('assistant-about')), findsNothing);
     await tester.tap(find.byKey(_turnOn));
     await tester.pumpAndSettle();
-    expect(fake.assistantSets.single.agent, '');
+    expect(fake.assistantSets.single.agent, 'codex');
     expect(fake.assistantSets.single.about, '');
     expect(d.place, const AssistantPlace(AssistantPage.today));
     await closeView(tester, d);

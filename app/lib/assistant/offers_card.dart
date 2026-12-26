@@ -13,7 +13,7 @@ import 'package:nushi/theme/theme.dart';
 /// the place's ⋯, not here. Restore says what it did in the menu's toast.
 PanelWidget? offersCard(Daemon daemon) {
   final a = daemon.assistant.value;
-  if (a == null || !a.on || !daemon.hasAssistantBeta2) return null;
+  if (a == null || !a.on) return null;
   if (a.offersProblem.isEmpty) return null;
   return PanelWidget(
     title: 'Offers',

@@ -23,11 +23,9 @@ const schedulesFoot =
 /// each row's name, when, last run, next run, its On switch and Run now
 /// (Consolidate now on the dream's). A row's press opens its sheet
 /// ([ScheduleSheet]) at the page's right, or over the table where the
-/// page is narrower than [sheetBesideFrom]; from a daemon without the
-/// sheet's calls (below API 171) it opens the row's file in the Files
-/// pane, as before them. Narrower than [tableFrom] each row is a block
-/// of lines. Until the daemon has listed them, skeleton rows in their
-/// place.
+/// page is narrower than [sheetBesideFrom]. Narrower than [tableFrom] each
+/// row is a block of lines. Until the daemon has listed them, skeleton
+/// rows in their place.
 class AssistantSchedules extends StatefulWidget {
   const new({required this.daemon, super.key});
 
@@ -86,9 +84,8 @@ class _AssistantSchedulesState extends State<AssistantSchedules> {
     setState(() => _show(null));
   }
 
-  /// A row's press: its sheet, or its file before the sheet's calls.
+  /// A row's press: its sheet.
   void _pressed(ScheduleRow row) {
-    if (!_daemon.hasAssistantBeta2) return openScheduleFile(_daemon, row);
     if (row.file == _open) return;
     // design: waits on the user's answer, not on work
     unawaited(_leave(then: row.file));

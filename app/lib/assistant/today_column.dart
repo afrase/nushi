@@ -116,7 +116,7 @@ class _TodayColumnState extends State<TodayColumn> {
                   ?offersCard(daemon),
                   comingUp(daemon),
                   ?notesCard(notes, chat, daemon),
-                  ?assistantMcpCard(chat, daemon),
+                  assistantMcpCard(chat, daemon),
                 ],
               ),
             ),

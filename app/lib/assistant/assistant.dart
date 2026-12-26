@@ -57,8 +57,7 @@ final class AssistantState {
   final String problem;
 
   /// The home's `options.json` says `"offers": false`, as it last read
-  /// well: replies end without offers (API 171; false from an older
-  /// daemon).
+  /// well: replies end without offers.
   final bool offersOff;
 
   /// Why `options.json` doesn't read now, in words; empty when it reads.
@@ -67,24 +66,21 @@ final class AssistantState {
 
   /// The agent its chat switches to once it is free (a turn ends, a side
   /// chat closes): `settings.json`'s `assistant.agent`, or a switch picked
-  /// while it worked; empty for none (and from a daemon below API 179).
+  /// while it worked; empty for none.
   final String agentNext;
 
   /// [agentNext] waits on an open side chat, which only closing it frees
-  /// (API 181; false from an older daemon, and while a turn, a queued
-  /// message or the dream holds it).
+  /// (false while a turn, a queued message or the dream holds it).
   final bool agentNextSideChat;
 
   /// Why the switch `settings.json`'s `assistant.agent` asked for didn't
-  /// happen, in words; empty once it does or the file names [agent] (and
-  /// from a daemon below API 179).
+  /// happen, in words; empty once it does or the file names [agent].
   final String agentProblem;
 
   /// Nushi's part of the home's AGENTS.md, which Settings shows read only.
   final String instructions;
 
-  /// The dream's built-in steps, which the dream's sheet shows read only;
-  /// empty from a daemon that doesn't say (below API 171).
+  /// The dream's built-in steps, which the dream's sheet shows read only.
   final String dreamSteps;
 
   @override
@@ -332,7 +328,7 @@ final class ScheduleRow {
 }
 
 /// What the schedule sheet saves of a schedule (the daemon's
-/// `SaveScheduleRequest`, API 171): its header's lines and its task. The
+/// `SaveScheduleRequest`): its header's lines and its task. The
 /// sheet edits a file that exists; it makes none.
 @immutable
 final class ScheduleEdit {

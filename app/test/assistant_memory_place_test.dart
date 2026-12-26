@@ -31,12 +31,10 @@ Future<Daemon> _open(
   FakeDaemon? fake,
   Size size = const Size(1700, 900),
   Brightness? brightness,
-  String? bundled,
 }) async {
   viewport(tester, size, brightness: brightness);
   final d = await (fake ?? _fake()).connect(tester);
   // A daemon behind the app it can restart into: the app works on.
-  if (bundled != null) d.bundled = bundled;
   d
     ..select('c')
     ..go(at);
@@ -130,16 +128,6 @@ void main() {
     final d = await _open(tester, at: _memory, fake: fake);
     await pickLastDream(tester);
     expect(find.byType(Skeleton), findsWidgets);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a daemon at 170: Memory says why it is empty', (tester) async {
-    final fake = _fake()..api = assistantBeta2Api - 1;
-    final d = await _open(tester, at: _memory, fake: fake, bundled: '7-2000');
-    expect(d.blocked, isFalse);
-    expect(find.byType(AssistantMemory), findsNothing);
-    expect(find.text(assistantBeta2Why), findsOne);
-    expect(_listed(fake), 0);
     await closeView(tester, d);
   }, variant: onMac);
 

@@ -27,11 +27,9 @@ Future<Daemon> _open(
   FakeDaemon? fake,
   Size size = const Size(1700, 900),
   Brightness? brightness,
-  String? bundled,
 }) async {
   viewport(tester, size, brightness: brightness);
   final d = await (fake ?? _fake()).connect(tester);
-  if (bundled != null) d.bundled = bundled;
   d
     ..select('c')
     ..go(const AssistantPlace(AssistantPage.today));
@@ -180,28 +178,6 @@ void main() {
     final row = _row(tester, d, 'MCP servers…');
     expect(row.onPick, isNull);
     expect(row.tooltip, 'In OpenCode’s own config');
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a daemon at 170: Offers stays, off, saying why', (tester) async {
-    final fake = _fake()..api = assistantBeta2Api - 1;
-    final d = await _open(tester, fake: fake, bundled: '7-2000');
-    final row = _row(tester, d, 'Offers');
-    expect(row.onPick, isNull);
-    expect(row.checked, isFalse);
-    expect(row.tooltip, assistantBeta2Why);
-    expect(fake.beta2Calls, isEmpty);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a daemon at 170: MCP servers… stays, off, saying why', (
-    tester,
-  ) async {
-    final fake = _fake()..api = assistantBeta2Api - 1;
-    final d = await _open(tester, fake: fake, bundled: '7-2000');
-    final row = _row(tester, d, 'MCP servers…');
-    expect(row.onPick, isNull);
-    expect(row.tooltip, assistantBeta2Why);
     await closeView(tester, d);
   }, variant: onMac);
 

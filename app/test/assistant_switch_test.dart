@@ -42,14 +42,11 @@ Future<Daemon> _settings(
   WidgetTester tester,
   FakeDaemon fake, {
   Size size = const Size(1700, 1000),
-  bool bundled = false,
 }) async {
   viewport(tester, size);
   final d = await fake.connect(tester);
-  // A daemon of beta 1 updates once the chats are idle: the app bundles
-  // a newer one.
   d
-    ..bundled = bundled ? '7-2000' : null
+    ..bundled = null
     ..select('c');
   await tester.pumpWidget(NushiApp(daemon: d));
   await tester.pumpAndSettle();
@@ -343,16 +340,6 @@ void main() {
     await listAgents(d.client);
     await tester.pumpAndSettle();
     expect(find.text(_noConnection), findsNothing);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a daemon of beta 1: Change… off, saying why', (tester) async {
-    final d = await _settings(tester, _fake()..beforeBeta2(), bundled: true);
-    final change = tester.widget<Button>(find.byKey(_change));
-    expect(change.onPressed, isNull);
-    expect(change.tooltip, assistantBeta2Why);
-    expect(find.text(assistantBeta2Why), findsOneWidget);
-    expect(_rowSays('Claude'), findsOneWidget);
     await closeView(tester, d);
   }, variant: onMac);
 
