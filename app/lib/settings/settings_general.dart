@@ -115,8 +115,7 @@ class _ChatsGroup extends StatelessWidget {
             set: (s, minutes) => s.sleepAfterMinutes = minutes,
           ),
         ),
-      // From a daemon of agentChatsApi on, which says it (ADR 0170).
-      if (set != null && set.hasAgentsMessageChats())
+      if (set != null)
         SettingsRow(
           'Agents can message chats',
           setting: 'chats.agentsMessageChats',

@@ -153,14 +153,10 @@ void main() {
     d.dispose();
   }, variant: onMac);
 
-  testWidgets('General: "Agents can message chats" shows once the daemon '
-      'says it, and its switch sets it there', (tester) async {
+  testWidgets('General: the "Agents can message chats" switch sets it in '
+      'the daemon', (tester) async {
     final fake = settingsFake();
     final d = await pumpSettingsApp(tester, fake, SettingsSection.general);
-    expect(find.text('Agents can message chats'), findsNothing);
-    d.dispose();
-    fake.settings.agentsMessageChats = true;
-    final again = await pumpSettingsApp(tester, fake, SettingsSection.general);
     final row = find.widgetWithText(SettingsRow, 'Agents can message chats');
     expect(
       find.descendant(
@@ -179,7 +175,7 @@ void main() {
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(fake.setSettings.last.agentsMessageChats, isFalse);
-    again.dispose();
+    d.dispose();
   }, variant: onMac);
 
   for (final size in const [Size(1700, 1000), Size(720, 900)]) {
@@ -188,7 +184,6 @@ void main() {
     ) async {
       for (final b in Brightness.values) {
         final fake = settingsFake();
-        fake.settings.agentsMessageChats = true;
         final d = await pumpSettingsApp(
           tester,
           fake,
@@ -273,6 +268,8 @@ void main() {
     }
     // Check now: a button on the version's row, not a link.
     final version = find.widgetWithText(SettingsRow, 'Nushi 1.2.0');
+    await tester.ensureVisible(version);
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       version,
       100,
@@ -551,7 +548,12 @@ void main() {
       final fake = FakeDaemon([])
         ..settings = Settings(sleepAfterMinutes: 30, checkUpdates: true);
       final d = await fake.connect(tester);
-      await pumpSettings(tester, d, SettingsSection.general);
+      await pumpSettings(
+        tester,
+        d,
+        SettingsSection.general,
+        size: const Size(1000, 1200),
+      );
       Finder inGroup(String title) => find.ancestor(
         of: find.text(title),
         matching: find.byType(SettingsGroup),

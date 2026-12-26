@@ -89,7 +89,7 @@ class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
 
   /// What GetSettings answers, and each change of it: by SetSettings, or
   /// by an EditSettings of a daemon setting.
-  Settings settings = Settings(sleepAfterMinutes: 30);
+  Settings settings = Settings(sleepAfterMinutes: 30, agentsMessageChats: true);
   final setSettings = <Settings>[];
 
   /// The settings file (ADR 0166): its values by id as JSON text, which

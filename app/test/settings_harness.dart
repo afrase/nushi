@@ -92,6 +92,7 @@ FakeDaemon settingsFake({List<TranscriptCopy>? copies}) {
       keepTranscripts: true,
       transcriptDays: 90,
       checkUpdates: true,
+      agentsMessageChats: true,
     )
     ..answer = (input) => switch (input) {
       GetRemoteRequest() => GetRemoteResponse(remote: remote),

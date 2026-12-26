@@ -25,7 +25,7 @@ Store user choices in `User/settings.json`, including menu, pane, folder and sit
 
 Register a [preference](#an-app-preference) in `appFileSettings` (`file_settings.dart`). Add converters only if the representation differs from `app.json`. Controls update the preference. Views must listen for changes from both controls and the file.
 
-For later additions, update `settingsAddedLater` and the API set for the first supporting daemon, such as `settingsOfAllApi`. For app-only validation, report Problems on the affected line. List accepted values in Default settings as `keys_in_file.dart` does.
+For later additions, update `settingsAddedLater` and the API set for the first supporting daemon, such as `settingsOfDeshiApisApi`. For app-only validation, report Problems on the affected line. List accepted values in Default settings as `keys_in_file.dart` does.
 
 ### Daemon
 
@@ -46,7 +46,7 @@ For `remote.json`, `assistant.json` or `options.json`, keep the service’s own 
 - Define the ID in `internal/usersettings/daemon.go`. Register an `owned` entry in `internal/daemon/owned.go`.
 - Synchronize values under the file lock. For slow operations, save the value there and delegate work to a service goroutine.
 - Write row changes to the file first so a broken file blocks them. Offers writes afterward in a goroutine that waits for a readable file.
-- Use `value: null` in `daemonFileSettings`. Add the ID to the appropriate API set (`settingsOfAllApi`).
+- Use `value: null` in `daemonFileSettings`. Add the ID to the appropriate API set (such as `settingsOfDeshiApisApi`).
 
 For system settings, follow the app path. Synchronize changes in both directions and keep the last observed value as state in `app.json`. See `login_item_sync.dart` for Start at login.
 

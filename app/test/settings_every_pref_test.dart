@@ -1,8 +1,7 @@
 // Every preference in the settings file (ADR 0166's amendment of
 // 2026-12-16): the menus' and panes' options join it as the rows' settings
-// did, moved once from `app.json`, applied live from a hand edit, written
-// from wherever they change, and kept in `app.json` alone with a daemon
-// before `settingsAllApi`.
+// did, moved once from `app.json`, applied live from a hand edit, and
+// written from wherever they change.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/run_state.dart';
 import 'package:nushi/settings/file_settings.dart';
@@ -23,10 +22,7 @@ List<(String, String, bool)> _edits(FakeDaemon fake) => [
 /// and the 2026-12-15 one made.
 Map<String, Object?> _keptBefore(Map<String, Object?> more) => {
   'settingsMoved': true,
-  'settingsMovedLater': [
-    for (final id in settingsAddedLater)
-      if (!settingsOfAllApi.contains(id)) id,
-  ],
+  'settingsMovedLater': [...settingsAddedDec15],
   ...more,
 };
 
@@ -90,10 +86,7 @@ void main() {
     expect(sidebarShows.value, {RowPart.status, RowPart.time});
     expect(githubDays.value, 365);
     expect(usageRange.value, UsageRange.quarter);
-    expect(
-      settingsMovedLater.value,
-      containsAll(settingsAddedLater.intersection(settingsOfAllApi)),
-    );
+    expect(settingsMovedLater.value, containsAll(settingsAddedDec16));
 
     final again = fake.settingsEdits.length;
     d.dispose();
@@ -197,30 +190,5 @@ void main() {
     githubHidden.value = {'github.com': []};
     await tester.pump(settingsWriteAfter);
     expect(_edits(fake).last, ('github.inbox.hidden', '{}', false));
-  });
-
-  testWidgets('a daemon before them keeps them in app.json alone, and the '
-      'earlier settings go through the file as before', (tester) async {
-    _launchWith(_keptBefore({'filesTree': false}));
-    final fake = FakeDaemon([])
-      ..api = settingsAllApi - 1
-      ..settingsValues['files.showTree'] = 'true'
-      ..settingsValues['files.tabSize'] = '8';
-    final d = await fake.connect(tester);
-    addTearDown(d.dispose);
-    await tester.pump();
-    expect(d.settingsFile.live, isTrue);
-    expect(fake.settingsEdits, isEmpty, reason: 'no later move');
-    expect(filesTree.value, isFalse, reason: "app.json's");
-    expect(tabSize.value, 8, reason: "the file's");
-    expect(d.settingsFile.knows('files.showTree'), isFalse);
-    expect(d.settingsFile.knows('files.tabSize'), isTrue);
-    expect(settingsMovedLater.value, isNot(contains('files.showTree')));
-
-    sidebarGroupBy.value = GroupBy.none;
-    await tester.pump(settingsWriteAfter);
-    await tester.pump();
-    expect(fake.settingsEdits, isEmpty);
-    expect(readSaved(), containsPair('sidebarGroupBy', 'none'));
   });
 }

@@ -1,8 +1,8 @@
 // The keys in the settings file (ADR 0166's amendment of 2026-12-16):
 // Settings › Keyboard shortcuts' keys and the Vim mode bindings are the
 // file's `keyboard.shortcuts` and `vim.bindings`, moved once from
-// `app.json`, applied at once from a hand edit, written from the page,
-// and kept in `app.json` alone with a daemon before `settingsAllApi`.
+// `app.json`, applied at once from a hand edit, and written from the
+// page.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/actions/acts.dart' show findKey, pinKey, sidebarKey;
 import 'package:nushi/keys/key_choice.dart';
@@ -26,10 +26,7 @@ List<(String, String, bool)> _edits(FakeDaemon fake) => [
 void _launchWith(Map<String, Object?> more) {
   final kept = {
     'settingsMoved': true,
-    'settingsMovedLater': [
-      for (final id in settingsAddedLater)
-        if (!settingsOfAllApi.contains(id)) id,
-    ],
+    'settingsMovedLater': [...settingsAddedDec15],
     ...more,
   };
   for (final p in allPrefs) {
@@ -124,33 +121,5 @@ void main() {
     await tester.pump();
     expect(keyLabel(pinKey), '⌘D');
     expect(vimKeysOf('down'), ['j']);
-  });
-
-  testWidgets('a daemon before them keeps the keys in app.json alone', (
-    tester,
-  ) async {
-    _launchWith({
-      'shortcuts': {'pin': 'Alt+Cmd+P'},
-    });
-    final fake = FakeDaemon([])
-      ..api = settingsAllApi - 1
-      ..settingsValues['keyboard.shortcuts'] = '{"pin": "Alt+Cmd+L"}';
-    final d = await fake.connect(tester);
-    addTearDown(d.dispose);
-    await tester.pump();
-    expect(fake.settingsEdits, isEmpty, reason: 'no later move');
-    expect(keyLabel(pinKey), '⌥⌘P', reason: "app.json's");
-    expect(d.settingsFile.knows('keyboard.shortcuts'), isFalse);
-    expect(d.settingsFile.knows('vim.bindings'), isFalse);
-    chooseVimKeys('down', ['n']);
-    await tester.pump(settingsWriteAfter);
-    await tester.pump();
-    expect(fake.settingsEdits, isEmpty);
-    expect(
-      readSaved(),
-      containsPair('vimBindings', {
-        'down': ['n'],
-      }),
-    );
   });
 }
