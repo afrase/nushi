@@ -95,7 +95,7 @@ void main() {
         size: size,
         scale: scale,
       );
-      var bottom = 0.0;
+      var bottom = double.negativeInfinity; // the first may be scrolled past
       double? width;
       for (final o in fernPermission().options) {
         final r = tester.getRect(find.widgetWithText(Button, o.name));
