@@ -140,7 +140,7 @@ Nushi restores your model, thinking level and mode (Default, Accept edits or Pla
 
 ### Deshi
 
-[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **It runs shell commands with your permissions, without a sandbox or prompts.** Deshi reads the repository's `AGENTS.md` or, if absent, `CLAUDE.md`. It can use [Nushi's own tools](mcp-and-skills.md#nushis-tools) and ask you questions. It also uses [your MCP servers](mcp-and-skills.md#deshi), and a project's once you accept them on the trust card. It has no skills. Chats started before Nushi added these tools don't get them.
+[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **It runs shell commands with your permissions, without a sandbox or prompts.** Deshi reads the repository's `AGENTS.md` or, if absent, `CLAUDE.md`. It can use [Nushi's own tools](mcp-and-skills.md#nushis-tools) and ask you questions. It also uses [your MCP servers](mcp-and-skills.md#deshi), and a project's once you accept them on the trust card. Chats started before Nushi added these tools don't get them. [Skills](mcp-and-skills.md#skills-in-deshi) work in every chat. **A project's skills load without asking.**
 
 #### Connect a model provider
 
@@ -178,6 +178,7 @@ Add up to 8,000 characters under **Settings › Model providers › Instructions
 - For key, address or API errors, choose **Model providers…** beside the message. Deshi retries busy servers and broken connections with a countdown. Use **Continue** or **Try again** after a failure or interruption, including a restart.
 - Messages sent during a turn join the next request. Long commands continue in the background with a **Stop** button.
 - Use `/compact` with optional instructions or **Compact** on the Context card to summarize the chat. Deshi also does this automatically when context runs low.
+- Start a message with `/name` to load a skill, for example `/proof the rye page`.
 - When Deshi asks a question, answer on its card. A message takes the question back.
 - Rewind to any of your messages or just after an agent step. You can undo a rewind. **Files stay as they are.**
 

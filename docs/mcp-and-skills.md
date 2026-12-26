@@ -121,7 +121,7 @@ The page groups personal, project, shared and built-in skills separately. Search
 | Codex | "in config.toml" |
 | Pi | "in your settings" or "in .pi/settings.json" |
 | PiG | "in your settings" or "in .pig/settings.json" |
-| Ante, oh-my-pi | "by name, everywhere" |
+| Ante, oh-my-pi, Deshi | "by name, everywhere" |
 | OpenCode | "in your OpenCode config" through a `skill.use` deny in `opencode.json`, by name across projects |
 | Freehand | No switch |
 | Antigravity | Only exclusion patterns in `skills.json` |
@@ -130,11 +130,31 @@ OpenCode uses the first matching policy. An earlier allow in system configuratio
 
 ### Shared skills
 
-Codex, Pi, PiG, oh-my-pi, Ante and OpenCode read both project `.agents/skills` and user `~/.agents/skills`. Antigravity reads project skills. Freehand reads project skills at the repository root and in the chat folder after you grant trust.
+Codex, Pi, PiG, oh-my-pi, Ante, OpenCode and Deshi read both project `.agents/skills` and user `~/.agents/skills`. Antigravity reads project skills. Freehand reads project skills at the repository root and in the chat folder after you grant trust.
 
 Each **Shared** row lists the agents that load the skill and shows the name and description that the selected agent has for it. The switch affects only the selected agent.
 
 Claude needs a relative link. Choose **⋯ › Link for Claude…** to create `.claude/skills/<name>`. An existing name blocks the link, even if the existing link is broken. Only folders directly inside the shared folder qualify. Hover over the unavailable action or **Not read by Claude** for the reason.
+
+### Skills in Deshi
+
+**A project's skills load without asking.** Deshi looks in these places, nearest first:
+
+1. `.agents/skills`, then `.claude/skills`, in the chat's folder and each folder above it up to the repository root. Outside a repository, only the chat's folder counts.
+2. `~/.agents/skills`, then `~/.claude/skills`.
+
+If a worktree's root lacks one of the two folders, Deshi uses the main checkout's. Of two skills with one name, the first counts. The page says why Deshi can't use a skill, such as a broken file.
+
+- **Load a skill yourself.** Start a message with `/name`, for example `/proof the rye page`. Quotes and review comments can come first. The chat shows **Load skill: proof** below your message. If the skill is off or broken, Nushi sends nothing to the model and says why.
+- **Let the model choose.** Deshi gets each skill's name and description and reads the file when a task calls for it. A very long list is shortened, your own skills first. The page marks skills that chats know only by name or not at all. `/name` still loads them.
+- **Change a skill.** Open chats pick up changes with the next message, without a reload. A skill written during a turn joins the `/` menu when the turn ends. One added outside the chat works at once if you type its name.
+- **Turn a skill off.** The switch covers every skill of that name in all folders. Deshi keeps it in `~/.deshi/skills.json` or `$DESHI_HOME`, and `deshi skills` shares it. Skill files stay unchanged.
+
+`disable-model-invocation: true` in `SKILL.md` leaves a skill to you (**Only by /name**). `user-invocable: false` leaves it to the model (**Not by /name**).
+
+Deshi doesn't read `~/.codex/skills`, `.claude/commands`, plugins, single files or groups of skills. It ignores `CLAUDE_CONFIG_DIR`. To use a skill from elsewhere, link its folder into `~/.agents/skills`.
+
+Deshi's page deletes only shared skills. Use Claude's page for those in `.claude/skills`. If a project's skills folder is a link, delete its skills by hand.
 
 ### Create, inspect or delete a skill
 
