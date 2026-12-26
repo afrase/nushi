@@ -161,6 +161,7 @@ func (s *Service) list(ctx context.Context, agent, folder string, filesOnly bool
 	}
 	out.Skills = slices.DeleteFunc(out.Skills, func(sk model.Skill) bool { return sk.Source == "shared" || vias[sk.Path] })
 	for i := range out.Skills {
+		out.Skills[i].Problem = logs.Tilde(out.Skills[i].Problem, home)
 		err := s.canTrashOwn(r, folder, out.Skills[i].Path)
 		out.Skills[i].NoTrash, out.Skills[i].TrashWhy = err != nil, said(err)
 	}
@@ -193,10 +194,12 @@ func said(err error) string {
 // agents that load it, in the agents' order. page is the agent asked for,
 // and list its list if already read. Agents can have one skill under
 // different names (its front matter's, its folder's, a link's), and a switch
-// goes by the agent's own: so a row has page's name, description and tokens
-// if page lists it, else those of the first agent that does.
+// goes by the agent's own: so a row has page's name, description, tokens and
+// problem if page lists it, else the words of the first agent that does. A
+// skill that no agent can use is only on the page of one that lists it.
 func (s *Service) shared(ctx context.Context, folder, page string, list *model.Skills) []model.Skill {
 	var out []model.Skill
+	home, _ := os.UserHomeDir()
 	for _, name := range s.order {
 		read := list
 		if name != page {
@@ -204,23 +207,27 @@ func (s *Service) shared(ctx context.Context, folder, page string, list *model.S
 		}
 		for _, sk := range s.sharedOf(ctx, name, folder, read) {
 			sk.Path = filepath.Join(realpath.Of(filepath.Dir(sk.Path)), filepath.Base(sk.Path))
+			sk.Problem = logs.Tilde(sk.Problem, home)
 			i := slices.IndexFunc(out, func(o model.Skill) bool { return o.Path == sk.Path })
 			if i < 0 {
 				i = len(out)
 				base := sk
-				base.Source, base.State, base.SetIn, base.Agents = "shared", "on", "", nil
+				base.Source, base.State, base.SetIn, base.Problem, base.Agents = "shared", "on", "", "", nil
 				out = append(out, base)
 			}
 			if name == page && !slices.ContainsFunc(out[i].Agents, func(a model.SkillAgent) bool { return a.Agent == page }) {
-				out[i].Name, out[i].Description, out[i].Tokens = sk.Name, sk.Description, sk.Tokens
+				out[i].Name, out[i].Description, out[i].Tokens, out[i].Problem = sk.Name, sk.Description, sk.Tokens, sk.Problem
 			}
-			a := model.SkillAgent{Agent: name, State: sk.State, SetIn: sk.SetIn}
+			a := model.SkillAgent{Agent: name, State: sk.State, SetIn: sk.SetIn, Problem: sk.Problem}
 			if len(sk.Agents) == 1 {
 				a.Via = sk.Agents[0].Via
 			}
 			out[i].Agents = append(out[i].Agents, a)
 		}
 	}
+	out = slices.DeleteFunc(out, func(sk model.Skill) bool {
+		return !slices.ContainsFunc(sk.Agents, func(a model.SkillAgent) bool { return a.Agent == page || a.State != model.SkillUnusable })
+	})
 	// The project's first, nearest first, then yours; by name in a folder.
 	slices.SortStableFunc(out, func(a, b model.Skill) int {
 		if a.Everywhere != b.Everywhere {

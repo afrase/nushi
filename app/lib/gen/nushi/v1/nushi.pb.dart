@@ -12872,6 +12872,7 @@ class Skill extends $pb.GeneratedMessage {
     $core.bool? noLink,
     $core.String? trashWhy,
     $core.String? linkWhy,
+    $core.String? problem,
   }) {
     final result = Skill._();
     if (name != null) result.name = name;
@@ -12890,6 +12891,7 @@ class Skill extends $pb.GeneratedMessage {
     if (noLink != null) result.noLink = noLink;
     if (trashWhy != null) result.trashWhy = trashWhy;
     if (linkWhy != null) result.linkWhy = linkWhy;
+    if (problem != null) result.problem = problem;
     return result;
   }
 
@@ -12923,6 +12925,7 @@ class Skill extends $pb.GeneratedMessage {
     ..aOB(14, _omitFieldNames ? '' : 'noLink')
     ..aOS(15, _omitFieldNames ? '' : 'trashWhy')
     ..aOS(16, _omitFieldNames ? '' : 'linkWhy')
+    ..aOS(17, _omitFieldNames ? '' : 'problem')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -12996,7 +12999,9 @@ class Skill extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   void clearPath() => $_clearField(5);
 
-  /// "on", "name-only", "user-invocable-only" or "off"; set_in names a
+  /// "on", "name-only", "user-invocable-only", "off", or from API 191
+  /// "model-only" (only the agent itself uses it, /name doesn't) and
+  /// "unusable" (problem says why, and it has no switch); set_in names a
   /// settings file that decides it other than the one SetSkillOn changes.
   @$pb.TagNumber(6)
   $core.String get state => $_getSZ(5);
@@ -13107,6 +13112,18 @@ class Skill extends $pb.GeneratedMessage {
   $core.bool hasLinkWhy() => $_has(15);
   @$pb.TagNumber(16)
   void clearLinkWhy() => $_clearField(16);
+
+  /// Why the request's agent can't use the skill, or how little its chats
+  /// hear of it, as a sentence for a person. Empty when all is well, and
+  /// from a daemon before API 191.
+  @$pb.TagNumber(17)
+  $core.String get problem => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set problem($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasProblem() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearProblem() => $_clearField(17);
 }
 
 class SkillAgent extends $pb.GeneratedMessage {
@@ -13115,12 +13132,14 @@ class SkillAgent extends $pb.GeneratedMessage {
     $core.String? state,
     $core.String? setIn,
     $core.String? via,
+    $core.String? problem,
   }) {
     final result = SkillAgent._();
     if (agent != null) result.agent = agent;
     if (state != null) result.state = state;
     if (setIn != null) result.setIn = setIn;
     if (via != null) result.via = via;
+    if (problem != null) result.problem = problem;
     return result;
   }
 
@@ -13141,6 +13160,7 @@ class SkillAgent extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'state')
     ..aOS(3, _omitFieldNames ? '' : 'setIn')
     ..aOS(4, _omitFieldNames ? '' : 'via')
+    ..aOS(5, _omitFieldNames ? '' : 'problem')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -13172,7 +13192,9 @@ class SkillAgent extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearAgent() => $_clearField(1);
 
-  /// "on", "off", or "untrusted": it loads once the folder is trusted.
+  /// "on", "off", or "untrusted": it loads once the folder is trusted. Also
+  /// the other states of Skill. An agent that has it as "unusable" (API
+  /// 191) lists the skill but doesn't load it.
   @$pb.TagNumber(2)
   $core.String get state => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -13201,6 +13223,16 @@ class SkillAgent extends $pb.GeneratedMessage {
   $core.bool hasVia() => $_has(3);
   @$pb.TagNumber(4)
   void clearVia() => $_clearField(4);
+
+  /// As Skill's, for this agent (API 191).
+  @$pb.TagNumber(5)
+  $core.String get problem => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set problem($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasProblem() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearProblem() => $_clearField(5);
 }
 
 class Plugin extends $pb.GeneratedMessage {

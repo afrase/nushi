@@ -180,6 +180,54 @@ func TestASharedRowHasThePagesAgentsWords(t *testing.T) {
 	}
 }
 
+// A skill that one agent can't use stays on the row with that agent's reason,
+// and other pages have it only while some agent uses it. The row's own problem is
+// that of the page's agent.
+func TestASkillThatAnAgentCantUse(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	calls := &[]string{}
+	shared := func(name, state, problem string) model.Skill {
+		return model.Skill{Name: name, Source: "shared", Path: "/r/.agents/skills/" + name, State: state, Problem: problem}
+	}
+	const noEnd = "Not used: its front matter has no closing ---."
+	first := "Not used here: " + home + "/bakery/.agents/skills/tidy comes first."
+	codex := &fakeReader{name: "codex", calls: calls, list: model.Skills{Skills: []model.Skill{shared("glaze", "on", "")}}}
+	deshi := &fakeReader{name: "deshi", calls: calls, list: model.Skills{Skills: []model.Skill{
+		shared("glaze", model.SkillUnusable, noEnd), shared("crumb", model.SkillUnusable, noEnd),
+		{Name: "tidy", Source: "user", Path: "/r/.claude/skills/tidy", State: model.SkillUnusable, Problem: first}}}}
+	svc := New([]string{"codex", "deshi", "pi"}, map[string]Reader{"codex": codex, "deshi": deshi, "pi": &fakeReader{name: "pi", calls: calls}},
+		func([]string, []string, string) error { return nil }, func(context.Context, []string, []string, string) error { return nil })
+	for _, tc := range []struct {
+		agent string
+		want  []string
+	}{
+		{"deshi", []string{"user tidy |Not used here: ~/bakery/.agents/skills/tidy comes first.", "shared crumb deshi:unusable |" + noEnd, "shared glaze codex:on deshi:unusable |" + noEnd}},
+		{"codex", []string{"shared glaze codex:on deshi:unusable |"}},
+		{"pi", []string{"shared glaze codex:on deshi:unusable |"}},
+	} {
+		l, err := svc.List(t.Context(), tc.agent, "/r")
+		testcheck.NoErr(t, err)
+		got := show(l.Skills)
+		for i, sk := range l.Skills {
+			got[i] += " |" + sk.Problem
+			for _, a := range sk.Agents {
+				if want := map[string]string{"deshi": noEnd}[a.Agent]; a.Problem != want {
+					t.Errorf("on %s's page %s says of %s %q, want %q", tc.agent, a.Agent, sk.Name, a.Problem, want)
+				}
+			}
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s's page has\n%q\nwant\n%q", tc.agent, got, tc.want)
+		}
+	}
+	const crumb = "/r/.agents/skills/crumb"
+	if err := svc.Link(t.Context(), "codex", "/r", crumb); err == nil {
+		t.Error("codex was given a skill that its page doesn't show")
+	}
+	testcheck.NoErr(t, svc.Trash(t.Context(), "deshi", "/r", crumb)) // it is that page's to delete
+}
+
 type fakePlugins struct{ fakeReader }
 
 func (f *fakePlugins) ListFiles(ctx context.Context, folder string) (model.Skills, error) {
