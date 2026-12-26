@@ -139,6 +139,47 @@ func TestListMergesShared(t *testing.T) {
 	}
 }
 
+// Agents name one shared skill differently. The row on each agent's page has
+// that agent's words, so its switch sends the name it knows; an agent that
+// doesn't list the skill sees the first one's.
+func TestASharedRowHasThePagesAgentsWords(t *testing.T) {
+	calls := &[]string{}
+	reader := func(agent, skill string, tokens int) *fakeReader {
+		return &fakeReader{name: agent, calls: calls, list: model.Skills{Skills: []model.Skill{
+			{Name: skill, Description: skill + " for a recipe", Tokens: tokens, Source: "shared", Path: "/r/.agents/skills/page-proof", State: "on"}}}}
+	}
+	claude := &fakeClaude{name: "claude", calls: calls}
+	for i, link := range []string{"proof-link", "second-link"} {
+		claude.shared = append(claude.shared, model.Skill{Name: link, Description: link + " for a recipe", Tokens: 5 + i, Source: "shared",
+			Path: "/r/.agents/skills/page-proof", State: "on", Agents: []model.SkillAgent{{Via: "/r/.claude/skills/" + link}}})
+	}
+	none := func([]string, []string, string) error { return nil }
+	svc := New([]string{"codex", "claude", "ante", "pi"}, map[string]Reader{
+		"codex": reader("codex", "Page Proof", 7), "claude": claude, "ante": reader("ante", "page-proof", 9), "pi": &fakeReader{name: "pi", calls: calls},
+	}, none, nil)
+	for _, tc := range []struct {
+		agent, name string
+		tokens      int
+	}{{"codex", "Page Proof", 7}, {"claude", "proof-link", 5}, {"ante", "page-proof", 9}, {"pi", "Page Proof", 7}} {
+		l, err := svc.List(t.Context(), tc.agent, "/r")
+		testcheck.NoErr(t, err)
+		if len(l.Skills) != 1 {
+			t.Fatalf("%s's page has %q", tc.agent, show(l.Skills))
+		}
+		row := l.Skills[0]
+		if row.Name != tc.name || row.Description != tc.name+" for a recipe" || row.Tokens != tc.tokens {
+			t.Errorf("%s's row is %q, %q, %d tokens; want %q, %d", tc.agent, row.Name, row.Description, row.Tokens, tc.name, tc.tokens)
+		}
+		var agents []string
+		for _, a := range row.Agents {
+			agents = append(agents, a.Agent)
+		}
+		if want := []string{"codex", "claude", "claude", "ante"}; !slices.Equal(agents, want) {
+			t.Errorf("on %s's page %q load it, want %q", tc.agent, agents, want)
+		}
+	}
+}
+
 type fakePlugins struct{ fakeReader }
 
 func (f *fakePlugins) ListFiles(ctx context.Context, folder string) (model.Skills, error) {

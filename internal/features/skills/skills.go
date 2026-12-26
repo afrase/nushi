@@ -152,7 +152,7 @@ func (s *Service) list(ctx context.Context, agent, folder string, filesOnly bool
 		out.About[source] = logs.Tilde(line, home) // as the app shows a path
 	}
 	_, out.HasBuiltIn = r.(BuiltIn)
-	shared := s.shared(ctx, folder, map[string]model.Skills{agent: out})
+	shared := s.shared(ctx, folder, agent, &out)
 	vias := map[string]bool{}
 	for _, sk := range shared {
 		for _, a := range sk.Agents {
@@ -190,12 +190,19 @@ func said(err error) string {
 
 // shared is every shared skill some agent loads in folder, by path (its
 // root's links resolved: agents spell the folder differently), with the
-// agents that load it, in the agents' order. lists are agents' lists
-// already read.
-func (s *Service) shared(ctx context.Context, folder string, lists map[string]model.Skills) []model.Skill {
+// agents that load it, in the agents' order. page is the agent asked for,
+// and list its list if already read. Agents can have one skill under
+// different names (its front matter's, its folder's, a link's), and a switch
+// goes by the agent's own: so a row has page's name, description and tokens
+// if page lists it, else those of the first agent that does.
+func (s *Service) shared(ctx context.Context, folder, page string, list *model.Skills) []model.Skill {
 	var out []model.Skill
 	for _, name := range s.order {
-		for _, sk := range s.sharedOf(ctx, name, folder, lists) {
+		read := list
+		if name != page {
+			read = nil
+		}
+		for _, sk := range s.sharedOf(ctx, name, folder, read) {
 			sk.Path = filepath.Join(realpath.Of(filepath.Dir(sk.Path)), filepath.Base(sk.Path))
 			i := slices.IndexFunc(out, func(o model.Skill) bool { return o.Path == sk.Path })
 			if i < 0 {
@@ -203,6 +210,9 @@ func (s *Service) shared(ctx context.Context, folder string, lists map[string]mo
 				base := sk
 				base.Source, base.State, base.SetIn, base.Agents = "shared", "on", "", nil
 				out = append(out, base)
+			}
+			if name == page && !slices.ContainsFunc(out[i].Agents, func(a model.SkillAgent) bool { return a.Agent == page }) {
+				out[i].Name, out[i].Description, out[i].Tokens = sk.Name, sk.Description, sk.Tokens
 			}
 			a := model.SkillAgent{Agent: name, State: sk.State, SetIn: sk.SetIn}
 			if len(sk.Agents) == 1 {
@@ -222,19 +232,19 @@ func (s *Service) shared(ctx context.Context, folder string, lists map[string]mo
 }
 
 // sharedOf is the shared skills agent name loads in folder: its
-// SharedReader's, else the shared ones its list has (from lists when read
-// already; what a list that fails gives still counts).
-func (s *Service) sharedOf(ctx context.Context, name, folder string, lists map[string]model.Skills) []model.Skill {
+// SharedReader's, else the shared ones its list has (list when read already;
+// what a list that fails gives still counts).
+func (s *Service) sharedOf(ctx context.Context, name, folder string, list *model.Skills) []model.Skill {
 	r := s.readers[name]
 	if sr, ok := r.(SharedReader); ok {
 		return sr.Shared(ctx, folder)
 	}
-	l, ok := lists[name]
-	if !ok {
-		l, _ = r.List(ctx, folder)
+	if list == nil {
+		l, _ := r.List(ctx, folder)
+		list = &l
 	}
 	var out []model.Skill
-	for _, sk := range l.Skills {
+	for _, sk := range list.Skills {
 		if sk.Source == "shared" {
 			out = append(out, sk)
 		}
@@ -370,7 +380,7 @@ func (s *Service) Trash(ctx context.Context, agent, folder, path string) error {
 	if err := absolute(folder); err != nil {
 		return err
 	}
-	shared := s.shared(ctx, folder, nil)
+	shared := s.shared(ctx, folder, agent, nil)
 	i := slices.IndexFunc(shared, func(sk model.Skill) bool { return sk.Path == path })
 	if i < 0 {
 		r, err := s.reader(agent)
@@ -418,7 +428,7 @@ func (s *Service) Link(ctx context.Context, agent, folder, path string) error {
 	if err != nil {
 		return err
 	}
-	l, err := s.linker(ctx, r, agent, folder, path, s.shared(ctx, folder, nil))
+	l, err := s.linker(ctx, r, agent, folder, path, s.shared(ctx, folder, agent, nil))
 	if err != nil {
 		return err
 	}

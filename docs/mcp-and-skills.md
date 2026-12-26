@@ -132,7 +132,7 @@ OpenCode uses the first matching policy. An earlier allow in system configuratio
 
 Codex, Pi, PiG, oh-my-pi, Ante and OpenCode read both project `.agents/skills` and user `~/.agents/skills`. Antigravity reads project skills. Freehand reads project skills at the repository root and in the chat folder after you grant trust.
 
-Each **Shared** row lists the agents that load the skill. The switch affects only the selected agent.
+Each **Shared** row lists the agents that load the skill and shows the name and description that the selected agent has for it. The switch affects only the selected agent.
 
 Claude needs a relative link. Choose **⋯ › Link for Claude…** to create `.claude/skills/<name>`. An existing name blocks the link, even if the existing link is broken. Only folders directly inside the shared folder qualify. Hover over the unavailable action or **Not read by Claude** for the reason.
 
