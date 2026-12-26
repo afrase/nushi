@@ -215,6 +215,7 @@ class _TranscriptState extends State<Transcript> {
   /// under a press, and goes on once it's up.
   void _pressed(bool down) {
     _down = down;
+    if (down) _anchor.touched();
     if (!down && _tail != null) setState(() {}); // it goes on filling in
   }
 
@@ -252,6 +253,7 @@ class _TranscriptState extends State<Transcript> {
     // holds back the page before.
     if (n is ScrollUpdateNotification && n.depth == 0 && !_follower.jumping) {
       _typedTo = false;
+      _anchor.touched();
     }
     // At the top the list can't move, so a drag up there is no scroll.
     if (n is OverscrollNotification && n.depth == 0 && n.overscroll < 0) {
@@ -669,7 +671,6 @@ class _TranscriptState extends State<Transcript> {
         entries: _laidOut,
         padTop: _padTop,
         skip: _hadHeader ? 1 : 0,
-        whole: _tail == null,
       ),
       _ => null,
     },
@@ -853,6 +854,7 @@ class _TranscriptState extends State<Transcript> {
     _marks.pick(mark);
     if (find.asked == _shownAsk) return;
     _shownAsk = find.asked;
+    _anchor.touched();
     if (mark != null) {
       // Typing loads nothing (ADR 0144): a match it goes to near the top
       // of what's loaded isn't the user scrolling there for more.
@@ -1000,6 +1002,7 @@ class _TranscriptState extends State<Transcript> {
   /// Goes to the message of [id] from the pins' menu, or to the chat's
   /// start for '': first the pages up to it, if it isn't loaded.
   Future<void> _pick(String id) async {
+    _anchor.touched();
     if (widget.items == null) {
       await widget.daemon.loadOlder(
         widget.chat,
@@ -1099,11 +1102,6 @@ class _TranscriptState extends State<Transcript> {
       _roomAbove = false;
       _typedTo = false;
     }
-    if (_unseen != _waited) {
-      _waited = !_waited;
-      _waited ? _slow.start() : _slow.stop();
-      if (!_waited) _atOnce = false;
-    }
     // While it fills in, the entries above what's built wait.
     final tail = _tail;
     final from = tail == null ? 0 : max(0, entries.length - tail);
@@ -1113,6 +1111,12 @@ class _TranscriptState extends State<Transcript> {
       _tail = null;
     }
     _laidOut = entries.sublist(from);
+    _anchor.reconcile(_laidOut);
+    if (_unseen != _waited) {
+      _waited = !_waited;
+      _waited ? _slow.start() : _slow.stop();
+      if (!_waited) _atOnce = false;
+    }
     // As the find's marks (below): while it fills in, an entry built has
     // no marks yet, and a step to a match in it would land nowhere.
     if (query.isEmpty) {
@@ -1154,7 +1158,7 @@ class _TranscriptState extends State<Transcript> {
         : entries.length - 1;
     _follower.stick();
     _restoreAfterLayout();
-    _anchor.afterLayout();
+    _anchor.afterLayout(whole: from == 0);
     final tokens = NushiTheme.of(context).t;
     final colors = findColors(tokens);
     // A find looks in all of it, once it's built: while it fills in, what

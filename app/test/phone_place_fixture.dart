@@ -207,6 +207,26 @@ class Reading {
     return page;
   }
 
+  /// Leaves the chat three screens up, its items kept, and opens it again
+  /// once the link was lost and is back: at its place, on what it had, the
+  /// chat's fresh copy asked for and held.
+  Future<(String, double, Completer<void>)> opensCached() async {
+    await up(3);
+    final (id, at) = line;
+    await back();
+    await link(up: false);
+    await link(up: true);
+    await tester.pumpAndSettle();
+    final chat = phone.daemon!.chats['c']!;
+    expect(chat.loaded, isFalse);
+    expect(chat.items, isNotEmpty);
+    paged.asked.clear();
+    final fresh = paged.holdChat = Completer<void>();
+    await opensAt(id, at);
+    expect(chat.loaded, isFalse);
+    return (id, at, fresh);
+  }
+
   /// What the pages asked for from now on wait for.
   Completer<void> heldPage() => paged.hold = Completer<void>();
 
