@@ -134,7 +134,7 @@ A red error replaces **When** if the file is invalid. The schedule won't run unt
 
 ### Change or run a schedule
 
-Open **Schedules** and select a row. **On**, **Run late if missed** and **Once a day** write directly to the file. Use **Save** for changes to the name, time or task. **Delete…** removes a schedule, except for [Memory consolidation](#memory-consolidation). Older daemons open the file in **Files** instead.
+Open **Schedules** and select a row. **On**, **Run late if missed** and **Once a day** write directly to the file. Use **Save** for changes to the name, time or task. **Delete…** removes a schedule, except for [Memory consolidation](#memory-consolidation).
 
 Enabling a schedule or changing its time doesn't replay earlier times. Editing only the task preserves a due run. For file edits, Nushi counts from the previous scan, adjusted for sleep. A file written at 08:59:40 can still run at 09:00.
 
@@ -362,7 +362,7 @@ The assistant and its schedules can [rename, archive, delete and update other ch
 
 Open **Settings › Assistant › Agent › Change…**. Choose an agent and click **Switch**.
 
-The switch waits for turns, questions, queued messages, scheduled work and consolidation. Close any side chat first. To cancel a pending switch, select the current agent again. Daemons before API 179 refuse a busy switch.
+The switch waits for turns, questions, queued messages, scheduled work and consolidation. Close any side chat first. To cancel a pending switch, select the current agent again.
 
 The home, schedules, tasks and visible history stay intact. The next message starts a fresh session with the new agent's last mode and its own servers. Nushi restores that agent's previous assistant model and effort. The old agent keeps its own sessions, including Claude's under `~/.claude/projects/`.
 

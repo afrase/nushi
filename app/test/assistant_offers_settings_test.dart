@@ -30,14 +30,13 @@ FakeDaemon _fake() =>
 Future<Daemon> _settings(
   WidgetTester tester,
   FakeDaemon fake, {
-  bool bundled = false,
   Size size = const Size(1700, 1000),
   Brightness brightness = Brightness.dark,
 }) async {
   viewport(tester, size, brightness: brightness);
   final d = await fake.connect(tester);
   d
-    ..bundled = bundled ? '7-2000' : null
+    ..bundled = null
     ..select('c');
   await tester.pumpWidget(NushiApp(daemon: d));
   await tester.pumpAndSettle();
@@ -153,40 +152,6 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a daemon of beta 1: the switch off, saying why', (tester) async {
-    final fake = _fake()..beforeBeta2();
-    final d = await _settings(tester, fake, bundled: true);
-    expect(find.byKey(const ValueKey('assistant-offers')), findsOneWidget);
-    expect(_on(tester), isFalse);
-    expect(
-      tester
-          .widget<Toggle>(
-            find.descendant(
-              of: find.byKey(_switch),
-              matching: find.byType(Toggle),
-            ),
-          )
-          .onChanged,
-      isNull,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('assistant-beta2-older')),
-        matching: find.text(assistantBeta2Why),
-      ),
-      findsOneWidget,
-    );
-    expect(find.text(assistantBeta2Why), findsOneWidget);
-    expect(
-      find.text('Nushi will update its daemon when the chats are idle.'),
-      findsWidgets,
-    );
-    await tester.tap(find.byKey(_switch));
-    await tester.pumpAndSettle();
-    expect(fake.beta2Calls, isEmpty);
-    await closeView(tester, d);
-  }, variant: onMac);
-
   // In both themes: the page with options.json
   // unreadable.
   for (final (tokens, name) in [
@@ -242,22 +207,6 @@ void main() {
           tester,
           app,
           'assistant_offers_unreadable_${sizeName}_$theme',
-        );
-        await closeView(tester, d);
-      }, variant: onMac);
-      renderTest('renders beta 1 $sizeName $theme', (tester) async {
-        final d = await _settings(
-          tester,
-          _fake()..beforeBeta2(),
-          bundled: true,
-          size: size,
-          brightness: brightness,
-        );
-        expectTextInside(tester, size.width);
-        await render(
-          tester,
-          find.byType(NushiApp),
-          'assistant_settings_beta1_${sizeName}_$theme',
         );
         await closeView(tester, d);
       }, variant: onMac);

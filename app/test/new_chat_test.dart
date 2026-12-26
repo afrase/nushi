@@ -274,7 +274,7 @@ void main() {
     });
   }
 
-  testWidgets('an older daemon’s failed start shows its whole message', (
+  testWidgets('a failed start with no plain reason shows its whole message', (
     tester,
   ) async {
     final (fake, d) = await _sidebar(tester);

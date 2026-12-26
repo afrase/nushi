@@ -134,30 +134,4 @@ void main() {
       await closeView(tester, d);
     }, variant: onMac);
   }
-
-  // A daemon below API 140 says no call's server and tool: each MCP call
-  // reads as its title, with no card of Nushi's own (ADR 0068's amendment),
-  // until the daemon restarts into the app's.
-  testWidgets('from an older daemon, MCP calls are plain calls', (
-    tester,
-  ) async {
-    browserFakes();
-    showDetails.value = false;
-    final c = chat('c', 'codex', 'Fix the tea shop');
-    final items = [
-      mcpCall('a', 'github', 'search_issues', {}, codex: true, old: true),
-      agentSays('m', 'And the report.'),
-      mcpCall('b', 'nushi', 'show', {'path': 'r.html'}, old: true),
-    ];
-    final fake = FakeDaemon([c])
-      ..answer = ((input) => switch (input) {
-        GetChatRequest() => GetChatResponse(chat: c, items: items),
-        _ => null,
-      });
-    final d = await openApp(tester, fake);
-    expect(find.text(r'$ mcp.github.search_issues'), findsOneWidget);
-    expect(find.text('mcp__nushi__show'), findsOneWidget);
-    expect(find.text('Preview'), findsNothing);
-    await closeView(tester, d);
-  }, variant: onMac);
 }

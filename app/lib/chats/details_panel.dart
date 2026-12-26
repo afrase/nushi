@@ -288,13 +288,12 @@ class _ChatDetailsState extends State<_ChatDetails> {
   Future<void> _compact() => _send('/compact');
 
   /// Whether the auto-compact row shows: the agent lists Claude's
-  /// `autocompact` command, the daemon reads its window (API 174), it can
-  /// be asked (or will once a message wakes it: asleep, the row says so),
-  /// and no answer in this run went without the window (an older claude).
-  /// Never for the assistant's chat or an archived one.
+  /// `autocompact` command, it can be asked (or will once a message wakes
+  /// it: asleep, the row says so), and no answer in this run went without
+  /// the window (an older claude). Never for the assistant's chat or an
+  /// archived one.
   bool get _autoCompactable =>
       _compactable &&
-      daemon.daemonApi >= autoCompactApi &&
       (chat.canAskContext || chat.asleep) &&
       chat.commands.any((c) => c.name == 'autocompact') &&
       (contextAskedAt(chat.id) == null

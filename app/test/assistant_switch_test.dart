@@ -7,7 +7,6 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
-import 'package:nushi/settings/settings_file.dart' show settingsAllApi;
 import 'package:nushi/theme/theme.dart';
 
 import 'assistant/u1_fakes.dart';
@@ -43,14 +42,11 @@ Future<Daemon> _settings(
   WidgetTester tester,
   FakeDaemon fake, {
   Size size = const Size(1700, 1000),
-  bool bundled = false,
 }) async {
   viewport(tester, size);
   final d = await fake.connect(tester);
-  // A daemon of beta 1 updates once the chats are idle: the app bundles
-  // a newer one.
   d
-    ..bundled = bundled ? '7-2000' : null
+    ..bundled = null
     ..select('c');
   await tester.pumpWidget(NushiApp(daemon: d));
   await tester.pumpAndSettle();
@@ -58,10 +54,6 @@ Future<Daemon> _settings(
   await tester.pumpAndSettle();
   return d;
 }
-
-/// [fake] as a daemon below `settingsAllApi`, which refuses a switch the
-/// chat can't take now.
-FakeDaemon _older(FakeDaemon fake) => fake..api = settingsAllApi - 1;
 
 Future<void> _open(WidgetTester tester) async {
   await tester.tap(find.byKey(_change));
@@ -143,39 +135,8 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  // A daemon below settingsAllApi refuses a switch the chat can't take
-  // now: the sheet says why before it asks. A newer one waits for it.
-  group('each refusal in its words, with nothing asked', () {
-    final cases = <String, void Function(FakeDaemon, ChatState)>{
-      switchBusy: (_, c) => c.busy = true,
-      switchSideChat: (_, c) => c.side.value = ChatState('side', assistantHome),
-      switchQueued: (_, c) => c.queue = [QueuedMessage(text: 'And the shed')],
-      switchQuestion: (_, c) => c
-        ..busy = true
-        ..waiting = true,
-    };
-    for (final MapEntry(key: words, value: set) in cases.entries) {
-      testWidgets(words, (tester) async {
-        final fake = _older(_fake());
-        final d = await _settings(tester, fake, bundled: true);
-        set(fake, d.assistantChat!);
-        await _open(tester);
-        await _pick(tester, 'Codex');
-        await tester.tap(find.byKey(_switch));
-        await tester.pumpAndSettle();
-        expect(find.text(words), findsOneWidget);
-        expect(find.text(_title), findsOneWidget);
-        expect(fake.beta2Calls, isEmpty);
-        // Picking again clears it.
-        await _pick(tester, 'Claude');
-        expect(find.text(words), findsNothing);
-        await closeView(tester, d);
-      }, variant: onMac);
-    }
-  });
-
-  testWidgets('from settingsAllApi a switch while the chat works is asked '
-      'for, and the Agent row says it waits', (tester) async {
+  testWidgets('a switch while the chat works is asked for, '
+      'and the Agent row says it waits', (tester) async {
     final fake = _fake();
     fake.on((input) {
       if (input is! SetAssistantAgentRequest) return null;
@@ -272,46 +233,7 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a scheduled run going, or the dream, refuses', (tester) async {
-    final fake = _older(
-      withAssistant(FakeDaemon([chat('c', 'claude', 'Prune the roses')])),
-    );
-    final d = await _settings(tester, fake, bundled: true);
-    await _open(tester);
-    await _pick(tester, 'Codex');
-    await tester.tap(find.byKey(_switch));
-    await tester.pumpAndSettle();
-    expect(find.text(switchQueued), findsOneWidget);
-    fake.dreamGoing();
-    await d.fetchSchedules();
-    await tester.tap(find.byKey(_switch));
-    await tester.pumpAndSettle();
-    expect(find.text(switchDream), findsOneWidget);
-    expect(fake.beta2Calls, isEmpty);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets("a permission waiting is the turn's", (tester) async {
-    final d = await _settings(tester, _fake());
-    final chat = d.assistantChat!
-      ..busy = true
-      ..waiting = true;
-    expect(switchRefusal(d), switchQuestion);
-    chat.items.add(
-      Item(
-        id: 'a-p1',
-        kind: ItemKind.ITEM_KIND_PERMISSION,
-        title: 'Write TODO.md',
-        status: 'pending',
-      ),
-    );
-    expect(switchRefusal(d), switchBusy);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets("a refusal the app didn't see coming: the daemon's words", (
-    tester,
-  ) async {
+  testWidgets("a refusal shows in the daemon's words", (tester) async {
     final fake = _fake()
       ..refuseSwitch(
         'a message is waiting to go to the assistant; send or remove it, '
@@ -331,6 +253,9 @@ void main() {
     );
     expect(find.text(_title), findsOneWidget);
     expect(d.assistant.value!.agent, 'claude');
+    // Picking again clears it.
+    await _pick(tester, 'Claude');
+    expect(find.byKey(const ValueKey('assistant-problem')), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -418,16 +343,6 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a daemon of beta 1: Change… off, saying why', (tester) async {
-    final d = await _settings(tester, _fake()..beforeBeta2(), bundled: true);
-    final change = tester.widget<Button>(find.byKey(_change));
-    expect(change.onPressed, isNull);
-    expect(change.tooltip, assistantBeta2Why);
-    expect(find.text(assistantBeta2Why), findsOneWidget);
-    expect(_rowSays('Claude'), findsOneWidget);
-    await closeView(tester, d);
-  }, variant: onMac);
-
   testWidgets('turning on again on another agent switches as it turns on', (
     tester,
   ) async {
@@ -497,8 +412,9 @@ void main() {
     (Tokens.light, 'light'),
   ]) {
     testWidgets('($name)', (tester) async {
-      // A refusal, as a daemon below settingsAllApi has the sheet say.
-      final fake = _older(_fake())..readsMcpOf({'claude', 'freehand'});
+      final fake = _fake()
+        ..readsMcpOf({'claude', 'freehand'})
+        ..refuseSwitch('the consolidation is running; switch once it ends');
       final d = await fake.connect(tester);
       await pumpSettings(
         tester,
@@ -510,7 +426,6 @@ void main() {
       await tester.tap(find.byKey(_change));
       await tester.pumpAndSettle();
       await _pick(tester, 'Freehand');
-      d.assistantChat!.busy = true;
       await tester.tap(find.byKey(_switch));
       await tester.pumpAndSettle();
       await checkView(

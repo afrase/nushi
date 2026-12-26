@@ -23,8 +23,7 @@ String get needsOkStatus =>
 /// [kept], the item's name there (RemoveJiraSite's and RemoveGitHubToken's
 /// token_kept, API 144), for the user to delete it: the keychain refused
 /// (a locked or missing keyring, a denied prompt). A warning that stays
-/// 30 s or until dismissed; nothing when [kept] is empty (deleted, or an
-/// older daemon).
+/// 30 s or until dismissed; nothing when [kept] is empty (deleted).
 void sayTokenKept(Toasts? toasts, String kept) {
   if (kept.isEmpty) return;
   showFailure(

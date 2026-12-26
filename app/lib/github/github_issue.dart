@@ -206,17 +206,13 @@ class _GitHubIssuePaneState extends State<GitHubIssuePane> {
               author: it.author,
               outside: i.outside,
               body: i.body,
-              // When it was opened; a daemon that doesn't say has only
-              // when it last changed, and the line says so.
-              createdMs: it.createdMs > 0 ? it.createdMs : it.updatedMs,
+              createdMs: it.createdMs,
             ),
-            updated: it.createdMs == 0,
           ),
           if (i.body.isEmpty)
             Text('No description', style: theme.ui(t.textMuted, size: 12)),
           // The description's reactions, shown only: reacting to the issue
-          // itself is left to GitHub's page (#88). None from a daemon that
-          // doesn't read them, as when there are none.
+          // itself is left to GitHub's page (#88).
           if (i.reactions.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),

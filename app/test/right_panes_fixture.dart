@@ -84,7 +84,7 @@ const List<ThresholdRow> thresholdRows = [
   ),
 ];
 
-/// The Files pane with its viewer alone (a daemon older than the tree):
+/// The Files pane with its viewer alone (its tree hidden):
 /// its least is the viewer's.
 const ThresholdRow filesNoTreeRow = (
   name: 'files, no tree',

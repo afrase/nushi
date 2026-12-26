@@ -249,13 +249,6 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('no card from a daemon below the To do calls', (tester) async {
-    final d = await openToday(tester, fake: todoFake()..api = todoApi - 1);
-    expect(find.byType(TodayColumn), findsOne);
-    expect(todayCard, findsNothing);
-    await closeView(tester, d);
-  }, variant: onMac);
-
   testWidgets('at the column’s least, a long title is cut on one line with '
       'the whole in a tooltip', (tester) async {
     paneWidths.value = {todayColumn.name: todayColumn.min};

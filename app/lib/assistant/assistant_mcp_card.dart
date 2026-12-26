@@ -9,8 +9,6 @@ import 'package:nushi/daemon/daemon.dart';
 /// its state, Manage… to Settings › MCP servers on the home and the
 /// agent, and with none, where mail and calendar come from and Add….
 /// An agent whose MCP config Nushi doesn't read gets "In `<agent>`'s own
-/// config". Null below beta 2's API, and Today's column leaves it out.
-PanelWidget? assistantMcpCard(ChatState chat, Daemon daemon) =>
-    daemon.hasAssistantBeta2
-    ? mcpWidget(chat, daemon, title: 'MCP servers')
-    : null;
+/// config".
+PanelWidget assistantMcpCard(ChatState chat, Daemon daemon) =>
+    mcpWidget(chat, daemon, title: 'MCP servers');

@@ -6,12 +6,9 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/encoding/protowire"
-	"google.golang.org/protobuf/proto"
 
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 	"github.com/afrase/nushi/internal/model"
-	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // fakeFocus opens focus chats as told, recording each ask.
@@ -42,25 +39,6 @@ func TestOpenTodoFocus(t *testing.T) {
 	}
 	if want := (model.TodoFocusAsk{Version: "v1", Index: 1, Line: "- [ ] Rake"}); f.asks[0] != want {
 		t.Errorf("ask %+v", f.asks[0])
-	}
-}
-
-// An older app's start flag (field 5, reserved since API 175) is read
-// past: the ask opens the focus chat and starts nothing.
-func TestOpenTodoFocusIgnoresAnOldDoFlag(t *testing.T) {
-	var wire []byte
-	wire = protowire.AppendTag(wire, 4, protowire.BytesType)
-	wire = protowire.AppendString(wire, "todo/rake.md")
-	wire = protowire.AppendTag(wire, 5, protowire.VarintType)
-	wire = protowire.AppendVarint(wire, 1)
-	req := &nushiv1.OpenTodoFocusRequest{}
-	testcheck.NoErr(t, proto.Unmarshal(wire, req))
-	f := &fakeFocus{out: model.TodoFocus{ChatID: "s2"}}
-	s := &server{Services{AssistantFocus: f}}
-	got, err := s.OpenTodoFocus(t.Context(), connect.NewRequest(req))
-	testcheck.NoErr(t, err)
-	if got.Msg.GetChatId() != "s2" || len(f.asks) != 1 || f.asks[0] != (model.TodoFocusAsk{Note: "todo/rake.md"}) {
-		t.Errorf("answer %v, asks %+v", got.Msg, f.asks)
 	}
 }
 

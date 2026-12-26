@@ -8,8 +8,7 @@ import 'package:nushi/text/plain_text.dart';
 // (ADR 0127). Item.workflow is its summary; GetWorkflow its agents.
 
 /// Whether [it] launched a workflow the daemon follows: it shows as a
-/// workflow's card. One it doesn't (no files found, an older daemon) is a
-/// plain call.
+/// workflow's card. One it doesn't (no files found) is a plain call.
 bool isWorkflow(Item it) =>
     it.kind == ItemKind.ITEM_KIND_TOOL_CALL &&
     it.hasWorkflow() &&

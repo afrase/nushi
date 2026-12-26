@@ -42453,8 +42453,8 @@ class SaveScheduleRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   void clearCheckOnly() => $_clearField(7);
 
-  /// Its once a day line (ignored for dream.md); unset keeps the file's,
-  /// as an app before API 178 sends none. API 178.
+  /// Its once a day line (ignored for dream.md). Always sent, so off is
+  /// set too: older daemons read unset as the file's own line. API 178.
   @$pb.TagNumber(8)
   $core.bool get onceADay => $_getBF(7);
   @$pb.TagNumber(8)

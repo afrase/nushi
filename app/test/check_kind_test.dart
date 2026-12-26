@@ -38,8 +38,7 @@ void main() {
     final p = fixturePull()
       ..checks.clear()
       ..checks.addAll([
-        // A daemon before cancelled was failed sends failed: false.
-        check('deploy', state: 'cancelled')..failed = false,
+        check('deploy', state: 'cancelled'),
         check('lint', state: 'neutral'),
         check('docs', state: 'skipped'),
         check('test', state: 'failure'),
@@ -59,7 +58,7 @@ void main() {
   test("a check's icon: cancelled its own stop sign in the secondary "
       'ink; neutral and skipped muted', () {
     const t = Tokens.dark;
-    expect(checkIcon(t, check('x', state: 'cancelled')..failed = false), (
+    expect(checkIcon(t, check('x', state: 'cancelled')), (
       Icons.report_outlined,
       t.textSecondary,
     ));
@@ -90,7 +89,7 @@ void main() {
     expect(it(3, 1).checkCounts.failing, 2);
     expect(itemChecks(it(3, 1)), 'failure');
     expect(itemChecks(it(1, 0)), 'failure');
-    // An older daemon's row: no cancelled count, failed as before.
+    // A row without counts: failed.
     expect(itemChecks(GitHubItem(checks: 'failure')), 'failure');
     expect(itemChecks(GitHubItem(checks: 'pending')), 'pending');
   });

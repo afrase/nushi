@@ -33,9 +33,8 @@ func (s *Service) dreamingNow() bool {
 // be there already, since the sheet makes none. Name is one line and not
 // empty (dream.md keeps the name its file has, since the sheet shows
 // dreamName for it), When must read, Late and OnceADay are dropped for dream.md (the
-// dream always runs late, and keeps its own rules), OnceADay nil keeps
-// the file's line, and Task is the text sent at each run, the dream's
-// rules for dream.md. A file that doesn't read is written whole, so the sheet
+// dream always runs late, and keeps its own rules), and Task is the text
+// sent at each run, the dream's rules for dream.md. A file that doesn't read is written whole, so the sheet
 // can mend it. The write goes through Home.Write, under the home's lock,
 // and is read back as SetOn's is: committed "Schedules changed", with
 // notBefore set when its when or on changed, and no notice. It answers
@@ -66,9 +65,6 @@ func (s *Service) Save(ctx context.Context, e model.ScheduleEdit, checkOnly bool
 		return model.Schedule{}, errNoSchedule
 	}
 	was, werr := schedulefile.Parse(old) // one that doesn't read has nothing to keep
-	if e.OnceADay == nil {
-		e.OnceADay = &was.OnceADay
-	}
 	if e.File == dreamFile && werr == nil && was.Name != "" {
 		e.Name = was.Name // the sheet shows dreamName; the file keeps its own line
 	}
@@ -90,7 +86,7 @@ func (s *Service) Save(ctx context.Context, e model.ScheduleEdit, checkOnly bool
 func checkWhen(e model.ScheduleEdit) model.Schedule {
 	dream := e.File == dreamFile
 	sc := model.Schedule{File: e.File, Name: e.Name, When: e.When, On: e.On, Late: e.Late, Dream: dream}
-	sc.OnceADay = e.OnceADay != nil && *e.OnceADay && !dream
+	sc.OnceADay = e.OnceADay && !dream
 	w, err := schedulefile.ParseWhen(e.When)
 	if err != nil {
 		sc.Problem = err.Error()
@@ -114,7 +110,7 @@ func edited(e model.ScheduleEdit) ([]byte, error) {
 	dream := e.File == dreamFile
 	f := schedulefile.File{
 		Name: e.Name, WhenText: e.When, When: w, On: e.On, Task: e.Task,
-		Late: e.Late && !dream, OnceADay: e.OnceADay != nil && *e.OnceADay && !dream,
+		Late: e.Late && !dream, OnceADay: e.OnceADay && !dream,
 	}
 	data := f.Bytes()
 	if _, err := schedulefile.Parse(data); err != nil {

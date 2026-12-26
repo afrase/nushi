@@ -6,24 +6,14 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 
 // FakeDaemon's shared knobs for the assistant's beta 2, as the app sees
-// them: a daemon of beta 1, offers on, off and unreadable, and the dream
-// runs. The assistant chat's items and a folder's MCP servers are seen
-// through the views that show them (the offers, missed run and MCP page
-// tests).
+// them: offers on, off and unreadable, and the dream runs. The assistant
+// chat's items and a folder's MCP servers are seen through the views that
+// show them (the offers, missed run and MCP page tests).
 
 FakeDaemon _fake() =>
     withAssistant(FakeDaemon([chat('c', 'claude', 'Prune the roses')]));
 
 void main() {
-  testWidgets('a daemon of beta 1', (tester) async {
-    final fake = _fake()..beforeBeta2();
-    final d = await fake.connect(tester);
-    expect(d.daemonApi, assistantApi);
-    expect(d.hasAssistant, isTrue);
-    expect(d.hasAssistantBeta2, isFalse);
-    await closeView(tester, d);
-  });
-
   testWidgets('offers off, then unreadable, reach the app', (tester) async {
     final fake = _fake()..offers(on: false);
     final d = await fake.connect(tester);

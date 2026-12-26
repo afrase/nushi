@@ -32523,8 +32523,8 @@ type SaveScheduleRequest struct {
 	When string `protobuf:"bytes,3,opt,name=when,proto3" json:"when,omitempty"`
 	On   bool   `protobuf:"varint,4,opt,name=on,proto3" json:"on,omitempty"`
 	Late bool   `protobuf:"varint,5,opt,name=late,proto3" json:"late,omitempty"`
-	// Its once a day line (ignored for dream.md); unset keeps the file's,
-	// as an app before API 178 sends none. API 178.
+	// Its once a day line (ignored for dream.md). Always sent, so off is
+	// set too: older daemons read unset as the file's own line. API 178.
 	OnceADay *bool `protobuf:"varint,8,opt,name=once_a_day,json=onceADay,proto3,oneof" json:"once_a_day,omitempty"`
 	// The text sent at each run; dream.md's is the user's dream rules.
 	Task string `protobuf:"bytes,6,opt,name=task,proto3" json:"task,omitempty"`

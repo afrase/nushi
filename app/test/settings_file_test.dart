@@ -352,42 +352,6 @@ void main() {
     expect(vimKeys.value, isFalse);
   });
 
-  testWidgets('a daemon before the later settings keeps them in app.json '
-      'alone, and the rest go through the file as before', (tester) async {
-    const kept = <String, Object?>{'settingsMoved': true, 'tabSize': 2};
-    for (final p in allPrefs) {
-      p.readFrom(kept);
-    }
-    forgetRunState();
-    final fake = FakeDaemon([])
-      ..api = settingsMoreApi - 1
-      ..settingsValues['vim.enable'] = 'true';
-    final d = await fake.connect(tester);
-    addTearDown(d.dispose);
-    await tester.pump();
-    expect(d.settingsFile.live, isTrue);
-    expect(fake.settingsEdits, isEmpty, reason: 'no later move');
-    expect(tabSize.value, 2, reason: "app.json's");
-    expect(vimKeys.value, isTrue, reason: "the file's");
-    expect(settingsMovedLater.value, isEmpty);
-    expect(d.settingsFile.knows('files.tabSize'), isFalse);
-    expect(d.settingsFile.knows('vim.enable'), isTrue);
-
-    previewTabs.value = !previewTabs.value;
-    chatFullWidth.value = true;
-    await tester.pump(settingsWriteAfter);
-    await tester.pump();
-    expect(_edits(fake), [('appearance.chatFullWidth', 'true', false)]);
-    // Another watch update applies the file as before.
-    fake
-      ..settingsValues['vim.enable'] = 'false'
-      ..settingsChanged();
-    await tester.pump();
-    expect(vimKeys.value, isFalse);
-    expect(tabSize.value, 2);
-    expect(readSaved(), containsPair('previewTabs', previewTabs.value));
-  });
-
   testWidgets('a change made while the daemon is away is written once it '
       'is back', (tester) async {
     final (fake, d) = await _linked(tester);

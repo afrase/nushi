@@ -12,7 +12,7 @@ final _sideNamed = Expando<String>('side chat named');
 /// once the chat has reopened and its side chat with it. Shown or hidden
 /// as it was left (the chat's look), with what was in its box (the
 /// chat's draft, which a new side chat takes back while its box is
-/// empty). The phone shows no side chats, and an older daemon names none.
+/// empty). The phone shows no side chats.
 extension DaemonSideBack on Daemon {
   /// Takes chat [chat]'s status [s] (an event's, or its row in the list).
   void _sideBack(ChatState chat, ChatStatus s) {

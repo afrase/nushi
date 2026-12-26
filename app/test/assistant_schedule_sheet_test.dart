@@ -51,8 +51,6 @@ Future<Daemon> _open(
   viewport(tester, size, brightness: brightness);
   final d = await (fake ?? _fake()).connect(tester);
   d
-    // An older daemon's own build, so the app asks for no restart.
-    ..bundled = '7-2000'
     ..select('c')
     ..go(_schedules);
   await tester.pumpWidget(NushiApp(daemon: d));
@@ -422,26 +420,6 @@ void main() {
         .where((r) => !r.checkOnly)
         .last;
     expect((again.late, again.onceADay), (true, true));
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('Once a day from a daemon older than the line: off, saying '
-      'why', (tester) async {
-    final fake = _fake()..api = onceADayApi - 1;
-    final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
-    final toggle = tester.widget<Toggle>(_onceToggle);
-    expect(toggle.onChanged, isNull);
-    expect(
-      find.ancestor(
-        of: _onceToggle,
-        matching: find.byWidgetPredicate(
-          (w) => w is Tooltip && w.message == assistantBeta2Why,
-        ),
-      ),
-      findsOne,
-    );
-    // Run late if missed still switches.
-    expect(tester.widget<Toggle>(_lateToggle).onChanged, isNotNull);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -948,18 +926,6 @@ void main() {
     await tester.tap(_inSheet(find.text('Open in Files')));
     await tester.pumpAndSettle();
     expect(find.byType(FilesPane), findsOne);
-    expect(d.assistantChat!.files.shown.value?.path, 'schedules/rain-check.md');
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a daemon without the sheet: a row opens its file', (
-    tester,
-  ) async {
-    final fake = _fake()..beforeBeta2();
-    final d = await _open(tester, fake: fake);
-    await tester.tap(_rowNamed('Rain check'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ScheduleSheet), findsNothing);
     expect(d.assistantChat!.files.shown.value?.path, 'schedules/rain-check.md');
     await closeView(tester, d);
   }, variant: onMac);

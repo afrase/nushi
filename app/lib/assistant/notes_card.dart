@@ -23,12 +23,10 @@ const noNotesYet =
 /// beside the chat (Markdown rendered, a page in the preview's web view),
 /// and past those, "All N in Files" shows `notes/` in the Files tree.
 /// Skeleton rows until listed, its failure in words, and with none a line
-/// saying they show here. Null for a daemon below [assistantNotesApi]
-/// and on the phone, and Today's column leaves it out.
+/// saying they show here. Null on the phone, and Today's column leaves it
+/// out.
 PanelWidget? notesCard(NotesWatch? watch, ChatState chat, Daemon daemon) {
-  if (watch == null || daemon.remote || !daemon.hasAssistantNotes) {
-    return null;
-  }
+  if (watch == null || daemon.remote) return null;
   const title = 'Notes';
   final list = watch.list;
   if (watch.error.isNotEmpty && list == null) {

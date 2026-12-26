@@ -442,24 +442,15 @@ func TestOnceADayMeansNothingForTheDream(t *testing.T) {
 func TestSaveWritesOnceADay(t *testing.T) {
 	r := morning(t)
 	ctx := context.Background()
-	on, off := true, false
 	e := morningEdit()
-	e.OnceADay = &on
+	e.OnceADay = true
 	sc, err := r.s.Save(ctx, e, false)
 	testcheck.NoErr(t, err)
 	want := "name: Morning prep\nwhen: daily 09:00\non: true\nonce a day: true\n---\nLook over the day.\n"
 	if got, _ := r.file("morning.md"); got != want || !sc.OnceADay {
 		t.Fatalf("file = %q, row %+v", got, sc)
 	}
-	// An app before API 178 sends none: the line stays.
-	e.OnceADay, e.Task = nil, "Look over the day and the post."
-	sc, err = r.s.Save(ctx, e, false)
-	testcheck.NoErr(t, err)
-	want = "name: Morning prep\nwhen: daily 09:00\non: true\nonce a day: true\n---\nLook over the day and the post.\n"
-	if got, _ := r.file("morning.md"); got != want || !sc.OnceADay {
-		t.Fatalf("file = %q, row %+v", got, sc)
-	}
-	e.OnceADay = &off
+	e.OnceADay, e.Task = false, "Look over the day and the post."
 	sc, err = r.s.Save(ctx, e, false)
 	testcheck.NoErr(t, err)
 	want = "name: Morning prep\nwhen: daily 09:00\non: true\n---\nLook over the day and the post.\n"
@@ -470,8 +461,7 @@ func TestSaveWritesOnceADay(t *testing.T) {
 
 func TestSaveOfTheDreamKeepsNoOnceADayLine(t *testing.T) {
 	r := dreamy(t)
-	on := true
-	e := model.ScheduleEdit{File: dreamFile, Name: "Dream", When: "daily 04:00", Task: "Keep notes on the roses short.", On: true, OnceADay: &on}
+	e := model.ScheduleEdit{File: dreamFile, Name: "Dream", When: "daily 04:00", Task: "Keep notes on the roses short.", On: true, OnceADay: true}
 	sc, err := r.s.Save(context.Background(), e, false)
 	testcheck.NoErr(t, err)
 	want := "name: Dream\nwhen: daily 04:00\non: true\n---\nKeep notes on the roses short.\n"

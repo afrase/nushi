@@ -14,22 +14,6 @@ import 'package:nushi/settings/setting_info.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_json.dart';
 
-/// The daemon's API that knows the settings added to the file on
-/// 2026-12-15 ([settingsOfMoreApi]): an older one refuses each as a key it
-/// doesn't know, so with one of those they stay as before, the app's in
-/// `app.json` alone, and their rows show no marks.
-const settingsMoreApi = 177;
-
-/// The daemon's API that knows every preference as a setting of the file
-/// (2026-12-16, [settingsOfAllApi]): with an older one they stay as
-/// [settingsMoreApi]'s do with one older than it.
-const settingsAllApi = 179;
-
-/// The daemon's API that knows `chats.agentsMessageChats`, agents
-/// messaging other chats and starting chats (ADR 0170,
-/// [settingsOfAgentChatsApi]).
-const agentChatsApi = 180;
-
 /// The daemon's API that knows `deshi.instructions`, the user's own text in
 /// the system prompt of new Deshi chats, and tells Nushi's part of it
 /// (`ListConnectionsResponse.prompt`, [settingsOfDeshiPromptApi]).
@@ -119,18 +103,13 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   bool get live => _watch != null && value != null;
 
   /// Whether the daemon, as last seen, knows setting [id]: one of
-  /// [settingsOfMoreApi] needs [settingsMoreApi], one of
-  /// [settingsOfAllApi] [settingsAllApi], one of
-  /// [settingsOfAgentChatsApi] [agentChatsApi], one of
-  /// [settingsOfDeshiPromptApi] [deshiPromptApi], one of
-  /// [settingsOfDeshiApisApi] [deshiApisApi].
+  /// [settingsOfDeshiPromptApi] needs [deshiPromptApi], one of
+  /// [settingsOfDeshiApisApi] [deshiApisApi], and every daemon the app
+  /// works with knows the rest.
   bool knows(String id) {
     final api = daemon.daemonApi;
     if (settingsOfDeshiApisApi.contains(id)) return api >= deshiApisApi;
-    if (settingsOfDeshiPromptApi.contains(id)) return api >= deshiPromptApi;
-    if (settingsOfAgentChatsApi.contains(id)) return api >= agentChatsApi;
-    if (settingsOfAllApi.contains(id)) return api >= settingsAllApi;
-    return api >= settingsMoreApi || !settingsOfMoreApi.contains(id);
+    return api >= deshiPromptApi || !settingsOfDeshiPromptApi.contains(id);
   }
 
   void _look() {

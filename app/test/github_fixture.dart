@@ -37,6 +37,7 @@ GitHubItem item(
   state: state,
   draft: draft,
   author: 'afrase',
+  createdMs: msAgo(age),
   updatedMs: msAgo(age),
   checks: checks,
   review: review,
@@ -85,6 +86,7 @@ GitHubPull pull() => GitHubPull(
     GitHubReviewer(login: 'octo', state: 'approved'),
     GitHubReviewer(login: 'core-team', state: 'requested', team: true),
   ],
+  reviews: [comment('afrase', 'A first look.', review: 'commented')],
   conversation: [
     comment('afrase', 'A first look.', review: 'commented'),
     comment(

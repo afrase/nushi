@@ -147,7 +147,7 @@ void main() {
         serverTool(Item(mcpServer: 'nushi', mcpTool: 'preview_open')),
         isNull,
       );
-      // A daemon below API 140 says neither: no title is read for them.
+      // With neither said, no title is read for them.
       expect(serverTool(Item(title: 'mcp__nushi__preview_start')), isNull);
     });
 

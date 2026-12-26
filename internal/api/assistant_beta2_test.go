@@ -128,22 +128,9 @@ func TestAssistantBeta2Calls(t *testing.T) {
 	if err != nil || saved.Msg.GetSchedule().GetWords() != "Weekdays at 08:00" || saved.Msg.GetSchedule().GetFile() != "morning-prep.md" {
 		t.Fatalf("SaveSchedule: %v, %v", saved, err)
 	}
-	want := model.ScheduleEdit{File: "morning-prep.md", Name: "Morning prep", When: "weekdays 08:00", Task: "Prep my 1:1 with Ben.", On: true, Late: true}
-	if len(sh.saved) != 1 || sh.saved[0].OnceADay == nil || !*sh.saved[0].OnceADay || !sh.check[0] {
-		t.Fatalf("the sheet saved %+v, check only %v", sh.saved, sh.check)
-	}
-	first := sh.saved[0]
-	first.OnceADay = nil
-	if first != want {
-		t.Errorf("the sheet saved %+v, want %+v", first, want)
-	}
-	// An app before API 178 sends no once a day: the sheet keeps the file's.
-	if _, err := s.SaveSchedule(ctx, connect.NewRequest(&nushiv1.SaveScheduleRequest{File: "morning-prep.md", Name: "Morning prep",
-		When: "weekdays 08:00", On: true})); err != nil {
-		t.Fatal(err)
-	}
-	if len(sh.saved) != 2 || sh.saved[1].OnceADay != nil {
-		t.Errorf("an old app's save = %+v", sh.saved)
+	want := model.ScheduleEdit{File: "morning-prep.md", Name: "Morning prep", When: "weekdays 08:00", Task: "Prep my 1:1 with Ben.", On: true, Late: true, OnceADay: true}
+	if len(sh.saved) != 1 || sh.saved[0] != want || !sh.check[0] {
+		t.Fatalf("the sheet saved %+v, want %+v, check only %v", sh.saved, want, sh.check)
 	}
 	if _, err := s.DeleteSchedule(ctx, connect.NewRequest(&nushiv1.DeleteScheduleRequest{File: "morning-prep.md"})); err != nil {
 		t.Fatal(err)

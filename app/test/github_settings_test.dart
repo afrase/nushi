@@ -216,8 +216,7 @@ void main() {
     });
   }
 
-  testWidgets('a token the keychain deleted, or an older daemon, says '
-      'nothing more', (tester) async {
+  testWidgets('a token the keychain deleted says nothing more', (tester) async {
     final (_, d) = await _open(tester);
     await removePasted(tester);
     expect(find.text('git.corp.example'), findsNothing);

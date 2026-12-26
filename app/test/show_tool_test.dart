@@ -148,9 +148,8 @@ void main() {
         ),
         isNull,
       );
-      // Another tool's input isn't a show's, nor the call's of a daemon
-      // below API 140, which says no server and tool: its title is never
-      // read for them.
+      // Another tool's input isn't a show's, nor that of a call that says
+      // no server: its title is never read for it.
       expect(
         showPath(
           mcpCall('a', 'nushi', 'show', {'path': 'r.html'})..mcpTool = 'read',

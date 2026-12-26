@@ -5638,8 +5638,8 @@ message SaveScheduleRequest {
   string when = 3;
   bool on = 4;
   bool late = 5;
-  // Its once a day line (ignored for dream.md); unset keeps the file's,
-  // as an app before API 178 sends none. API 178.
+  // Its once a day line (ignored for dream.md). Always sent, so off is
+  // set too: older daemons read unset as the file's own line. API 178.
   optional bool once_a_day = 8;
   // The text sent at each run; dream.md's is the user's dream rules.
   string task = 6;

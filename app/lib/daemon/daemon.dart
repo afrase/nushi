@@ -98,14 +98,11 @@ const apiVersion = 191;
 /// The API of the newest stable release at least 7 days old, raised in
 /// the commit that cuts each stable release (`docs/development.md`'s
 /// Releases); a gate at or below it goes (`api_floor_test.dart`).
-const apiFloor = 169;
+const apiFloor = 183;
 
 // The gates above the floor (ADR 0004) go here, oldest first; the
-// settings file's are `settingsMoreApi`, `settingsAllApi` and
-// `agentChatsApi` (settings_file.dart), the assistant's `assistantApi`,
-// `assistantBeta2Api`, `assistantNotesApi`, `todoApi` and `onceADayApi`
-// (daemon_assistant.dart), and the Context card's `autoCompactApi`
-// (auto_compact.dart).
+// settings file's are `deshiPromptApi` and `deshiApisApi`
+// (settings_file.dart).
 // Each is a `const <name>Api`: it guards a call or a request field a
 // daemon between the floor and the app's API lacks (a field an older
 // daemon would drop unsaid most of all), and goes with the floor once the
@@ -252,8 +249,7 @@ class Daemon extends ChangeNotifier {
   /// a list the user sees.
   Iterable<ChatState> get everyChat => [...chats.values, ?assistantChat];
 
-  /// The assistant as the daemon last said (ADR 0168); null before it
-  /// has, and for a daemon below [assistantApi], which has none.
+  /// The assistant as the daemon last said (ADR 0168); null before it has.
   final assistant = ValueNotifier<AssistantState?>(null);
 
   /// The assistant's schedules, the Mac's only: none while it's off.
@@ -270,7 +266,7 @@ class Daemon extends ChangeNotifier {
   final schedulesSeen = ValueNotifier<int>(0);
 
   /// The assistant's dream runs, the Mac's only: null until they're
-  /// listed, while it's off, and for a daemon below [assistantBeta2Api].
+  /// listed, and while it's off.
   final dreams = ValueNotifier<DreamsState?>(null);
 
   /// Why the last listing of [dreams] failed; empty once one goes.
@@ -419,9 +415,8 @@ class Daemon extends ChangeNotifier {
   String? startingAgent;
 
   /// Why each agent whose last start failed in this run didn't start, as
-  /// the daemon said: its plain why ("Ante isn't installed: …"), or an
-  /// older daemon's whole message ("couldn't start Ante: …"); a start that
-  /// works clears it.
+  /// the daemon said: its plain why ("Ante isn't installed: …"), or the
+  /// whole message of a failure without one; a start that works clears it.
   final cantStart = <String, String>{};
 
   /// Each agent's sign-in through its own login, by name, once one began

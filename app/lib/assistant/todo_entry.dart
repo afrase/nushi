@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' as pb;
 
-// The assistant's To do list as the daemon lists it (ListTodo, API 176):
+// The assistant's To do list as the daemon lists it (ListTodo):
 // only the daemon reads TODO.md, so these hold what it answered and never
 // parse a line.
 
@@ -12,8 +12,7 @@ enum TodoGroup {
   later,
   done;
 
-  /// [name] as the daemon sends it; [next] for one this app doesn't know
-  /// (an older daemon's `today`).
+  /// [name] as the daemon sends it; [next] for one this app doesn't know.
   static TodoGroup of(String name) => values.asNameMap()[name] ?? next;
 }
 

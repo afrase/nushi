@@ -20,7 +20,7 @@ const todoCardItems = 5;
 /// the daemon holds ([Daemon.todo]): its first open items (not waiting,
 /// not Someday) in the list's order, a line each. A click on one's title
 /// shows it on the To do page; See all goes there. No counts. Null on
-/// the phone, below [todoApi], and while the assistant is off.
+/// the phone, and while the assistant is off.
 PanelWidget? todoTodayCard(Daemon daemon) {
   final watch = daemon.todo;
   if (!daemon.showsTodo || !watch.here) return null;

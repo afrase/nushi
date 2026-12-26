@@ -219,10 +219,13 @@ Map<String, List<String>> _withoutEmpty(Map<String, List<String>> byHost) => {
 /// 2026-12-16): an app that made that move before they came moves each
 /// once more, as it moved the rest ([settingsMovedLater]), so a value
 /// kept only in `app.json` isn't lost to the default.
-const Set<String> settingsAddedLater = {..._appOfMoreApi, ..._appOfAllApi};
+const Set<String> settingsAddedLater = {
+  ...settingsAddedDec15,
+  ...settingsAddedDec16,
+};
 
 /// The settings of the file the app applies added on 2026-12-15.
-const _appOfMoreApi = {
+const Set<String> settingsAddedDec15 = {
   'files.tabSize',
   'files.indentGuides',
   'files.scrollPastEnd',
@@ -235,7 +238,7 @@ const _appOfMoreApi = {
 /// The settings of the file the app applies added on 2026-12-16, when
 /// every preference joined it: the menus' and panes' options, Start at
 /// login, and the keys.
-const _appOfAllApi = {
+const Set<String> settingsAddedDec16 = {
   'keyboard.shortcuts',
   'vim.bindings',
   'files.showTree',
@@ -256,28 +259,6 @@ const _appOfAllApi = {
   'usage.range',
   'startup.startAtLogin',
 };
-
-/// The settings of the file a daemon knows only from `settingsMoreApi`
-/// on: with an older one, the app's keep `app.json` alone and the
-/// daemon's their own call, and their rows show no marks.
-const Set<String> settingsOfMoreApi = {
-  ..._appOfMoreApi,
-  'remote.relay',
-  'assistant.offers',
-};
-
-/// The settings of the file a daemon knows only from `settingsAllApi` on,
-/// kept as [settingsOfMoreApi]'s are with an older one.
-const Set<String> settingsOfAllApi = {
-  ..._appOfAllApi,
-  'remote.enable',
-  'assistant.enable',
-  'assistant.agent',
-};
-
-/// The settings of the file a daemon knows only from `agentChatsApi` on
-/// (ADR 0170): with an older one the row shows nothing to change.
-const Set<String> settingsOfAgentChatsApi = {'chats.agentsMessageChats'};
 
 /// The settings of the file a daemon knows only from `deshiPromptApi` on.
 const Set<String> settingsOfDeshiPromptApi = {'deshi.instructions'};
@@ -308,10 +289,7 @@ typedef DaemonFileSetting = ({String id, Object? Function(Settings s)? value});
 /// The settings of the file the daemon applies, in the list's order.
 final List<DaemonFileSetting> daemonFileSettings = [
   (id: 'chats.sleepAfterMinutes', value: (s) => s.sleepAfterMinutes),
-  (
-    id: 'chats.agentsMessageChats',
-    value: (s) => !s.hasAgentsMessageChats() || s.agentsMessageChats,
-  ),
+  (id: 'chats.agentsMessageChats', value: (s) => s.agentsMessageChats),
   (id: 'updates.checkForUpdates', value: (s) => s.checkUpdates),
   (id: 'history.keepTranscripts', value: (s) => s.keepTranscripts),
   (id: 'history.deleteCopiesAfterDays', value: (s) => s.transcriptDays),

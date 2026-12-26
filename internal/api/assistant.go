@@ -246,11 +246,7 @@ func (s *server) SaveSchedule(ctx context.Context, req *connect.Request[nushiv1.
 	if err := scheduleFile(m.GetFile()); err != nil {
 		return nil, err
 	}
-	e := model.ScheduleEdit{File: m.GetFile(), Name: m.GetName(), When: m.GetWhen(), Task: m.GetTask(), On: m.GetOn(), Late: m.GetLate()}
-	if m.OnceADay != nil { // unset from an app before API 178: the file's line stays
-		once := m.GetOnceADay()
-		e.OnceADay = &once
-	}
+	e := model.ScheduleEdit{File: m.GetFile(), Name: m.GetName(), When: m.GetWhen(), Task: m.GetTask(), On: m.GetOn(), Late: m.GetLate(), OnceADay: m.GetOnceADay()}
 	sc, err := s.ScheduleSheet.Save(ctx, e, m.GetCheckOnly())
 	if err != nil {
 		return nil, waitErr(ctx, err)

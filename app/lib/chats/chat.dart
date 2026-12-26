@@ -219,8 +219,7 @@ class ChatState extends ChangeNotifier {
   /// head is its branch (found, or linked by hand). API 81.
   GitHubLink? pull;
 
-  /// All its pull requests, the primary ([pull]) first (ADR 0117; a
-  /// daemon before API 118 says only the primary).
+  /// All its pull requests, the primary ([pull]) first (ADR 0117).
   List<GitHubLink> pulls = const [];
 
   /// Its pull requests whose checks failed since the user last acted on
@@ -319,7 +318,7 @@ class ChatState extends ChangeNotifier {
 
   /// Its pins' titles, by item id (API 104): a few words the daemon made
   /// from the message, or the agent's own once it made one. A pin without
-  /// one (an older daemon's) is listed by its message's first line.
+  /// one is listed by its message's first line.
   Map<String, String> get pinTitles => _pinTitles;
   Map<String, String> _pinTitles = const {};
 
@@ -402,15 +401,14 @@ class ChatState extends ChangeNotifier {
   TurnEnd ended = TurnEnd.TURN_END_UNSPECIFIED;
 
   /// How long the last turn worked, as the status that ended it says (its
-  /// waits on you left out), else from its start to that status, as an
-  /// older daemon has it: what a receipt and a check's sparks are judged
-  /// by. Null while one runs, or when the chat was busy with no turn's
-  /// start (a reopen).
+  /// waits on you left out), else from its start to that status: what a
+  /// receipt and a check's sparks are judged by. Null while one runs, or
+  /// when the chat was busy with no turn's start (a reopen).
   Duration? lastTurn;
 
   /// How long the running turn has worked: the daemon's count, its waits
-  /// on you left out, else the time since it started, as an older daemon
-  /// has it; null when no turn runs.
+  /// on you left out, else the time since it started; null when no turn
+  /// runs.
   Duration? get turnWorked {
     final from = started;
     if (from == null) return null;

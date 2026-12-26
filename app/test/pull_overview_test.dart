@@ -216,14 +216,14 @@ void main() {
 
   // One rule for a check's kind: the list, the Checks tab's label, a line's
   // Send to agent and Re-run, and Fix checks all count a cancelled check
-  // as failing by checkKind, whatever GitHubCheck.failed a daemon sends.
-  testWidgets('a cancelled check is cancelled everywhere, not failing, '
-      'from a daemon of either age', (tester) async {
+  // as failing by checkKind, though its GitHubCheck.failed is true.
+  testWidgets('a cancelled check is cancelled everywhere, not failing', (
+    tester,
+  ) async {
     final p = overviewPull()
       ..checks.clear()
       ..checks.addAll([
-        // A daemon before cancelled was failed sends failed: false.
-        check('deploy', state: 'cancelled', id: 51)..failed = false,
+        check('deploy', state: 'cancelled', id: 51),
         check('test', state: 'failure', id: 54),
         check('lint', id: 52),
       ]);

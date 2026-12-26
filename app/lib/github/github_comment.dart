@@ -28,7 +28,6 @@ class CommentEntry extends StatefulWidget {
     super.key,
     this.sendable = true,
     this.mark = true,
-    this.updated = false,
     this.reacting,
   });
 
@@ -37,11 +36,6 @@ class CommentEntry extends StatefulWidget {
   /// Where its reactions go; null shows none.
   final Reacting? reacting;
   final bool sendable;
-
-  /// Its time is when its issue last changed, not when it was written
-  /// (an issue's description from a daemon that sends no opened date):
-  /// it reads "updated 1h ago".
-  final bool updated;
 
   /// A bot's mark before its name (none where an avatar shows it).
   final bool mark;
@@ -87,8 +81,7 @@ class _CommentEntryState extends State<CommentEntry> {
         if (c.bot) Text('  bot', style: theme.ui(t.textMuted, size: 11.5)),
         if (c.outside && !c.bot) const OutsideMark(),
         Text(
-          '  ${widget.updated ? 'updated ' : ''}'
-          '${agoAt(c.createdMs.toInt(), clock())}',
+          '  ${agoAt(c.createdMs.toInt(), clock())}',
           style: theme.ui(t.textMuted, size: 11.5),
         ),
         if (folds && !_open)

@@ -24,7 +24,7 @@ import 'package:nushi/transcript/copy_selection_area.dart';
 enum CommentFilter { all, unresolved, mine }
 
 /// One entry of the Comments: a review (with the threads made in it), a
-/// comment, or threads whose review isn't known (from an older daemon);
+/// comment, or threads whose review isn't among the latest 100;
 /// `at` places it in time.
 typedef CommentItem = ({
   GitHubComment? comment,
@@ -39,13 +39,7 @@ typedef CommentItem = ({
 /// threads whose review isn't among them come on their own, at their
 /// first comment.
 List<CommentItem> commentItems(GitHubPull p) {
-  final reviews = p.reviews.isNotEmpty
-      ? p.reviews
-      : [
-          for (final c in p.conversation)
-            if (c.review.isNotEmpty) c,
-        ];
-  final ids = {for (final r in reviews) r.id};
+  final ids = {for (final r in p.reviews) r.id};
   final under = <String, List<GitHubThread>>{};
   final loose = <GitHubThread>[];
   for (final x in p.threads) {
@@ -57,7 +51,7 @@ List<CommentItem> commentItems(GitHubPull p) {
     }
   }
   final out = <CommentItem>[
-    for (final r in reviews)
+    for (final r in p.reviews)
       if (r.body.isNotEmpty || under.containsKey(r.id))
         (comment: r, threads: under[r.id] ?? const [], at: r.createdMs.toInt()),
     for (final c in p.conversation)

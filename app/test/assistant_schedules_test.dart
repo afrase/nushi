@@ -39,8 +39,6 @@ Future<Daemon> _open(
   viewport(tester, size, brightness: brightness);
   final d = await (fake ?? _fake()).connect(tester);
   d
-    // An older daemon's own build, so the app asks for no restart.
-    ..bundled = '7-2000'
     ..select('c')
     ..go(_schedules);
   await tester.pumpWidget(NushiApp(daemon: d));
@@ -253,20 +251,6 @@ void main() {
       tester.widget<Button>(_button('Garden log')).tooltip,
       'Fix its file first',
     );
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('a row’s press opens its file in the Files pane, from a daemon '
-      'without its sheet', (tester) async {
-    final d = await _open(tester, fake: _fake()..beforeBeta2());
-    expect(find.byType(FilesPane), findsNothing);
-    await tester.tap(find.text('Rain check'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FilesPane), findsOne);
-    expect(d.assistantChat!.files.shown.value?.path, 'schedules/rain-check.md');
-    // Still on Schedules, the pane beside it.
-    expect(d.place, _schedules);
-    expect(find.byType(AssistantSchedules), findsOne);
     await closeView(tester, d);
   }, variant: onMac);
 

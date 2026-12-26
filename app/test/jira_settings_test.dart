@@ -222,8 +222,7 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('a token the keychain deleted, or an older daemon, says '
-      'nothing more', (tester) async {
+  testWidgets('a token the keychain deleted says nothing more', (tester) async {
     final (_, d) = await _open(tester);
     await removeAcme(tester);
     expect(find.text('acme.atlassian.net'), findsNothing);

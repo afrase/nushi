@@ -1,4 +1,3 @@
-import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/assistant.dart';
@@ -10,9 +9,9 @@ import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 
-// The assistant's beta 2 calls as the app makes them (API 171): each one
-// ends once what it changed shows, the dreams are listed only once a page
-// asks and again as schedules change, and a daemon at 170 is asked none.
+// The assistant's beta 2 calls as the app makes them: each one ends once
+// what it changed shows, and the dreams are listed only once a page asks
+// and again as schedules change.
 
 FakeDaemon _fake() =>
     withAssistant(FakeDaemon([chat('c', 'claude', 'Prune the roses')]))
@@ -52,44 +51,6 @@ Future<void> _settle(WidgetTester tester) async {
 int _asked<T>(FakeDaemon fake) => fake.calls.whereType<T>().length;
 
 void main() {
-  testWidgets('a daemon at 170: the assistant, but none of beta 2', (
-    tester,
-  ) async {
-    final fake = _fake()
-      ..beforeBeta2()
-      ..offers(on: false);
-    final d = await fake.connect(tester);
-    expect(d.hasAssistant, isTrue);
-    expect(d.hasAssistantBeta2, isFalse);
-    expect(d.assistant.value!.on, isTrue);
-    expect(d.assistant.value!.dreamSteps, isEmpty);
-    d.askDreams();
-    await d.fetchDreams();
-    expect(d.dreams.value, isNull);
-    const edit = ScheduleEdit(file: 'rain-check.md', name: 'Rain check');
-    for (final call in <Future<Object?> Function()>[
-      () => d.setAssistantAgent('codex'),
-      () => d.setAssistantOffers(on: true),
-      () => d.undoDream('run-2'),
-      () => d.restoreAssistantFile(RestoreWhat.dream, 'run-2'),
-      () => d.saveSchedule(edit, checkOnly: true),
-      () => d.deleteSchedule('rain-check.md'),
-      () => d.stopScheduleRun('morning-prep.md'),
-    ]) {
-      await expectLater(
-        call(),
-        throwsA(
-          isA<ConnectException>()
-              .having((e) => e.code, 'code', Code.unimplemented)
-              .having((e) => e.message, 'message', assistantBeta2Why),
-        ),
-      );
-    }
-    expect(_asked<ListDreamsRequest>(fake), 0);
-    expect(fake.beta2Calls, isEmpty);
-    await closeView(tester, d);
-  });
-
   testWidgets('offers and dream steps come with the assistant', (tester) async {
     final fake = _fake()
       ..offers(

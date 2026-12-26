@@ -144,7 +144,7 @@ extension DaemonEvents on Daemon {
       // Chats deleted meanwhile go; side chats the daemon lost (it
       // restarted) end, the others catch up. A chat whose record the
       // daemon couldn't read isn't gone: what's kept for it stays (API
-      // 144; an older daemon names none).
+      // 144).
       final ids = {for (final c in listed) c.id, ...resp.unreadable};
       _forget(
         kept

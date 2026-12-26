@@ -75,12 +75,11 @@ Future<Daemon> _settings(
   FakeDaemon fake, {
   Size size = const Size(1700, 1000),
   Brightness brightness = Brightness.dark,
-  String? bundled,
 }) async {
   viewport(tester, size, brightness: brightness);
   final d = await fake.connect(tester);
   d
-    ..bundled = bundled
+    ..bundled = null
     ..select('c');
   await tester.pumpWidget(NushiApp(daemon: d));
   await tester.pumpAndSettle();
@@ -122,31 +121,6 @@ void main() {
     await tester.pump();
     expect(find.byType(Shimmer), findsOneWidget);
     expect(find.byKey(_turnOnOpen), findsNothing);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('an older daemon: Turn on… muted, saying why, with Restart', (
-    tester,
-  ) async {
-    // Its update waits for the chats to be idle (the app bundles a newer
-    // one), so the app works meanwhile.
-    final fake = _fake()
-      ..api = assistantApi - 1
-      ..answer = (input) =>
-          input is RestartWhenIdleRequest ? RestartWhenIdleResponse() : null;
-    final d = await _settings(tester, fake, bundled: '7-2000');
-    expect(d.updatesWhenIdle, isTrue);
-    final open = tester.widget<Button>(find.byKey(_turnOnOpen));
-    expect(open.onPressed, isNull);
-    expect(
-      find.text("Restart Nushi's daemon to turn on the assistant."),
-      findsOneWidget,
-    );
-    expect(open.tooltip, "Restart Nushi's daemon to turn on the assistant.");
-    expect(
-      find.text('Nushi will update its daemon when the chats are idle.'),
-      findsWidgets,
-    );
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -244,18 +218,17 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('the sheet again from a daemon of beta 1: the kept agent, '
-      'fixed, and no About you', (tester) async {
+  testWidgets('the sheet again: the kept agent picked, and no About you', (
+    tester,
+  ) async {
     final fake = _fake()
-      ..beforeBeta2()
       ..assistantOn(agent: 'codex')
       ..assistantOff();
-    final d = await _settings(tester, fake, bundled: '7-2000');
+    final d = await _settings(tester, fake);
     await _openSheet(tester);
-    expect(find.byKey(const ValueKey('assistant-agent')), findsNothing);
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('assistant-agent-kept')),
+        of: find.byKey(const ValueKey('assistant-agent')),
         matching: find.text('Codex'),
       ),
       findsOneWidget,
@@ -267,7 +240,7 @@ void main() {
     expect(find.byKey(const ValueKey('assistant-about')), findsNothing);
     await tester.tap(find.byKey(_turnOn));
     await tester.pumpAndSettle();
-    expect(fake.assistantSets.single.agent, '');
+    expect(fake.assistantSets.single.agent, 'codex');
     expect(fake.assistantSets.single.about, '');
     expect(d.place, const AssistantPlace(AssistantPage.today));
     await closeView(tester, d);

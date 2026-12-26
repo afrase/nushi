@@ -8,8 +8,8 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 
 // The assistant's state and schedules as the app takes them from the
-// daemon (ADR 0168): asked as the events subscription starts, kept by
-// its two events, and never asked of a daemon without the calls.
+// daemon (ADR 0168): asked as the events subscription starts, and kept by
+// its two events.
 
 FakeDaemon _fake() => FakeDaemon([chat('c', 'claude', 'Prune the roses')]);
 
@@ -20,24 +20,12 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// The assistant's calls [fake] was asked.
-List<Object> _assistantCalls(FakeDaemon fake) => [
-  for (final c in fake.calls)
-    if (c is GetAssistantRequest ||
-        c is SetAssistantRequest ||
-        c is ListSchedulesRequest ||
-        c is SetScheduleOnRequest ||
-        c is RunScheduleNowRequest)
-      c,
-];
-
 void main() {
   testWidgets('never turned on: off, with no schedules asked for', (
     tester,
   ) async {
     final fake = _fake();
     final d = await fake.connect(tester);
-    expect(d.hasAssistant, isTrue);
     expect(d.assistant.value, const AssistantState());
     expect(d.schedules.value, isEmpty);
     expect(d.schedulesListed.value, isFalse);
@@ -84,21 +72,6 @@ void main() {
     expect(byFile['seed-order.md']!.last!.started, isNull);
     expect(byFile['shed-key.md']!.running!.outcome, ScheduleOutcome.waiting);
     expect(byFile['rain-check.md']!.late, isTrue);
-    await closeView(tester, d);
-  });
-
-  testWidgets('a daemon at API 169: no assistant, and nothing asked', (
-    tester,
-  ) async {
-    final fake = withAssistant(_fake())..api = assistantApi - 1;
-    final d = await fake.connect(tester);
-    expect(d.daemonApi, assistantApi - 1);
-    expect(d.hasAssistant, isFalse);
-    expect(d.assistant.value, isNull);
-    expect(d.schedules.value, isEmpty);
-    await d.fetchAssistant();
-    await d.fetchSchedules();
-    expect(_assistantCalls(fake), isEmpty);
     await closeView(tester, d);
   });
 
@@ -194,20 +167,6 @@ void main() {
     await d.runScheduleNow('seed-order.md');
     expect(fake.runsNow.single.file, 'seed-order.md');
     expect(row('seed-order.md').running, isNotNull);
-    await closeView(tester, d);
-  });
-
-  testWidgets('a daemon restarted into an older one: no assistant', (
-    tester,
-  ) async {
-    final fake = withAssistant(_fake());
-    final d = await fake.connect(tester);
-    expect(d.assistant.value!.on, isTrue);
-    fake.api = assistantApi - 1;
-    await fake.restart(tester);
-    await _settle(tester);
-    expect(d.assistant.value, isNull);
-    expect(d.schedules.value, isEmpty);
     await closeView(tester, d);
   });
 }

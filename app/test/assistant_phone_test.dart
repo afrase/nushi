@@ -3,7 +3,6 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/composer.dart'
     show assistantHint, assistantPhoneHint;
-import 'package:nushi/daemon/daemon.dart' show assistantApi;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chat_screen.dart';
@@ -214,18 +213,6 @@ void main() {
       ..sendAssistant();
     await tester.pumpAndSettle();
     expect(_rows(tester).first, 'Assistant');
-    await endPhone(tester, phone);
-  });
-
-  testWidgets('a daemon below the assistant has no row, whatever it lists', (
-    tester,
-  ) async {
-    // An assistant chat in the list of a daemon that never said it's on.
-    final fake = _fake()..api = assistantApi - 1;
-    final phone = await startPhone(tester, fake, still: true);
-    await tester.pumpAndSettle();
-    expect(_assistantRow(), findsNothing);
-    expect(fake.calls.whereType<GetAssistantRequest>(), isEmpty);
     await endPhone(tester, phone);
   });
 

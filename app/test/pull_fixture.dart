@@ -44,7 +44,7 @@ GitHubCheck check(
   name: name,
   workflow: workflow,
   state: state,
-  failed: state == 'failure',
+  failed: state == 'failure' || state == 'cancelled',
   required: required,
   url: 'https://github.com/$fixtureRepo/actions/runs/1/job/$id',
   annotations: annotations,

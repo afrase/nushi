@@ -25,7 +25,7 @@ final Uri githubTokensPage = Uri.parse('https://github.com/settings/tokens');
 String tokenSource(GitHubHost h) => switch (h.source) {
   'gh' => "gh's login",
   'token' => 'a pasted token',
-  final s => s, // what an older daemon named (an environment variable's name)
+  final s => s,
 };
 
 /// A token's kind, as Settings says it.

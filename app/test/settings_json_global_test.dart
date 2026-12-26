@@ -1,9 +1,7 @@
 // Settings' one Settings and JSON (ADR 0166): beside Close on every page,
-// at one place at any width, still as it's pressed; JSON muted with a
-// restart mark with a daemon before the file's text calls; and working
-// once an older daemon's update links, the app's preferences moved into
-// the file. The rows and the JSON view end under the segments' right
-// edge. Renders at 1700, 1100 and 720
+// at one place at any width, still as it's pressed, and faded while the
+// daemon doesn't answer. The rows and the JSON view end under the
+// segments' right edge. Renders at 1700, 1100 and 720
 // (`make renders TEST=test/settings_json_global_test.dart`).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';

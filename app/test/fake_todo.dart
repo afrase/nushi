@@ -1,7 +1,6 @@
 import 'package:connectrpc/connect.dart';
 import 'package:nushi/assistant/todo_words.dart'
     show notesOutsideWords, validNote;
-import 'package:nushi/daemon/daemon.dart' show todoApi;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 /// The day of the fake's list: `fixtureNow`'s (a Thursday).
@@ -16,9 +15,6 @@ const todoFixtureDay = '2026-10-29';
 mixin FakeTodo {
   /// Sends [e] to whoever is subscribed, as the daemon does.
   void send(EventsResponse e);
-
-  /// The daemon's API, as Ping answers it.
-  int get api;
 
   /// The side chats open, by id, to the chat they're beside, and each
   /// chat's items (`FakeDaemon`'s).
@@ -70,7 +66,6 @@ mixin FakeTodo {
 
   /// The fake's answer to one of the list's calls, else null.
   Object? answerTodo(Object input) => switch (input) {
-    _ when api < todoApi => null,
     ListTodoRequest() => _listTodo(),
     final AddTodoRequest r => _add(r),
     final ChangeTodoRequest r => _change(r),

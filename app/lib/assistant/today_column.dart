@@ -48,11 +48,9 @@ class _TodayColumnState extends State<TodayColumn> {
   Daemon get daemon => widget.daemon;
   ChatState get chat => widget.chat;
 
-  /// Notes' listing, made once the daemon lists notes (a restart into a
-  /// newer one may bring the call while the column shows); none on the
-  /// phone.
+  /// Notes' listing, made as the column first shows; none on the phone.
   NotesWatch? _notesWatch() {
-    if (daemon.remote || !daemon.hasAssistantNotes) return null;
+    if (daemon.remote) return null;
     return _notes ??= NotesWatch(daemon, chat);
   }
 
@@ -118,7 +116,7 @@ class _TodayColumnState extends State<TodayColumn> {
                   ?offersCard(daemon),
                   comingUp(daemon),
                   ?notesCard(notes, chat, daemon),
-                  ?assistantMcpCard(chat, daemon),
+                  assistantMcpCard(chat, daemon),
                 ],
               ),
             ),

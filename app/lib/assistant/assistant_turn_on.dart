@@ -42,11 +42,10 @@ Future<void> turnOnAssistant(BuildContext context, Daemon daemon) async {
 
 /// The Turn on sheet: the agent (installed ones, the one `settings.json`
 /// names or else Claude picked; turning on again, the agent it had, and
-/// another picked switches to it, from a daemon with the switch; an older
-/// one keeps it fixed), the
-/// mode it runs in, About you for a home made now, the plain note, and
-/// the Start at login line while that's off. Turn on shows its spinner on
-/// itself; a problem the user can fix (git missing) shows beside it.
+/// another picked switches to it), the mode it runs in, About you for a
+/// home made now, the plain note, and the Start at login line while that's
+/// off. Turn on shows its spinner on itself; a problem the user can fix
+/// (git missing) shows beside it.
 class TurnOnSheet extends StatefulWidget {
   const new(this.daemon, {super.key});
 
@@ -97,10 +96,6 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
       if (installed(a)) a.name,
   ];
 
-  /// Whether turning on again keeps the agent it had, fixed: a daemon
-  /// without the agent switch can't move the kept chat to another.
-  bool get _fixed => _kept.isNotEmpty && !daemon.hasAssistantBeta2;
-
   /// The agent `settings.json` names (`assistant.agent`), as the daemon
   /// last said; '' for none, and on the phone.
   String get _fileAgent {
@@ -112,12 +107,10 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
     };
   }
 
-  /// The agent it turns on with: the kept one while [_fixed], else the
-  /// one picked, else the one `settings.json` names when it's installed,
-  /// else the kept one, else Claude when it's installed, else the one a
-  /// new chat would pick.
+  /// The agent it turns on with: the one picked, else the one
+  /// `settings.json` names when it's installed, else the kept one, else
+  /// Claude when it's installed, else the one a new chat would pick.
   String get _agent {
-    if (_fixed) return _kept;
     final offered = _installed;
     if (_picked case final p? when offered.contains(p)) return p;
     if (offered.contains(_fileAgent)) return _fileAgent;
@@ -133,7 +126,7 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
       now = await daemon.setAssistant(
         on: true,
         // The kept one, or another the daemon switches the chat to.
-        agent: _fixed ? '' : _agent,
+        agent: _agent,
         about: again ? '' : _about.text.trim(),
       );
     } on Exception catch (e) {
@@ -163,7 +156,6 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
     final again = _kept.isNotEmpty;
     final agent = _agent;
     final none = !again && _installed.isEmpty;
-    final fixed = _fixed;
     final title = agentTitle(agent);
     Widget label(String text, {bool first = false}) => Padding(
       padding: EdgeInsets.only(top: first ? 0 : 14, bottom: 4),
@@ -182,11 +174,6 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
             label('Agent', first: true),
             if (none)
               Text('No agents found. Install one first.', style: body)
-            else if (fixed)
-              AssistantAgentName(
-                agent,
-                key: const ValueKey('assistant-agent-kept'),
-              )
             else
               Align(
                 alignment: Alignment.centerLeft,
@@ -212,7 +199,7 @@ class _TurnOnSheetState extends State<TurnOnSheet> {
                   style: body,
                 ),
               ),
-            if (!fixed && assistantAgentNote(agent) != null)
+            if (assistantAgentNote(agent) != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: AssistantAgentNote(agent, home: home),

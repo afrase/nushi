@@ -89,7 +89,7 @@ class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
 
   /// What GetSettings answers, and each change of it: by SetSettings, or
   /// by an EditSettings of a daemon setting.
-  Settings settings = Settings(sleepAfterMinutes: 30);
+  Settings settings = Settings(sleepAfterMinutes: 30, agentsMessageChats: true);
   final setSettings = <Settings>[];
 
   /// The settings file (ADR 0166): its values by id as JSON text, which
@@ -311,7 +311,7 @@ class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
   String? startError;
 
   /// The plain why a [startError] carries (AgentStartError, API 144); null
-  /// as from an older daemon.
+  /// for none.
   String? startWhy;
 
   /// The ways to sign in a [startError] carries, as a start the agent
@@ -1362,24 +1362,22 @@ Item workflowWrote(
 /// [args], titled and its input written as Claude sends one
 /// (`mcp__server__tool`, the arguments as indented JSON) or, with
 /// [codex], as Codex does (`mcp.server.tool`, the arguments inside its
-/// server and tool). An [old] one is from a daemon before it named the
-/// server and tool, Codex's then an execute call.
+/// server and tool).
 Item mcpCall(
   String id,
   String server,
   String tool,
   Map<String, Object> args, {
   bool codex = false,
-  bool old = false,
   String status = 'completed',
   String text = '',
 }) => Item(
   id: id,
   kind: ItemKind.ITEM_KIND_TOOL_CALL,
-  toolKind: codex && old ? 'execute' : 'other',
+  toolKind: 'other',
   title: codex ? 'mcp.$server.$tool' : 'mcp__${server}__$tool',
-  mcpServer: old ? null : server,
-  mcpTool: old ? null : tool,
+  mcpServer: server,
+  mcpTool: tool,
   status: status,
   text: text,
   input: const JsonEncoder.withIndent(

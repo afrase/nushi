@@ -1,56 +1,9 @@
 part of 'daemon.dart';
 
-/// The daemon's API with the assistant's calls (GetAssistant,
-/// SetAssistant, ListSchedules, SetScheduleOn, RunScheduleNow; ADR 0168):
-/// an older daemon has no assistant, and the app asks it nothing of one.
-const assistantApi = 170;
-
-/// The daemon's API with the assistant's beta 2 calls (SetAssistantAgent,
-/// SetAssistantOffers, ListDreams, UndoDream, RestoreAssistantFile,
-/// SaveSchedule, DeleteSchedule, StopScheduleRun; GetAssistant's dream
-/// steps and Assistant's offers): an older daemon's assistant has none of
-/// them, and the app asks it none.
-const assistantBeta2Api = 171;
-
-/// The daemon's API with ListAssistantNotes, Today's Notes: below it the
-/// column leaves Notes out.
-const assistantNotesApi = 172;
-
-/// The daemon's API with the assistant's To do list as a plain list
-/// (ListTodo with each item's body, AddTodo, ChangeTodo with its body op,
-/// and the todo_changed event): below it the app shows no To do page or
-/// card.
-const todoApi = 176;
-
-/// The daemon's API with a schedule's once a day line (Schedule's and
-/// SaveScheduleRequest's once_a_day): below it the sheet's Once a day
-/// switch is off, saying why.
-const onceADayApi = 178;
-
-/// What a beta 2 control of the assistant says while the daemon running
-/// is below [assistantBeta2Api], beside it or as its error.
-const assistantBeta2Why =
-    'Restart the daemon to use this. The one running is older than the app.';
-
 /// The assistant and its schedules, as the daemon says them: asked for
 /// as each events subscription starts, and again as its two events say
 /// they changed.
 extension DaemonAssistant on Daemon {
-  /// Whether the daemon, as last seen, has the assistant's calls.
-  bool get hasAssistant => daemonApi >= assistantApi;
-
-  /// Whether the daemon, as last seen, has the assistant's beta 2 calls.
-  bool get hasAssistantBeta2 => daemonApi >= assistantBeta2Api;
-
-  /// Whether the daemon, as last seen, lists the assistant's notes.
-  bool get hasAssistantNotes => daemonApi >= assistantNotesApi;
-
-  /// Whether the daemon, as last seen, has the assistant's To do list.
-  bool get hasTodo => daemonApi >= todoApi;
-
-  /// Whether the daemon, as last seen, reads a schedule's once a day line.
-  bool get hasOnceADay => daemonApi >= onceADayApi;
-
   /// The newest [limit] of the documents the assistant wrote in its
   /// home's `notes/`, newest change first, and how many there are.
   Future<NotesList> listAssistantNotes({int limit = 0}) async {
@@ -61,10 +14,8 @@ extension DaemonAssistant on Daemon {
   }
 
   /// Asks the daemon for the assistant as it stands into [Daemon.assistant],
-  /// and, on the Mac, for its schedules while it's on. Below
-  /// [assistantApi] nothing is asked: there's no assistant.
+  /// and, on the Mac, for its schedules while it's on.
   Future<void> fetchAssistant() async {
-    if (!hasAssistant) return _noAssistant();
     final r = await client.getAssistant(GetAssistantRequest());
     final wasOn = assistant.value?.on ?? false;
     _tookAssistant(
@@ -105,7 +56,7 @@ extension DaemonAssistant on Daemon {
   /// [Daemon.schedules]: the Mac's only, and only while it's on; none
   /// otherwise.
   Future<void> fetchSchedules() async {
-    if (remote || !hasAssistant || !(assistant.value?.on ?? false)) {
+    if (remote || !(assistant.value?.on ?? false)) {
       _noSchedules();
       return;
     }
@@ -135,7 +86,6 @@ extension DaemonAssistant on Daemon {
   /// instructions for that agent included. A refusal (a turn running, a
   /// side chat open) is the call's error, in words to show.
   Future<AssistantState> setAssistantAgent(String agent) async {
-    _needsBeta2();
     final r = await client.setAssistantAgent(
       SetAssistantAgentRequest(agent: agent),
     );
@@ -146,7 +96,6 @@ extension DaemonAssistant on Daemon {
   /// which also writes again one that doesn't read; ends once
   /// [Daemon.assistant] shows it.
   Future<AssistantState> setAssistantOffers({required bool on}) async {
-    _needsBeta2();
     final r = await client.setAssistantOffers(
       SetAssistantOffersRequest(on: on),
     );
@@ -184,7 +133,6 @@ extension DaemonAssistant on Daemon {
   /// [Daemon.dreams] shows it, and answers the run as it stands (undone,
   /// or with the folder a clash put its files in).
   Future<DreamRow> undoDream(String run) async {
-    _needsBeta2();
     final r = await client.undoDream(UndoDreamRequest(run: run));
     await fetchDreams();
     return DreamRow.of(r.dream);
@@ -193,7 +141,6 @@ extension DaemonAssistant on Daemon {
   /// Brings back [what] as it was before the dream [run]; ends once
   /// [Daemon.dreams] and [Daemon.schedules] show it.
   Future<void> restoreAssistantFile(RestoreWhat what, String run) async {
-    _needsBeta2();
     await client.restoreAssistantFile(
       RestoreAssistantFileRequest(what: what.name, run: run),
     );
@@ -208,7 +155,6 @@ extension DaemonAssistant on Daemon {
     ScheduleEdit edit, {
     bool checkOnly = false,
   }) async {
-    _needsBeta2();
     final r = await client.saveSchedule(edit.request(checkOnly: checkOnly));
     if (!checkOnly) await fetchSchedules();
     return ScheduleRow.of(r.schedule);
@@ -217,7 +163,6 @@ extension DaemonAssistant on Daemon {
   /// Deletes the prompt schedule in [file] (the home's history keeps it);
   /// ends once [Daemon.schedules] shows it gone.
   Future<void> deleteSchedule(String file) async {
-    _needsBeta2();
     await client.deleteSchedule(DeleteScheduleRequest(file: file));
     await fetchSchedules();
   }
@@ -225,38 +170,25 @@ extension DaemonAssistant on Daemon {
   /// Stops the run of the schedule in [file] going now (`dream.md`'s is
   /// the dream); ends once [Daemon.schedules] shows it ended.
   Future<void> stopScheduleRun(String file) async {
-    _needsBeta2();
     await client.stopScheduleRun(StopScheduleRunRequest(file: file));
     await fetchSchedules();
   }
 
-  /// Fails a beta 2 call to a daemon below [assistantBeta2Api], which
-  /// would refuse it unsaid, with [assistantBeta2Why].
-  void _needsBeta2() {
-    if (!hasAssistantBeta2) {
-      throw connect.ConnectException(
-        connect.Code.unimplemented,
-        assistantBeta2Why,
-      );
-    }
-  }
-
-  /// Takes the assistant [a] a beta 2 call answered, then asks for it
-  /// again for Nushi's instructions, which the answer leaves out and the
-  /// change may have changed (another agent's, offers' Next steps).
+  /// Takes the assistant [a] a call answered, then asks for it again for
+  /// Nushi's instructions, which the answer leaves out and the change may
+  /// have changed (another agent's, offers' Next steps).
   Future<AssistantState> _tookAnd(Assistant a) async {
     _tookAssistant(a);
     if (a.on) await fetchAssistant();
     return assistant.value ?? AssistantState.of(a);
   }
 
-  /// Whether the dreams are listed here: the Mac's, from a daemon with the
-  /// call, while the assistant is on.
-  bool get _dreamsHere =>
-      !remote && hasAssistantBeta2 && (assistant.value?.on ?? false);
+  /// Whether the dreams are listed here: the Mac's, while the assistant is
+  /// on.
+  bool get _dreamsHere => !remote && (assistant.value?.on ?? false);
 
-  /// No dreams: the assistant is off, or the daemon lists none; [asked]
-  /// keeps whether a page asked for them.
+  /// No dreams: the assistant is off, or it's the phone; [asked] keeps
+  /// whether a page asked for them.
   void _noDreams({bool asked = false}) {
     dreams.value = null;
     dreamsError.value = '';
@@ -308,15 +240,6 @@ extension DaemonAssistant on Daemon {
   void _noSchedules() {
     schedules.value = const [];
     schedulesListed.value = false;
-  }
-
-  /// The daemon has no assistant (it's older than [assistantApi]).
-  void _noAssistant() {
-    assistant.value = null;
-    _noSchedules();
-    _noDreams();
-    todo.sync();
-    _dropAssistantChat();
   }
 
   /// Whether [id] is the assistant's chat, held or not: a list the daemon

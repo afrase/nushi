@@ -15,8 +15,7 @@ class ProjectIcons extends ChangeNotifier {
   final Future<Uint8List?> Function(String folder) fetch;
 
   /// Calls its argument once the daemon is back (`Daemon.whenBack`): an
-  /// ask that failed while it was gone, or of a daemon too old to answer,
-  /// is made again then.
+  /// ask that failed while it was gone is made again then.
   final VoidCallback Function(VoidCallback again)? whenBack;
 
   final _answers = <String, MemoryImage?>{};

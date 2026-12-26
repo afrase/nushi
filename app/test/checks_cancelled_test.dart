@@ -120,7 +120,7 @@ void main() {
       words: 'Checks cancelled',
     ));
     expect(checksIcon(t, _row(failed: 2, cancelled: 1))!.color, t.crashed);
-    // An older daemon's row has no cancelled count: red, as it was.
+    // With no cancelled among the failed: red.
     expect(badgeColor(t, badgeCounts(_row(failed: 1))!), t.crashed);
   });
 
