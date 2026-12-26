@@ -1,3 +1,4 @@
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
@@ -76,19 +77,21 @@ class PhoneFoot extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ControlScale(
     size: ControlSize.touch,
-    child: LayoutBuilder(
-      builder: (context, box) =>
-          box.maxWidth / buttons.length <
-              MediaQuery.textScalerOf(context).scale(_share)
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: buttons,
-            )
-          : Row(
-              spacing: 8,
-              children: [for (final b in buttons) Expanded(child: b)],
-            ),
+    child: Settled(
+      child: LayoutBuilder(
+        builder: (context, box) =>
+            box.maxWidth / buttons.length <
+                MediaQuery.textScalerOf(context).scale(_share)
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: buttons,
+              )
+            : Row(
+                spacing: 8,
+                children: [for (final b in buttons) Expanded(child: b)],
+              ),
+      ),
     ),
   );
 }

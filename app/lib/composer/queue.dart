@@ -4,7 +4,7 @@ import 'dart:math' show min;
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/composer/run_text.dart';
-import 'package:nushi/composer/settled.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -34,7 +34,11 @@ class QueuePills extends StatefulWidget {
     required this.onRemove,
     this.onSendNow,
     super.key,
+    this.came = false,
   });
+
+  /// Whether they come to a box that was there ([Settled.came]).
+  final bool came;
 
   final ChatState chat;
   final Daemon daemon;
@@ -99,6 +103,7 @@ class _QueuePillsState extends State<QueuePills> {
       child: touch
           // One that goes leaves its buttons' place to another's.
           ? Settled(
+              came: widget.came,
               what: [
                 chat.started != null,
                 for (final m in _shown) m.id,

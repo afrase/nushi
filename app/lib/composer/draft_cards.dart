@@ -3,7 +3,7 @@ import 'package:nushi/composer/draft.dart';
 import 'package:nushi/composer/file_cards.dart';
 import 'package:nushi/composer/output_card.dart';
 import 'package:nushi/composer/reply_cards.dart';
-import 'package:nushi/composer/settled.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -21,7 +21,11 @@ class DraftCards extends StatelessWidget {
     required this.onDone,
     super.key,
     this.inBox = true,
+    this.came = false,
   });
+
+  /// Whether they come to a box that was there ([Settled.came]).
+  final bool came;
 
   /// Whether they're in the box, over its text, or over the box.
   final bool inBox;
@@ -44,6 +48,7 @@ class DraftCards extends StatelessWidget {
   /// [cards], whose ×s wait a moment as the cards after one gone take its
   /// place.
   Widget _settled(Widget cards) => Settled(
+    came: came,
     what: (
       draft.toSubagent.value,
       draft.replies.value.length,

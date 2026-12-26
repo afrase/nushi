@@ -3,6 +3,7 @@ import 'package:markdown_view/markdown_view.dart';
 import 'package:nushi/changes/diff_box.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/phase_pill.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -391,10 +392,13 @@ class _Options extends StatelessWidget {
   Widget build(BuildContext context) => TouchTargets.of(context)
       ? ControlScale(
           size: ControlSize.touch,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: buttons,
+          // What's under them (the message box, the keyboard) moves them.
+          child: Settled(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: buttons,
+            ),
           ),
         )
       : Wrap(spacing: 6, runSpacing: 6, children: buttons);

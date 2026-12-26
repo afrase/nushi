@@ -30,6 +30,7 @@ import 'package:nushi/composer/pinned_plan.dart';
 import 'package:nushi/composer/queue.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/composer/run_text.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -659,6 +660,7 @@ class _ComposerState extends State<Composer> {
                     : QueuePills(
                         chat,
                         daemon: widget.daemon,
+                        came: pop,
                         onEdit: _unlocked(_unqueue),
                         onRemove: _unlocked((m) => _unqueue(m, drop: true)),
                         onSendNow: _unlocked(_sendNow),
@@ -691,6 +693,7 @@ class _ComposerState extends State<Composer> {
                           daemon: widget.daemon,
                           onDone: _focus.requestFocus,
                           inBox: inBox,
+                          came: pop,
                         )
                       : null,
                 );
@@ -719,12 +722,17 @@ class _ComposerState extends State<Composer> {
                         Offstage(
                           key: _over,
                           offstage: choosing,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              ...over,
-                              drafted(shown: cards && tight, inBox: false),
-                            ],
+                          // Back in the choices' place, under the finger
+                          // that picked one.
+                          child: Settled(
+                            what: choosing,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ...over,
+                                drafted(shown: cards && tight, inBox: false),
+                              ],
+                            ),
                           ),
                         ),
                         choices,

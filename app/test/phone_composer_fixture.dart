@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/composer.dart' show Composer;
-import 'package:nushi/composer/settled.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/phone.dart';
@@ -165,7 +165,7 @@ Future<void> attachImages(
 );
 
 /// Waits as long as a button that has just come, or moved, takes no tap
-/// (`composer/settled.dart`).
+/// (`controls/settled.dart`).
 Future<void> settled(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.pump(Settled.wait);
