@@ -11,8 +11,9 @@ import (
 // turn, which the archive would cut short, so it is a wish: looked at once,
 // as that turn ends. A turn that ended as done has the chat archived, if the
 // guard still finds nothing that holds it. A failed or stopped turn drops the
-// wish, and so does any message of the user's, as they go on with the chat;
-// neither says a word. The wish is in memory only.
+// wish, as does one that a limit or a refusal cut off, and any message of the
+// user's, as they go on with the chat; none of them says a word. The wish is in
+// memory only.
 
 // archiveWish is a chat's wish to be archived as its turn ends, with stop
 // whatever runs or waits there then.

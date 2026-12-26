@@ -585,7 +585,7 @@ Nushi limits consecutive exchanges to 10 until you send a message or a schedule 
 Ask an agent to tidy up, for example "archive the bakery chats whose pull request is merged". These tools act at once, as your own clicks do ([security](security/chats-and-transcripts.md#archiving-chats-chats_archive), [ADR 0174](adr/0174-an-agent-archives-and-deletes-chats.md)).
 
 - `chat_rename` changes an open chat's title, including the sender's.
-- `chats_archive` archives chats or brings them back. Chats it brings back stay asleep where possible. A chat can also archive itself once its turn finishes. It stays open if the turn fails or is stopped, or if you send a message first.
+- `chats_archive` archives chats or brings them back. Chats it brings back stay asleep where possible. A chat can also archive itself once its turn finishes. It stays open if the turn fails, is stopped or reaches a limit, or if you send a message first.
 - **`chats_delete` deletes chats for good.** It takes what **Delete…** takes, including the scratch folder and its files. Worktrees and branches stay, and the agent gets their paths. A chat can't delete itself.
 - `chats_update` pins and colors chats, changes their model or effort, or stops their turn. A new model or effort applies to that chat only and wakes it if asleep. A chat can't stop its own turn.
 

@@ -194,6 +194,7 @@ type fakeAgent struct {
 	resumes     []string           // each session/resume's session and folder: "<id> in <cwd>"
 	forkErr     error              // session/fork fails
 	turnErr     error              // a prompt's turn fails
+	turnStop    acp.StopReason     // what a prompt's turn ends with, when not end_turn
 	lastWords   *acp.SessionUpdate // sent as it stops
 	launches    int
 	launchErr   error  // a launch fails with it, as of an agent that won't start
@@ -490,7 +491,7 @@ func (f *fakeAgent) turn(ctx context.Context, req *acp.PromptRequest, gate chan 
 		f.history = append(f.history, u)
 		f.mu.Unlock()
 	}
-	stop := acp.StopReasonEndTurn
+	stop := cmp.Or(f.turnStop, acp.StopReasonEndTurn)
 	if gate != nil {
 		<-gate
 		f.mu.Lock()

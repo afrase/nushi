@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	acp "github.com/afrase/acp-go/unstable"
+
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
 )
@@ -90,6 +92,34 @@ func TestAChatsWishToBeArchivedIsDropped(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A turn that a limit or a refusal cut off isn't finished, so the chat stays
+// open, though such a turn doesn't count as failed.
+func TestATurnCutOffArchivesNothing(t *testing.T) {
+	for _, reason := range []acp.StopReason{acp.StopReasonMaxTokens, acp.StopReasonMaxTurnRequests, acp.StopReasonRefusal} {
+		svc, agent, c, _ := wishing(t, false)
+		agent.mu.Lock()
+		agent.turnStop = reason
+		agent.mu.Unlock()
+		agent.release()
+		idle(t, c)
+		svc.Close() // what it began in the background has ended
+		if isArchived(c) || len(agentNotices(c)) > 0 {
+			t.Errorf("%s: archived %v, it says %q", reason, isArchived(c), agentNotices(c))
+		}
+	}
+	svc, a, c, _ := insideChat(t)
+	a.bake(t, svc, c)
+	a.ends <- nil
+	idle(t, c)
+	a.tell(model.TurnStarted{Shown: true})
+	testcheck.NoErr(t, svc.ArchiveAtTurnEnd(c.id, false))
+	a.tell(model.TurnEnded{Went: &model.TurnWent{End: model.TurnDone, Notice: model.NoticeMaxTokens}})
+	svc.Close()
+	if isArchived(c) {
+		t.Error("a turn of the agent's own: archived")
 	}
 }
 

@@ -455,13 +455,16 @@ var stopNotices = map[string]string{
 	model.NoticeMaxTurnRequests: "The agent stopped: it reached its limit of requests in one turn",
 }
 
-// stopNoticeLocked says how a turn stopped, for a reason that needs it.
+// stopNoticeLocked says how a turn stopped, for a reason that needs it. Such a
+// turn isn't finished, whatever its verdict, so the chat's wish to be archived
+// goes (self_archive.go).
 func (c *chat) stopNoticeLocked(reason string) {
 	text := stopNotices[reason]
 	if reason == model.NoticeCancelled && c.stoppedBy != nil {
 		text = stoppedByText(*c.stoppedBy)
 	}
 	if text != "" {
+		c.wish = nil
 		c.noticeLocked(reason, text)
 	}
 }
