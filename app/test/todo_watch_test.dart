@@ -13,7 +13,7 @@ import 'todo_fixture.dart';
 // The To do list the daemon holds (Daemon.todo): listed as the assistant
 // comes on and on each todo_changed, one listing at a time, a write's
 // answer never put back by an older listing, dropped as the assistant
-// goes off, and never asked of a daemon without it or from the phone.
+// goes off, and never asked from the phone.
 
 FakeDaemon _fake() =>
     withTodo(withAssistant(FakeDaemon([chat('c', 'claude', 'Prune')])));
@@ -161,19 +161,15 @@ void main() {
     await closeView(tester, d);
   });
 
-  testWidgets('a daemon below API 173 is asked nothing', (tester) async {
-    final fake = _fake()..api = todoApi - 1;
-    final d = await fake.connect(tester);
-    await _settle(tester);
-    expect(fake.todoLists, 0);
-    expect(d.todo.list, isNull);
-    await closeView(tester, d);
-  });
-
-  testWidgets('the phone lists nothing', (tester) async {
+  testWidgets('the phone lists nothing, and To do there is Today', (
+    tester,
+  ) async {
     final fake = _fake();
     final phone = await startPhone(tester, fake, still: true);
     expect(fake.todoLists, 0);
+    final d = phone.daemon!;
+    expect(d.assistantPages, isNot(contains(AssistantPage.todo)));
+    expect(d.shownPage(AssistantPage.todo), AssistantPage.today);
     await endPhone(tester, phone);
   });
 }

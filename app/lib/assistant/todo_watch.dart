@@ -5,20 +5,20 @@ import 'package:nushi/assistant/todo_entry.dart';
 import 'package:nushi/daemon/daemon.dart';
 
 /// The assistant's To do list as the daemon last listed it, kept current
-/// while the assistant is on, on the Mac, from a daemon with [todoApi]
-/// ([DaemonTodo.showsTodo]): the daemon holds one ([Daemon.todo]), so the
-/// To do page and Today's card share it. It lists as the assistant comes
-/// on and as each events subscription starts ([sync]), and again on
-/// every `todo_changed` ([changed]); one listing at a time, a change
-/// during one listing once more after it. Writes go through it and take
-/// the list they answer, the newest write's winning.
+/// while the assistant is on, on the Mac ([DaemonTodo.showsTodo]): the
+/// daemon holds one ([Daemon.todo]), so the To do page and Today's card
+/// share it. It lists as the assistant comes on and as each events
+/// subscription starts ([sync]), and again on every `todo_changed`
+/// ([changed]); one listing at a time, a change during one listing once
+/// more after it. Writes go through it and take the list they answer, the
+/// newest write's winning.
 class TodoWatch extends ChangeNotifier {
   new(this.daemon);
 
   final Daemon daemon;
 
   /// The list; null until the first answer, and while there's none to
-  /// show (the assistant off, the phone, an older daemon).
+  /// show (the assistant off, the phone).
   TodoList? list;
 
   /// Why the last listing failed; empty once one goes.

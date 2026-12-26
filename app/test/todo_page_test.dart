@@ -3,9 +3,7 @@ import 'dart:async';
 import 'package:connectrpc/connect.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nushi/assistant/assistant_header.dart';
 import 'package:nushi/assistant/todo_entry.dart';
-import 'package:nushi/assistant/todo_page.dart';
 import 'package:nushi/assistant/todo_page_parts.dart';
 import 'package:nushi/assistant/todo_row.dart';
 import 'package:nushi/assistant/todo_rows.dart' show todoToShow;
@@ -487,23 +485,6 @@ void main() {
     expect(find.text(todoEmpty), findsOne);
     expect(find.byKey(const ValueKey('todo-capture')), findsOne);
     expect(onTodoPage(find.text('Today')), findsNothing);
-    await closeView(tester, d);
-  }, variant: onMac);
-
-  testWidgets('below API 173 and where the list isn’t: no tab, and To do '
-      'lands on Today', (tester) async {
-    final fake = todoFake()..api = todoApi - 1;
-    final d = await openTodo(tester, fake: fake);
-    expect(find.byType(TodoPage), findsNothing);
-    expect(d.place, const AssistantPlace(AssistantPage.today));
-    final tabs = tester.widget<PlainTabs<AssistantPage>>(
-      find.byType(PlainTabs<AssistantPage>),
-    );
-    expect([
-      for (final (p, _) in tabs.tabs) p,
-    ], isNot(contains(AssistantPage.todo)));
-    expect(fake.todoLists, 0);
-    expect(assistantPageName(AssistantPage.todo), 'To do');
     await closeView(tester, d);
   }, variant: onMac);
 }

@@ -27,14 +27,13 @@ typedef TodoFocused = ({
   TodoList list,
 });
 
-/// The assistant's To do list's calls (ListTodo, AddTodo, ChangeTodo; API
-/// 173, an item's notes from 176): the Mac's only. Only the daemon reads
+/// The assistant's To do list's calls (ListTodo, AddTodo, ChangeTodo): the
+/// Mac's only. Only the daemon reads
 /// and writes TODO.md; the app shows what it answers ([Daemon.todo]
 /// holds the listing).
 extension DaemonTodo on Daemon {
-  /// Whether the To do page, its card and its count show: on the Mac,
-  /// from a daemon with [todoApi].
-  bool get showsTodo => !remote && hasTodo;
+  /// Whether the To do page, its card and its count show: on the Mac.
+  bool get showsTodo => !remote;
 
   /// The assistant's pages its header offers: To do only where it shows.
   List<AssistantPage> get assistantPages => [
@@ -42,8 +41,8 @@ extension DaemonTodo on Daemon {
       if (p != AssistantPage.todo || showsTodo) p,
   ];
 
-  /// The page [page] shows as: To do where it doesn't show is Today (a
-  /// relaunch onto it from an older daemon, or on the phone).
+  /// The page [page] shows as: To do where it doesn't show (the phone) is
+  /// Today.
   AssistantPage shownPage(AssistantPage page) =>
       page == AssistantPage.todo && !showsTodo ? AssistantPage.today : page;
 
