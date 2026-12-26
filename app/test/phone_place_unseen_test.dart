@@ -120,12 +120,24 @@ void main() {
         ..waits();
       await r.runs(3);
       r.atLatest();
-      expect(control.hitTestable(), findsOne);
+      // An arriving prompt shows before its buttons take a tap.
+      final list = tester.getRect(find.byType(SelectionArea));
+      expect(list.contains(tester.getCenter(control)), isTrue);
+      expect(r.pages, hasLength(1));
       expect(page.isCompleted, isFalse);
       await tester.pump(Settled.wait);
+      expect(control.hitTestable(), findsOne);
       await tester.tap(control);
       await r.runs();
-      if (what == 'permission') expect(_answers(r).single.optionId, 'y');
+      if (what == 'permission') {
+        final answer = _answers(r).single;
+        expect(answer.itemId, prompt.id);
+        expect(answer.optionId, 'y');
+      } else {
+        expect(find.text('“Wait for the next run”'), findsOne);
+        expect(r.fake.calls.whereType<AnswerQuestionRequest>(), isEmpty);
+      }
+      expect(page.isCompleted, isFalse);
       r.atLatest();
 
       // The page brings the place after all: it isn't gone to.
