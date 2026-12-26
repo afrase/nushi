@@ -52,7 +52,8 @@ class ChatRow extends StatelessWidget {
       builder: (context, _) {
         final asleep = recedes(chat);
         final title = phoneText(context, size: 15, weight: FontWeight.w500);
-        final small = asleep ? recededColor(t) : t.textSecondary;
+        // Asleep, its title and mark recede; where it is stays readable.
+        final small = asleep ? t.textMuted : t.textSecondary;
         final narrow = _narrow(context);
         final state = _State(chat);
         final under = assistant

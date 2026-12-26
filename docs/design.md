@@ -68,7 +68,7 @@ Use `accent` for primary buttons and active switches, `accentPressed` during a p
 | Failure or destructive action | `crashed` on `crashedSoft` | |
 | Idle | `idle` | Ring |
 
-`ChatDot` and `PhaseDot` distinguish states by shape even with Reduce Motion. Every 3.9 seconds the background dots rotate twice, merge and separate. Keep them still in collapsed groups, in the background and with Reduce Motion. For sleeping chats, keep the dot slot empty. Use half-strength `textMuted` for the agent mark and italic title (`recededColor`, `recededTitle`). Show the moon only in the header. Use `textSecondary` on `raised` for states that require no action.
+`ChatDot` and `PhaseDot` distinguish states by shape even with Reduce Motion. Every 3.9 seconds the background dots rotate twice, merge and separate. Keep them still in collapsed groups, in the background and with Reduce Motion. For sleeping chats, keep the dot slot empty. Use half-strength `textMuted` for the agent mark and italic title (`recededColor`, `recededTitle`). On the phone, keep a sleeping chat's project in full `textMuted` so it reads at 4.5:1. Show the moon only in the header. Use `textSecondary` on `raised` for states that require no action.
 
 Only `lib/github` uses `githubGood` and `githubGoodSoft` for GitHub’s green indicators. They match `done` unless the theme uses yellow, as in Tokyo Night, Nord, Solarized, Gruvbox and One Dark. Elsewhere, keep `done` for completed tasks and added lines.
 
