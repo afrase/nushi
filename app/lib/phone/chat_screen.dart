@@ -12,15 +12,19 @@ import 'package:nushi/phone/artifacts_screen.dart';
 import 'package:nushi/phone/chat_sheet.dart';
 import 'package:nushi/phone/chats_screen.dart';
 import 'package:nushi/phone/connection_bar.dart';
+import 'package:nushi/phone/inbox_parts.dart' show NotConnected;
 import 'package:nushi/phone/new_chat_screen.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/preview_screen.dart';
+import 'package:nushi/phone/transcript_skeleton.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/file_links.dart' show fileLinkRefusal;
 import 'package:nushi/transcript/transcript.dart';
 import 'package:nushi/transcript/turn_status.dart';
+
+export 'package:nushi/phone/transcript_skeleton.dart' show TranscriptSkeleton;
 
 /// A chat on the phone: the Mac's transcript (messages, tool rows
 /// collapsed, plans, subagents, answerable prompts and questions) and its
@@ -36,7 +40,10 @@ class ChatScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final daemon = phone.daemon!;
+    // Read here, above the screen's Scaffold, whose body has the keyboard
+    // taken out.
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final roomy = phoneRoomy(context);
     final assistant = daemon.isAssistantChat(chat.id);
     return ListenableBuilder(
       listenable: Listenable.merge([chat, daemon]),
@@ -65,45 +72,62 @@ class ChatScreen extends StatelessWidget {
             ),
           ),
         ],
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ConnectionBar(phone),
-            // Not while typing: on its side, the keyboard leaves no room
-            // for it beside the composer, and a call the daemon lacks
-            // still says the same. Read here, above the screen's Scaffold,
-            // whose body has the keyboard taken out.
-            if (!typing) OldDaemonBar(phone),
-            Expanded(
-              child: _Body(
-                chat,
-                (afterSkeleton) => Previews(
-                  open: (path) =>
-                      PreviewScreen.open(context, daemon, chat, path),
-                  refusal: (path) => fileLinkRefusal(daemon, chat, path),
-                  folder: chat.folder,
-                  // Link chips, a tap opens the address as any link
-                  // does; no linking on the phone (ADR 0117).
-                  child: GitHubLinks(
-                    daemon: daemon,
-                    child: Transcript(
-                      chat: chat,
-                      daemon: daemon,
-                      header: chat.older > 0 ? Earlier(daemon, chat) : null,
-                      onReply: chat.archived || (chat.sessionGone && !assistant)
-                          ? null
-                          : chat.draft.addReply,
-                      loading: (percent) =>
-                          TranscriptSkeleton(chat, percent: percent),
-                      loadingAtOnce: afterSkeleton,
+        body: LayoutBuilder(
+          builder: (context, box) {
+            final h = box.maxHeight;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _atMost(
+                  h * 0.6,
+                  // Over the keyboard with little room, in a line, as the
+                  // chats have it: what's typed and read needs the rest.
+                  typing && !roomy
+                      ? daemon.connected
+                            ? const SizedBox.shrink()
+                            : const NotConnected()
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ConnectionBar(phone),
+                            // A call the daemon lacks still says the same.
+                            if (!typing) OldDaemonBar(phone),
+                          ],
+                        ),
+                ),
+                Expanded(
+                  child: _Body(
+                    chat,
+                    (afterSkeleton) => Previews(
+                      open: (path) =>
+                          PreviewScreen.open(context, daemon, chat, path),
+                      refusal: (path) => fileLinkRefusal(daemon, chat, path),
+                      folder: chat.folder,
+                      // Link chips, a tap opens the address as any link
+                      // does; no linking on the phone (ADR 0117).
+                      child: GitHubLinks(
+                        daemon: daemon,
+                        child: Transcript(
+                          chat: chat,
+                          daemon: daemon,
+                          header: chat.older > 0 ? Earlier(daemon, chat) : null,
+                          onReply:
+                              chat.archived || (chat.sessionGone && !assistant)
+                              ? null
+                              : chat.draft.addReply,
+                          loading: (percent) =>
+                              TranscriptSkeleton(chat, percent: percent),
+                          loadingAtOnce: afterSkeleton,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            // The screen's room is the box's: the line folds between turns.
-            TurnStatus(chat, keepsRoom: false),
-          ],
+                // The screen's room is the box's: the line folds between turns.
+                _atMost(h * 0.3, TurnStatus(chat, keepsRoom: false)),
+              ],
+            );
+          },
         ),
         bottom: chat.archived
             ? null
@@ -119,6 +143,15 @@ class ChatScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// [child], a bar around the transcript, at its own height up to [max]:
+  /// taller (a bar's words in large text, on a small phone), it scrolls,
+  /// and the transcript keeps the rest.
+  static Widget _atMost(double max, Widget child) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: max),
+    // Not the screen's own scroll, which is the transcript's.
+    child: SingleChildScrollView(primary: false, child: child),
+  );
 
   /// Forks the chat and shows the fork on a screen of its own, over this
   /// one; the toast's Undo comes back to this one, if it's still open.
@@ -236,81 +269,5 @@ class _BodyState extends State<_Body> {
       return TranscriptSkeleton(chat);
     }
     return widget.transcript(_skeleton);
-  }
-}
-
-/// What shows while a chat's transcript is on its way, or fills in unseen
-/// to where it was left: the shape of a conversation, never a blank
-/// screen, with how much is built once that is known ([percent]); after a
-/// failed try, that it's trying again.
-class TranscriptSkeleton extends StatelessWidget {
-  const new(this.chat, {super.key, this.percent});
-
-  final ChatState chat;
-  final int? percent;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = NushiTheme.of(context).t;
-    Widget bar(double width, {double height = 12}) => Container(
-      width: width,
-      height: height,
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: t.raised,
-        borderRadius: BorderRadius.circular(NushiTheme.tag),
-      ),
-    );
-    return Semantics(
-      label: percent == null
-          ? 'Loading the chat'
-          : 'Loading the chat, $percent%',
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final w = box.maxWidth - 40;
-          return ClipRect(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var i = 0; i < 3; i++) ...[
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: bar(w * 0.6, height: 36),
-                    ),
-                    const SizedBox(height: 8),
-                    bar(w * 0.95),
-                    bar(w * 0.85),
-                    bar(w * 0.5),
-                    const SizedBox(height: 8),
-                    bar(w * 0.7, height: 28),
-                    const SizedBox(height: 16),
-                  ],
-                  Row(
-                    children: [
-                      const PhoneSpinner(),
-                      const SizedBox(width: 10),
-                      Text(
-                        chat.loadError.isNotEmpty
-                            ? "Couldn't load it yet: trying again"
-                            : percent == null
-                            ? 'Loading the chat…'
-                            : 'Loading the chat… $percent%',
-                        style: phoneText(
-                          context,
-                          size: 13,
-                          color: t.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
   }
 }

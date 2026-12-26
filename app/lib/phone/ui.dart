@@ -15,6 +15,20 @@ const crampedHeight = 200.0;
 /// ([PhoneScreen.large]) is a bar's again: the list needs the room.
 const _shortHeight = 500.0;
 
+/// The height, for text at its own size, from which a screen keeps the
+/// bars over it (the link's, an old daemon's) whole: any upright iPhone,
+/// and most with the keyboard up.
+const _roomyHeight = 400.0;
+
+/// Whether what the keyboard leaves of the screen has room for its bars at
+/// the text's size. Read above the screen's own Scaffold, whose body has
+/// the keyboard taken out.
+bool phoneRoomy(BuildContext context) {
+  final mq = MediaQuery.of(context);
+  final height = mq.size.height - mq.viewInsets.bottom;
+  return height / mq.textScaler.scale(1) >= _roomyHeight;
+}
+
 /// The phone's text: larger than the Mac's.
 TextStyle phoneText(
   BuildContext context, {

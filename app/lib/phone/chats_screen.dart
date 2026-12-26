@@ -35,10 +35,6 @@ class ChatsScreen extends StatefulWidget {
   State<ChatsScreen> createState() => _ChatsScreenState();
 }
 
-/// The height, for text at its own size, from which the bars stay under
-/// the header: any upright iPhone, and most with the keyboard up.
-const _roomy = 400.0;
-
 class _ChatsScreenState extends State<ChatsScreen> {
   final _query = TextEditingController();
   final _field = FocusNode();
@@ -104,16 +100,11 @@ class _ChatsScreenState extends State<ChatsScreen> {
   Widget build(BuildContext context) {
     final phone = widget.phone;
     final daemon = phone.daemon!;
-    final mq = MediaQuery.of(context);
     // Over the keyboard, the chats need the room the bar takes. The room
     // is what the keyboard leaves, not whether the search is open: closed,
     // the search is gone some frames before the keyboard is.
-    final keyboard = mq.viewInsets.bottom;
-    final typing = keyboard > 0;
-    // Read here, above the screen's Scaffold, whose body has the keyboard
-    // taken out.
-    final roomy =
-        (mq.size.height - keyboard) / mq.textScaler.scale(1) >= _roomy;
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final roomy = phoneRoomy(context);
     return InboxBuilder(
       daemon: daemon,
       query: _asked,
@@ -178,7 +169,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
   }
 
   /// What the link, the daemon's age and an update say, under the header;
-  /// where there's little room ([_roomy]), at the top of the list, so they
+  /// where there's little room ([phoneRoomy]), at the top of the list, so they
   /// scroll away and never leave it none.
   Widget _bars() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
