@@ -362,7 +362,7 @@ The assistant and its schedules can [rename, archive, delete and update other ch
 
 Open **Settings › Assistant › Agent › Change…**. Choose an agent and click **Switch**.
 
-The switch waits for turns, questions, queued messages, scheduled work and consolidation. Close any side chat first. To cancel a pending switch, select the current agent again. Daemons before API 179 refuse a busy switch.
+The switch waits for turns, questions, queued messages, scheduled work and consolidation. Close any side chat first. To cancel a pending switch, select the current agent again.
 
 The home, schedules, tasks and visible history stay intact. The next message starts a fresh session with the new agent's last mode and its own servers. Nushi restores that agent's previous assistant model and effort. The old agent keeps its own sessions, including Claude's under `~/.claude/projects/`.
 

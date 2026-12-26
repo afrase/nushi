@@ -8,19 +8,8 @@ import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ItemKind;
-import 'package:nushi/settings/settings_file.dart' show settingsAllApi;
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
-
-/// The switch's refusals the app sees coming (spec 5.6), one line each:
-/// what is in the assistant's chat, and what to do first.
-const switchBusy = 'Wait for the current turn to end, then switch.';
-const switchSideChat = 'Close the side chat first, then switch.';
-const switchQueued =
-    'Wait until the queued messages and runs have gone, then switch.';
-const switchQuestion = "Answer the assistant's question first, then switch.";
-const switchDream = 'Wait for the consolidation to end, then switch.';
 
 /// What the switch sheet says of the chat's carrying on.
 const switchCarriesOn =
@@ -46,37 +35,6 @@ Future<void> switchAssistantAgent(BuildContext context, Daemon daemon) async {
     context: context,
     builder: (_) => AgentSwitchSheet(daemon),
   );
-}
-
-/// Why the assistant can't switch its agent now, in the sheet's words, as
-/// far as the app knows: a question waiting, a side chat open, messages or
-/// a scheduled run waiting, the dream, or a turn; null when nothing is in
-/// the way. The daemon checks again, and says its own words for what the
-/// app didn't see.
-String? switchRefusal(Daemon d) {
-  final chat = d.assistantChat;
-  final runs = d.schedules.value;
-  final permission =
-      chat?.items.any(
-        (i) => i.kind == ItemKind.ITEM_KIND_PERMISSION && i.status == 'pending',
-      ) ??
-      false;
-  if (chat != null && chat.waiting && !permission) return switchQuestion;
-  if (chat?.side.value != null) return switchSideChat;
-  if ((chat?.queue.isNotEmpty ?? false) ||
-      runs.any((s) => !s.dream && s.running != null)) {
-    return switchQueued;
-  }
-  if (runs.any((s) => s.dream && s.running != null)) return switchDream;
-  if (chat != null &&
-      (chat.waiting ||
-          chat.busy ||
-          chat.ownTurn ||
-          chat.workflows > 0 ||
-          chat.background > 0)) {
-    return switchBusy;
-  }
-  return null;
 }
 
 /// Why [agent] can't start a chat now, as Settings › Agents says it; ''
@@ -244,7 +202,7 @@ class SheetProblem extends StatelessWidget {
 /// pick from, then what the switch means for the one picked: its last
 /// mode, its MCP servers, the chat carrying on, and its note (11.2).
 /// Switch shows its spinner on itself, then the sheet closes; a refusal
-/// shows beside it, in one line. From API 179 a switch the chat can't take
+/// shows beside it, in one line. A switch the chat can't take
 /// now waits for it, and Settings' Agent row says so: the sheet then opens
 /// on the agent it waits to switch to, says so, and Switch on the agent
 /// it runs on drops the waiting switch.
@@ -280,19 +238,11 @@ class _AgentSwitchSheetState extends State<AgentSwitchSheet> {
   String? _problem;
 
   Future<void> _switch() async {
-    // A daemon that keeps the agent in settings.json waits for the chat
-    // to be free instead (the Agent row says so); an older one refuses.
-    if (daemon.daemonApi < settingsAllApi) {
-      if (switchRefusal(daemon) case final why?) {
-        setState(() => _problem = why);
-        return;
-      }
-    }
     setState(() => _problem = null);
     try {
       await daemon.setAssistantAgent(_picked);
     } on Exception catch (e) {
-      // The daemon's own words, for what the app didn't see coming.
+      // In the daemon's own words.
       if (mounted) setState(() => _problem = _sentence(errorText(e)));
       return;
     }

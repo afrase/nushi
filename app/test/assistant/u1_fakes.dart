@@ -7,7 +7,7 @@ import '../fake_daemon.dart';
 
 // The agent switch's states for Settings › Assistant (U1), on FakeDaemon:
 // a switch the daemon refuses, one that waits, and the schedules with no
-// run or with the dream's.
+// run.
 
 extension U1Fakes on FakeDaemon {
   /// SetAssistantAgent refused as the daemon refuses it, with [why].
@@ -33,14 +33,6 @@ extension U1Fakes on FakeDaemon {
   void noRuns() {
     for (final s in schedules) {
       s.clearRunning();
-    }
-  }
-
-  /// Only the dream runs now.
-  void dreamGoing() {
-    noRuns();
-    for (final s in schedules.where((s) => s.dream)) {
-      s.running = ScheduleRun(id: 'dream-now', file: s.file, name: s.name);
     }
   }
 }
