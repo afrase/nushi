@@ -4,6 +4,7 @@ import 'dart:math' show min;
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/composer/run_text.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -18,6 +19,9 @@ import 'package:nushi/transcript/stop_label.dart';
 /// running turn ([onSendNow]; a turn runs), × drops it ([onRemove]). One
 /// another chat's agent sent (ADR 0170) leads with that chat's pill and
 /// isn't the user's to edit: no click takes it back, ⏩ and × as ever.
+/// On the phone each is a row as wide as the box, "Send now" in words
+/// where they fit, and past [rowsHigh] the composer scrolls them, so the
+/// transcript keeps its room.
 ///
 /// A pill coming pops in ([Enter.pop], from 0.96); one going (sent, edited or
 /// removed) fades out rising over [Motion.exit], where it was, taking no
@@ -30,13 +34,21 @@ class QueuePills extends StatefulWidget {
     required this.onRemove,
     this.onSendNow,
     super.key,
+    this.came = false,
   });
+
+  /// Whether they come to a box that was there ([Settled.came]).
+  final bool came;
 
   final ChatState chat;
   final Daemon daemon;
   final FutureOr<void> Function(QueuedMessage) onEdit;
   final FutureOr<void> Function(QueuedMessage) onRemove;
   final FutureOr<void> Function(QueuedMessage)? onSendNow;
+
+  /// The most a phone's rows take: two, and part of another, which says
+  /// there are more.
+  static const double rowsHigh = 2.5 * (TouchTargets.size + 6);
 
   @override
   State<QueuePills> createState() => _QueuePillsState();
@@ -75,92 +87,137 @@ class _QueuePillsState extends State<QueuePills> {
     final t = theme.t;
     final chat = widget.chat;
     final first = _first ??= {for (final m in chat.queue) m.id};
+    final touch = TouchTargets.of(context);
+    final pills = [
+      for (final m in _merged(chat.queue))
+        _PillMotion(
+          key: ValueKey(m.id),
+          play: !first.contains(m.id),
+          going: _going.contains(m.id),
+          onGone: () => _gone(m.id),
+          child: _pill(theme, t, m, touch: touch),
+        ),
+    ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final m in _merged(chat.queue))
-            _PillMotion(
-              key: ValueKey(m.id),
-              play: !first.contains(m.id),
-              going: _going.contains(m.id),
-              onGone: () => _gone(m.id),
-              child: _pill(theme, t, m),
-            ),
-        ],
-      ),
+      child: touch
+          // One that goes leaves its buttons' place to another's.
+          ? Settled(
+              came: widget.came,
+              what: [
+                chat.started != null,
+                for (final m in _shown) m.id,
+              ].join(' '),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 6,
+                children: pills,
+              ),
+            )
+          : Wrap(spacing: 6, runSpacing: 6, children: pills),
     );
   }
 
-  Widget _pill(NushiTheme theme, Tokens t, QueuedMessage m) {
+  /// The narrowest row, for text at its own size, with "Send now" in words.
+  static const _wordsFrom = 280.0;
+
+  Widget _pill(
+    NushiTheme theme,
+    Tokens t,
+    QueuedMessage m, {
+    required bool touch,
+  }) {
     final chat = widget.chat;
     final onEdit = widget.onEdit;
     final onRemove = widget.onRemove;
     final onSendNow = widget.onSendNow;
     return Container(
       // One from another chat has its pill's room too.
-      constraints: BoxConstraints(maxWidth: m.hasFromChat() ? 400 : 300),
+      constraints: touch
+          ? null
+          : BoxConstraints(maxWidth: m.hasFromChat() ? 400 : 300),
       // Clipped to its round ends, as an icon button's tint at one isn't.
       clipBehavior: Clip.antiAlias,
-      decoration: cardBox(t, radius: NushiTheme.pill),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (m.hasFromChat())
-            Flexible(child: _fromChat(theme, t, m, widget.daemon))
-          else
-            Flexible(
-              child: Tap(
-                onTap: () => onEdit(m),
-                tooltip: 'Edit',
-                radius: NushiTheme.pill,
-                padding: const EdgeInsets.fromLTRB(12, 5, 4, 5),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
-                  children: [
-                    Icon(Icons.schedule, size: 13, color: t.textMuted),
-                    Flexible(
-                      child: m.toSubagentStop
-                          ? Text.rich(
-                              stopLabel(
-                                theme,
-                                t.textSecondary,
-                                chat,
-                                name: m.toSubagentName,
-                                call: m.toSubagent,
+      decoration: cardBox(t, radius: touch ? NushiTheme.card : NushiTheme.pill),
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          mainAxisSize: touch ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            if (m.hasFromChat())
+              Flexible(
+                fit: touch ? FlexFit.tight : FlexFit.loose,
+                child: _fromChat(theme, t, m, widget.daemon),
+              )
+            else
+              Flexible(
+                fit: touch ? FlexFit.tight : FlexFit.loose,
+                child: Tap(
+                  onTap: () => onEdit(m),
+                  tooltip: 'Edit',
+                  radius: touch ? NushiTheme.card : NushiTheme.pill,
+                  padding: const EdgeInsets.fromLTRB(12, 5, 4, 5),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Icon(Icons.schedule, size: 13, color: t.textMuted),
+                      Flexible(
+                        child: m.toSubagentStop
+                            ? Text.rich(
+                                stopLabel(
+                                  theme,
+                                  t.textSecondary,
+                                  chat,
+                                  name: m.toSubagentName,
+                                  call: m.toSubagent,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : Text(
+                                _label(m),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.ui(t.textSecondary, size: 12),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            )
-                          : Text(
-                              _label(m),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.ui(t.textSecondary, size: 12),
-                            ),
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          if (onSendNow case final now?
-              when chat.started != null && !m.toSubagentStop)
+            if (onSendNow case final now?
+                when chat.started != null && !m.toSubagentStop)
+              if (touch &&
+                  box.maxWidth >=
+                      MediaQuery.textScalerOf(context).scale(_wordsFrom))
+                Padding(
+                  key: const ValueKey('now'),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: LinkText(
+                    'Send now',
+                    tooltip: 'Send now: stop the turn and send it',
+                    onTap: () => now(m),
+                  ),
+                )
+              else
+                IconTap(
+                  Icons.fast_forward,
+                  key: const ValueKey('now'),
+                  size: 13,
+                  tooltip: 'Send now: stop the turn and send it',
+                  onTap: () => now(m),
+                ),
+            // Keyed, both: a press held on one is never the other's as Send
+            // now comes or goes.
             IconTap(
-              Icons.fast_forward,
+              Icons.close,
+              key: const ValueKey('remove'),
               size: 13,
-              tooltip: 'Send now: stop the turn and send it',
-              onTap: () => now(m),
+              tooltip: 'Remove',
+              onTap: () => onRemove(m),
             ),
-          IconTap(
-            Icons.close,
-            size: 13,
-            tooltip: 'Remove',
-            onTap: () => onRemove(m),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

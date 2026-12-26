@@ -1,3 +1,4 @@
+import 'package:nushi/composer/config_menus.dart';
 import 'package:nushi/composer/config_picks.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -24,8 +25,8 @@ import 'package:nushi/theme/theme.dart';
 /// on the value in force, which cancels the wait. One of ⋯'s waits as a
 /// note after it, as Ultracode shows while on.
 /// With no model picked yet the model's pill says so in the accent's ink
-/// ([pickAModel]); [modelMenu] opens its menu from elsewhere. An agent whose
-/// models come from connections has the way there while it has none
+/// ([pickAModel]); [menus] opens the pills' menus from elsewhere. An agent
+/// whose models come from connections has the way there while it has none
 /// ([onConnections]). A model of the same name as another provider's has its
 /// provider after it. What an option's menu has to say of its values
 /// ([ConfigOption.note]) is at its foot.
@@ -36,11 +37,11 @@ class Pickers extends StatelessWidget {
     required this.picks,
     super.key,
     this.onClose,
-    this.modelMenu,
+    this.menus,
     this.onConnections,
   });
 
-  final MenuController? modelMenu;
+  final ConfigMenus? menus;
   final VoidCallback? onConnections;
 
   /// The options as the daemon says them; [picks] puts what's being
@@ -61,14 +62,8 @@ class Pickers extends StatelessWidget {
     final t = theme.t;
     ConfigOption? of(String category) =>
         options.where((o) => o.category == category).firstOrNull;
-    final mode = of('mode');
-    final model = of('model');
-    final effort = of('thought_level');
+    final (:mode, :model, :effort, :rest) = ConfigMenus.pills(options);
     final ultracode = of('ultracode');
-    final rest = [
-      for (final o in options)
-        if (o != mode && o != model && o != effort) o,
-    ];
 
     /// [values] of [o] (all of them by default) under their groups' names,
     /// each description on its row, or with [tips] as its tooltip. A list with
@@ -168,6 +163,7 @@ class Pickers extends StatelessWidget {
                   ? mode.name
                   : mode.description,
               onClose: onClose,
+              controller: menus?.mode,
               entries: rows(mode),
               label: Text(
                 mode.shownName,
@@ -186,7 +182,7 @@ class Pickers extends StatelessWidget {
               ].join('\n').ifEmpty([?model?.name, ?effort?.name].join(', ')),
               onClose: onClose,
               digits: true,
-              controller: modelMenu,
+              controller: menus?.model,
               entries: [
                 if (model != null) ...rows(model, values: top, tips: true),
                 if (model != null && models.isEmpty && model.unpicked) ...[
@@ -232,6 +228,7 @@ class Pickers extends StatelessWidget {
             LineIcon.more,
             tooltip: [for (final o in rest) o.name].join(', '),
             onClose: onClose,
+            controller: menus?.rest,
             entries: [for (final o in rest) submenu(o.name, o)],
           ),
         for (final o in rest)

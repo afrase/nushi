@@ -8,25 +8,30 @@ import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/context_cache.dart' show askSoonAfter;
 import 'package:nushi/chats/rewind_picker.dart';
 import 'package:nushi/composer/attached_files.dart';
-import 'package:nushi/composer/code_box.dart';
 import 'package:nushi/composer/code_box_guard.dart';
 import 'package:nushi/composer/code_box_keys.dart';
-import 'package:nushi/composer/code_box_panels.dart';
 import 'package:nushi/composer/command_mode.dart';
 import 'package:nushi/composer/completions.dart';
+import 'package:nushi/composer/composer_card.dart';
+import 'package:nushi/composer/composer_field.dart';
+import 'package:nushi/composer/composer_folded.dart';
 import 'package:nushi/composer/composer_parts.dart';
+import 'package:nushi/composer/composer_phone.dart';
 import 'package:nushi/composer/composer_plus.dart';
+import 'package:nushi/composer/composer_room.dart';
+import 'package:nushi/composer/composer_ways.dart';
+import 'package:nushi/composer/config_menus.dart';
 import 'package:nushi/composer/config_picks.dart';
 import 'package:nushi/composer/copy_command.dart';
 import 'package:nushi/composer/draft.dart';
 import 'package:nushi/composer/draft_cards.dart';
-import 'package:nushi/composer/fences.dart';
 import 'package:nushi/composer/pasted_files.dart';
 import 'package:nushi/composer/pickers.dart';
 import 'package:nushi/composer/pinned_plan.dart';
 import 'package:nushi/composer/queue.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/composer/run_text.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -38,9 +43,9 @@ import 'package:nushi/motion/grow.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/spelling/spell_check.dart';
-import 'package:nushi/spelling/spell_field.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/chat_column.dart';
+import 'package:nushi/transcript/plan_view.dart' show pinnedPlan;
 import 'package:nushi/worktrees/worktree.dart';
 
 /// What the assistant's box says while its chat is idle (ADR 0168).
@@ -50,7 +55,7 @@ const assistantHint =
 
 /// [assistantHint] on a phone, whose one-row box would cut it off at its
 /// colon.
-const assistantPhoneHint = 'Ask anything, or ask for a routine';
+const assistantPhoneHint = 'Ask, or set up a routine';
 
 /// The composer (ADR 0111): a card with a hairline and a soft shadow, the
 /// text on top and one row of controls under it, inside the box. In the
@@ -61,8 +66,9 @@ const assistantPhoneHint = 'Ask anything, or ask for a routine';
 /// and Stop ([SendButtons]). Reply cards and attached images
 /// show above the text; the replies go first in the message. Under the
 /// box, only a new chat's folder. A box too narrow for that row
-/// ([Composer.pickersFrom]: a phone's, a side chat's) is one row, the text
-/// between the + and what sends it, with the pickers under the box. Enter
+/// ([Composer.pickersFrom]: a side chat's) is one row, the text between the
+/// + and what sends it, with the pickers under the box; so is a phone's,
+/// with what can be done with the text in words under it ([PhoneBox]). Enter
 /// sends (⌘⏎ stops and sends while a turn runs), Shift-Enter starts a line,
 /// or with "Enter starts a new line" on, Enter starts one and ⌘⏎ sends
 /// (⇧⌘⏎ stops and sends; [isSendKey]); a `!` first runs the rest as a
@@ -82,6 +88,7 @@ class Composer extends StatefulWidget {
     this.hint = 'Type / for commands',
     this.folder = false,
     this.commands = true,
+    this.room,
   });
 
   /// The chat; what's written is its draft, which outlives the box.
@@ -97,6 +104,10 @@ class Composer extends StatefulWidget {
   /// command's terminal in.
   final bool commands;
 
+  /// On the phone, the height its screen has under its title and over its
+  /// keyboard, which the composer shares with the chat ([PhoneRoom]).
+  final double? room;
+
   /// The narrowest box whose row holds the agent's pickers: the chat's at
   /// the narrowest window with the sidebar shown, not a side chat's or a
   /// phone's.
@@ -107,15 +118,6 @@ class Composer extends StatefulWidget {
 }
 
 class _ComposerState extends State<Composer> {
-  /// What the box says while the chat is idle: the assistant's chat its
-  /// own words (ADR 0168), never sent, shorter on a phone ([touch]); else
-  /// [Composer.hint].
-  String _idleHint({required bool touch}) => _needsModel
-      ? pickAModel
-      : widget.daemon.isAssistantChat(widget.chat.id)
-      ? (touch ? assistantPhoneHint : assistantHint)
-      : widget.hint;
-
   /// Whether nothing can be sent before a model is picked: the agent built
   /// into Nushi (deshi) has none of its own. As the daemon has it, not as
   /// just picked, so that no message overtakes its model.
@@ -123,8 +125,8 @@ class _ComposerState extends State<Composer> {
       (knownAgents[widget.chat.agent]?.builtIn ?? false) &&
       widget.chat.config.any((o) => o.category == 'model' && o.unpicked);
 
-  /// The model's menu, which a send without a model opens.
-  final _modelMenu = MenuController();
+  /// The agent's menus: a send without a model opens the model's.
+  final _menus = ConfigMenus();
 
   final _focus = FocusNode();
   final GlobalKey _box = GlobalKey(
@@ -135,6 +137,9 @@ class _ComposerState extends State<Composer> {
   // its connection to the text input (a new one on a focused node opens
   // none, and typed keys went nowhere).
   final GlobalKey _field = GlobalKey(debugLabel: 'field');
+  // What's over a phone's box keeps its state (a plan opened) as the
+  // commands take its place.
+  final GlobalKey _over = GlobalKey(debugLabel: 'over');
   late final Draft _draft = widget.chat.draft;
   late final ComposerText _text = _draft.text;
   late final _completions = Completions(widget.chat, widget.daemon);
@@ -142,6 +147,7 @@ class _ComposerState extends State<Composer> {
   late final Attachments _images = _draft.images;
   Timer? _esc; // a first Esc's time to be followed by a second
   bool _built = false; // the box has been built once
+  bool _unfolded = false; // what a phone folds over the box shows, as asked
 
   @override
   void initState() {
@@ -155,6 +161,7 @@ class _ComposerState extends State<Composer> {
     _completions.addListener(_rebuild);
     widget.chat.rewinding.addListener(_rebuild);
     enterStartsLine.addListener(_rebuild); // the keys the hint names
+    agentList.addListener(_rebuild); // and the agent
     widget.chat.takeBack.addListener(_takeBack);
     _takeBack(); // one taken back while the box wasn't there
     _pasted = pastedFiles.stream.listen(_paste);
@@ -207,6 +214,14 @@ class _ComposerState extends State<Composer> {
 
   bool get _locked => widget.chat.rewinding.value;
 
+  /// How many cards are on the draft.
+  int get _cards =>
+      _images.value.length +
+      _draft.files.value.length +
+      _draft.replies.value.length +
+      _draft.outputs.value.length +
+      (_draft.toSubagent.value == null ? 0 : 1);
+
   int _replyCount = 0;
 
   /// The draft changed: a card added takes the focus to the box.
@@ -223,6 +238,7 @@ class _ComposerState extends State<Composer> {
     _draft.removeListener(_draftChanged);
     widget.chat.rewinding.removeListener(_rebuild);
     enterStartsLine.removeListener(_rebuild);
+    agentList.removeListener(_rebuild);
     widget.chat.takeBack.removeListener(_takeBack);
     _esc?.cancel();
     unawaited(_pasted.cancel());
@@ -394,11 +410,14 @@ class _ComposerState extends State<Composer> {
     }
   }
 
-  /// [act] on a queued message; nothing while the box is locked.
+  /// [act] on a queued message; nothing while the box is locked, nor once
+  /// the message has gone, its pill still fading under the press.
   FutureOr<void> Function(QueuedMessage) _unlocked(
     Future<void> Function(QueuedMessage) act,
   ) =>
-      (m) => _locked ? null : act(m);
+      (m) => _locked || !widget.chat.queue.any((q) => q.id == m.id)
+      ? null
+      : act(m);
 
   /// Takes a queued message back from the daemon, to edit unless [drop].
   Future<void> _unqueue(QueuedMessage m, {bool drop = false}) =>
@@ -434,7 +453,7 @@ class _ComposerState extends State<Composer> {
       await copyMessage(context, widget.chat, n);
       return;
     }
-    if (_needsModel) return _modelMenu.open();
+    if (_needsModel) return _menus.model.open();
     // What was pasted or dropped a moment ago goes with it.
     await _images.ready();
     final busy = widget.chat.busy;
@@ -507,8 +526,6 @@ class _ComposerState extends State<Composer> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
     final chat = widget.chat;
     final touch = TouchTargets.of(context);
     // Buttons pop in once the box is there, not with it.
@@ -520,7 +537,7 @@ class _ComposerState extends State<Composer> {
     return ChatColumn(
       child: Padding(
         padding: touch
-            ? const EdgeInsets.fromLTRB(16, 4, 16, 8)
+            ? const EdgeInsets.fromLTRB(20, 4, 20, 4)
             : const EdgeInsets.fromLTRB(
                 NushiTheme.gutter,
                 4,
@@ -534,6 +551,28 @@ class _ComposerState extends State<Composer> {
             // they stay under it, and on a phone at any width: its screen
             // is short on its side, under its keyboard.
             final roomy = !touch && room.maxWidth >= Composer.pickersFrom;
+            final choosing = _completions.choices.isNotEmpty && !_locked;
+            final cards = _cards > 0;
+            final phone = touch
+                ? PhoneRoom.of(
+                    context,
+                    widget.room ?? MediaQuery.sizeOf(context).height,
+                    width: room.maxWidth,
+                    ways: PhoneWay.of(chat, written: written),
+                    options: chat.config.isNotEmpty,
+                    over:
+                        choosing ||
+                        chat.queue.isNotEmpty ||
+                        pinnedPlan(chat.items) != null,
+                    cards: cards,
+                    choosing: choosing,
+                    waits: chat.waiting,
+                    unfolded: _unfolded,
+                  )
+                : null;
+            final tight = phone?.tight ?? false;
+            if (!(phone?.folds ?? false)) _unfolded = false;
+            final away = choosing || (phone?.folds ?? false) && !_unfolded;
             final pickers = Pickers(
               options: chat.config,
               picks: ConfigPicks.of(chat),
@@ -545,7 +584,7 @@ class _ComposerState extends State<Composer> {
                 ),
               ),
               onClose: _focus.requestFocus,
-              modelMenu: _modelMenu,
+              menus: _menus,
               onConnections:
                   !widget.daemon.remote &&
                       (knownAgents[chat.agent]?.builtIn ?? false)
@@ -555,6 +594,9 @@ class _ComposerState extends State<Composer> {
             final plus = PlusMenu(
               box: _box,
               locked: _locked,
+              options: tight
+                  ? _menus.rows(ConfigPicks.of(chat).shown(chat.config))
+                  : const [],
               onAttach: () => unawaited(_attach()),
               onMention: () {
                 _completions.mention();
@@ -579,184 +621,202 @@ class _ComposerState extends State<Composer> {
               onSend: _send,
               run: command ? runButton(_text.text, _send) : null,
             );
-            // The spelling menu's keys come before the box's (SpellField).
             final field = Focus(
               key: _field,
               onKeyEvent: _onKey,
               skipTraversal: true,
-              child: SpellField(
-                _text,
+              child: ComposerField(
+                chat,
+                text: _text,
                 focus: _focus,
-                chat: chat,
-                locked: chat.rewinding,
-                builder: (context, focus, menu) => CodePanels(
-                  text: _text,
-                  focus: focus,
-                  bleed: roomy ? 4 : 0, // into the card's padding
-                  child: TextField(
-                    controller: _text,
-                    focusNode: focus,
-                    readOnly: _locked,
-                    inputFormatters: [
-                      KeepFences(_text),
-                      FenceKeeper(isCommand: _text.isCommand),
-                      CloserTypedThrough(on: (t) => _text.boxes.isNotEmpty),
-                      LineAfterBox(_text),
-                    ],
-                    onTap: menu.tapped,
-                    contextMenuBuilder: menu.toolbar,
-                    autofocus: !touch, // no keyboard popping up
-                    minLines: 1,
-                    // A phone's keyboard leaves the transcript little room:
-                    // past six lines the field scrolls.
-                    maxLines: touch ? 6 : 10,
-                    style: theme.ui(t.text, size: 14),
-                    textAlignVertical: TextAlignVertical.center,
-                    decoration: InputDecoration(
-                      hintText: _locked
-                          ? rewindHint(chat)
-                          : !chat.busy
-                          ? _idleHint(touch: touch)
-                          : takesQuestionBack(chat)
-                          ? (touch
-                                ? 'Send instead of an answer'
-                                : '$sendKeyLabel takes the question back '
-                                      'and sends')
-                          : touch
-                          ? 'Queue it, or stop and send'
-                          : '$sendKeyLabel queues it, '
-                                '$sendNowKeyLabel stops '
-                                '${chat.agentName} and sends',
-                      hintStyle: theme.ui(t.hintOn(t.raised), size: 14),
-                      // The box is one row: a hint never makes it two, even
-                      // hidden under what's typed (a long one ends in "…").
-                      hintMaxLines: 1,
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: roomy ? 2 : 6,
-                      ),
-                    ),
-                  ),
+                hint: boxHint(
+                  chat,
+                  idle: _needsModel
+                      ? pickAModel
+                      : widget.daemon.isAssistantChat(chat.id)
+                      ? (touch ? assistantPhoneHint : assistantHint)
+                      : touch
+                      ? 'Message ${chat.agentName}'
+                      : widget.hint,
+                  locked: _locked,
+                  touch: touch,
                 ),
+                locked: _locked,
+                bleed: roomy ? 4 : 0, // into the card's padding
+                pad: roomy ? 2 : 6,
+                lines: phone?.lines,
               ),
             );
-            return Column(
+            final choices = GrowLine(
+              child: choosing
+                  ? ChoiceList(
+                      _completions.choices,
+                      _completions.picked,
+                      onPick: _completions.accept,
+                    )
+                  : null,
+            );
+            // The lines over the box grow in and fold away (grow.dart).
+            final over = [
+              // Over the queue and the box, as Claude Code's to-dos.
+              PinnedPlan(chat),
+              GrowLine(
+                child: chat.queue.isEmpty
+                    ? null
+                    : QueuePills(
+                        chat,
+                        daemon: widget.daemon,
+                        came: pop,
+                        onEdit: _unlocked(_unqueue),
+                        onRemove: _unlocked((m) => _unqueue(m, drop: true)),
+                        onSendNow: _unlocked(_sendNow),
+                      ),
+              ),
+              // A problem's card, as wide as the box (docs/design.md's
+              // Notice). The phone says it's trying again where the
+              // transcript would be (phone/chat_screen.dart), and so
+              // does the Mac while there's no transcript to show
+              // (TranscriptLoading).
+              GrowLine(
+                child:
+                    chat.loadError.isEmpty ||
+                        widget.daemon.remote ||
+                        !chat.loaded && chat.items.isEmpty
+                    ? null
+                    : Notice(
+                        "Couldn't load the chat, trying again: "
+                        '${chat.loadError}',
+                        margin: const EdgeInsets.only(bottom: 6),
+                      ),
+              ),
+            ];
+            GrowLine drafted({required bool shown, bool inBox = true}) =>
+                GrowLine(
+                  child: shown
+                      ? DraftCards(
+                          _draft,
+                          chat: chat,
+                          daemon: widget.daemon,
+                          onDone: _focus.requestFocus,
+                          inBox: inBox,
+                          came: pop,
+                        )
+                      : null,
+                );
+            Widget card(Widget child) => BoxCard(
+              key: _box,
+              focus: _focus,
+              command: command,
+              roomy: roomy,
+              child: child,
+            );
+            final all = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // The lines over the box grow in and fold away (grow.dart).
-                // Over the queue and the box, as Claude Code's to-dos.
-                PinnedPlan(chat),
-                GrowLine(
-                  child: chat.queue.isEmpty
-                      ? null
-                      : QueuePills(
-                          chat,
-                          daemon: widget.daemon,
-                          onEdit: _unlocked(_unqueue),
-                          onRemove: _unlocked((m) => _unqueue(m, drop: true)),
-                          onSendNow: _unlocked(_sendNow),
-                        ),
-                ),
-                // A problem's card, as wide as the box (docs/design.md's
-                // Notice). The phone says it's trying again where the
-                // transcript would be (phone/chat_screen.dart), and so
-                // does the Mac while there's no transcript to show
-                // (TranscriptLoading).
-                GrowLine(
-                  child:
-                      chat.loadError.isEmpty ||
-                          widget.daemon.remote ||
-                          !chat.loaded && chat.items.isEmpty
-                      ? null
-                      : Notice(
-                          "Couldn't load the chat, trying again: "
-                          '${chat.loadError}',
-                          margin: const EdgeInsets.only(bottom: 6),
-                        ),
-                ),
-                GrowLine(
-                  child: _completions.choices.isEmpty || _locked
-                      ? null
-                      : ChoiceList(
-                          _completions.choices,
-                          _completions.picked,
-                          onPick: _completions.accept,
-                        ),
-                ),
-                Container(
-                  key: _box,
-                  decoration: BoxDecoration(
-                    color: command ? commandBoxLook(t).fill : t.raised,
-                    borderRadius: BorderRadius.circular(NushiTheme.panel),
-                    border: Border.all(color: t.line),
-                    // Soft, and softer on a light theme, where a shadow shows
-                    // more.
-                    boxShadow: [
-                      BoxShadow(
-                        color: t.shadow.withValues(
-                          alpha: t.brightness == Brightness.dark ? 0.3 : 0.08,
-                        ),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  foregroundDecoration: command ? commandBoxLook(t).ring : null,
-                  // Roomy, 12 around the text and the row; narrow, the one
-                  // row's buttons (28, a phone's 44) set its height.
-                  padding: roomy
-                      ? const EdgeInsets.fromLTRB(12, 12, 12, 10)
-                      : EdgeInsets.all(touch ? 6 : 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      GrowLine(
-                        child:
-                            _images.value.isEmpty &&
-                                _draft.files.value.isEmpty &&
-                                _draft.replies.value.isEmpty &&
-                                _draft.outputs.value.isEmpty &&
-                                _draft.toSubagent.value == null
-                            ? null
-                            : DraftCards(
-                                _draft,
-                                chat: chat,
-                                daemon: widget.daemon,
-                                onDone: _focus.requestFocus,
-                              ),
-                      ),
-                      if (roomy) ...[
-                        field,
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            plus,
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: command ? CommandLine(chat) : pickers,
+                if (phone != null)
+                  ScrollsOver(
+                    most: phone.most,
+                    // Queued messages alone take a few rows of a tall
+                    // screen, not all there is.
+                    cap: tight || choosing || pinnedPlan(chat.items) != null
+                        ? double.infinity
+                        : QueuePills.rowsHigh,
+                    // Asked for, they show from the first too.
+                    fromTop: choosing || _unfolded,
+                    give: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Offstage(
+                          key: _over,
+                          offstage: away,
+                          // Back in the choices' place, under the finger
+                          // that picked one.
+                          child: Settled(
+                            what: away,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ...over,
+                                drafted(shown: cards && tight, inBox: false),
+                              ],
                             ),
-                            send,
-                          ],
+                          ),
                         ),
-                      ] else
-                        // The text between the + and what sends it, on one
-                        // row: a narrow box is often a short one too (a
-                        // phone's, over its keyboard).
-                        Row(
-                          children: [
-                            plus,
-                            Expanded(child: field),
-                            send,
-                          ],
+                        choices,
+                      ],
+                    ),
+                    keep: card(
+                      ScrollsOver(
+                        most: phone.box,
+                        give: drafted(shown: cards && !tight),
+                        keep: PhoneBox(
+                          chat,
+                          widget.daemon,
+                          plus: plus,
+                          field: field,
+                          written: written,
+                          width: room.maxWidth,
+                          pop: pop,
+                          needsModel: _needsModel,
+                          onSend: _send,
+                          tight: tight,
+                          folded: phone.folds
+                              ? FoldedOver(
+                                  plan: pinnedPlan(chat.items) != null,
+                                  queued: chat.queue.length,
+                                  cards: _cards,
+                                  open: _unfolded,
+                                  onPressed: () =>
+                                      setState(() => _unfolded = !_unfolded),
+                                )
+                              : null,
                         ),
-                    ],
+                      ),
+                    ),
+                  )
+                else ...[
+                  ...over,
+                  choices,
+                  card(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        drafted(shown: cards),
+                        if (roomy) ...[
+                          field,
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              plus,
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: command ? CommandLine(chat) : pickers,
+                              ),
+                              send,
+                            ],
+                          ),
+                        ] else
+                          // The text between the + and what sends it, on one
+                          // row: a narrow box is often a short one too.
+                          Row(
+                            children: [
+                              plus,
+                              Expanded(child: field),
+                              send,
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
                 if (!roomy && chat.config.isNotEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(top: touch ? 0 : 6),
-                    child: pickers,
+                  FoldedAway(
+                    // Behind the + then, which opens these same menus.
+                    folded: tight,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: touch ? 0 : 6),
+                      child: pickers,
+                    ),
                   ),
                 // A chat without messages: where it starts, under the box.
                 // Its room is kept from the first frame for one likely
@@ -773,6 +833,10 @@ class _ComposerState extends State<Composer> {
                 ),
               ],
             );
+            // On a phone what's around the text is of it too: a tap on
+            // Send, a queued message or a card's × is no tap elsewhere,
+            // which puts the keyboard away (`phone/touch_outside.dart`).
+            return touch ? TextFieldTapRegion(child: all) : all;
           },
         ),
       ),

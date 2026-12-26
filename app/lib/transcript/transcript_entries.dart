@@ -126,22 +126,19 @@ class SendingEntry extends StatelessWidget {
   }
 }
 
-/// Whether [e] is a message of yours, which shows as a band.
-bool isBand(Object e) => e is Item && e.kind == ItemKind.ITEM_KIND_USER_MESSAGE;
+/// Whether [e] is a message of yours, which shows as a bubble.
+bool isUserMessage(Object e) =>
+    e is Item && e.kind == ItemKind.ITEM_KIND_USER_MESSAGE;
 
 /// Whether [e] is a user message drawn as a label in the column: a
 /// schedule's ([ScheduledLabel]) or the end of a turn another chat was
 /// told of ([ChatEndedLabel]).
 bool isColumnLabel(Object? e) => isScheduled(e) || isChatEnded(e);
 
-/// Whether [e] goes edge to edge on the phone: a message of yours, but a
-/// label, which keeps to the column ([isColumnLabel]).
-bool edgeToEdge(Object e) => isBand(e) && !isColumnLabel(e);
-
-/// A user message's band, the agent starting on its own, or where a
+/// A user message's bubble, the agent starting on its own, or where a
 /// reopened chat's history comes from changes.
 bool _opens(Object e) =>
-    isBand(e) ||
+    isUserMessage(e) ||
     e is Item &&
         e.kind == ItemKind.ITEM_KIND_NOTICE &&
         const {

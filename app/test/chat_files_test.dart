@@ -426,7 +426,7 @@ void main() {
     final phone = await startPhone(tester, fake, ratio: 3, still: true);
     await tester.tap(find.text('Write the report'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Artifacts 3'));
+    await tester.tap(find.bySemanticsLabel('Artifacts, 3'));
     await tester.pumpAndSettle();
     final screen = find.byType(ArtifactsScreen);
     expect(screen, findsOneWidget);

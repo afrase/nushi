@@ -7,7 +7,7 @@ require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/afrase/acp-go v0.6.0
 	github.com/afrase/claude-acp-go v0.9.5
-	github.com/afrase/codex-acp-go v0.6.0
+	github.com/afrase/codex-acp-go v0.7.0
 	github.com/afrase/deshi v0.0.0-20261226070321-77610b8297be
 	github.com/andybalholm/brotli v1.3.0
 	github.com/creack/pty v1.1.24

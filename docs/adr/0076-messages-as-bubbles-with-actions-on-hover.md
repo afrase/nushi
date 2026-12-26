@@ -5,6 +5,7 @@ Feedback after ADR 0072 took the box off tool rows: "I like that they were more 
 
 ## Decision
 - **On the Mac a user message is a bubble** at the column's right, 640 at most, in the band's colors. The phone keeps its band.
+- **The phone has the bubble too** (amended 2026-12-26): at the right, as wide as its words, 90% of the column at most, its bottom right corner small. The band headed the agent's work as a title would; in a conversation read on a phone, who speaks is told sooner by its side. With no hover to show a time, the agent's mark, name and the time its turn began go once above its first entry after a message (`SpeakerLine`). No time shows when none was seen.
 - **A message's actions** are a row under it, on hover: on the user's the Read mark, its time, Copy and Rewind, on the agent's Copy, Fork from here and its time. They replace the buttons at the message's top right. Their 28 is kept while they don't show, so nothing moves as the pointer passes, and comes out of the gap below.
 - **A tool row is in the tool rows' tint and outline again**, reversing ADR 0072's "no box until it fails".
 - **The time** is `Item.sent`, now also set as an agent's message begins to arrive; a replay says nothing of when, so a message only the agent replayed takes its time from the agent's own files where Nushi can read them (Claude's and Ante's, `Kind.MessageTimes`) or from the replay when Nushi's bridge can say (PiG, `model.SentMeta`), and has none elsewhere. The tooltip has the date and time.

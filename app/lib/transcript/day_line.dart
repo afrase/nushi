@@ -26,7 +26,7 @@ String dayWords(DateTime day, [DateTime? now]) {
 /// When entry [e] happened, in Unix milliseconds: its first item's that
 /// says (a message's sending, a call's start); 0 when none does (one the
 /// agent replayed).
-int _at(Object e) {
+int entryAt(Object e) {
   for (final it in entryItems(e)) {
     final ms = it.sent != 0 ? it.sent : it.started;
     if (ms != 0) return ms.toInt();
@@ -42,7 +42,7 @@ Map<Object, DateTime> dayLines(List<Object> entries) {
   final out = Map<Object, DateTime>.identity();
   DateTime? last;
   for (final e in entries) {
-    final ms = _at(e);
+    final ms = entryAt(e);
     if (ms == 0) continue;
     final at = DateTime.fromMillisecondsSinceEpoch(ms);
     final day = DateTime(at.year, at.month, at.day);

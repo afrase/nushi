@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/composer/config_menus.dart' show ConfigMenus;
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -8,14 +9,19 @@ import 'package:nushi/keys/keys.dart';
 /// The + button's tooltip.
 const plusTooltip = 'Add files, mention a file, or run a command';
 
+/// The same while the agent's options are in its menu.
+const plusOptionsTooltip = 'Add files, run a command, or change the model';
+
 /// ⌘U: Add files or photos, from the box, with the menu shut; once a
 /// press, not again as the key repeats.
 const attachKey = Cmd(LogicalKeyboardKey.keyU, includeRepeats: false);
 
 /// The composer's + at the box's left and its menu, in the form of Claude's
 /// app: Add files or photos (⌘U), Mention a file, Slash commands, each row a
-/// line icon, its label and its key. The phone's has no keys. [locked]: the
-/// box is read-only ([ChatState.rewinding]) and the + does nothing.
+/// line icon, its label and its key. The phone's has no keys, and where its
+/// screen has little room the agent's options ([ConfigMenus.rows]) follow.
+/// [locked]: the box is read-only ([ChatState.rewinding]) and the + does
+/// nothing.
 class PlusMenu extends StatelessWidget {
   const new({
     required this.onAttach,
@@ -24,8 +30,10 @@ class PlusMenu extends StatelessWidget {
     required this.box,
     super.key,
     this.locked = false,
+    this.options = const [],
   });
 
+  final List<MenuEntry> options;
   final VoidCallback onAttach;
   final VoidCallback onMention;
   final VoidCallback onSlash;
@@ -55,8 +63,12 @@ class PlusMenu extends StatelessWidget {
         ),
         MenuEntry('Mention a file', line: LineIcon.at, onPick: onMention),
         MenuEntry('Slash commands', line: LineIcon.slashBox, onPick: onSlash),
+        if (options.isNotEmpty) ...[MenuEntry.divider, ...options],
       ],
-      builder: (context, open) => PlusButton(onPressed: locked ? () {} : open),
+      builder: (context, open) => PlusButton(
+        tooltip: options.isEmpty ? plusTooltip : plusOptionsTooltip,
+        onPressed: locked ? () {} : open,
+      ),
     );
   }
 }
@@ -64,13 +76,14 @@ class PlusMenu extends StatelessWidget {
 /// The + itself: a round button on the card's lifted fill, as the row's
 /// other buttons (ADR 0111).
 class PlusButton extends StatelessWidget {
-  const new({required this.onPressed, super.key});
+  const new({required this.onPressed, super.key, this.tooltip = plusTooltip});
 
   final VoidCallback onPressed;
+  final String tooltip;
 
   @override
   Widget build(BuildContext context) => RoundButton(
-    tooltip: plusTooltip,
+    tooltip: tooltip,
     onPressed: onPressed,
     glyph: (color) => LineIcon.plus.view(size: 18, color: color),
   );

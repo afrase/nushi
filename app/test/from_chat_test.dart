@@ -121,7 +121,7 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('on the phone: the pill heads the band, a tap opens the '
+  testWidgets('on the phone: the pill heads the bubble, a tap opens the '
       'sender over it, and Back comes back; the label keeps to the column', (
     tester,
   ) async {

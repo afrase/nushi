@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/outbox.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -511,7 +512,8 @@ void main() {
       ];
       await tester.enterText(find.byType(TextField), 'And this one?');
       await tester.pump();
-      await tester.tap(find.byTooltip('Queue'));
+      await tester.pump(Settled.wait); // Queue has just come
+      await tester.tap(find.text('Queue'));
       await _frames(tester);
       final sent = fake.calls.whereType<SendPromptRequest>().single;
       expect((sent.queue, sent.images.single.data), (true, _shot));

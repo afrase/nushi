@@ -151,7 +151,7 @@ void main() {
     tester,
   ) async {
     final (phone, field) = await typing(tester);
-    final answer = find.textContaining('Answer 9').first;
+    final answer = find.textContaining('Answer 10').first;
     final before = tester.getRect(answer).top;
     await tester.dragFrom(tester.getCenter(answer), const Offset(0, 200));
     await tester.pumpAndSettle();

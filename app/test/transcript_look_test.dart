@@ -699,7 +699,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('Queue it, or stop and send'), findsOneWidget);
+        expect(find.text('Queue a message'), findsOneWidget);
         expect(tester.getSize(find.byType(TextField)).height, idle.height);
         await render(
           tester,

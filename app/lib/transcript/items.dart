@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/move_here.dart';
@@ -19,7 +21,6 @@ import 'package:nushi/tasks/workflow_card.dart';
 import 'package:nushi/tasks/workflows.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/cards.dart';
-import 'package:nushi/transcript/chat_column.dart';
 import 'package:nushi/transcript/chat_tools.dart';
 import 'package:nushi/transcript/file_links.dart';
 import 'package:nushi/transcript/findings.dart';
@@ -45,6 +46,10 @@ import 'package:nushi/transcript/turn_retry.dart';
 
 /// The widest a user message's bubble goes (ADR 0076).
 const _bubbleWidth = 640.0;
+
+/// How much of the phone's narrow column it takes at most: the rest, empty
+/// at its left, tells it from the agent's words.
+const _phoneBubbleShare = 0.9;
 
 /// One item of a transcript, by its kind.
 class ItemView extends StatelessWidget {
@@ -114,26 +119,9 @@ class ItemView extends StatelessWidget {
       case ItemKind.ITEM_KIND_USER_MESSAGE when isChatEnded(item):
         return ChatEndedLabel(item, daemon);
       case ItemKind.ITEM_KIND_USER_MESSAGE:
-        final phone = TouchTargets.of(context);
-        if (!phone) return _bubble(context);
-        // On the phone a band across the transcript, the heading of the
-        // agent's work that follows it.
-        return RewindTarget(
-          onRewind: onRewind,
-          child: LayoutBuilder(
-            builder: (context, box) => Container(
-              padding: EdgeInsets.fromLTRB(
-                chatSides(context, box.maxWidth).left,
-                12,
-                36,
-                12,
-              ),
-              alignment: Alignment.topLeft,
-              color: t.userBand,
-              child: _contents(context),
-            ),
-          ),
-        );
+        return TouchTargets.of(context)
+            ? _phoneBubble(context)
+            : _bubble(context);
       case ItemKind.ITEM_KIND_TOOL_CALL:
         if (item.hasFindings()) return FindingsCard(item.findings, chat);
         if (isWorkflow(item)) {
@@ -446,7 +434,38 @@ class ItemView extends StatelessWidget {
     );
   }
 
-  /// A user message's contents, in its band or its bubble; one another
+  /// A user message on the phone: the same bubble at the right, one corner
+  /// pointing to who sent it, wider beside the narrow column. Its actions
+  /// need a pointer, so it has none here.
+  Widget _phoneBubble(BuildContext context) {
+    const round = Radius.circular(NushiTheme.panel);
+    return LayoutBuilder(
+      builder: (context, box) => Align(
+        alignment: Alignment.centerRight,
+        child: RewindTarget(
+          onRewind: onRewind,
+          child: Container(
+            constraints: BoxConstraints(
+              maxWidth: min(box.maxWidth * _phoneBubbleShare, _bubbleWidth),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: NushiTheme.of(context).t.userBand,
+              borderRadius: const BorderRadius.only(
+                topLeft: round,
+                topRight: round,
+                bottomLeft: round,
+                bottomRight: Radius.circular(NushiTheme.tag),
+              ),
+            ),
+            child: _contents(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A user message's contents, in its bubble; one another
   /// chat's agent sent is headed by that chat's pill (ADR 0170).
   Widget _contents(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -465,7 +484,7 @@ class ItemView extends StatelessWidget {
 }
 
 /// Which subagent a message was for (the agent was asked to pass it on, or
-/// to stop it or a background command), and how that went: the band's
+/// to stop it or a background command), and how that went: the bubble's
 /// marker, in the chat's transcript and in the subagent's pane, where it
 /// shows among the subagent's steps. A click opens the subagent's pane.
 class _ToSubagentMark extends StatelessWidget {

@@ -11,6 +11,7 @@ import 'package:nushi/phone/chat_sheet.dart';
 import 'package:nushi/phone/chats_screen.dart';
 import 'package:nushi/phone/inbox_rows.dart' show NeedsRow;
 import 'package:nushi/phone/phone_app.dart';
+import 'package:nushi/phone/phone_title.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/sidebar/assistant_row.dart' show assistantIcon;
 import 'package:nushi/transcript/scheduled_label.dart';
@@ -249,7 +250,7 @@ void main() {
     await _open(tester);
     expect(
       find.descendant(
-        of: find.byType(PhoneScreen),
+        of: find.byType(PhoneTitle),
         matching: find.text('Assistant'),
       ),
       findsOne,

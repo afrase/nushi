@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:connectrpc/connect.dart' show Transport;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
@@ -336,6 +337,24 @@ void expectTextInside(WidgetTester tester, double width) {
     // An inline widget past its line's ellipsis is cut, and has no place.
     if (right.isNaN) continue;
     expect(right, lessThanOrEqualTo(width + 0.5), reason: '${e.widget}');
+  }
+}
+
+/// That no word of the text in [of] is broken over two lines, for want of
+/// room.
+void expectWordsWhole(WidgetTester tester, Finder of) {
+  final texts = find.descendant(of: of, matching: find.byType(RichText));
+  for (final p in tester.renderObjectList<RenderParagraph>(texts)) {
+    final words = p.text.toPlainText();
+    for (final word in RegExp(r"[\w'’]+").allMatches(words)) {
+      final lines = {
+        for (final box in p.getBoxesForSelection(
+          TextSelection(baseOffset: word.start, extentOffset: word.end),
+        ))
+          box.top.round(),
+      };
+      expect(lines.length, lessThan(2), reason: '"${word[0]}" in "$words"');
+    }
   }
 }
 

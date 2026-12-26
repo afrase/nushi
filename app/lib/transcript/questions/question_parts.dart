@@ -23,18 +23,19 @@ List<AskedQuestion> askedQuestions(List<Field> fields) {
 }
 
 /// One of a question's options: its name and, under it, its description.
-/// Waiting, it's a row on `lifted` led by its [digit] in a chip, as
-/// Claude's card has it: [picked], the row takes the accent's soft fill
-/// and its chip the accent, and the rows not picked stand back ([dimmed]),
-/// as they do while the box's text is the answer; for [many] the chip is
-/// a check box, a check on the accent once picked, and no row stands
-/// back. [at]: ↑/↓ are on it. Without [onTap] it's an answered question's,
-/// read-only: the pick with the same fill and a check on its chip, an
-/// empty chip on the rest only where several could be picked, no digit,
-/// no row to press, its description beside its name, and its name muted
-/// unless [picked]; [said] is what was typed for it (an "Other" answer),
-/// after its name, and [note] the note on it, a line under it in the
-/// secondary colour.
+/// Waiting, it's a row on `lifted` (`base` on the phone's wash), led by its
+/// [digit] in a chip, as Claude's card has it: [picked], the row takes the
+/// accent's soft fill and its chip the accent, and the rows not picked
+/// stand back ([dimmed]), as they do while the box's text is the answer;
+/// for [many] the chip is a check box, a check on the accent once picked,
+/// and no row stands back. [at]: ↑/↓ are on it, a ring on a phone's
+/// check boxes, which no screen reader takes for a pick. Without [onTap]
+/// it's an answered question's, read-only: the pick with the same fill
+/// and a check on its chip, an empty chip on the rest only where several
+/// could be picked, no digit, no row to press, its description beside its
+/// name, and its name muted unless [picked]; [said] is what was typed for
+/// it (an "Other" answer), after its name, and [note] the note on it, a
+/// line under it in the secondary colour.
 class QuestionOption extends StatelessWidget {
   const new(
     this.option, {
@@ -87,7 +88,12 @@ class QuestionOption extends StatelessWidget {
         children: [
           Text.rich(name),
           if (!readOnly && option.description.isNotEmpty)
-            Text(option.description, style: theme.ui(t.textMuted, size: 12)),
+            Text(
+              option.description,
+              style: touch
+                  ? theme.ui(t.textSecondary)
+                  : theme.ui(t.textMuted, size: 12),
+            ),
           // Under the option it's on, so it reads as the pick's.
           if (note.isNotEmpty)
             Text.rich(TextSpan(children: noteSpans(theme, note))),
@@ -132,6 +138,7 @@ class QuestionOption extends StatelessWidget {
             check: many && picked,
             side: side,
             digit: touch ? null : digit,
+            rest: touch ? t.lifted : null,
           ),
         words,
         // A phone's one pick has no chip to fill: a check ends its row,
@@ -143,17 +150,36 @@ class QuestionOption extends StatelessWidget {
           ),
       ],
     );
-    return Tap(
+    final tap = Tap(
       onTap: onTap,
-      selected: picked || at,
+      selected: picked || at && !touch,
       // Several picks: each one's chip is its check, the row stays plain.
       fill: picked && !many
           ? t.accentSoft
+          : touch
+          ? t.base
           : at
           ? t.selected
           : t.lifted,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: touch
+          ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
+          : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: dimmed ? Opacity(opacity: dimmedOpacity, child: row) : row,
+    );
+    if (!touch || !many) return tap;
+    // As a focused control's, though the keys are the card's.
+    const look = (
+      hover: false,
+      focus: true,
+      pressed: false,
+      enabled: true,
+      running: false,
+      busy: false,
+    );
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: (at ? focusRing(t, look) : null) ?? const BoxDecoration(),
+      child: tap,
     );
   }
 
@@ -176,12 +202,16 @@ class OptionChip extends StatelessWidget {
     required this.side,
     super.key,
     this.digit,
+    this.rest,
   });
 
   final bool picked;
   final bool check;
   final double side;
   final String? digit;
+
+  /// Its fill not [picked]: `base`, unless the row it's on is `base`.
+  final Color? rest;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +221,7 @@ class OptionChip extends StatelessWidget {
       height: side,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: picked ? t.accent : t.base,
+        color: picked ? t.accent : rest ?? t.base,
         borderRadius: BorderRadius.circular(NushiTheme.tag),
       ),
       child: check

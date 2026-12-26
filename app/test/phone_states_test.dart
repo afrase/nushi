@@ -18,6 +18,7 @@ import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/phone/platform.dart';
 import 'package:nushi/phone/ui.dart';
+import 'package:nushi/transcript/transcript.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -293,7 +294,12 @@ void main() {
         expect(find.text('160 earlier items'), findsOneWidget);
         // Scrolled up near the top: the next page is asked for; when it
         // comes, what shows stays where it was.
-        final scroll = find.byType(Scrollable).first;
+        final scroll = find
+            .descendant(
+              of: find.byType(Transcript),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         await tester.fling(scroll, const Offset(0, 6000), 6000);
         await tester.pumpAndSettle(); // the fling, and the page it asks for
         expect(pages, ['i160']);

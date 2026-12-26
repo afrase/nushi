@@ -95,8 +95,9 @@ Decoration? _ring(
 /// its place's [ControlSize]; stretched wider than its content, the
 /// content is centred.
 /// [wrap]: on a phone, a long label wraps to three lines, the button
-/// growing, rather than being cut (a permission's option says what it
-/// allows). [roomFor]: labels it keeps room for, so it is as wide as the
+/// growing, rather than being cut; [whole]: to as many as it takes (a
+/// permission's option says what it allows, down to a path's last folder).
+/// [roomFor]: labels it keeps room for, so it is as wide as the
 /// widest of them and its own. A press whose call runs past a moment
 /// shows the app's spinner in its content's place, its size kept
 /// ([Pressable], ADR 0153). With an [icon] and an empty [label], it's a
@@ -114,6 +115,7 @@ class Button extends StatelessWidget {
     this.tooltip = '',
     this.menu = false,
     this.wrap = false,
+    this.whole = false,
     this.focusNode,
     this.roomFor = const [],
     this.guard,
@@ -157,6 +159,7 @@ class Button extends StatelessWidget {
   /// [Pressable.guard]: a key that makes it one press with other controls.
   final Object? guard;
   final bool wrap;
+  final bool whole;
 
   /// Labels it keeps room for, the widest of them and [label] setting its
   /// width: one whose label changes as it's pressed (Restart, then
@@ -185,7 +188,14 @@ class Button extends StatelessWidget {
     final size = ControlSize.of(context);
     final style = theme.ui(fg, size: size.text, weight: FontWeight.w500);
     final touch = TouchTargets.of(context);
-    final lines = wrap && touch ? 3 : 1;
+    final lines = !touch
+        ? 1
+        : whole
+        ? null
+        : wrap
+        ? 3
+        : 1;
+    final wraps = lines != 1;
     final corners = BorderRadius.circular(size.radius);
     final bare = label.isEmpty && icon != null;
     // Its label kept as its running words (no icon to take the spinner).
@@ -196,8 +206,9 @@ class Button extends StatelessWidget {
       l,
       style: style,
       maxLines: lines,
-      overflow: TextOverflow.ellipsis,
-      textAlign: lines > 1 ? TextAlign.center : null,
+      // An ellipsis with no most lines cuts the first.
+      overflow: lines == null ? null : TextOverflow.ellipsis,
+      textAlign: wraps ? TextAlign.center : null,
     );
     // A running label after its spinner, or (unseen) the room for both.
     Widget spun(String l, {required bool seen}) => Row(
@@ -267,15 +278,15 @@ class Button extends StatelessWidget {
         return _faded(
           drawn,
           Container(
-            height: lines > 1 ? null : size.height,
+            height: wraps ? null : size.height,
             width: bare ? size.height : null,
             constraints: BoxConstraints(
-              minHeight: lines > 1 ? size.height : 0,
+              minHeight: wraps ? size.height : 0,
               minWidth: bare ? 0 : size.minWidth,
             ),
             padding: EdgeInsets.symmetric(
               horizontal: bare ? 0 : size.pad + spare,
-              vertical: lines > 1 ? 5 : 0,
+              vertical: wraps ? 5 : 0,
             ),
             decoration: _buttonBox(t, kind, drawn, corners),
             foregroundDecoration: _ring(t, kind, drawn, corners),

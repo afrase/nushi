@@ -194,13 +194,33 @@ List<String> rankChoices(Iterable<String> names, String q) {
   return [for (final (_, _, n) in hits.take(8)) n];
 }
 
-/// The completions over the prompt box, the picked one highlighted.
-class ChoiceList extends StatelessWidget {
+/// The completions over the prompt box, the picked one highlighted. On a
+/// phone, where they scroll, a keyboard's ↑ and ↓ bring it in sight.
+class ChoiceList extends StatefulWidget {
   const new(this.choices, this.picked, {required this.onPick, super.key});
 
   final List<Choice> choices;
   final int picked;
   final void Function(Choice) onPick;
+
+  @override
+  State<ChoiceList> createState() => _ChoiceListState();
+}
+
+class _ChoiceListState extends State<ChoiceList> {
+  final GlobalKey _row = GlobalKey(debugLabel: 'picked');
+
+  @override
+  void didUpdateWidget(ChoiceList old) {
+    super.didUpdateWidget(old);
+    if (old.picked == widget.picked || !TouchTargets.of(context)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _row.currentContext?.findRenderObject();
+      if (mounted && row is RenderBox && row.attached) {
+        row.showOnScreen(rect: row.paintBounds.inflate(16));
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -213,13 +233,15 @@ class ChoiceList extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, c) in choices.indexed)
+          for (final (i, c) in widget.choices.indexed)
             Tap(
-              onTap: () => onPick(c),
-              selected: i == picked,
+              onTap: () => widget.onPick(c),
+              selected: i == widget.picked,
               radius: NushiTheme.inner(NushiTheme.card, 4),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Text.rich(
+                // The words' own: a row keeps its press as it's picked.
+                key: i == widget.picked ? _row : null,
                 TextSpan(
                   children: [
                     TextSpan(
