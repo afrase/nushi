@@ -3,7 +3,7 @@
 What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `d442656df446` (2026-12-25, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
-- A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts, no skills. It starts MCP servers (below).
+- A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
 - It speaks three APIs: OpenAI's Responses (`responses`), Anthropic's Messages (`messages`) and OpenAI's Chat Completions (`chat`).
 - It knows no vendor, model or effort by name. What a model can do comes from the user, its server or the public list at models.dev, in that order.
 - `New` touches nothing. A chat can be open once in one harness, so the daemon has one (`deshi.Host`).
@@ -13,6 +13,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - `DESHI_HOME`, else `~/.deshi`, shared with the CLI. Folders are 0700, files 0600.
 - `connections.json` and `models.json` (each server's last list, and what the server has named in refusals since), behind `connections.lock`. No key is in them: a connection names a variable (`KeyEnv`), or its key is in the system's key store under the service `deshi`, on the Mac through `/usr/bin/security`.
 - `mcp.json`: the user's MCP servers under `mcpServers`, and under `projectServers` which of a project's are on or off for the user. `mcp-tools.json` has the tools each server last had.
+- `skills.json`: the skills that are turned off, by name (`{"skills": {"proof": false}}`), behind `skills.lock`.
 - `sessions/<id>/`: `log.jsonl` (the chat, which only grows), `lock` (who works in it now), the commands' output files and `img/`.
 
 ## A chat's events (read, seen)
@@ -52,7 +53,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 ## Tool servers (read, seen)
 - `Session.Serve` gives an open chat servers of the program's own: a name, a list of tools and a call. They last until the chat is closed. A fork and a chat opened again have none, so Nushi serves its own at each New, Load and Fork.
 - The model has one tool for all of them, `mcp {server, tool, arguments}`. With a server alone it lists, with a tool too it explains, with `arguments` it calls. Nothing but the third reaches the server. The first two are a search in the chat, so that their rows don't look like calls: "Looked up show in nushi".
-- A note beside a message names the servers. The library asks for the lists before each message, and says what changed since. A server whose lines take up to 8 KB stands there whole, with every tool's arguments and description. Over that only the names do. With the assistant on and a Jira issue Nushi's take almost 8 KB, and a test fails before they take more (seen).
+- A note beside a message names the servers. The library asks for the lists before each message, and says what changed since. A server whose lines take up to 10 KB stands there whole, with every tool's arguments and description. Over that only the names do. With the assistant on and a Jira issue Nushi's take almost 8 KB, and a test fails before they take more than 10 (seen).
 - An argument that is itself an object is only `object` in that note, so `ask` has its shape in its description.
 - A call that lacks a required argument, or names a tool that isn't there, never reaches the server. The model gets the explanation, or the names there are.
 - A result ends with a line of the library's in brackets, for how the call ended (`[done in 1.2 s]`). Nushi takes it off, else a row whose text is JSON couldn't be read (seen).
@@ -76,6 +77,23 @@ Read at commit `cfd5538`.
 - `DeleteMCPServer` forgets the sign-in, which is for a name and an address in any file. It keeps it if the user's file still has the two, or the counted project of a folder that the call names (seen).
 - `TurnProjectMCPServer` never writes the project's file. The choice holds in all worktrees of the repository (read).
 
+## Skills (read, seen)
+Read at commit `77610b8`.
+- A skill is a folder with a `SKILL.md`. The library looks in `.agents/skills`, then `.claude/skills`, in the chat's folder and in each one above it up to the repository's top, then in the same two in the home folder. In no repository only the chat's folder counts, and the home folder and those above it are no project (seen). It has no folder of its own for them.
+- For each of the two that the top of a worktree lacks, that of the main checkout counts (seen). While the main checkout can't be reached, the place has an error.
+- It reads no `~/.codex/skills`, no `.claude/commands`, no single `.md` file and no skill in a subfolder of a place. `CLAUDE_CONFIG_DIR` changes nothing.
+- Of two with one name the first counts, also when it is turned off, and the other one has it as `HiddenBy` (seen). A broken one hides none. Two ways to one file count once (seen).
+- A place or a skill's folder may be a link that leads anywhere, also in a project (seen). What it leads to has to be a plain file named `SKILL.md`, of 1 MB at most. A place with over 2,000 entries has an error.
+- Of the front matter it reads `name`, `description`, `when_to_use`, `argument-hint`, `disable-model-invocation` and `user-invocable`. The last two take only true or false, else the skill is broken. Without a description the first line of the text stands in (seen).
+- A note beside the first message lists the skills with their descriptions and folders, and later ones only what changed since. After a compaction all of it comes again, with the last three that the user named. A chat begun with an earlier version gets it too. There is no tool: the model reads the file with a command (seen).
+- The list takes 16 KB at most, and less with a small window. Descriptions are cut first, then left out, then names. The nearest place is cut last. `Skill.Told` says how a chat with a large window has it (seen).
+- `Prompt.Slash` is the part of a message that may begin with `/name`, of the skill or of its folder. The skill's text goes beside the message as it is then, whole up to 32 KB, or less with a small window. Nushi gives it what follows the cards of replies (seen). So it does for a schedule's message and one from another chat, but not for a hidden turn's.
+- A skill that is off or broken is a `SkillError`, and nothing is sent (seen). A name that no skill has is plain text, and so is one with `user-invocable: false`.
+- `Input.Skill` has the name and the file, live and in the history. Nushi's row "Load skill" comes from it (seen).
+- Nothing in a skill's text is replaced or run. If it has `${CLAUDE_SKILL_DIR}`, `` !`command` `` or `$ARGUMENTS`, the model is told what that stands for.
+- `TurnSkill` is by name, for all folders. While `skills.json` can't be read no skill can be used, and `Skills` gives them beside the error (seen).
+- `/compact` never reaches the library, so Nushi doesn't offer a skill of that name.
+
 ## Compact, rewind, fork, ask (read, seen)
 - `Compact` runs as a turn of its own, with the cause `compact` and no message. The model writes a summary, or, asked for a plain one, nobody does: the library lists the user's messages. The note that stands for the chat ends with a sentence of the library's own, that says where the whole log is, and a plain one begins with one too. Nushi shows neither (seen).
 - The library also compacts by itself, in the middle of a turn. A 413 on a compaction makes it take the plain way by itself. A 400 doesn't, as it may mean anything: the chat stays as it was and the user decides.
@@ -87,6 +105,7 @@ Read at commit `cfd5538`.
 
 ## Commands (read, seen)
 - Each runs in bash, in the chat's folder, in a process group of its own, for 120 s unless the model says another time (an hour at most). After that it goes on in the background, and its end comes as `CommandEnded`.
+- The model gets an output of up to 32 KB as it is, or less with a small window. Of a longer one it gets the start and the end, with lines over 2,000 bytes cut.
 - `Stop` ends the turn and the command it waits for, not those in the background. `StopCommand` ends one of those.
 - `Close` ends the turn and every command of the chat: a kill 2 s after the first signal.
 - One left behind by a crash is ended when its chat is next opened, if its process id and start time still match. Its result then says it may or may not have finished. No command is run twice. The process waits until its record is on the disk, so a command that the log doesn't have never ran.
@@ -118,6 +137,7 @@ Read at commit `cfd5538`.
 
 ## Its CLI (read)
 - `deshi connect add NAME --url ADDRESS [--key-env VARIABLE] [--api API]` asks for the key and stores it. Settings › Model providers does the same on the same file.
+- `deshi skills` lists the skills for the current folder. `deshi skills off NAME` and `deshi skills on NAME` change the file that Settings › Skills does.
 - `deshi -p "…" --model NAME/MODEL`, and `--resume ID` to go on in a chat. A chat in the terminal isn't there yet, so `HarnessInfo.Resume` is empty and Nushi offers no command to resume one.
 
 ## Open
