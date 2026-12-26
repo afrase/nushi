@@ -30,6 +30,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Permission prompt** | A request from the agent to use a tool. Only you can answer it. | `Permission` item, `PermissionCard`, `AnswerPermission` | 0007 |
 | **Question** | A form from the agent. The **pick bar** shows your selection. An option can include a **preview** (`Option.preview`). | `QuestionCard`, `Field`, `PickBar`, `AnswerQuestion` | 0009 |
 | **Needs you** | A pending permission prompt, question or failed pull request check that triggers Ask to fix. "Needs you ↓" applies only to prompts and questions. | `waiting` (`ChatStatus`, `ChatPhase`), `needsYou`, `WaitingCard` | 0138 |
+| **Recent** | On the phone, every chat that doesn't need you, last active first. Its other view is Pinned. | `Inbox.recent`, `InboxTab` | |
 | **Chat states** | Labels for chat activity and availability. Workflows and autonomous turns count as working. | `ChatPhase`, `phaseWord` | |
 | **Done** | A turn finished or failed while the chat was out of view. Opening the chat clears the mark. | `ChatRecord.Done`, proto `Chat.done`, `ChatState.done`, `ChatPhase.done` | |
 | **Subagent** | A helper the agent starts. Its work time excludes waits. Ante can stop helpers only with the turn. | `Subagent`, `Item.Agent`, `SubagentPane` | 0044 |

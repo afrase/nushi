@@ -20,6 +20,7 @@ class ChatLook extends ChangeNotifier {
   /// Everything a list shows of the chat, as one comparable value.
   static Object _of(ChatState c) => (
     c.phase,
+    c.waiting, // needing you, for a prompt or for failed checks
     c.asleep,
     c.started != null,
     c.ownTurn,

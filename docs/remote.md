@@ -43,8 +43,12 @@ To disconnect, choose **Settings › Forget this Mac** on the phone. This remove
 
 ### Using it
 
-The [assistant](assistant.md) appears first when enabled, followed by chats that need you and then pinned chats. You can start a chat, answer prompts, queue messages, stop a turn or choose **Stop and send**.
+The [assistant](assistant.md) appears first when enabled. While a chat waits for you, **Needs you** follows. Tap a chat there to see what it asks and answer. Below, **Recent** lists every other chat, last active first, and **Pinned** lists the pinned ones in the order you set on the computer.
 
+In a chat you can answer prompts, queue messages, stop a turn or choose **Stop and send**.
+
+- Tap the magnifying glass to find a chat by title, agent, project or path, such as `work/seeds`. It searches the listed chats on the phone, not their messages. **Recent** and **Pinned** each show how many matched.
+- The bar at the bottom shows whether your computer is connected. Tap it for **Settings**, or tap **New chat**.
 - Scroll up for older messages. Tap **↓** for the latest. Amber means the agent needs you. Scrolling keeps the keyboard open. Tap the transcript to dismiss it.
 - Open **⋯** for the folder, branch, model and chat actions, including **Stop** for background work. The assistant lacks **Rename**, **Fork**, **Pin** and **Archive**.
 - For an expired chat, choose **New chat here**. The old chat stays read-only. Use the computer for moves that require folder approval.
@@ -60,7 +64,7 @@ Nushi skips alerts for the open chat and for turns stopped manually, by sleep or
 
 #### Connection and updates
 
-"Reconnecting…" means the app keeps trying. After a few attempts it shows a possible cause, the last response time and **Try again**.
+"Reconnecting…" means the app keeps trying. After a few attempts it shows a possible cause, the last response time and **Try again**. While you search chats with little room above the keyboard, it says only "Not connected".
 
 The phone uses its cache after the first visit. Choose **Reload** when you see "Nushi was updated". Updating the relay changes the minimum daemon version its web app expects (ADR 0004).
 
