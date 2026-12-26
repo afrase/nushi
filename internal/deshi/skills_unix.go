@@ -46,6 +46,17 @@ func (v *view) loaded(n int64, b harness.Input) {
 		ToolKind: "other", Tool: "Skill", Status: "completed", Input: string(input), OfMessage: true}})
 }
 
+// refused is why the library didn't take a message, as Nushi's chats read it. If that
+// is over a skill, the files are others now than the menu says.
+func (s *session) refused(err error) error {
+	e, ok := errors.AsType[*harness.SkillError](err)
+	if !ok {
+		return said(err)
+	}
+	s.listCommands(false)
+	return messageError{skillRefused(e)}
+}
+
 // skillRefused is why a message that names a skill wasn't sent, with where that is
 // mended.
 func skillRefused(e *harness.SkillError) error {

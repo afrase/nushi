@@ -425,14 +425,14 @@ func (s *session) send(ctx context.Context, p harness.Prompt, was *answer) (wait
 		taken, err := s.chat.Steer(ctx, p)
 		if err != nil {
 			s.forget(a)
-			return ending{}, unsentError{said(err)}
+			return ending{}, unsentError{s.refused(err)}
 		}
 		if taken {
 			return a.wait(ctx)
 		}
 		next, err := s.send(ctx, p, a) // that turn is over
 		if err != nil {
-			return ending{}, unsentError{said(err)}
+			return ending{}, unsentError{s.refused(err)}
 		}
 		return next(ctx)
 	}, nil

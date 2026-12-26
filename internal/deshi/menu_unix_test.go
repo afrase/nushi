@@ -121,3 +121,17 @@ func TestANextSessionIsToldTheCommandsAgain(t *testing.T) {
 	testcheck.NoErr(t, err)
 	g.untilMenu("prune")
 }
+
+// A message that is refused over its skill shows that the files are others than the
+// menu says, so the menu is told again.
+func TestARefusedSkillLeavesTheMenu(t *testing.T) {
+	g := newGarden(t)
+	g.skill("prune", "Cut above a bud.")
+	sid := g.chat()
+	g.untilMenu("prune")
+	testcheck.Write(t, filepath.Join(g.folder, ".agents", "skills", "prune", "SKILL.md"), "---\nname: prune\n")
+	if _, err := g.StartPrompt(t.Context(), &acp.PromptRequest{SessionID: sid, Prompt: words("m-1", "/prune the roses")}); err == nil {
+		t.Error("it was sent")
+	}
+	g.untilMenu("")
+}

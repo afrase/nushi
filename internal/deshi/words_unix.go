@@ -212,9 +212,6 @@ func said(err error) error {
 	if b, ok := errors.AsType[*harness.BusyError](err); ok {
 		return &InUseError{b}
 	}
-	if e, ok := errors.AsType[*harness.SkillError](err); ok {
-		return messageError{skillRefused(e)}
-	}
 	if e, ok := errors.AsType[*harness.Error](err); ok {
 		if err = errors.New(failure(e)); atConnection(e) {
 			err = connectionError{err}

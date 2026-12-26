@@ -167,7 +167,7 @@ func (a *Agent) StartPrompt(ctx context.Context, req *acp.PromptRequest) (func(c
 	}
 	wait, err := s.send(ctx, p, nil)
 	if err != nil {
-		return nil, said(err)
+		return nil, s.refused(err)
 	}
 	return answered(wait), nil
 }
@@ -252,7 +252,7 @@ func (a *Agent) Steer(ctx context.Context, id acp.SessionID, blocks []acp.Conten
 		return false, err
 	}
 	taken, err := s.chat.Steer(ctx, p)
-	return taken, said(err)
+	return taken, s.refused(err)
 }
 
 func (a *Agent) SetSessionConfigOption(ctx context.Context, req *acp.SetSessionConfigOptionRequest) (*acp.SetSessionConfigOptionResponse, error) {
