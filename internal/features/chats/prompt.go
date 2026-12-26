@@ -76,8 +76,8 @@ func (s *Service) prompt(ctx context.Context, chatID string, m model.Message, ho
 // promptAs is prompt for the user's message, or with sched a run's (a
 // schedule's, PromptScheduled; another chat's, PromptFrom): never
 // steered. A schedule's is never held and never ahead of the held queue;
-// another chat's is refused into a held chat (ErrChatStopped). It says
-// whether the message went to the agent at once.
+// another chat's is refused into one that is the user's to go on with
+// (refusesRunLocked). It says whether the message went to the agent at once.
 func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, how Send, sched *promptRun) (bool, error) {
 	if n := size(m); n > model.MaxAgentMessage-64<<10 {
 		return false, fmt.Errorf("the message is too large (%d MB including images). Keep it under %d MB", n>>20, model.MaxAgentMessage>>20)
@@ -167,10 +167,14 @@ func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *promptRu
 	if err := s.saveUploadsLocked(c, &m); err != nil {
 		return false, err
 	}
+	behind := c.letGoForLocked(sched, how)
 	switch {
-	case sched != nil && queue:
+	case sched != nil && (queue || behind):
 		m.ID = rand.Text()
 		c.queueRunLocked(m, sched)
+		if behind {
+			c.deliverLocked()
+		}
 	case sched != nil:
 		c.sendRunLocked(m, sched)
 		return true, nil
@@ -536,20 +540,11 @@ func (c *chat) run(ctx context.Context, agent Agent, req *acp.PromptRequest, sta
 	// ended: whoever reads it then reads them.
 	c.copyLocked(true)
 	c.turnEndedLocked(end, failure, quiet)
-	// A stopped or failed turn holds the queue until the next one ends: one
-	// the user stopped even when the agent ended it as the stop came. A
-	// schedule's turn leaves a held queue held, and so does a command the
-	// agent ran itself (Claude's /compact, /autocompact from the Context
-	// card), which counts no tokens: it isn't the user going on. Its
-	// prompt says it is one: an agent on a server that reports no tokens
-	// (Pi's or Ante's, which answer a zero count) counts none for a
-	// message either. One that the daemon asks for (compact.go) counts
-	// them, and is no message all the same.
 	held := c.runEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
 	if !c.stopping && !c.halting { // else what waits in the queue ends by it too
 		c.endedBy = ""
 	}
-	c.held = end != model.TurnDone && !back || held || c.heldBefore && (c.compacting || c.commandTurn && used != nil && noTokens(used))
+	c.holdAfterTurnLocked(end, back, held, used)
 	c.compacting = false
 	c.wishedLocked(end)
 	c.deliverLocked()

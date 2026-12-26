@@ -141,8 +141,8 @@ func (c *chat) queueCopy() []model.Message {
 	return slices.Clone(c.queue)
 }
 
-// A chat the user stopped, or whose turn failed, takes no message from
-// another chat until the user writes there.
+// A chat the user stopped takes no message from another chat until the user
+// writes there. One whose turn failed takes it (chat_goes_on_test.go).
 func TestAMessageFromAChatIsRefusedIntoAStoppedChat(t *testing.T) {
 	p := newChatPair(t, Options{})
 	p.b.gate = make(chan struct{})
@@ -161,15 +161,6 @@ func TestAMessageFromAChatIsRefusedIntoAStoppedChat(t *testing.T) {
 		t.Fatalf("after the user wrote: %v", err)
 	}
 	idle(t, p.cb)
-
-	p.b.mu.Lock()
-	p.b.turnErr = errors.New("the model is overloaded")
-	p.b.mu.Unlock()
-	testcheck.NoErr(t, p.svc.Prompt(t.Context(), p.cb.id, model.Message{Text: "again"}, SendIdle))
-	idle(t, p.cb)
-	if _, err := p.svc.PromptFrom(t.Context(), p.cb.id, p.from(false), "Update the seed list."); !errors.Is(err, ErrChatStopped) {
-		t.Errorf("into a chat whose turn failed: %v", err)
-	}
 }
 
 // A message that comes after the user's Stop, while the stopped turn

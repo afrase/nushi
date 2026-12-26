@@ -48,7 +48,7 @@ var (
 	errSendSelf    = errors.New("That is this chat. chat_send sends to other chats.")                                                                            //nolint:revive // shown as it is
 	errSendNoChat  = errors.New("No open chat has this id. chats_list lists them.")                                                                              //nolint:revive // shown as it is
 	errArchived    = errors.New("That chat is archived. Bring it back first with chats_archive, archived false.")                                                //nolint:revive // shown as it is
-	errStopped     = errors.New("That chat was stopped. It takes messages again after the user writes there.")                                                   //nolint:revive // shown as it is
+	errStopped     = errors.New("The user stopped that chat, or a message of theirs waits there. It takes messages again after they write there.")               //nolint:revive // shown as it is
 	errAgentDown   = errors.New("That chat's agent can't start on this computer.")                                                                               //nolint:revive // shown as it is
 	errRestarting  = errors.New("Nushi is restarting. Try again in a minute.")                                                                                   //nolint:revive // shown as it is
 	errFolder      = errors.New("Nushi starts chats only in a project that has an open chat. Ask the user to start one there.")                                  //nolint:revive // shown as it is

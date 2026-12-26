@@ -18,8 +18,10 @@ import (
 // schedule's is (scheduled.go): a bare <nushi-from-chat id="…"
 // title="…"/> note, its own text block, then the other agent's words as
 // written, its user item marked FromChat. It is never steered, is
-// refused into a chat the user stopped or whose last turn failed (held)
-// until the user writes there, and never goes past a held queue. Its run
+// refused into a chat the user stopped, or where a message of theirs waits
+// in the held queue, until they write there, and goes behind those other
+// chats sent before it. A turn that failed, or that an agent stopped, keeps
+// it from nothing. Its run
 // keeps the hop and budget of the turn that sent it (chain), so a loop
 // between chats ends at the hop limit and a fan-out at the budget, both
 // counted by the tools (internal/features/otherchats). A sender that
@@ -124,8 +126,8 @@ func fromTitle(t string) string {
 // place, and wakes an asleep chat as any message does. Refused: while
 // the daemon rests (ErrRestarting), with the setting off
 // (ErrChatMessagesOff), into a side chat or one that isn't there
-// (ErrNoSuchChat), an archived one, and one held after a stop or a failed
-// turn (ErrChatStopped).
+// (ErrNoSuchChat), an archived one, and one that is the user's to go on with
+// (ErrChatStopped).
 func (s *Service) PromptFrom(ctx context.Context, chatID string, run model.ChatRun, text string) (bool, error) {
 	if s.resting.Load() {
 		return false, ErrRestarting
@@ -148,19 +150,37 @@ func (s *Service) chatMessagesOn() bool { return s.chatMessages == nil || s.chat
 // refusesRunLocked says why the chat takes no message from another
 // chat now: the setting is off, read again under the chat's lock, so a
 // message is either refused here or in the queue when the switch's drop
-// (DropChatMessages) sweeps the chat; or the chat is held after a stop or
-// a failed turn, or the user's stop is under way and the turn not yet
-// wound down. The user's Send now of a queued one is theirs, and goes.
+// (DropChatMessages) sweeps the chat; or the user stopped its last turn, or
+// is stopping one that hasn't wound down; or a message of theirs waits in
+// the held queue, which another chat's must not let go. The user's Send now
+// of a queued one is theirs, and goes.
 func (c *chat) refusesRunLocked(r *promptRun, how Send) error {
 	switch {
 	case r == nil || r.scheduled() || how == SendNow:
 		return nil
 	case !c.svc.chatMessagesOn():
 		return ErrChatMessagesOff
-	case c.held || c.stopped:
+	case c.started.IsZero() && c.userStopped, !c.started.IsZero() && c.stopped && c.stoppedBy == nil, c.held && c.userWaitsLocked():
 		return ErrChatStopped
 	}
 	return nil
+}
+
+// userWaitsLocked says a message of the user's is in the queue, or out for
+// steering and back in it if the turn it was for has ended (steerQueue).
+func (c *chat) userWaitsLocked() bool {
+	return c.steering || slices.ContainsFunc(c.queue, func(m model.Message) bool { return !c.isRunLocked(m.ID) })
+}
+
+// letGoForLocked ends a failed or stopped turn's hold for another chat's
+// message, which refusesRunLocked let in: only such messages wait, if any. It
+// says whether some do: they came first, and go first.
+func (c *chat) letGoForLocked(r *promptRun, how Send) bool {
+	if r == nil || r.scheduled() || how == SendNow || !c.held {
+		return false
+	}
+	c.held = false
+	return len(c.queue) > 0
 }
 
 // chatRunEndedLocked notes how another chat's message's turn ended: a

@@ -120,6 +120,9 @@ func (c *chat) archiveLocked(b *byAgent) {
 	c.wish, c.stopping = nil, true
 	if b != nil {
 		c.endedBy = b.From.ID
+		if !c.started.IsZero() && !c.stopped { // else the user's own stop winds down
+			c.stoppedBy = &b.From
+		}
 	}
 	c.saveLocked(func(r *model.ChatRecord) {
 		if !r.Archived {

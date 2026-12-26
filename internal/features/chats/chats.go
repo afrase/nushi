@@ -362,11 +362,14 @@ type chat struct {
 	// endedBy is the chat whose agent archives, deletes or stops this one,
 	// while that ends what runs here: whoever else waits for a turn of it is
 	// told (from_chat.go). stoppedBy is the chat whose agent stopped the last
-	// turn (update_by.go), nil when the user did. wish is the chat's own wish to be archived as its
-	// turn ends (self_archive.go).
-	endedBy   string
-	stoppedBy *model.FromChat
-	wish      *archiveWish
+	// turn (update_by.go), nil when the user did, and userStopped says the
+	// user's stop of a turn still stands: they haven't gone on with the chat,
+	// so it takes no message from another (refusesRunLocked). wish is the
+	// chat's own wish to be archived as its turn ends (self_archive.go).
+	endedBy     string
+	stoppedBy   *model.FromChat
+	userStopped bool
+	wish        *archiveWish
 
 	// mending says a roll of the assistant's chat after a failure is under
 	// way (assistant_mend.go): no second one begins meanwhile; again is
