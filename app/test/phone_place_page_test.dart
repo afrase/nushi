@@ -1,10 +1,7 @@
 // The older page a chat's kept place may take on the phone (ADR 0154): one
 // request, whatever comes of it, and the chat at its latest without it.
 
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nushi/daemon/daemon.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';

@@ -26,6 +26,7 @@ import 'package:nushi/tasks/subagents.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/chat_column.dart';
 import 'package:nushi/transcript/chat_tools.dart';
+import 'package:nushi/transcript/concealed.dart';
 import 'package:nushi/transcript/day_line.dart';
 import 'package:nushi/transcript/folds.dart';
 import 'package:nushi/transcript/items.dart';
@@ -1198,31 +1199,32 @@ class _TranscriptState extends State<Transcript> {
         return Stack(
           fit: StackFit.passthrough,
           children: [
-            TranscriptSelection(
-              width: box.maxWidth,
-              onReply: widget.onReply,
-              onSide: chat.canFork ? widget.onSide : null,
-              onPress: _pressed,
-              vim: _vim,
-              // Clear of Jump to latest, at the foot.
-              clear: EdgeInsets.only(bottom: 12 + JumpChip.face),
-              // Every item is laid out, so the list knows its exact height:
-              // the scrollbar keeps its size and nothing shifts as items come
-              // into view. Unchanged items keep their widget, so a streamed
-              // chunk rebuilds only its message.
-              child: NotificationListener(
-                onNotification: _onScroll,
-                // A wheel up at the top moves nothing and notifies nothing.
-                child: Listener(
-                  onPointerSignal: (e) {
-                    if (e is PointerScrollEvent && e.scrollDelta.dy < 0) {
-                      _pulledUp();
-                    }
-                  },
-                  // Unseen while it fills in up to a kept place, rather than
-                  // showing each frame what came in above.
-                  child: Opacity(
-                    opacity: _placing ? 0 : 1,
+            // Unseen while it fills in up to a kept place, rather than
+            // showing each frame what came in above; the selection with
+            // it, so nothing in it is pressed or picked till it shows.
+            Concealed(
+              on: _placing,
+              child: TranscriptSelection(
+                width: box.maxWidth,
+                onReply: widget.onReply,
+                onSide: chat.canFork ? widget.onSide : null,
+                onPress: _pressed,
+                vim: _vim,
+                // Clear of Jump to latest, at the foot.
+                clear: EdgeInsets.only(bottom: 12 + JumpChip.face),
+                // Every item is laid out, so the list knows its exact height:
+                // the scrollbar keeps its size and nothing shifts as items come
+                // into view. Unchanged items keep their widget, so a streamed
+                // chunk rebuilds only its message.
+                child: NotificationListener(
+                  onNotification: _onScroll,
+                  // A wheel up at the top moves nothing and notifies nothing.
+                  child: Listener(
+                    onPointerSignal: (e) {
+                      if (e is PointerScrollEvent && e.scrollDelta.dy < 0) {
+                        _pulledUp();
+                      }
+                    },
                     child: _ownBar(
                       context,
                       SingleChildScrollView(

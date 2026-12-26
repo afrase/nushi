@@ -194,15 +194,21 @@ class Reading {
     return read;
   }
 
-  /// Opens the chat let go ([letGo]) after more came in than it had, the
-  /// page to its place asked for and held: complete it to let it in.
-  Future<Completer<void>> opensHeld() async {
-    paged.items.addAll(longChat('n', turns: 12));
-    final page = paged.hold = Completer<void>();
+  /// Opens the chat let go ([letGo]) after more came in than it had, [last]
+  /// at its end, the page to its place asked for and held: complete it to
+  /// let it in.
+  Future<Completer<void>> opensHeld({List<Item> last = const []}) async {
+    paged.items
+      ..addAll(longChat('n', turns: 12))
+      ..addAll(last);
+    final page = heldPage();
     await tester.tap(find.text(chatTitle));
     await runs();
     return page;
   }
+
+  /// What the pages asked for from now on wait for.
+  Completer<void> heldPage() => paged.hold = Completer<void>();
 
   /// [frames] frames, whether or not anything still moves.
   Future<void> runs([int frames = 40]) async {
