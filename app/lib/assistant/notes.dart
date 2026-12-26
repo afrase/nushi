@@ -53,7 +53,7 @@ final class NoteRow {
   int get hashCode => Object.hash(path, title, changed);
 }
 
-/// The notes as the daemon lists them (ListAssistantNotes, API 172): the
+/// The notes as the daemon lists them (ListAssistantNotes): the
 /// newest, newest change first, and how many there are.
 @immutable
 final class NotesList {

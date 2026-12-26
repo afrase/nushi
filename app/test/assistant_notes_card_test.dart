@@ -373,16 +373,6 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('a daemon older than the call: no card, nothing asked', (
-    tester,
-  ) async {
-    final fake = _fake()..api = assistantNotesApi - 1;
-    final d = await _open(tester, fake);
-    expect(_inColumn(find.text('Notes')), findsNothing);
-    expect(fake.notesAsked, isEmpty);
-    await closeView(tester, d);
-  }, variant: onMac);
-
   for (final b in Brightness.values) {
     testWidgets('of the card, ${b.name}', (tester) async {
       final d = await _open(tester, _fake(), brightness: b);

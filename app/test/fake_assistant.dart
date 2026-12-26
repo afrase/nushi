@@ -1,7 +1,7 @@
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:nushi/daemon/daemon.dart'
-    show apiVersion, assistantApi, assistantBeta2Api, assistantNotesApi;
+    show apiVersion, assistantApi, assistantBeta2Api;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 import 'fake_daemon.dart' show FakeDaemon, chat;
@@ -177,7 +177,6 @@ mixin FakeAssistant {
     final SaveScheduleRequest r => _save(r),
     final DeleteScheduleRequest r => _delete(r),
     final StopScheduleRunRequest r => _stop(r),
-    _ when api < assistantNotesApi => null,
     final ListAssistantNotesRequest r => _notes(r),
     _ => null,
   };
