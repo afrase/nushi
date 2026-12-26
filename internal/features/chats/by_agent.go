@@ -191,8 +191,11 @@ func (s *Service) ArchiveBy(chatID string, by model.ByAgent) error {
 }
 
 // tellLeftLocked tells every chat still waiting to hear of a turn here, as
-// the chat an agent archived or deletes runs nothing more that could settle.
+// the chat an agent archived or deletes runs nothing more that could settle. A
+// turn that didn't heed the stop may not have ended here yet, though its agent
+// is gone: its run ends now, while who stopped it is known.
 func (c *chat) tellLeftLocked() {
+	c.runEndLocked(model.ScheduledEnd{End: model.TurnStopped, Acted: c.actedLocked()})
 	c.tellAllLocked()
 	c.endedBy = ""
 }

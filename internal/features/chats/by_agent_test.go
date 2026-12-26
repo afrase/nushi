@@ -299,6 +299,33 @@ func TestAnAgentsArchiveTellsWhoWaits(t *testing.T) {
 	}
 }
 
+// So is one that waits for a turn which didn't heed the stop, and ends here
+// only after its agent is gone.
+func TestAnAgentsArchiveOfADeafTurnTellsWhoWaits(t *testing.T) {
+	for name, end := range map[string]func(p chatPair) error{
+		"archived": func(p chatPair) error { return p.svc.ArchiveBy(p.cb.id, tidy(true)) },
+		"deleted":  func(p chatPair) error { _, err := p.svc.DeleteBy(t.Context(), p.cb.id, tidy(true)); return err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newChatPair(t, Options{Timing: Timing{StopGrace: time.Millisecond}})
+			p.b.gate, p.b.ignoreCancel = make(chan struct{}), true
+			_, err := p.svc.PromptFrom(t.Context(), p.cb.id, p.from(true), "Update the seed list.")
+			testcheck.NoErr(t, err)
+			testcheck.NoErr(t, end(p))
+			want := []model.FromChat{{ID: p.cb.id, Title: "Price labels", Ended: model.ChatEndedFailed}}
+			eventually(t, p.ca, func() bool { return slices.Equal(endedLabels(p.ca), want) })
+			p.b.release()
+			eventually(t, p.cb, func() bool { return p.cb.started.IsZero() })
+			p.svc.Close() // what it began in the background has ended
+			p.ca.mu.Lock()
+			defer p.ca.mu.Unlock()
+			if got := endedLabels(p.ca); !slices.Equal(got, want) {
+				t.Errorf("told %+v", got)
+			}
+		})
+	}
+}
+
 // Only an agent whose calls show as plain commands has what it did written
 // into its chat.
 func TestSayInCode(t *testing.T) {
