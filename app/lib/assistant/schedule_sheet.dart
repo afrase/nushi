@@ -224,25 +224,23 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
     final toggle = SettingsSwitch(
       key: const ValueKey('schedule-late'),
       value: f.late,
-      run: f.lateSwitches ? f.lateTo : null,
+      run: f.switches ? f.lateTo : null,
     );
-    if (f.lateSwitches || f.base == null) return toggle;
+    if (f.switches || f.base == null) return toggle;
     return tooltip(context, 'Fix its file first', toggle);
   }
 
   /// Once a day, which writes at once as On does; off, saying why, while
-  /// its file is read, or doesn't read, or the daemon running is older
-  /// than the line.
+  /// its file is read, or doesn't read.
   Widget _onceSwitch() {
     final f = _form;
     final toggle = SettingsSwitch(
       key: const ValueKey('schedule-once'),
       value: f.onceADay,
-      run: f.onceSwitches ? f.onceTo : null,
+      run: f.switches ? f.onceTo : null,
     );
-    if (f.onceSwitches || f.base == null) return toggle;
-    final why = _daemon.hasOnceADay ? 'Fix its file first' : assistantBeta2Why;
-    return tooltip(context, why, toggle);
+    if (f.switches || f.base == null) return toggle;
+    return tooltip(context, 'Fix its file first', toggle);
   }
 
   /// The task's field, skeleton while its file is read, or why it

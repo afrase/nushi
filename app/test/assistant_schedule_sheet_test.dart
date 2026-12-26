@@ -425,26 +425,6 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('Once a day from a daemon older than the line: off, saying '
-      'why', (tester) async {
-    final fake = _fake()..api = onceADayApi - 1;
-    final d = await _open(tester, fake: fake, open: 'Friday wrap-up');
-    final toggle = tester.widget<Toggle>(_onceToggle);
-    expect(toggle.onChanged, isNull);
-    expect(
-      find.ancestor(
-        of: _onceToggle,
-        matching: find.byWidgetPredicate(
-          (w) => w is Tooltip && w.message == assistantBeta2Why,
-        ),
-      ),
-      findsOne,
-    );
-    // Run late if missed still switches.
-    expect(tester.widget<Toggle>(_lateToggle).onChanged, isNotNull);
-    await closeView(tester, d);
-  }, variant: onMac);
-
   testWidgets('the dream’s sheet has no Once a day', (tester) async {
     final d = await _open(tester, open: 'Memory consolidation');
     expect(_inSheet(find.text('Once a day')), findsNothing);

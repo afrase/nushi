@@ -277,7 +277,7 @@ final class ScheduleRow {
   final bool late;
 
   /// A slot is skipped when it already ran that day: its file's
-  /// `once a day: true` line (never the dream's; API 178).
+  /// `once a day: true` line (never the dream's).
   final bool onceADay;
 
   /// Why its file doesn't read, in words; empty when it reads.
@@ -362,8 +362,8 @@ final class ScheduleEdit {
   /// for the dream, which always runs late.
   final bool late;
 
-  /// A slot is skipped when it already ran that day (`once a day:
-  /// true`, API 178); ignored for the dream. A daemon below it drops it.
+  /// A slot is skipped when it already ran that day (`once a day: true`);
+  /// ignored for the dream.
   final bool onceADay;
 
   /// The request that saves it, or with [checkOnly] only reads its when.

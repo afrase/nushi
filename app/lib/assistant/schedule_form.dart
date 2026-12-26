@@ -241,13 +241,9 @@ class ScheduleForm extends ChangeNotifier {
     check().ignore();
   }
 
-  /// Whether Run late if missed can be switched now: its file read, and
-  /// read whole, so a write keeps its task.
-  bool get lateSwitches => base != null && readError.isEmpty && !_broken;
-
-  /// Whether Once a day can be switched now: as [lateSwitches], from a
-  /// daemon that reads the line.
-  bool get onceSwitches => lateSwitches && daemon.hasOnceADay;
+  /// Whether Run late if missed and Once a day can be switched now: the
+  /// file read, and read whole, so a write keeps its task.
+  bool get switches => base != null && readError.isEmpty && !_broken;
 
   /// Run late if missed was switched: written at once, as On is (see
   /// [_switchTo]).
@@ -262,7 +258,7 @@ class ScheduleForm extends ChangeNotifier {
   /// file doesn't say, and typed edits stay for Save. A refusal throws,
   /// for the switch to show.
   Future<void> _switchTo({bool? late, bool? onceADay}) async {
-    if (base == null || !lateSwitches) return;
+    if (base == null || !switches) return;
     saveError = '';
     _changed();
     if (!await _stillAsRead()) return;
