@@ -4,8 +4,10 @@
 // waiting, is what's drawn (`inbox_daily_*`), with the assistant and
 // without it; the rarer day with chats that need the user is on its own
 // (`inbox_waiting_*`).
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/phone/inbox.dart';
 import 'package:nushi/phone/inbox_parts.dart';
 import 'package:nushi/phone/inbox_rows.dart';
 import 'package:nushi/phone/keyboard.dart';
@@ -158,7 +160,21 @@ void main() {
           size: Size(width, 844),
           insets: EdgeInsets.zero,
         ), .light);
-        if (!waiting) _expectCalm();
+        if (waiting) {
+          final why = find.text(NeedsWhy.answer.words);
+          expect(why, findsNWidgets(2));
+          for (final e in why.evaluate()) {
+            final p = tester.renderObject<RenderParagraph>(
+              find.descendant(
+                of: find.byWidget(e.widget),
+                matching: find.byType(RichText),
+              ),
+            );
+            expect(p.maxLines, isNull, reason: 'said in full');
+          }
+        } else {
+          _expectCalm();
+        }
         await _draw(tester, '${day}_${width.toInt()}_x${scale}_light');
         await endPhone(tester, phone);
       });

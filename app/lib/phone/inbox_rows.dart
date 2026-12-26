@@ -58,7 +58,7 @@ class ChatRow extends StatelessWidget {
         final state = _State(chat);
         final under = assistant
             ? switch (NeedsWhy.of(chat)) {
-                final why? => _line(context, why.words, size: 12),
+                final why? => _whyLine(context, why, size: 12),
                 null => null,
               }
             : Row(
@@ -112,7 +112,7 @@ class ChatRow extends StatelessWidget {
 }
 
 /// A chat that needs the user, on the Needs you card: its project, its
-/// title and why, in a line ([NeedsWhy]). It only opens the chat, where the
+/// title and why ([NeedsWhy]). It only opens the chat, where the
 /// prompt is answered. Once the chat no longer needs the user the row goes,
 /// and as it fades it still says why it was there.
 class NeedsRow extends StatefulWidget {
@@ -185,7 +185,7 @@ class _NeedsRowState extends State<NeedsRow> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    _line(context, _why.words, size: 13),
+                    _whyLine(context, _why, size: 13),
                   ],
                 ),
               ),
@@ -205,17 +205,17 @@ class _NeedsRowState extends State<NeedsRow> {
   }
 }
 
-/// One line of [text] under a row's title, cut at its end.
-Widget _line(BuildContext context, String text, {required double size}) => Text(
-  text,
-  maxLines: 1,
-  overflow: TextOverflow.ellipsis,
-  style: phoneText(
-    context,
-    size: size,
-    color: NushiTheme.of(context).t.textSecondary,
-  ),
-);
+/// Why a chat needs the user ([why]), under its title. It wraps where the
+/// text is large: cut, it wouldn't say what for.
+Widget _whyLine(BuildContext context, NeedsWhy why, {required double size}) =>
+    Text(
+      why.words,
+      style: phoneText(
+        context,
+        size: size,
+        color: NushiTheme.of(context).t.textSecondary,
+      ),
+    );
 
 /// A chat's color, its dot and its state in a word.
 class _State extends StatelessWidget {
