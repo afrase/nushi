@@ -10,6 +10,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/keys/composing.dart';
 import 'package:nushi/keys/keys.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/spelling/spell_check.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/cards.dart';
@@ -261,7 +262,8 @@ class _QuestionCardState extends State<QuestionCard> {
                     Expanded(child: CardTitle(asks, icon: Icons.help_outline)),
                     // Of all the questions, so not under the one shown; one
                     // question's is beside its Send ([PickFoot]).
-                    if (_many) Settled(child: _skip()),
+                    if (_many)
+                      Settled(came: Arriving.of(context), child: _skip()),
                   ],
                 )
               else

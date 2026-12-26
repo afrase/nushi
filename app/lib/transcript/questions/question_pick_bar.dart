@@ -1,6 +1,7 @@
 import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// The bar under a waiting question's box that quotes its pick, as
@@ -78,6 +79,9 @@ class PhoneFoot extends StatelessWidget {
   Widget build(BuildContext context) => ControlScale(
     size: ControlSize.touch,
     child: Settled(
+      // Skip declines: not by a tap meant for what was there before the
+      // question came.
+      came: Arriving.of(context),
       child: LayoutBuilder(
         builder: (context, box) =>
             box.maxWidth / buttons.length <
