@@ -8,10 +8,10 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/motion/bottom_follower.dart';
 import 'package:nushi/transcript/scroll_anchor.dart';
 
-// A transcript put back where it was read as the app last quit (ADR
-// 0154): all it holds of the anchor, so the transcript only says when it
-// opens, when it's left, when it has laid out, and asks whether it's
-// still being placed.
+// A transcript put back where it was read as the app last quit, or on the
+// phone as it was last left (ADR 0154): all it holds of the anchor, so the
+// transcript only says when it opens, when it's left, when it has laid
+// out, and asks whether it's still being placed.
 
 /// What a transcript has laid out, as an anchor reads it: `column`'s
 /// children from `skip` on are `entries`, the column `padTop` below the
@@ -24,10 +24,10 @@ typedef AnchorLayout = ({
   bool whole,
 });
 
-/// A transcript's anchor: the one kept from the last launch, put back
-/// once its entry is laid out and unseen until then ([placing]), and
-/// where the list is read as it shows ([liveAnchor]) and as it's left
-/// ([keptAnchor]).
+/// A transcript's anchor: the one kept, from the last launch or on the
+/// phone from when the chat was last left, put back once its entry is laid
+/// out and unseen until then ([placing]), and where the list is read as it
+/// shows ([liveAnchor]) and as it's left ([keptAnchor]).
 final class TranscriptAnchor {
   new(
     this.chat,
@@ -61,8 +61,8 @@ final class TranscriptAnchor {
   /// The item the list is being put back at, while it is ([placing]).
   String? get item => _anchor?.item;
 
-  /// Opens on the anchor kept from the last launch, unless the chat goes
-  /// back to where it was left in this run ([inRun]) or needs you; from
+  /// Opens on the anchor kept, unless the chat goes back by its distance
+  /// from the bottom ([inRun], the Mac's in one run) or needs you; from
   /// then on [anchorOf] asks this one. Whether it holds the list for it.
   bool open({required bool inRun}) {
     final kept = keptAnchor[chat];
@@ -75,7 +75,8 @@ final class TranscriptAnchor {
   }
 
   /// Keeps where the list is as it's left, for the next launch
-  /// ([keptAnchor], saved as the app goes to the back or quits).
+  /// ([keptAnchor], saved as the app goes to the back or quits), and for
+  /// the phone's next opening of the chat, in memory only.
   void leave() {
     keptAnchor[chat] = now();
     if (liveAnchor[chat] == now) liveAnchor[chat] = null;

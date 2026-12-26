@@ -1,6 +1,6 @@
 # 0154. A transcript's place kept as an anchor
 
-Status: accepted, 2026-12-02. Amends [0027](0027-what-lives-only-in-memory.md) (its amendment of the same day).
+Status: accepted, 2026-12-02, amended 2026-12-26 (the phone, in the run). Amends [0027](0027-what-lives-only-in-memory.md) (its amendment of the same day).
 
 ## Context
 An update quits the app and opens the new one at once. A chat left scrolled up opened at its bottom afterwards: its place lived only in memory, as its distance from the bottom in pixels, which holds only while nothing above or below it is laid out anew. After a relaunch the window can be another width, a font or theme another size, the chat longer (it went on meanwhile) and its recent part a different number of items.
@@ -18,3 +18,6 @@ An update quits the app and opens the new one at once. A chat left scrolled up o
 ## Alternatives considered
 - A pixel offset from the top or bottom: right only for the same layout, which a relaunch doesn't keep.
 - Restoring the scroll after laying out the whole chat: a second layout pass of every row on a long chat, and a visible jump.
+
+## Amendment (2026-12-26): on the phone, in the run too
+On the phone a chat goes on while its list shows: turns come in below, an answer streams on, and the keyboard the chat was left over is gone. Its distance from the bottom then named another line, thousands of points down after a few turns. So the phone opens a chat at the anchor taken as it was left, in the same run too. The anchor stays in memory there, `app.json` being the Mac's, and nothing is asked of the daemon for it unless the item isn't among those loaded: then one page, through it, as after a relaunch. With no anchor to read (the view past the last entry) it goes by the distance. At its latest, needing you, or with the item gone, the chat opens at its latest, as before. The Mac still goes by the distance in the run.

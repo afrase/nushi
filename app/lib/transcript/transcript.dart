@@ -708,15 +708,18 @@ class _TranscriptState extends State<Transcript> {
 
   /// Opens the chat where it was left, scrolled up, unless it needs you:
   /// in this run by its distance from the bottom, else at the anchor kept
-  /// from the last launch.
+  /// from the last launch. On the phone at the anchor in this run too: the
+  /// chat goes on while the phone shows its list, and the keyboard it was
+  /// left over is gone, so the bottom is somewhere else by then.
   void _openAtKept() {
     final chat = widget.chat;
     if (widget.items != null) return;
-    final anchored = _anchor.open(inRun: chat.kept != null);
+    final byBottom = chat.kept != null && !widget.daemon.remote;
+    if (_anchor.open(inRun: byBottom)) return;
     if (chat.kept case final kept? when !chat.waiting) {
       _follower.hold();
       _restore = kept;
-    } else if (!anchored) {
+    } else {
       chat.kept = null;
     }
   }
