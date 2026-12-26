@@ -20,6 +20,8 @@ class ChatLook extends ChangeNotifier {
   /// Everything a list shows of the chat, as one comparable value.
   static Object _of(ChatState c) => (
     c.phase,
+    // The ask may change while it goes on waiting: another prompt's turn.
+    (c.pendingAsk?.kind, c.pendingAsk?.label),
     c.asleep,
     c.started != null,
     c.ownTurn,

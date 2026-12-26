@@ -353,6 +353,12 @@ class ChatState extends ChangeNotifier {
   List<QueuedMessage> queue = []; // waiting for the agent's next chance
   bool busy = false;
   bool waiting = false; // on the user: a permission prompt or a question
+
+  /// What it waits on the user for, in a line for a list of chats (the
+  /// daemon's `ChatStatus.pending`): the oldest prompt's, as there may be
+  /// several. Null while none waits, and from a daemon that doesn't say.
+  /// A preview only: the prompt itself is in the transcript.
+  PendingAsk? pendingAsk;
   bool canFork = false; // the agent can fork it into side chats
   bool canWriteCommit = false; // the agent can write a commit message
   bool canImages = false; // the agent takes images in prompts
@@ -1109,6 +1115,7 @@ class ChatState extends ChangeNotifier {
     }
     busy = s.busy;
     waiting = s.waiting;
+    pendingAsk = s.hasPending() ? s.pending : null;
     canFork = s.canFork;
     canWriteCommit = s.canWriteCommit;
     canImages = s.images;
