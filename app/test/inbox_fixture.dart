@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/inbox_rows.dart';
+import 'package:nushi/phone/phone.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -118,3 +119,26 @@ Future<void> searchFor(WidgetTester tester, String query) async {
   await tester.enterText(find.byType(TextField), query);
   await tester.pumpAndSettle();
 }
+
+/// The phone on [fake], its chats listed, with Reduce Motion.
+Future<Phone> startInbox(WidgetTester tester, FakeDaemon fake) async {
+  final phone = await startPhone(tester, fake, still: true);
+  await tester.pumpAndSettle();
+  return phone;
+}
+
+/// Picks Recent or Pinned.
+Future<void> pickTab(WidgetTester tester, String name) async {
+  await tester.tap(find.text(name));
+  await tester.pumpAndSettle();
+}
+
+/// The scroll the chats are in.
+ScrollableState inboxScroll(WidgetTester tester) => tester.state(
+  find
+      .descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      )
+      .first,
+);

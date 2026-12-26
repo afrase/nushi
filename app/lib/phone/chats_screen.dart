@@ -192,7 +192,8 @@ class _ChatsScreenState extends State<ChatsScreen> {
           SliverToBoxAdapter(
             child: InboxTabs(
               tab: _tab,
-              onPick: (tab) => setState(() => _tab = tab),
+              onPick: _pick,
+              found: _asked.isEmpty ? null : (tab) => inbox.rest(tab).length,
             ),
           ),
           SliverList.builder(
@@ -220,7 +221,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
               padding: rest.isEmpty
                   ? const EdgeInsets.fromLTRB(16, 28, 16, 24)
                   : const EdgeInsets.only(bottom: 24),
-              child: rest.isEmpty ? _muted(context, _noRest(inbox)) : null,
+              child: rest.isEmpty ? _empty(context, inbox) : null,
             ),
           ),
         ],
@@ -264,6 +265,24 @@ class _ChatsScreenState extends State<ChatsScreen> {
       key: ValueKey(_asked),
       count: sections.length,
       item: (i, _) => sections[i],
+    );
+  }
+
+  void _pick(InboxTab tab) => setState(() => _tab = tab);
+
+  /// The tab's emptiness in words and, when a search on Pinned found only
+  /// chats that aren't, the way to them: the tab stays the user's choice.
+  Widget _empty(BuildContext context, Inbox inbox) {
+    final n = inbox.recent.length;
+    return Column(
+      children: [
+        _muted(context, _noRest(inbox)),
+        if (_asked.isNotEmpty && _tab == InboxTab.pinned && n > 0)
+          PhoneLink(
+            n == 1 ? 'Show 1 match in Recent' : 'Show $n matches in Recent',
+            onTap: () => _pick(InboxTab.recent),
+          ),
+      ],
     );
   }
 

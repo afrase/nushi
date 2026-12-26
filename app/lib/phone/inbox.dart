@@ -75,15 +75,15 @@ class Inbox {
 
   bool get isEmpty => assistant == null && needs.isEmpty && recent.isEmpty;
 
-  /// Its chats that match [query] ([_matches]), in the same order; itself
-  /// for an empty one.
+  /// Its chats that match [query], each word of it in what [_words] says
+  /// of the chat, in the same order; itself for an empty one.
   Inbox matching(String query) {
     final terms = query.toLowerCase().split(RegExp(r'\s+'))
       ..removeWhere((w) => w.isEmpty);
     if (terms.isEmpty) return this;
     List<ChatState> those(List<ChatState> chats) => [
       for (final c in chats)
-        if (_matches(c, terms)) c,
+        if (_hasAll(_words(c), terms)) c,
     ];
     return ._(
       assistant: switch (assistant) {
@@ -112,12 +112,14 @@ class Inbox {
     return a.id.compareTo(b.id);
   }
 
-  /// Whether each of [terms] is in [c]'s title, its project's name or
-  /// path, or its agent's name.
-  static bool _matches(ChatState c, List<String> terms) {
-    final (name, parent) = folderParts(c.home, scratch: c.scratch);
-    return _hasAll([c.shownTitle, name, parent, agentTitle(c.agent)], terms);
-  }
+  /// What a search finds [c] by: its title, its agent, and its project as
+  /// its row says it ("work/seeds") and by its path, whole or from "~".
+  List<String> _words(ChatState c) => [
+    c.shownTitle,
+    agentTitle(c.agent),
+    '${before(c)}${folderParts(c.home, scratch: c.scratch).$1}',
+    if (!c.scratch) ...[c.home, tildePath(c.home)],
+  ];
 
   static bool _hasAll(List<String> texts, List<String> terms) {
     final lower = [for (final s in texts) s.toLowerCase()];

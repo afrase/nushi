@@ -3,6 +3,7 @@ import 'package:nushi/chats/status.dart';
 import 'package:nushi/controls/plain_tabs.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/keys/composing.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/phone/inbox.dart';
 import 'package:nushi/phone/ui.dart';
@@ -111,11 +112,13 @@ class Lined extends StatelessWidget {
 }
 
 /// Recent and Pinned, the app's one look for tabs (ADR 0071) at a
-/// finger's size.
+/// finger's size. While a search is on, each says how many it found
+/// ([found]), so matches under the other tab aren't missed.
 class InboxTabs extends StatelessWidget {
-  const new({required this.tab, required this.onPick, super.key});
+  const new({required this.tab, required this.onPick, super.key, this.found});
 
   final InboxTab tab;
+  final int Function(InboxTab tab)? found;
   final ValueChanged<InboxTab> onPick;
 
   @override
@@ -175,6 +178,14 @@ class InboxTabs extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (found?.call(v) case final n?) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    '$n',
+                    semanticsLabel: n == 1 ? '1 match' : '$n matches',
+                    style: phoneText(context, size: 12, color: ink),
+                  ),
+                ],
               ],
             ),
           ),
@@ -202,30 +213,33 @@ class InboxSearch extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
     child: CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        autofocus: true,
-        autocorrect: false,
-        textInputAction: TextInputAction.search,
-        style: phoneText(context),
-        decoration: InputDecoration(
-          hintText: 'Search chats and projects',
-          prefixIcon: Icon(
-            Icons.search,
-            size: 20,
-            color: NushiTheme.of(context).t.textMuted,
+      // Not while an input method composes: Esc is its own then.
+      child: ComposingKeys(
+        child: TextField(
+          controller: controller,
+          focusNode: focusNode,
+          autofocus: true,
+          autocorrect: false,
+          textInputAction: TextInputAction.search,
+          style: phoneText(context),
+          decoration: InputDecoration(
+            hintText: 'Search chats and projects',
+            prefixIcon: Icon(
+              Icons.search,
+              size: 20,
+              color: NushiTheme.of(context).t.textMuted,
+            ),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: touch,
+              minHeight: touch,
+            ),
+            suffixIcon: PhoneIcon(
+              Icons.close,
+              label: 'Close search',
+              onTap: onClose,
+            ),
+            suffixIconConstraints: const BoxConstraints(minHeight: touch),
           ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: touch,
-            minHeight: touch,
-          ),
-          suffixIcon: PhoneIcon(
-            Icons.close,
-            label: 'Close search',
-            onTap: onClose,
-          ),
-          suffixIconConstraints: const BoxConstraints(minHeight: touch),
         ),
       ),
     ),

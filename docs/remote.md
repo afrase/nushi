@@ -47,7 +47,7 @@ The [assistant](assistant.md) appears first when enabled. While a chat waits for
 
 In a chat you can answer prompts, queue messages, stop a turn or choose **Stop and send**.
 
-- Tap the magnifying glass to find a chat by title, project or agent. It searches the listed chats on the phone, not their messages.
+- Tap the magnifying glass to find a chat by title, agent, project or path, such as `work/seeds`. It searches the listed chats on the phone, not their messages. **Recent** and **Pinned** each show how many matched.
 - The bar at the bottom shows whether your computer is connected. Tap it for **Settings**, or tap **New chat**.
 - Scroll up for older messages. Tap **↓** for the latest. Amber means the agent needs you. Scrolling keeps the keyboard open. Tap the transcript to dismiss it.
 - Open **⋯** for the folder, branch, model and chat actions, including **Stop** for background work. The assistant lacks **Rename**, **Fork**, **Pin** and **Archive**.

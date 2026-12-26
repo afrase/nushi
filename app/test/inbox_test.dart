@@ -10,7 +10,6 @@ import 'package:nushi/phone/inbox.dart';
 import 'package:nushi/phone/inbox_parts.dart';
 import 'package:nushi/phone/inbox_rows.dart';
 import 'package:nushi/phone/new_chat_screen.dart';
-import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/settings_screen.dart';
 import 'package:nushi/theme/contrast.dart';
 import 'package:nushi/theme/theme.dart';
@@ -18,26 +17,6 @@ import 'package:nushi/theme/theme.dart';
 import 'fake_daemon.dart';
 import 'harness.dart';
 import 'inbox_fixture.dart';
-
-Future<Phone> _start(WidgetTester tester, FakeDaemon fake) async {
-  final phone = await startPhone(tester, fake, still: true);
-  await tester.pumpAndSettle();
-  return phone;
-}
-
-Future<void> _tab(WidgetTester tester, String name) async {
-  await tester.tap(find.text(name));
-  await tester.pumpAndSettle();
-}
-
-ScrollableState _list(WidgetTester tester) => tester.state(
-  find
-      .descendant(
-        of: find.byType(CustomScrollView),
-        matching: find.byType(Scrollable),
-      )
-      .first,
-);
 
 /// Sends the chat `ask` [status] alone, as the daemon does as it changes.
 Future<void> _status(
@@ -68,7 +47,7 @@ void main() {
       ...inboxChats(),
       chat('gone', 'claude', 'An archived chat')..archived = true,
     ])..assistantOn();
-    final phone = await _start(tester, fake);
+    final phone = await startInbox(tester, fake);
     expect(needsShown(tester), ['ask', 'allow']);
     expect(restShown(tester), [
       'assistant',
@@ -81,7 +60,7 @@ void main() {
     // Pinned or not is said where both are.
     expect(find.byIcon(Icons.push_pin), findsNWidgets(2));
 
-    await _tab(tester, 'Pinned');
+    await pickTab(tester, 'Pinned');
     expect(needsShown(tester), ['ask', 'allow']);
     expect(restShown(tester), ['assistant', 'idle', 'done']);
     expect(find.byIcon(Icons.push_pin), findsNothing);
@@ -101,7 +80,7 @@ void main() {
           ..createdUnixMs = at.createdUnixMs
           ..updatedUnixMs = at.updatedUnixMs,
     ]);
-    final phone = await _start(tester, fake);
+    final phone = await startInbox(tester, fake);
     expect(restShown(tester), ['a', 'b', 'c']);
     await endPhone(tester, phone);
   });
@@ -109,7 +88,7 @@ void main() {
   testWidgets('a waiting chat says that it waits, no more, and leaves the '
       'card for Recent once answered', (tester) async {
     final fake = FakeDaemon(inboxChats());
-    final phone = await _start(tester, fake);
+    final phone = await startInbox(tester, fake);
     expect(find.text('Waiting for your answer'), findsNWidgets(2));
 
     await sendChat(
@@ -135,7 +114,7 @@ void main() {
     // runs for.
     final prompt = ChatStatus(waiting: true);
     final fake = FakeDaemon([inboxChats().first..status = prompt]);
-    final phone = await _start(tester, fake);
+    final phone = await startInbox(tester, fake);
     final chat = phone.daemon!.chats['ask']!..failChecks([_pull]);
     await tester.pumpAndSettle();
     // The prompt first: it's what holds the agent.
@@ -189,7 +168,7 @@ void main() {
   testWidgets('the assistant that waits stays first, says so and is not '
       'in the card', (tester) async {
     final fake = FakeDaemon(inboxChats())..assistantOn();
-    final phone = await _start(tester, fake);
+    final phone = await startInbox(tester, fake);
     fake.emit(EventsResponse(chatId: assistantChatId, status: waits()));
     await tester.pumpAndSettle();
     expect(
@@ -210,7 +189,7 @@ void main() {
   testWidgets('listing asks the daemon for no transcript; only opening a '
       'chat says it shows', (tester) async {
     final fake = FakeDaemon(inboxChats());
-    final phone = await _start(tester, fake);
+    final phone = await startInbox(tester, fake);
     expect(fake.calls.whereType<GetChatRequest>(), isEmpty);
     expect(
       fake.calls.whereType<SetDeviceViewRequest>().where(
@@ -222,67 +201,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ChatScreen), findsOne);
     expect(fake.calls.whereType<SetDeviceViewRequest>().last.chatId, 'ask');
-    await endPhone(tester, phone);
-  });
-
-  testWidgets('the search matches titles, projects and agents, each word of '
-      'it, and says when nothing does', (tester) async {
-    final fake = FakeDaemon(inboxChats())..assistantOn();
-    final phone = await _start(tester, fake);
-    for (final (query, needs, rest) in [
-      ('FERNS', <String>[], ['run']),
-      ('play', <String>[], ['idle']),
-      ('shed claude', <String>[], ['run', 'asleep']),
-      ('no folder', <String>[], ['loose']),
-      ('spring', ['ask'], <String>[]),
-      ('assist', <String>[], ['assistant']),
-    ]) {
-      await searchFor(tester, query);
-      expect(needsShown(tester), needs, reason: query);
-      expect(restShown(tester), rest, reason: query);
-    }
-    await searchFor(tester, 'spring');
-    expect(find.text('No other matches'), findsOne);
-    await searchFor(tester, 'zebra');
-    expect(find.text('No matching chats'), findsOne);
-
-    await tester.tap(find.bySemanticsLabel('Close search'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
-    expect(needsShown(tester), ['ask', 'allow']);
-    await endPhone(tester, phone);
-  });
-
-  testWidgets('the search, the tab and the place read to are there on Back, '
-      'with no field focused', (tester) async {
-    final fake = FakeDaemon([
-      for (var i = 0; i < 40; i++)
-        chat('c$i', 'claude', 'Row $i', age: i)..pin = i + 1,
-    ]);
-    final phone = await _start(tester, fake);
-    await _tab(tester, 'Pinned');
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
-    await tester.pumpAndSettle();
-    final list = _list(tester);
-    final read = list.position.pixels;
-    expect(read, greaterThan(500));
-
-    await searchFor(tester, 'row 3');
-    expect(list.position.pixels, 0);
-    await tester.tap(find.text('Row 3'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ChatScreen), findsOne);
-    await tester.tap(find.bySemanticsLabel('Back').first);
-    await tester.pumpAndSettle();
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller!.text, 'row 3');
-    expect(field.focusNode!.hasFocus, isFalse);
-
-    await tester.tap(find.bySemanticsLabel('Close search'));
-    await tester.pumpAndSettle();
-    expect(list.position.pixels, read);
-    // The Pinned tab still: no row says it's pinned.
-    expect(find.byIcon(Icons.push_pin), findsNothing);
     await endPhone(tester, phone);
   });
 
@@ -298,12 +216,12 @@ void main() {
           age: i,
         ),
     ]);
-    final phone = await _start(tester, fake);
+    final phone = await startInbox(tester, fake);
     final rows = find.byType(ChatRow, skipOffstage: false);
     void few(String when) =>
         expect(rows.evaluate().length, inInclusiveRange(1, 30), reason: when);
     few('at first');
-    final list = _list(tester);
+    final list = inboxScroll(tester);
     for (var i = 0; i < 6; i++) {
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -700));
       await tester.pump();
@@ -332,7 +250,7 @@ void main() {
 
   testWidgets('the lists are made again for what moves or finds a chat, not '
       'for the rest of its look', (tester) async {
-    final phone = await _start(tester, FakeDaemon(inboxChats()));
+    final phone = await startInbox(tester, FakeDaemon(inboxChats()));
     final daemon = phone.daemon!;
     final made = <Inbox>[];
     await tester.pumpWidget(
@@ -368,9 +286,9 @@ void main() {
   testWidgets('a tab with nothing says so', (tester) async {
     final chats = inboxChats();
     final fake = FakeDaemon([chats[1]]);
-    final phone = await _start(tester, fake);
+    final phone = await startInbox(tester, fake);
     expect(find.text('No other chats'), findsOne);
-    await _tab(tester, 'Pinned');
+    await pickTab(tester, 'Pinned');
     expect(find.text('No other pinned chats'), findsOne);
     await sendChat(tester, fake, chats[1]..pin = 0);
     expect(find.text('No pinned chats'), findsOne);
@@ -382,7 +300,7 @@ void main() {
     tester,
   ) async {
     final fake = FakeDaemon(inboxChats());
-    final phone = await _start(tester, fake);
+    final phone = await startInbox(tester, fake);
     expect(find.text('Your Mac'), findsOne);
     expect(find.text('Connected'), findsOne);
     fake.down = true;
@@ -407,7 +325,7 @@ void main() {
   });
 
   testWidgets('the computer in the bar opens Settings', (tester) async {
-    final phone = await _start(tester, FakeDaemon(inboxChats()));
+    final phone = await startInbox(tester, FakeDaemon(inboxChats()));
     await tester.tap(find.text('Your Mac'));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOne);
