@@ -165,8 +165,11 @@ enum NeedsWhy {
 /// Builds with [daemon]'s [Inbox], all of it and what of it matches
 /// [query]: again when the daemon tells of a change, or a chat changes in
 /// a way that moves it in the lists or finds it. The lists are sorted then
-/// alone: not for the rest of what a chat's look tells (a row follows its
-/// own chat), nor at each letter typed.
+/// alone, once for all that changed since the last build (the list after
+/// a reconnect changes many chats at once): not for the rest of what a
+/// chat's look tells (a row follows its own chat), nor at each letter
+/// typed. An agent's name finds its chats, so a search is made again as
+/// the names come ([agentList]) too.
 class InboxBuilder extends StatefulWidget {
   const new({
     required this.daemon,
@@ -184,32 +187,38 @@ class InboxBuilder extends StatefulWidget {
 }
 
 class _InboxBuilderState extends State<InboxBuilder> {
-  /// The chats followed, each with what its place came from ([_place]) and
-  /// how to stop.
+  /// The chats followed, the assistant's too, each with what its place
+  /// came from ([_place]) and how to stop.
   final _chats = <ChatState, ({Object place, VoidCallback listener})>{};
   ChatState? _assistant;
-  late Inbox _all;
-  late Inbox _shown;
 
-  /// What puts a chat where it is in the lists, and what finds it.
-  static Object _place(ChatState c) => (
-    c.archived,
-    c.needsYou,
-    c.pin,
-    c.updated,
-    c.created,
-    c.shownTitle,
-    c.agent,
-    c.home,
-    c.scratch,
-  );
+  /// The lists, and what of them matches; null when what they came from
+  /// changed since, to be made again by the next build.
+  Inbox? _all;
+  Inbox? _shown;
+
+  /// What puts a chat where it is in the lists, and what finds it; of the
+  /// assistant's, which has a place of its own, what finds it.
+  Object _place(ChatState c) => c == _assistant
+      ? c.agent
+      : (
+          c.archived,
+          c.needsYou,
+          c.pin,
+          c.updated,
+          c.created,
+          c.shownTitle,
+          c.agent,
+          c.home,
+          c.scratch,
+        );
 
   @override
   void initState() {
     super.initState();
     widget.daemon.addListener(_told);
+    agentList.addListener(_named);
     _follow();
-    _sort();
   }
 
   @override
@@ -219,15 +228,16 @@ class _InboxBuilderState extends State<InboxBuilder> {
       old.daemon.removeListener(_told);
       widget.daemon.addListener(_told);
       _follow();
-      _sort();
+      _all = _shown = null;
     } else if (old.query != widget.query) {
-      _shown = _all.matching(widget.query);
+      _shown = null;
     }
   }
 
   @override
   void dispose() {
     widget.daemon.removeListener(_told);
+    agentList.removeListener(_named);
     for (final MapEntry(key: c, value: v) in _chats.entries) {
       c.look.removeListener(v.listener);
     }
@@ -235,28 +245,32 @@ class _InboxBuilderState extends State<InboxBuilder> {
   }
 
   /// The daemon's list changed, or the link did, which the screen shows.
-  void _told() => setState(() {
-    if (_follow()) _sort();
-  });
+  void _told() => setState(_follow);
 
-  /// Follows the chats there are now; whether they aren't the ones it did.
-  bool _follow() {
-    final now = widget.daemon.chats.values.toSet();
+  /// The agents were listed, maybe under other names, which a search finds
+  /// chats by.
+  void _named() {
+    if (widget.query.isNotEmpty) setState(() => _shown = null);
+  }
+
+  /// Follows the chats there are now; other ones than it did are sorted
+  /// anew.
+  void _follow() {
     final assistant = Inbox.assistantOf(widget.daemon);
-    var changed = assistant != _assistant;
+    final now = {...widget.daemon.chats.values, ?assistant};
+    if (assistant != _assistant) _all = null;
     _assistant = assistant;
     for (final c in _chats.keys.toSet().difference(now)) {
       c.look.removeListener(_chats.remove(c)!.listener);
-      changed = true;
+      _all = null;
     }
     for (final c in now) {
       if (_chats.containsKey(c)) continue;
       void listener() => _moved(c);
       c.look.addListener(listener);
       _chats[c] = (place: _place(c), listener: listener);
-      changed = true;
+      _all = null;
     }
-    return changed;
   }
 
   void _moved(ChatState c) {
@@ -264,14 +278,16 @@ class _InboxBuilderState extends State<InboxBuilder> {
     final now = _place(c);
     if (now == place) return;
     _chats[c] = (place: now, listener: listener);
-    setState(_sort);
-  }
-
-  void _sort() {
-    _all = .of(widget.daemon);
-    _shown = _all.matching(widget.query);
+    setState(() => c == _assistant ? _shown = null : _all = null);
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _shown);
+  Widget build(BuildContext context) {
+    var all = _all;
+    if (all == null) {
+      all = _all = .of(widget.daemon);
+      _shown = null;
+    }
+    return widget.builder(context, _shown ??= all.matching(widget.query));
+  }
 }
