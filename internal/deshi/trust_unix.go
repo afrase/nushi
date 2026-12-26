@@ -94,7 +94,7 @@ func (h *Host) ChangeProject(folder, name string, change func(*harness.Harness) 
 	return nil
 }
 
-// Library is the one harness, for what else of Nushi's shows it (deshimcp).
+// Library is the one harness, for what else of Nushi's shows it (deshimcp, deshiskills).
 func (h *Host) Library() (*harness.Harness, error) { return h.harness() }
 
 // Runs shows the servers of the .mcp.json that counts for folder, also those

@@ -105,19 +105,3 @@ func Home() string {
 	}
 	return filepath.Join(home, ".deshi")
 }
-
-// Skills says deshi has none: it loads no skills, Nushi's shared ones
-// neither.
-type Skills struct{}
-
-func (Skills) List(context.Context, string) (model.Skills, error) {
-	return model.Skills{NoSkills: noSkills, NoSwitch: noSkills}, nil
-}
-
-const noSkills = "Deshi loads no skills."
-
-func (Skills) SetSkillOn(context.Context, string, string, string, bool) error {
-	return errors.New(noSkills)
-}
-
-func (Skills) Own(string) (project, yours []string) { return nil, nil }
