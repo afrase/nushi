@@ -225,12 +225,12 @@ A project server can run as anyone who trusts the repository in PiG.
 Third-party descriptions can contain hidden characters, links or instructions.
 
 - **Limits:** Nushi shows plain text, strips control and bidi characters and renders no Markdown or links.
-  - It skips skill folders with control or invisible characters in their names. Listing starts no agent and sends no descriptions to one.
+  - It skips skill folders with control or invisible characters in their names. Deshi's are listed with the characters removed. Listing starts no agent and sends no descriptions to one.
 - **See:** [ADR 0051](../adr/0051-the-skills-manager.md), [`internal/skillfile`](../../internal/skillfile/).
 
 ### Paths the app sends for Delete and Link
 
-- **Limits:** Each call checks that the path points to a listed skill directly inside a listed root. Nushi excludes linked project roots.
+- **Limits:** Each call checks that the path points to a listed skill directly inside a listed root. Nushi excludes linked project roots. It lists [Deshi's](#deshis-skills) without a Delete.
   - `one_file` identifies a single file. `no_trash` and `no_link` tell the app when to hide Delete or Link for that agent. The app never infers permissions from path names.
   - The flags and calls use the same checks for each reader's roots, including `skillfile.CanTrash`, opencode's `Refuse` and Claude's `CanLink`.
 - **See:** [ADR 0051](../adr/0051-the-skills-manager.md), [`internal/skillfile`](../../internal/skillfile/), [`internal/opencodeskills`](../../internal/opencodeskills/), [`internal/claudeskills`](../../internal/claudeskills/).
@@ -274,6 +274,7 @@ Third-party descriptions can contain hidden characters, links or instructions.
   | PiG | `skills` | Your settings or the folder's `.pig/settings.json` |
   | Ante | `exclude_skills` | Ante settings |
   | omp | `disabledExtensions` | omp config |
+  | Deshi | `skills`, by name | `$DESHI_HOME/skills.json` or `~/.deshi/skills.json` |
   | opencode | One `skill.use` deny entry in `policies` | Global `opencode.json` or, if absent, `opencode.jsonc` |
 
 - **Limits:** [Settings writes](#settings-writes) follow links to your files, reject locked files and broken links, and skip unchanged switches. If `no_switch` applies, Nushi gives the reason from the list, such as an unreadable file.
@@ -282,7 +283,8 @@ Third-party descriptions can contain hidden characters, links or instructions.
   - opencode adds or removes the entry by skill ID, preserving all other bytes and comments.
   - Nushi never writes unreadable files. If it cannot edit safely, it names the file and entry to add by hand.
   - omp requires yaml.v3 to reproduce the file unchanged before editing.
-- **See:** [ADR 0052](../adr/0052-skills-for-every-agent-and-the-shared-folder.md), [`internal/codexskills`](../../internal/codexskills/), [`internal/piskills`](../../internal/piskills/), [`internal/anteskills`](../../internal/anteskills/), [`internal/ompskills`](../../internal/ompskills/), [`internal/opencodeskills`](../../internal/opencodeskills/).
+  - Deshi's library writes its own file with mode 0600 under `skills.lock` and keeps other fields. It leaves an unreadable file alone. Deshi then uses no skills.
+- **See:** [ADR 0052](../adr/0052-skills-for-every-agent-and-the-shared-folder.md), [`internal/codexskills`](../../internal/codexskills/), [`internal/piskills`](../../internal/piskills/), [`internal/anteskills`](../../internal/anteskills/), [`internal/ompskills`](../../internal/ompskills/), [`internal/opencodeskills`](../../internal/opencodeskills/), [`internal/deshiskills`](../../internal/deshiskills/).
 
 ### New settings files
 
@@ -297,6 +299,28 @@ Third-party descriptions can contain hidden characters, links or instructions.
 
 - **Limits:** `atomicfile.Rewrite` uses 0600 for new files and 0700 for new folders. Existing files keep their mode. Local project settings use 0644 as in git.
 - **See:** [`internal/atomicfile`](../../internal/atomicfile/).
+
+### Deshi's skills
+
+Deshi's library finds skills inside the daemon and tells the model about them. A repository's skill can contain misleading instructions.
+
+- **Reads:** These folders from the chat's folder up to the repository root, then in your home. Outside a repository, only the chat's folder and your home count.
+
+  ```
+  .agents/skills
+  .claude/skills
+  ```
+
+  - If a worktree's root lacks one of them, the library reads the main checkout's.
+- **Sends:** The model's server gets each skill's name, description and folder without a question. `/name` in a message sends the skill's text.
+- **Runs:** Nothing in a skill runs by itself. The model may run what it says, without a prompt.
+- **Limits:** The library reads up to 1 MB per `SKILL.md` and 2,000 entries per folder. The list takes at most 16 KB, a skill's text at most 32 KB.
+  - A project's folder can be a link that leads outside the repository. The file must be a regular one named `SKILL.md`, so a link can't pass off another file as a skill.
+  - The `/` menu leaves out names with control or invisible characters.
+  - Delete covers only shared skills. It refuses one that a project reaches through a linked folder, unless another agent lists it at its own place.
+- **Not covered:** No [trust card](trust.md#deshi) shows a project's skills.
+  - From a worktree's page, Delete can remove a shared skill of the main checkout.
+- **See:** [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md), [`internal/deshiskills`](../../internal/deshiskills/), [`internal/deshi/skills_unix.go`](../../internal/deshi/skills_unix.go), [facts](../facts/deshi.md#skills-read-seen).
 
 ### opencode's skill places
 
