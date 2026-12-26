@@ -17,8 +17,10 @@ import 'package:nushi/transcript/questions/question_form.dart';
 import 'package:nushi/transcript/questions/question_parts.dart';
 import 'package:nushi/transcript/questions/question_pick_bar.dart';
 import 'package:nushi/transcript/questions/question_preview.dart';
+import 'package:nushi/transcript/questions/question_tabs.dart';
 
 part 'question_keys.dart';
+part 'question_shown.dart';
 
 /// The agent's question form, one question at a time as in Claude Code.
 /// Several questions get a tab each (a check once answered) and a last
@@ -68,6 +70,20 @@ class _QuestionCardState extends State<QuestionCard> {
   /// picked: whose preview shows while nothing is.
   int _at = 0;
 
+  /// Whether ↑/↓ were last to move there, not a finger: a phone shows
+  /// where they are only then, having no keys as a rule.
+  bool _keyed = false;
+
+  /// Takes the phone's keys' place away, for a finger's touch or as the
+  /// keys go elsewhere.
+  void _unkey() {
+    if (_keyed) setState(() => _keyed = false);
+  }
+
+  void _focusMoved() {
+    if (!_focus.hasFocus) _unkey();
+  }
+
   /// The focus of the box under the question shown (see [_boxField]).
   late final FocusNode _box = FocusNode(onKeyEvent: _onBoxKey)
     ..addListener(_typed);
@@ -103,6 +119,7 @@ class _QuestionCardState extends State<QuestionCard> {
   @override
   void initState() {
     super.initState();
+    _focus.addListener(_focusMoved);
     for (final f in widget.item.fields) {
       if (f.options.isEmpty) {
         (_text[f.id] ??= ComposerText()).addListener(_typed);
@@ -150,7 +167,9 @@ class _QuestionCardState extends State<QuestionCard> {
       c.removeListener(_typed);
     }
     _unpickers.forEach((c, unpick) => c.removeListener(unpick));
-    _focus.dispose();
+    _focus
+      ..removeListener(_focusMoved)
+      ..dispose();
     _box
       ..removeListener(_typed)
       ..dispose();
@@ -181,6 +200,7 @@ class _QuestionCardState extends State<QuestionCard> {
   void _go(int tab) => setState(() {
     _tab = tab.clamp(0, _many ? _qs.length : 0);
     _at = 0;
+    _keyed = false;
   });
 
   /// Sends once at a time: a double click, or Enter twice, answers once.
@@ -223,207 +243,55 @@ class _QuestionCardState extends State<QuestionCard> {
       child: Focus(
         focusNode: _focus,
         onKeyEvent: _onKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: phone ? 12 : 8,
-          children: [
-            if (phone)
-              Row(
-                spacing: 8,
-                children: [
-                  Expanded(child: CardTitle(asks, icon: Icons.help_outline)),
-                  // Of all the questions, so not under the one shown; one
-                  // question's is beside its Send ([PickFoot]).
-                  if (_many) _skip(),
-                ],
-              )
-            else
-              Row(
-                spacing: 8,
-                children: [
-                  Icon(Icons.help_outline, size: 15, color: t.accentInk),
-                  Expanded(
-                    child: Text(
-                      asks,
-                      style: theme.ui(t.text, weight: FontWeight.w600),
-                    ),
-                  ),
-                  const NeedsYou(),
-                  _skip(),
-                ],
-              ),
-            if (_many)
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [
-                  for (final (i, q) in [..._qs, null].indexed)
-                    // A finger's target would take the whole row.
-                    IntrinsicWidth(
-                      child: Tap(
-                        onTap: () {
-                          _go(i);
-                          _focus.requestFocus();
-                        },
-                        selected: i == _tab,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            if (q != null && _form.said(q).isNotEmpty)
-                              Icon(Icons.check, size: 13, color: t.done),
-                            Flexible(
-                              child: Text(
-                                q == null ? 'Submit' : q.field.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.ui(
-                                  i == _tab ? t.text : t.textSecondary,
-                                  size: 12,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+        child: Listener(
+          onPointerDown: (_) => _unkey(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: phone ? 12 : 8,
+            children: [
+              if (phone)
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(child: CardTitle(asks, icon: Icons.help_outline)),
+                    // Of all the questions, so not under the one shown; one
+                    // question's is beside its Send ([PickFoot]).
+                    if (_many) _skip(),
+                  ],
+                )
+              else
+                Row(
+                  spacing: 8,
+                  children: [
+                    Icon(Icons.help_outline, size: 15, color: t.accentInk),
+                    Expanded(
+                      child: Text(
+                        asks,
+                        style: theme.ui(t.text, weight: FontWeight.w600),
                       ),
                     ),
-                ],
-              ),
-            if (_tab < _qs.length)
-              ..._question(theme, _qs[_tab])
-            else
-              ..._review(theme),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _question(NushiTheme theme, AskedQuestion q) {
-    final t = theme.t;
-    final f = q.field;
-    final picked = _form.picks(q);
-    final many = _choices(q);
-    final answer = _form.answer;
-    final phone = TouchTargets.of(context);
-    Widget field(Field f, String hint) => HeldMarks(
-      _text[f.id],
-      child: TextField(
-        controller: _text[f.id],
-        focusNode: f == _boxField ? _box : null,
-        style: theme.ui(_form.dropped(f) ? t.textMuted : t.text),
-        onSubmitted: (_) {
-          _submit();
-          _focus.requestFocus();
-        },
-        decoration: InputDecoration(
-          hintText: hint,
-          prefixText: _form.dropped(f) ? 'Not sent: ' : null,
-          prefixStyle: theme.ui(t.textMuted),
-          filled: true,
-          fillColor: t.base,
-        ),
-      ),
-    );
-    final about = f.description.isEmpty ? f.title : f.description;
-    // The pick quoted under the box, its text going along with it; with
-    // one question the bar keeps its room unpicked, so Send never moves.
-    final bar = _form.quotes(q)
-        ? PickBar(
-            label: PickBar.says([
-              for (final id in picked)
-                f.options.firstWhere((o) => o.id == id).name,
-            ]),
-            noted: _form.written(q),
-            onClear: () {
-              _unpick();
-              _focus.requestFocus();
-            },
-          )
-        : null;
-    final options = [
-      for (final (n, o) in f.options.indexed)
-        QuestionOption(
-          o,
-          digit: n < 9 ? '${n + 1}' : null,
-          many: many,
-          picked: picked.contains(o.id),
-          at: (many ? n == _at : picked.contains(o.id)) && !_box.hasFocus,
-          // One choice made: the rest stand back, as Claude's card has it.
-          dimmed:
-              _form.dims(q) ||
-              (!many && picked.isNotEmpty && !picked.contains(o.id)),
-          onTap: () {
-            _pick(n, toggle: true);
-            _focus.requestFocus();
-          },
-        ),
-    ];
-    return [
-      if (about.isNotEmpty)
-        Text(
-          about,
-          style: phone
-              ? theme.ui(t.text, size: 15, weight: FontWeight.w600)
-              : theme.ui(t.text),
-        ),
-      if (OptionsAndPreview.shows(f.options))
-        OptionsAndPreview(
-          rows: options,
-          options: f.options,
-          at: many || picked.isEmpty
-              ? f.options[_at]
-              : f.options.firstWhere((o) => o.id == picked.first),
-        )
-      else
-        ...options,
-      // Its title, where no line above says it (a server's form).
-      if (f.options.isEmpty)
-        field(
-          f,
-          _many || f.title.isEmpty || f.description.isEmpty
-              ? 'Type your answer…'
-              : f.title,
-        ),
-      if (q.other case final other?)
-        field(other, switch ((_form.replaces(q), picked.length)) {
-          (true, > 0) => 'Type your own answer in place of your pick…',
-          (true, _) => 'Type your own answer…',
-          (_, 1) => 'Add context for this pick…',
-          (_, > 1) => 'Add context for these picks…',
-          _ => '${other.title}…',
-        }),
-      if (!_many)
-        PickFoot(
-          bar: bar,
-          shown: picked.isNotEmpty,
-          skip: phone ? _skip() : null,
-          written: _form.written(q),
-          send: _answer(
-            'Send',
-            answer.isEmpty ? null : () => widget.onAnswer(answer),
-            primary: true,
+                    const NeedsYou(),
+                    _skip(),
+                  ],
+                ),
+              if (_many)
+                QuestionTabs(
+                  _form,
+                  tab: _tab,
+                  onGo: (i) {
+                    _go(i);
+                    _focus.requestFocus();
+                  },
+                ),
+              if (_tab < _qs.length)
+                ..._question(theme, _qs[_tab])
+              else
+                ..._review(theme),
+            ],
           ),
-        )
-      else if (bar != null && picked.isNotEmpty)
-        bar,
-    ];
-  }
-
-  List<Widget> _review(NushiTheme theme) {
-    final submit = _answer(
-      'Submit',
-      _form.answer.isEmpty ? null : () => widget.onAnswer(_form.answer),
-      primary: true,
+        ),
+      ),
     );
-    return [
-      for (final q in _qs) reviewLine(theme, q.field.title, _form.answered(q)),
-      if (TouchTargets.of(context)) PhoneFoot([submit]) else submit,
-    ];
   }
 
   Widget _skip() => _answer('Skip', () => widget.onAnswer(null));

@@ -56,6 +56,10 @@ extension _QuestionKeys on _QuestionCardState {
     }
   }
 
+  /// Whether a many-choice question's keys are at an option that doesn't
+  /// say so: a phone's, until ↑, ↓ or Space.
+  bool get _hidden => TouchTargets.of(context) && !_keyed;
+
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     // Keys typed into a box on the card (an "Other" answer) are its own.
     if (e is KeyUpEvent || !_focus.hasPrimaryFocus) {
@@ -85,6 +89,12 @@ extension _QuestionKeys on _QuestionCardState {
       _go(_tab - 1);
     } else if (options.isNotEmpty && !many && (up || down)) {
       _step(down: down);
+    } else if (many &&
+        _hidden &&
+        options.isNotEmpty &&
+        (up || down || k == LogicalKeyboardKey.space)) {
+      // Seen before it moves or picks.
+      _redraw(() => _keyed = true);
     } else if (options.isNotEmpty && (up || down)) {
       // A many-choice question's options and its box are one list, the
       // box between the last option and the first.
@@ -125,7 +135,10 @@ extension _QuestionKeys on _QuestionCardState {
       if (!_unpick()) _focus.requestFocus();
     } else if (options.isNotEmpty && (up || down) && !_caretMoves(down: down)) {
       if (_QuestionCardState._choices(q!)) {
-        _redraw(() => _at = up ? options.length - 1 : 0);
+        _redraw(() {
+          _at = up ? options.length - 1 : 0;
+          _keyed = true;
+        });
         _focus.requestFocus();
       } else {
         _step(down: down);

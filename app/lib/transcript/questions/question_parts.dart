@@ -28,14 +28,14 @@ List<AskedQuestion> askedQuestions(List<Field> fields) {
 /// accent's soft fill and its chip the accent, and the rows not picked
 /// stand back ([dimmed]), as they do while the box's text is the answer;
 /// for [many] the chip is a check box, a check on the accent once picked,
-/// and no row stands back. [at]: ↑/↓ are on it, which a phone, having
-/// none, doesn't show. Without [onTap] it's an answered question's,
-/// read-only: the pick with the same fill and a check on its chip, an
-/// empty chip on the rest only where several could be picked, no digit,
-/// no row to press, its description beside its name, and its name muted
-/// unless [picked]; [said] is what was typed for it (an "Other" answer),
-/// after its name, and [note] the note on it, a line under it in the
-/// secondary colour.
+/// and no row stands back. [at]: ↑/↓ are on it, a ring on a phone's
+/// check boxes, which no screen reader takes for a pick. Without [onTap]
+/// it's an answered question's, read-only: the pick with the same fill
+/// and a check on its chip, an empty chip on the rest only where several
+/// could be picked, no digit, no row to press, its description beside its
+/// name, and its name muted unless [picked]; [said] is what was typed for
+/// it (an "Other" answer), after its name, and [note] the note on it, a
+/// line under it in the secondary colour.
 class QuestionOption extends StatelessWidget {
   const new(
     this.option, {
@@ -150,7 +150,7 @@ class QuestionOption extends StatelessWidget {
           ),
       ],
     );
-    return Tap(
+    final tap = Tap(
       onTap: onTap,
       selected: picked || at && !touch,
       // Several picks: each one's chip is its check, the row stays plain.
@@ -165,6 +165,21 @@ class QuestionOption extends StatelessWidget {
           ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
           : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: dimmed ? Opacity(opacity: dimmedOpacity, child: row) : row,
+    );
+    if (!touch || !many) return tap;
+    // As a focused control's, though the keys are the card's.
+    const look = (
+      hover: false,
+      focus: true,
+      pressed: false,
+      enabled: true,
+      running: false,
+      busy: false,
+    );
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: (at ? focusRing(t, look) : null) ?? const BoxDecoration(),
+      child: tap,
     );
   }
 
