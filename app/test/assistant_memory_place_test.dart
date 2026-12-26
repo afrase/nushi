@@ -17,8 +17,7 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 
 // The assistant's Memory page in its place (beta 2): its tab after
-// Schedules, the dreams asked for as any of its pages opens, and the page
-// from a daemon at 170 saying why it is empty.
+// Schedules, and the dreams asked for as any of its pages opens.
 
 const _memory = AssistantPlace(AssistantPage.memory);
 
@@ -34,7 +33,6 @@ Future<Daemon> _open(
 }) async {
   viewport(tester, size, brightness: brightness);
   final d = await (fake ?? _fake()).connect(tester);
-  // A daemon behind the app it can restart into: the app works on.
   d
     ..select('c')
     ..go(at);

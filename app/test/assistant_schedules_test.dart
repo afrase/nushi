@@ -39,8 +39,6 @@ Future<Daemon> _open(
   viewport(tester, size, brightness: brightness);
   final d = await (fake ?? _fake()).connect(tester);
   d
-    // An older daemon's own build, so the app asks for no restart.
-    ..bundled = '7-2000'
     ..select('c')
     ..go(_schedules);
   await tester.pumpWidget(NushiApp(daemon: d));
