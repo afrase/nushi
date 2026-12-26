@@ -48,9 +48,11 @@ Widget skillMenu(Skill skill, List<MenuEntry> more) => MenuIcon.line(
 );
 
 /// A switch for where it acts ([where]: "everywhere", "in this project"),
-/// disabled with [why] when it can't act; [onChanged] runs the change.
+/// disabled with [why] when it can't act; [onChanged] runs the change, which
+/// [agent]'s chats take when its words say so ([AgentWords]' skillApplies).
 class SkillSwitch extends StatelessWidget {
   const new({
+    required this.agent,
     required this.on,
     required this.where,
     required this.onChanged,
@@ -58,6 +60,7 @@ class SkillSwitch extends StatelessWidget {
     super.key,
   });
 
+  final String agent;
   final bool on;
   final String where;
   final String why;
@@ -70,8 +73,9 @@ class SkillSwitch extends StatelessWidget {
       context,
       why.isNotEmpty
           ? why
-          : '${on ? 'On' : 'Off'} $where. Chats pick up a '
-                'change when they restart.',
+          : '${on ? 'On' : 'Off'} $where. '
+                '${agentWords(agent).skillApplies ?? 'Chats pick up a change '
+                        'when they restart.'}',
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -208,6 +212,7 @@ class _SkillRow extends StatelessWidget {
           )
         else
           SkillSwitch(
+            agent: list.agent,
             on: skill.state != 'off',
             where: switchWhere(list.agent, skill),
             why: switchWhy(list, skill.setIn),
@@ -261,6 +266,7 @@ class BuiltInGroup extends StatelessWidget {
                 ),
               ),
               SkillSwitch(
+                agent: list.agent,
                 on: !r.builtInOff,
                 where: 'everywhere',
                 why: r.builtInSetIn.isEmpty

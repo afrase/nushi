@@ -103,6 +103,7 @@ class _PluginRow extends StatelessWidget {
           ),
         ),
         SkillSwitch(
+          agent: list.agent,
           on: plugin.enabled,
           where: plugin.switchScope == 'user'
               ? 'everywhere'

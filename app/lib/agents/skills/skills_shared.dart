@@ -191,6 +191,7 @@ class _SharedRow extends StatelessWidget {
           )
         else
           SkillSwitch(
+            agent: list.agent,
             on: mine.state != 'off',
             where: 'for $title',
             why: switchWhy(list, mine.setIn),
