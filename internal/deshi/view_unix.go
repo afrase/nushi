@@ -17,9 +17,9 @@ import (
 // so both show the same.
 //
 // Items go by the numbers in the log: r<n> is the reply of request n, t<n>
-// its thinking, c<n> a call and i<n> a message that came with no id of
-// its own; each with the chat's mark, since the assistant's chat has several
-// sessions in one transcript. A fork has the mark of the chat it came from,
+// its thinking, c<n> a call, i<n> a message that came with no id of
+// its own and l<n> the skill that message n named; each with the chat's mark,
+// since the assistant's chat has several sessions in one transcript. A fork has the mark of the chat it came from,
 // so what both have goes by the same ids.
 type view struct {
 	tell  func(model.AgentEvent)
@@ -102,6 +102,7 @@ func (v *view) take(e harness.Event) {
 		if b.ID != "" || strings.TrimSpace(b.Text) != "" || len(b.Images) > 0 { // else notes alone: nobody's message
 			v.tell(model.MessagePiece{Kind: model.UserMessage, ID: v.messageID(e.N, b), Text: b.Text, Sent: e.Time, Rewindable: true})
 		}
+		v.loaded(e.N, b)
 	case harness.RequestStarted:
 		v.waited(true)
 		v.request, v.text, v.thinking = e.N, "", ""

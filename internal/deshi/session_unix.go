@@ -305,6 +305,7 @@ func (s *session) shown(e harness.Event, began, foreign bool) {
 		s.last = max(s.last, e.N)
 		if in, sent := e.Body.(harness.Input); sent { // the chat shows what it sent
 			s.view.sent(e.N, in)
+			s.view.loaded(e.N, in)
 		} else {
 			s.view.take(e)
 		}

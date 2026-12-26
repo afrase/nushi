@@ -26,7 +26,8 @@ const (
 
 // prompt is a message of Nushi's as the library takes it: the user's own
 // words apart from what Nushi adds, which goes as notes. A prompt that names
-// no message is Nushi's own (a hidden turn's), and all of it is the text.
+// no message is Nushi's own (a hidden turn's), and all of it is the text, in which
+// a /name loads no skill.
 func prompt(blocks []acp.ContentBlock) (harness.Prompt, error) {
 	var p harness.Prompt
 	named := slices.ContainsFunc(blocks, func(b acp.ContentBlock) bool {
@@ -42,7 +43,7 @@ func prompt(blocks []acp.ContentBlock) (harness.Prompt, error) {
 			id, own := model.MessageID(b.Text.Meta)
 			switch {
 			case own:
-				p.ID, p.Text = id, b.Text.Text
+				p.ID, p.Text, p.Slash = id, b.Text.Text, typedWords(b.Text.Text)
 			case !named:
 				p.Text = strings.TrimPrefix(p.Text+"\n\n"+b.Text.Text, "\n\n")
 			default:
