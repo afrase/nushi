@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/mcp/mcp.dart';
 import 'package:nushi/agents/mcp/mcp_actions.dart';
 import 'package:nushi/agents/mcp/mcp_servers.dart';
@@ -458,38 +457,6 @@ void main() {
     expect(d.mcpFolder, codexFolder);
     await closeView(tester, d);
   }, variant: onMac);
-
-  // A daemon before API 182 says Codex has no MCP Nushi reads: no part on
-  // the page, no MCP servers… in its chat's ⋯, its widget's note.
-  testWidgets('an older daemon: Codex keeps its servers in its own config', (
-    tester,
-  ) async {
-    final (fake, d) = await codexDaemon(older: true, tester, claude: true);
-    for (final a in fake.agents) {
-      if (a.name == 'codex') {
-        a
-          ..mcp = false
-          ..mcpShape = (a.mcpShape.deepCopy()..readOnlyScopes.clear());
-      }
-    }
-    await listAgents(d.client);
-    viewport(tester, const Size(1000, 900), ratio: 3);
-    await tester.pumpWidget(themed(McpView(daemon: d, folder: codexFolder)));
-    await tester.pumpAndSettle();
-    expect(find.text('Claude'), findsOne);
-    expect(find.text('Codex'), findsNothing);
-    expect(
-      fake.calls.whereType<ListMcpServersRequest>().map((r) => r.agent),
-      isNot(contains('codex')),
-    );
-    expect(knownAgents['codex']!.mcp, isFalse);
-    final chat = ChatState('c1', codexFolder)..agent = 'codex';
-    await tester.pumpWidget(themed(PanelWidgets([mcpWidget(chat, d)])));
-    await tester.pumpAndSettle();
-    expect(find.text("In Codex's own config"), findsOne);
-    expect(find.text('Manage…'), findsNothing);
-    await closeView(tester, d);
-  });
 
   // Codex's part, its groups in every state, beside Claude's: wide in
   // the dark, narrow in the light.

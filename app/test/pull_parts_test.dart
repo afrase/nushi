@@ -297,7 +297,7 @@ void main() {
       tester.getTopLeft(row('Commit 250')).dy,
       lessThan(tester.getTopLeft(row('Commit 1')).dy),
     );
-    // An older daemon sends no first: the list's oldest stands in.
+    // With no first, the list's oldest stands in.
     withFirst = false;
     commits.want('h 2');
     await tester.pumpAndSettle();

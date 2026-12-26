@@ -109,8 +109,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets("an older daemon's status, with no time worked, counts from "
-      'the start as before, the wait in it', (tester) async {
+  testWidgets('a status with no time worked counts from the start, the '
+      'wait in it', (tester) async {
     final chat = _chat();
     final started = ms();
     chat.status(ChatStatus(busy: true, started: started));

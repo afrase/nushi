@@ -51,8 +51,7 @@ CheckKind checkKind(String state) => switch (state) {
 };
 
 /// A check's kind by [checkKind], the one rule the app reads: never the
-/// daemon's GitHubCheck.failed, which a daemon before API 145 sends false
-/// for a cancelled check and a later one true.
+/// daemon's GitHubCheck.failed, which is true for a cancelled check too.
 extension CheckKindOf on GitHubCheck {
   /// What this check's state counts as.
   CheckKind get kind => checkKind(state);
@@ -63,8 +62,7 @@ extension CheckKindOf on GitHubCheck {
 
 /// A row's counts (GitHubItem.checkCounts) by kind: the daemon's failed
 /// counts the cancelled too (as the merge gate has them), and cancelled
-/// says how many of those were (API 148; 0 before, when they read as
-/// failed).
+/// says how many of those were (API 148).
 extension CheckCountsKinds on GitHubCheckCounts {
   /// The failed ones that weren't cancelled.
   int get failing => failed > cancelled ? failed - cancelled : 0;

@@ -174,8 +174,8 @@ extension DaemonStart on Daemon {
 }
 
 /// Why [e], a start whose agent didn't start, failed in plain words: the
-/// AgentStartError it carries (API 144); null from an older daemon, whose
-/// whole message is shown instead.
+/// AgentStartError it carries (API 144); null when it carries none, and
+/// its whole message is shown instead.
 String? _startWhy(connect.ConnectException e) {
   final name = AgentStartError().info_.qualifiedMessageName;
   for (final d in e.details) {

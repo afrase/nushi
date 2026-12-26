@@ -47,7 +47,7 @@ final class TreeDots extends ChangeNotifier {
   };
 
   /// Whether the dots are git's: false while they're the files the chat
-  /// wrote (no repository, an old daemon, or no answer yet).
+  /// wrote (no repository, or no answer yet).
   bool get fromGit => _files != null;
 
   /// Starts asking, for a pane that shows the tree.

@@ -243,20 +243,6 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('an older daemon names none: a restart ends the side chat, '
-      'as before', (tester) async {
-    final fake = _fake(named: false);
-    final d = await _launch(tester, fake, _Store());
-    final c = d.chats['c']!;
-    await d.openSide(c);
-    await tester.pumpAndSettle();
-    expect(c.side.value?.id, 'side');
-    fake.sides.clear();
-    await fake.restart(tester);
-    expect(c.side.value, isNull);
-    await closeView(tester, d);
-  }, variant: onMac);
-
   testWidgets('what a focus chat’s box held goes to no other item’s and no '
       'plain side chat’s, and is back in its own', (tester) async {
     final fake = _fake(named: false)

@@ -102,8 +102,7 @@ Conventions get conventions =>
 Conventions phoneHost = macConventions;
 
 /// The conventions of a daemon's system, as Go names it
-/// (PingResponse.os): the Mac's for "darwin", and for a daemon from before
-/// it said, which ran on a Mac.
+/// (PingResponse.os): the Mac's for "darwin", and until the daemon said.
 Conventions conventionsOf(String os) => switch (os) {
   'linux' => linuxConventions,
   'windows' => windowsConventions,

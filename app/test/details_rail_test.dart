@@ -170,9 +170,7 @@ void main() {
   }, variant: onMac);
 
   testWidgets('the lists are what the daemon read, not parsed here: none '
-      'from a daemon older than them, though the markdown has them', (
-    tester,
-  ) async {
+      'when it sends none, though the markdown has them', (tester) async {
     final (d, _) = await railApp(
       tester,
       context: GetContextUsageResponse(

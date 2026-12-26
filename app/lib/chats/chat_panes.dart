@@ -44,9 +44,8 @@ abstract final class ChatPanes {
     squeezed: 200,
   );
 
-  /// The Files pane with its viewer alone (its tree hidden, ⇧⌘Y, or a
-  /// daemon older than the tree): the same width, so hiding the tree moves
-  /// no edge, and the viewer's least.
+  /// The Files pane with its viewer alone (its tree hidden, ⇧⌘Y): the same
+  /// width, so hiding the tree moves no edge, and the viewer's least.
   static const filesNoTree = PaneSpec(
     'filesPane',
     initial: 820,

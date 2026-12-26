@@ -14,7 +14,7 @@ A restart restores tabs, panes, reading positions and navigation history. Find b
 
 **⌘,** toggles [Settings](adr/0087-settings-is-a-modal.md).
 
-**JSON** edits `User/settings.json` in the data folder ([ADR 0166](adr/0166-settings-in-one-json-file.md)). If an older daemon blocks edits, choose **Restart now**.
+**JSON** edits `User/settings.json` in the data folder ([ADR 0166](adr/0166-settings-in-one-json-file.md)).
 
 - **Default settings** lists values and IDs. Use **⋯** to reset a setting or locate its key.
 - **⌘S** writes the whole file. Following a notification preserves your draft.
@@ -71,7 +71,7 @@ Nushi sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your shell sets it. Use `CLA
 
 | Time | What it measures |
 | --- | --- |
-| Turn | Active work. "Waiting for you" pauses the clock until you answer all prompts. Daemons before API 160 include waits. |
+| Turn | Active work. "Waiting for you" pauses the clock until you answer all prompts. |
 | Tool | Time after permission. Calls under a second, denied calls, replays and unknown end times have no duration. A group spans its first start to last finish. |
 | Subagent | Active time excluding waits. Claude's final `totalDurationMs` and `totalTokens` replace estimates when available. Background agents may lack token totals. |
 

@@ -20,8 +20,7 @@ import 'package:nushi/web/web_views.dart' show webEmbedded;
 
 /// The MCP server and tool [it] calls, or asks to, as the daemon's harness
 /// read them from the agent's own naming (`Item.mcp_server`, `mcp_tool`);
-/// null for any other call. A daemon below API 140 sends neither, and its
-/// MCP calls show as any other call (ADR 0068's amendment).
+/// null for any other call.
 (String, String)? mcpOf(Item it) => it.mcpServer.isEmpty || it.mcpTool.isEmpty
     ? null
     : (it.mcpServer, it.mcpTool);

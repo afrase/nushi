@@ -284,8 +284,8 @@ GetGitHubCommitsResponse overviewCommits({int total = 3}) =>
 
 /// A pull request of [total] commits, numbered from 1 (their headlines
 /// "Commit n"), as GetGitHubCommits answers it: the newest 100, oldest
-/// first, and with [withFirst] its first on its own (an older daemon
-/// sends none).
+/// first, and with [withFirst] its first on its own (GitHub
+/// may give none).
 GetGitHubCommitsResponse longCommits(int total, {bool withFirst = true}) {
   GitHubCommit commit(int n) => GitHubCommit(
     oid: n.toRadixString(16).padLeft(40, '0'),

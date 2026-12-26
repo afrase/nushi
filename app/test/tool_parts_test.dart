@@ -108,7 +108,7 @@ void main() {
     expect(mcpOf(_call('1')), ('example-mcp-gateway', 'invoke_tool'));
     expect(mcpOf(Item(mcpServer: 'a', mcpTool: 'b__c')), ('a', 'b__c'));
     expect(mcpOf(Item(mcpServer: 'a')), isNull);
-    // A daemon below API 140 sends neither: the title is shown as it is.
+    // With neither said, the title is shown as it is.
     expect(mcpOf(Item(title: _gateway)), isNull);
     expect(toolTitle(Item(title: _gateway)), _gateway);
     // A gateway's call reads as the tool it runs (its own tool is in the

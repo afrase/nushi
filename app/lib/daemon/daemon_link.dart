@@ -134,8 +134,7 @@ extension DaemonLink on Daemon {
     if (ok && updating) {
       unawaited(
         client.restartWhenIdle(RestartWhenIdleRequest()).then((r) {
-          // What it waits for, for the update bar (an older daemon says
-          // nothing).
+          // What it waits for, for the update bar.
           if (!listEquals(r.holds, restartHolds) || !restartsWhenIdle) {
             restartHolds = r.holds;
             restartsWhenIdle = true;
