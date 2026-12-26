@@ -373,7 +373,9 @@ func (s *session) forget(a *answer) (stopped bool) {
 
 // begin starts a turn with start, and returns the answer that waits for its
 // end. A Stop that came for was, the wait for a turn that is over, counts for
-// this one: it then doesn't start.
+// this one: it then doesn't start. Nor does it when start is called off (its
+// context is done) while the library still looks at the skills and servers, which
+// may be on a slow disk.
 func (s *session) begin(id string, was *answer, start func() error) (*answer, error) {
 	s.turns.Lock()
 	defer s.turns.Unlock()
@@ -383,7 +385,8 @@ func (s *session) begin(id string, was *answer, start func() error) (*answer, er
 		return nil, errStopped
 	}
 	if err := start(); err != nil {
-		if s.forget(a) && errors.Is(err, harness.ErrRunning) { // that one isn't what was to stop
+		stopped := s.forget(a)
+		if errors.Is(err, context.Canceled) || stopped && errors.Is(err, harness.ErrRunning) { // the turn that runs isn't what was to stop
 			return nil, errStopped
 		}
 		return nil, s.unconnected(err)

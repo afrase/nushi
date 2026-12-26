@@ -269,13 +269,15 @@ func (c *chat) sendLocked(m model.Message) {
 // renamed since the last one, if they were. Without a prompt the agent goes
 // on after its last turn (Continue). The notes are made and the
 // prompt is written to the agent in the background; a cancel waits for
-// it (see cancelLocked).
+// it, or calls it off (see cancelLocked).
 func (c *chat) startLocked(prompt []acp.ContentBlock) { c.startTurnLocked(prompt, startTurn) }
 
 // turnStart hands a turn to the agent, as StartPrompt does.
-type turnStart func(Agent, *acp.PromptRequest) (wait func(context.Context) (*acp.PromptResponse, error), err error)
+type turnStart func(context.Context, Agent, *acp.PromptRequest) (wait func(context.Context) (*acp.PromptResponse, error), err error)
 
 // startTurnLocked is startLocked with what hands the turn to the agent.
+//
+//nolint:contextcheck // a turn outlives the request that started it
 func (c *chat) startTurnLocked(prompt []acp.ContentBlock, start turnStart) {
 	if c.agent == nil {
 		c.noticeLocked(model.NoticeError, "The agent isn't running; send the message again to reopen the chat.")
@@ -298,7 +300,13 @@ func (c *chat) startTurnLocked(prompt []acp.ContentBlock, start turnStart) {
 	c.answeredLocked()                           // and brings an ended task's result to the model with it
 	c.statusChangedLocked()
 	c.logLocked().Info("turn started", "queued", len(c.queue))
-	go c.run(c.agent, &acp.PromptRequest{SessionID: acp.SessionID(c.sid), Prompt: prompt}, start, notes, sent, done)
+	ctx, callOff := context.WithCancel(context.Background())
+	c.callOff = callOff
+	agent, req := c.agent, &acp.PromptRequest{SessionID: acp.SessionID(c.sid), Prompt: prompt}
+	go func() {
+		defer callOff()
+		c.run(ctx, agent, req, start, notes, sent, done)
+	}()
 }
 
 // backgroundLocked says a subagent the agent started (since item from)
@@ -420,15 +428,15 @@ func title(prompt string) string {
 
 // startTurn sends the prompt, or, without one, has the agent go on
 // (Continue).
-func startTurn(agent Agent, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
+func startTurn(ctx context.Context, agent Agent, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
 	if len(req.Prompt) > 0 {
-		return agent.StartPrompt(context.Background(), req)
+		return agent.StartPrompt(ctx, req)
 	}
 	on, ok := agent.(Continuer)
 	if !ok {
 		return nil, errNoContinue
 	}
-	return on.Continue(context.Background(), req.SessionID)
+	return on.Continue(ctx, req.SessionID)
 }
 
 // stopNotices are how a turn that didn't fail ended when it didn't end
@@ -448,10 +456,10 @@ func (c *chat) stopNoticeLocked(reason string) {
 }
 
 //nolint:contextcheck // a turn outlives the request that started it
-func (c *chat) run(agent Agent, req *acp.PromptRequest, start turnStart, n *notes, sent, done chan struct{}) {
+func (c *chat) run(ctx context.Context, agent Agent, req *acp.PromptRequest, start turnStart, n *notes, sent, done chan struct{}) {
 	blocks, t := n.blocks()
 	req.Prompt = append(blocks, req.Prompt...)
-	wait, err := start(agent, req)
+	wait, err := start(ctx, agent, req)
 	close(sent)
 	went := err == nil
 	var resp *acp.PromptResponse

@@ -254,6 +254,7 @@ type chat struct {
 	idleAtEnd    bool                  // a focus chat left open past the side chats' grace for its turn: closed as that ends (focusIdle)
 	done         chan struct{}         // closed when the running turn ends
 	sent         chan struct{}         // closed once the running turn's prompt is written
+	callOff      context.CancelFunc    // ends that writing, for an agent that takes it so (cancelLocked)
 	seq          int64                 // the last event's number
 	lastItem     int                   // the last item id given (item-N), never reused
 	probes       map[string]*silentRun // throwaway forks' runs, by session id
@@ -644,6 +645,9 @@ func (c *chat) cancelLocked() error {
 	case <-c.sent:
 		return cancelTurn(agent, cancel, c.svc.timing.stopGrace())
 	default: // the cancel must not reach the agent before the prompt
+		if c.kind.inProcess() { // one that may still wait for a disk
+			c.callOff()
+		}
 		sent := c.sent
 		go func() {
 			<-sent
