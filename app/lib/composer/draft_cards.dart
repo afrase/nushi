@@ -20,7 +20,11 @@ class DraftCards extends StatelessWidget {
     required this.daemon,
     required this.onDone,
     super.key,
+    this.inBox = true,
   });
+
+  /// Whether they're in the box, over its text, or over the box.
+  final bool inBox;
 
   final Draft draft;
   final ChatState chat;
@@ -31,7 +35,9 @@ class DraftCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
+    padding: inBox
+        ? const EdgeInsets.fromLTRB(6, 8, 6, 4)
+        : const EdgeInsets.only(bottom: 6),
     child: TouchTargets.of(context) ? _settled(_cards()) : _cards(),
   );
 

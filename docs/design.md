@@ -283,7 +283,11 @@ On the phone `SpeakerLine` names the agent once a turn, above its first entry af
 - Wrap buttons that can take each other's place in `Settled`: the box's, the queue's rows and the draft's cards. They ignore a finger for `Settled.wait` after one comes, goes or moves, with Reduce Motion too, so the second of two taps never does another thing. Key each button by what it does, so a press held as they change does what was pressed or nothing.
 - Keep the field in one place in the tree as buttons come and go. A tap on anything of the box keeps the keyboard.
 - Hints are short: "Message Claude" when idle, "Queue a message" during a turn.
-- The text grows to about a quarter of what the keyboard leaves of the screen, six lines at most, then scrolls.
+- Share what's between the title and the keyboard with the chat (`PhoneRoom`): at least a line of the chat always shows, and a tap on it puts the keyboard away. The composer takes under three quarters of it, or under two thirds where there's little (below 260 at the text's own size). The commands and files may take more while they show.
+- The text and its buttons come first in that share. The text grows to about a third of the height, six lines at most, then scrolls. It has one line at the least. Limit its height, never the field's `maxLines`, which would end a word being composed.
+- What's over the text scrolls in the rest (`ScrollsOver`), its end by the box: queued messages over the box, the draft's cards in it. With little room both are in one strip over the box.
+- The agent's options are under the box. With little room they fold away and the + has a row for each, which opens the same menu. Send still opens the models when none is picked.
+- With little room large text on **Stop and send** and **Queue** is as large as fits one line. Never cut a label.
 - Queued messages are rows as wide as the box with **Send now** in words where it fits. Past two and a half rows they scroll.
 - A card on the draft always shows its ×, as a phone has no pointer (`Removable`). The × has `TouchTargets.size` of the card to itself, at its end. The rest of the card opens what it holds, to its edge. A narrow picture is as wide as a finger's target.
 

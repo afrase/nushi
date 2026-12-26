@@ -20,8 +20,8 @@ import 'package:nushi/transcript/stop_label.dart';
 /// another chat's agent sent (ADR 0170) leads with that chat's pill and
 /// isn't the user's to edit: no click takes it back, ⏩ and × as ever.
 /// On the phone each is a row as wide as the box, "Send now" in words
-/// where they fit, and past a few the rows scroll, so the transcript
-/// keeps its room.
+/// where they fit, and past [rowsHigh] the composer scrolls them, so the
+/// transcript keeps its room.
 ///
 /// A pill coming pops in ([Enter.pop], from 0.96); one going (sent, edited or
 /// removed) fades out rising over [Motion.exit], where it was, taking no
@@ -41,6 +41,10 @@ class QueuePills extends StatefulWidget {
   final FutureOr<void> Function(QueuedMessage) onEdit;
   final FutureOr<void> Function(QueuedMessage) onRemove;
   final FutureOr<void> Function(QueuedMessage)? onSendNow;
+
+  /// The most a phone's rows take: two, and part of another, which says
+  /// there are more.
+  static const double rowsHigh = 2.5 * (TouchTargets.size + 6);
 
   @override
   State<QueuePills> createState() => _QueuePillsState();
@@ -93,31 +97,21 @@ class _QueuePillsState extends State<QueuePills> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: touch
-          ? ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: _rowsHigh),
-              child: SingleChildScrollView(
-                primary: false,
-                // One that goes leaves its buttons' place to another's.
-                child: Settled(
-                  what: [
-                    chat.started != null,
-                    for (final m in _shown) m.id,
-                  ].join(' '),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 6,
-                    children: pills,
-                  ),
-                ),
+          // One that goes leaves its buttons' place to another's.
+          ? Settled(
+              what: [
+                chat.started != null,
+                for (final m in _shown) m.id,
+              ].join(' '),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 6,
+                children: pills,
               ),
             )
           : Wrap(spacing: 6, runSpacing: 6, children: pills),
     );
   }
-
-  /// The most a phone's rows take: two, and part of the next, which says
-  /// there are more.
-  static const double _rowsHigh = 2.5 * (TouchTargets.size + 6);
 
   /// The narrowest row, for text at its own size, with "Send now" in words.
   static const _wordsFrom = 280.0;

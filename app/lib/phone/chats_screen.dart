@@ -157,7 +157,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
         ),
         bottom: typing
             ? null
-            : InboxBar(
+            : (_) => InboxBar(
                 connected: daemon.connected,
                 onDevice: _settings,
                 onNew: daemon.connected

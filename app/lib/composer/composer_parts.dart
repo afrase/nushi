@@ -74,6 +74,26 @@ Future<void> stopTurn(
 /// The chats whose turn's cancel is being asked now.
 final _cancelling = Expando<bool>('cancelling');
 
+/// What the empty box says now: [idle] while the chat is; else what a send
+/// does, shorter on a phone ([touch]), whose buttons say the rest.
+String boxHint(
+  ChatState chat, {
+  required String idle,
+  required bool locked,
+  required bool touch,
+}) => locked
+    ? rewindHint(chat)
+    : !chat.busy
+    ? idle
+    : takesQuestionBack(chat)
+    ? (touch
+          ? 'Send instead of an answer'
+          : '$sendKeyLabel takes the question back and sends')
+    : touch
+    ? 'Queue a message'
+    : '$sendKeyLabel queues it, $sendNowKeyLabel stops '
+          '${chat.agentName} and sends';
+
 /// What the locked box says ([ChatState.rewinding]), for a rewind or a Stop
 /// taking the message back.
 String rewindHint(ChatState chat) =>

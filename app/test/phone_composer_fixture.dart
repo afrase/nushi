@@ -76,6 +76,7 @@ Future<void> says(
   List<ConfigOption>? config,
   List<QueuedMessage>? queue,
   ChatStatus? status,
+  List<Command>? commands,
 }) async {
   void emit(EventsResponse e) => fake.emit(
     e
@@ -87,6 +88,9 @@ Future<void> says(
   }
   if (queue != null) emit(EventsResponse(queue: ChatQueue(messages: queue)));
   if (status != null) emit(EventsResponse(status: status));
+  if (commands != null) {
+    emit(EventsResponse(commands: ChatCommands(commands: commands)));
+  }
   await settled(tester);
 }
 

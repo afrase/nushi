@@ -35,7 +35,11 @@ class PhoneBox extends StatefulWidget {
     required this.needsModel,
     required this.onSend,
     super.key,
+    this.tight = false,
   });
+
+  /// Whether the screen has little room for it (`PhoneRoom.tight`).
+  final bool tight;
 
   final ChatState chat;
   final Daemon daemon;
@@ -60,9 +64,13 @@ class PhoneBox extends StatefulWidget {
   @override
   State<PhoneBox> createState() => _PhoneBoxState();
 
-  /// The narrowest box, for text at its own size, with the words of what's
-  /// written beside it.
-  static const _besideFrom = 520.0;
+  /// Whether a box [width] wide has the words of what's written beside it.
+  static bool beside(BuildContext context, double width) =>
+      width >= MediaQuery.textScalerOf(context).scale(_besideFrom);
+
+  /// The narrowest that has, for text at its own size: any phone's on its
+  /// side, where a line under the text would cost the most.
+  static const _besideFrom = 440.0;
 
   /// The text's size.
   static const textSize = 14.0;
@@ -82,14 +90,6 @@ class PhoneBox extends StatefulWidget {
   }
 
   static const _pad = 6.0;
-
-  /// How many lines the text grows to where [shown] of the screen's height
-  /// shows (`Composer.shown`); past them it scrolls.
-  static int lines(BuildContext context, double? shown) => shown == null
-      ? _mostLines
-      : (shown * 0.28 / textHeight(context)).floor().clamp(2, _mostLines);
-
-  static const _mostLines = 6;
 }
 
 class _PhoneBoxState extends State<PhoneBox> {
@@ -110,14 +110,8 @@ class _PhoneBoxState extends State<PhoneBox> {
       height: line,
       child: Center(child: button),
     );
-    final beside =
-        width >= MediaQuery.textScalerOf(context).scale(PhoneBox._besideFrom);
-    final ways = _ways = [
-      if (written && chat.busy) ...[
-        if (chat.started != null) .now,
-        if (takesQuestionBack(chat)) .instead else .queue,
-      ],
-    ];
+    final beside = PhoneBox.beside(context, width);
+    final ways = _ways = PhoneWay.of(chat, written: written);
     final sends = !chat.busy && (written || !chat.canStop);
     // Where the buttons are: the last line goes up as the words come under
     // it, and down again onto their place as they go.
@@ -190,8 +184,8 @@ class _PhoneBoxState extends State<PhoneBox> {
             child: beside || ways.isEmpty
                 ? null
                 : Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: PhoneWays(ways, onGo: _go),
+                    padding: const EdgeInsets.only(top: PhoneWays.gap),
+                    child: PhoneWays(ways, onGo: _go, tight: widget.tight),
                   ),
           ),
         ),

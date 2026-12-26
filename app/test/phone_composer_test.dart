@@ -318,13 +318,17 @@ void main() {
     expect(unqueued, hasLength(3));
 
     await says(tester, fake, queue: fernQueue(4));
-    expect(tester.getSize(pills).height, lessThan(3 * 50));
-    await tester.drag(
-      find.text('And say what changed').first,
-      const Offset(0, -90),
-    );
-    await tester.pumpAndSettle();
+    final scrolls = find
+        .ancestor(of: pills, matching: find.byType(SingleChildScrollView))
+        .first;
+    expect(tester.getSize(scrolls).height, lessThan(3 * 50));
+    // The last ones by the box, the first a drag away.
+    final first = find.text(fernQueue(4).first.text).hitTestable();
     expect(find.text('Leave the herbs out').hitTestable(), findsOne);
+    expect(first, findsNothing);
+    await tester.drag(scrolls, const Offset(0, 120));
+    await tester.pumpAndSettle();
+    expect(first, findsOne);
     expect(asked(fake).sent, isEmpty);
     await endPhone(tester, phone);
   });
