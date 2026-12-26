@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/phone_app.dart';
@@ -71,6 +72,37 @@ void main() {
     await _draw(tester, 'failed');
     await endPhone(tester, phone, wait: const Duration(seconds: 9));
   });
+
+  // What an agent said as it stopped, more than fits.
+  final long = [for (var i = 1; i <= 30; i++) 'line $i of what the agent said']
+      .join('\n');
+  for (final (name, size, insets, scale, keyboard) in [
+    ('long', usual, safe, 1.0, 0.0),
+    ('long_320_x2', const Size(320, 568), EdgeInsets.zero, 2.0, 0.45),
+    ('long_side_x2', const Size(844, 390), EdgeInsets.zero, 2.0, 0.52),
+  ]) {
+    renderTest('New chat, failed at length: $name', (tester) async {
+      final fake = FakeDaemon(manyFolders())
+        ..on(
+          (input) => input is StartChatRequest
+              ? throw ConnectException(Code.internal, long)
+              : null,
+        );
+      final phone = await openNewChat(
+        tester,
+        fake,
+        size: size,
+        insets: insets,
+        scale: scale,
+      );
+      await keyboardUp(tester, phone, keyboard);
+      await tester.pump(Settled.wait);
+      await tester.tap(find.text('Start chat'));
+      await tester.pumpAndSettle();
+      await _draw(tester, 'failed_$name');
+      await endPhone(tester, phone);
+    });
+  }
 
   for (final (name, size, scale) in [
     ('390', usual, 1.0),

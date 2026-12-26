@@ -2,7 +2,7 @@ import 'package:nushi/flutter_ui.dart';
 
 /// [child] in a scroll whose thumb shows from the start while there's more
 /// than fits, for words that must not look whole when they're cut: what a
-/// folder runs. The thumb has room of its own.
+/// folder runs, why a start failed. The thumb has room of its own.
 class ThumbScroll extends StatefulWidget {
   const new({required this.child, super.key});
 

@@ -261,7 +261,7 @@ Open one picker at a time (`picker.dart`). Its shortcut closes it. Another picke
 
 Leave `Menu.gap` (4) below or above the opener (`above`), including a custom `MenuAnchor`. Leave 8 above `aboveOf`. Open context menus at the pointer and submenus to the side. Capture `PressPlace` when the menu opens. Return the Future from `onPick` through `runAction`. For `row` or `controls` actions, use `guard:` or close the menu before starting work.
 
-Use `ToastHost` above dialogs and Settings. Centre a desktop toast over the visible transcript or view, 8 below headers and bars. Limit width to 420 and keep 8 clear at the edges. Use `lifted` with a hairline and `floatShadows`. Phone toasts span the bottom, or end over a bar that has a `ToastAnchor` on top (New chat's), so a failure never covers the button that tries again.
+Use `ToastHost` above dialogs and Settings. Centre a desktop toast over the visible transcript or view, 8 below headers and bars. Limit width to 420 and keep 8 clear at the edges. Use `lifted` with a hairline and `floatShadows`. Phone toasts span the bottom, or end over a bar that has a `ToastAnchor` on top (New chat's), so none covers its button. A failure of a screen's own that can be long is a `ToastCard` in the screen (`StartFailure`).
 
 - Give each toast a close button. Use a compact primary `Button` for actions. A notice lasts 4 seconds. `replace` replaces the current notice.
 - `SlowToast` shows a `leading` spinner after `Waits.slow` until completion. Hide it behind a picker or dialog the call opened. Closing it dismisses only the notice.
@@ -299,6 +299,7 @@ New chat and Settings are `PhoneGroup`s (`phone/groups.dart`): rows on one `rais
 - Pick one of a group's rows with `PhoneChoice`: a mark, the label, its detail under it, both whole. The picked row has the `selected` fill and a check. Keep the check's room on the others.
 - New chat has the agents first, then the folders. It opens on the last used of each. Show five folders with their paths, then how many more there are, No folder and a field for another path. The folders in sight always include the one it opened on.
 - **Start chat** stays under the lists and over the keyboard (`StartBar`), with what it would start in words, as the picked rows may be out of sight. That is the agent "in" the folder's path, on one line. A path too long for it keeps its end after `…/`, and a screen reader has all of it. What it says is what starts: the agent stays the one shown until it's tapped or the computer's agents change, and then a press on its way starts nothing. On a phone's side both are on one line.
+- Why a start failed shows over the lists, above Start chat (`StartFailure`). It scrolls in the room there is with its × beside it, and goes with the next start or the screen. It takes no other toast along.
 - What a folder runs is asked in a `TrustDialog`. It comes where Start chat was, so its ways on start deaf to a finger (`Settled`). Cancel doesn't. What runs scrolls over the buttons with its thumb in sight (`ThumbScroll`), or with the buttons at its end where there's little room.
 - Settings has what it's paired with first, a long value under its label and whole (the key is there to compare). Notifications is a group of its own. Forget is apart at the end, in red.
 - New chat is a screen, not a sheet: the browser's back follows screens (`PhoneHistory`).

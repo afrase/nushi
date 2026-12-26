@@ -315,7 +315,7 @@ class Toasts extends State<ToastHost> with SingleTickerProviderStateMixin {
       ),
       child: IgnorePointer(
         ignoring: _going,
-        child: _ToastCard(
+        child: ToastCard(
           key: toast.key,
           failed: toast.failed,
           child: toast.line,
@@ -467,8 +467,8 @@ class _Toast {
 /// A toast's card: the lifted fill (the failure's soft fill when
 /// [failed]), a hairline and the float's shadow, the app's text, said to
 /// VoiceOver as it comes.
-class _ToastCard extends StatelessWidget {
-  const new({required this.child, required this.failed, super.key});
+class ToastCard extends StatelessWidget {
+  const new({required this.child, super.key, this.failed = false});
 
   final Widget child;
   final bool failed;

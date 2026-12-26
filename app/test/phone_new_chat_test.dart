@@ -6,12 +6,13 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/settled.dart';
-import 'package:nushi/controls/widgets.dart' show ToastLine;
+import 'package:nushi/controls/widgets.dart' show ToastCard;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chat_screen.dart';
 import 'package:nushi/phone/start_bar.dart';
+import 'package:nushi/phone/start_failure.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -270,12 +271,12 @@ void main() {
     final phone = await openNewChat(tester, fake);
     await pickRow(tester, 'seeds', '/Users/me/work');
     await _start(tester);
-    expect(tester.widget<ToastLine>(find.byType(ToastLine)).failed, isTrue);
+    expect(find.byType(StartFailure), findsOne);
     expect(find.text('Claude needs an update.'), findsOne);
     expect(pickedRows(tester), ['Claude', 'seeds']);
     // It's over the bar, so the button is there for the next try.
     expect(
-      tester.getRect(find.byType(ToastLine)).bottom,
+      tester.getRect(find.byType(ToastCard)).bottom,
       lessThan(tester.getRect(find.byType(StartBar)).top),
     );
     fake.startError = null;
@@ -285,7 +286,7 @@ void main() {
       [('claude', seeds), ('claude', seeds)],
     );
     expect(find.byType(ChatScreen), findsOne);
-    await endPhone(tester, phone, wait: const Duration(seconds: 9));
+    await endPhone(tester, phone);
   });
 
   testWidgets('on its side in large text over the keyboard, a failure can '
@@ -303,12 +304,12 @@ void main() {
     await tester.showKeyboard(find.byType(TextField));
     await keyboardUp(tester, phone, 0.52);
     await _start(tester);
-    expect(tester.getRect(find.byType(ToastLine)).top, greaterThan(0));
+    expect(tester.getRect(find.byType(ToastCard)).top, greaterThan(0));
     expect(find.text('Start chat').hitTestable(), findsOne);
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
-    expect(find.byType(ToastLine), findsNothing);
-    await endPhone(tester, phone, wait: const Duration(seconds: 9));
+    expect(find.byType(StartFailure), findsNothing);
+    await endPhone(tester, phone);
   });
 
   group("a folder's code", () {

@@ -13,6 +13,7 @@ import 'package:nushi/phone/groups.dart';
 import 'package:nushi/phone/history.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/start_bar.dart';
+import 'package:nushi/phone/start_failure.dart';
 import 'package:nushi/phone/trust_dialog.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/theme/theme.dart';
@@ -83,6 +84,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
   int get _few => _recent.length == 6 ? 6 : 5;
 
   TrustAsk? _asked; // the trust question shown, until answered
+  String? _failure; // why the last start failed
   ModalRoute<Object?>? _page;
 
   /// Whether this is still a screen of the app's: not once it's going, as
@@ -158,6 +160,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
     FocusScope.of(context).unfocus();
     setState(() {
       _starting = true;
+      _failure = null;
       // Kept, so that after a failure Start tries the same again.
       _picked = agent;
     });
@@ -172,9 +175,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
       Navigator.of(context).pop();
       await openPhoneChat(context, widget.phone, chat);
     } on Object catch (e) {
-      if (_here && mounted) {
-        showFailure(Toasts.maybeOf(context), errorText(e), replace: true);
-      }
+      if (_here) setState(() => _failure = errorText(e));
     } finally {
       if (mounted) {
         setState(() {
@@ -188,14 +189,21 @@ class _NewChatScreenState extends State<NewChatScreen> {
   @override
   Widget build(BuildContext context) => PhoneScreen(
     title: 'New chat',
-    // Whole, not a lazy list: a field typed in and what's picked are
-    // there to scroll back to.
-    body: SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [_agents(), _folders()],
-      ),
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        // Whole, not a lazy list: a field typed in and what's picked are
+        // there to scroll back to.
+        SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [_agents(), _folders()],
+          ),
+        ),
+        if (_failure case final why?)
+          StartFailure(why, onClose: () => setState(() => _failure = null)),
+      ],
     ),
     bottom: (_) {
       final (agent, folder) = (_agent, _chosen);

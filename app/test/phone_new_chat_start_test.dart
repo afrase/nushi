@@ -4,6 +4,7 @@
 // the press. Picking, and Start chat in reach: phone_new_chat_test.dart.
 import 'dart:async';
 
+import 'package:connectrpc/connect.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/agents.dart';
@@ -13,6 +14,8 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chat_screen.dart';
+import 'package:nushi/phone/start_bar.dart';
+import 'package:nushi/phone/start_failure.dart';
 import 'package:nushi/phone/trust_dialog.dart';
 
 import 'agent_gone_fixtures.dart';
@@ -412,6 +415,82 @@ void main() {
       await tester.pumpAndSettle();
       expect(fake.started.single.agent, 'codex');
       await endPhone(tester, phone);
+    });
+  });
+
+  group('a failure', () {
+    final long = [
+      for (var i = 1; i <= 60; i++) 'line $i of what the agent said',
+    ].join('\n');
+    FakeDaemon failing() => _fake()
+      ..on(
+        (input) => input is StartChatRequest
+            ? throw ConnectException(Code.internal, long)
+            : null,
+      );
+
+    for (final (name, size, scale, keyboard) in const [
+      ('390', Size(390, 844), 1.0, 0.0),
+      ('320 at 2 over the keyboard', Size(320, 568), 2.0, 0.45),
+      ('its side at 2 over the keyboard', Size(844, 390), 2.0, 0.52),
+    ]) {
+      testWidgets('$name: a long one scrolls to its end between the bar and '
+          'the top, and can be dismissed', (tester) async {
+        final phone = await openNewChat(
+          tester,
+          failing(),
+          size: size,
+          scale: scale,
+        );
+        if (keyboard > 0) {
+          await tester.ensureVisible(find.byType(TextField));
+          await tester.showKeyboard(find.byType(TextField));
+          await keyboardUp(tester, phone, keyboard);
+          await tester.pump(Settled.wait);
+        }
+        await tester.tap(_startChat);
+        await tester.pumpAndSettle();
+        final card = tester.getRect(find.byType(ToastCard));
+        expect(card.top, greaterThanOrEqualTo(0));
+        expect(
+          card.bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(StartBar)).top),
+        );
+        expect(_startChat.hitTestable(), findsOne);
+        final words = find.descendant(
+          of: find.byType(StartFailure),
+          matching: find.byType(Scrollable),
+        );
+        final at = tester.state<ScrollableState>(words).position;
+        expect(at.viewportDimension, greaterThan(30), reason: 'a line');
+        await tester.fling(words, const Offset(0, -4000), 9000);
+        await tester.pumpAndSettle();
+        expect(at.pixels, at.maxScrollExtent);
+        final dismiss = find.byTooltip('Dismiss');
+        expect(card.contains(tester.getCenter(dismiss)), isTrue);
+        await tester.tap(dismiss);
+        await tester.pumpAndSettle();
+        expect(find.byType(StartFailure), findsNothing);
+        await endPhone(tester, phone);
+      });
+    }
+
+    testWidgets('it goes as the next start begins and with the screen, and '
+        'takes no other toast along', (tester) async {
+      final phone = await openNewChat(tester, failing());
+      showFailure(
+        Toasts.maybeOf(tester.element(newChatShown)),
+        'the link dropped',
+      );
+      await tester.tap(_startChat);
+      await tester.pumpAndSettle();
+      expect(find.byType(StartFailure), findsOne);
+      expect(find.text('the link dropped'), findsOne);
+      expect(phone.platform.back(), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.byType(StartFailure), findsNothing);
+      expect(find.text('the link dropped'), findsOne);
+      await endPhone(tester, phone, wait: const Duration(seconds: 9));
     });
   });
 
