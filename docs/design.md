@@ -101,7 +101,7 @@ Use `theme.ui(color, size:, weight:)` for app text and `theme.code(color, size:)
 
 Use the nearest step, rounding ties down. The theme preview scales the same steps. Control labels use 13 w500, including `PillButton`, pill `MenuField`, `SendButton` and selection actions. Use semibold for open rows and selected segments.
 
-Use 13 for editor code and 12 for transcript blocks and tool rows. On the phone, `phoneText` is 16 and bar text is 14. A phone screen's title is 17 w600. The chats' own, as the app's home, is 26 w600 with no line under it (`PhoneScreen.large`), and 17 again on a phone on its side.
+Use 13 for editor code and 12 for transcript blocks and tool rows. On the phone, `phoneText` is 16 and bar text is 14. A phone screen's title is 17 w600. A chat's (`PhoneTitle`) is centred over its project and branch at 13 in `textSecondary`: one line in landscape, the title alone where the keyboard leaves a small screen little room. The assistant's names no folder. What the bar cuts is whole in ⋯. The chats' own, as the app's home, is 26 w600 with no line under it (`PhoneScreen.large`), and 17 again on a phone on its side.
 
 ### Spacing (`NushiTheme`, ADR [0072](adr/0072-the-chat-areas-spacing.md), [0111](adr/0111-surfaces-and-floating-panes.md))
 

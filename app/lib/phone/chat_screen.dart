@@ -4,6 +4,7 @@ import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_files.dart';
 import 'package:nushi/chats/fork_chat.dart';
 import 'package:nushi/composer/composer.dart';
+import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -15,6 +16,7 @@ import 'package:nushi/phone/connection_bar.dart';
 import 'package:nushi/phone/inbox_parts.dart' show NotConnected;
 import 'package:nushi/phone/new_chat_screen.dart';
 import 'package:nushi/phone/phone.dart';
+import 'package:nushi/phone/phone_title.dart';
 import 'package:nushi/phone/preview_screen.dart';
 import 'package:nushi/phone/transcript_skeleton.dart';
 import 'package:nushi/phone/ui.dart';
@@ -49,6 +51,7 @@ class ChatScreen extends StatelessWidget {
       listenable: Listenable.merge([chat, daemon]),
       builder: (context, _) => PhoneScreen(
         title: assistant ? 'Assistant' : chat.shownTitle,
+        under: _under(assistant: assistant),
         actions: [
           if (chatFilesOf(chat).isNotEmpty)
             ListenableBuilder(
@@ -143,6 +146,24 @@ class ChatScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// What the title says the chat is of: its project's name, as its row in
+  /// the inbox has it, and its worktree's branch, from what the app holds;
+  /// first that it's archived, which nothing else on the screen says. None
+  /// for the assistant's, whose home is no folder the user picked.
+  List<TitleDetail> _under({required bool assistant}) => [
+    if (chat.archived)
+      (icon: Icons.archive_outlined, words: 'Archived', label: 'State'),
+    if (!assistant) ...[
+      (
+        icon: Icons.folder_outlined,
+        words: folderParts(chat.home, scratch: chat.scratch).$1,
+        label: 'Project',
+      ),
+      if (chat.worktree?.branch case final branch? when branch.isNotEmpty)
+        (icon: Icons.account_tree_outlined, words: branch, label: 'Branch'),
+    ],
+  ];
 
   /// [child], a bar around the transcript, at its own height up to [max]:
   /// taller (a bar's words in large text, on a small phone), it scrolls,

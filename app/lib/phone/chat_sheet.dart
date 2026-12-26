@@ -18,10 +18,10 @@ import 'package:nushi/tasks/subagents.dart';
 import 'package:nushi/tasks/workflows.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// The phone's chat ⋯: what the chat runs in (its folder, branch and
-/// model) and what can be done to it from a phone: Rename, Fork ([onFork],
-/// which shows the fork), Pin or Unpin, Sleep or Wake (in one place, as
-/// the Mac's chat menu has them), Archive or Unarchive, and
+/// The phone's chat ⋯: its whole title, what the chat runs in (its folder,
+/// branch and model) and what can be done to it from a phone: Rename, Fork
+/// ([onFork], which shows the fork), Pin or Unpin, Sleep or Wake (in one
+/// place, as the Mac's chat menu has them), Archive or Unarchive, and
 /// Stop every subagent and background command that runs. Everything else
 /// stays the Mac's. Each press shows something at once (ADR 0153): Pin,
 /// Sleep and Archive close the sheet first, the chat's screen asking
@@ -73,7 +73,7 @@ class _ChatSheetState extends State<ChatSheet> {
     final chat = widget.chat;
     if (chat.worktree case final wt?) {
       _branch = wt.branch;
-    } else if (!chat.scratch) {
+    } else if (!chat.scratch && !widget.daemon.isAssistantChat(chat.id)) {
       widget.daemon.client
           .getFolderStatus(GetFolderStatusRequest(folder: chat.folder))
           .then(
@@ -172,7 +172,19 @@ class _ChatSheetState extends State<ChatSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            info('Folder', parent.isEmpty ? name : '$name  $parent'),
+            // Whole, however long: its bar cuts it.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  mine ? chat.shownTitle : 'Assistant',
+                  style: phoneText(context, size: 17, weight: FontWeight.w600),
+                ),
+              ),
+            ),
+            // The assistant's home is no folder the user picked.
+            if (mine) info('Folder', parent.isEmpty ? name : '$name  $parent'),
             if (_branch case final b? when b.isNotEmpty) info('Branch', b),
             if (modelName != null) info('Model', modelName),
             info('Agent', chat.agentName),
