@@ -2,6 +2,7 @@
 // order, what a waiting chat says it asks, the search, and what is kept
 // while a chat opens and closes over it or the link goes.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/chats/chat.dart' show ChatPhase;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chat_screen.dart';
@@ -27,6 +28,18 @@ Future<void> _tab(WidgetTester tester, String name) async {
   await tester.tap(find.text(name));
   await tester.pumpAndSettle();
 }
+
+/// Sends the chat `ask` [status] alone, as the daemon does as it changes.
+Future<void> _status(
+  WidgetTester tester,
+  FakeDaemon fake,
+  ChatStatus status,
+) async {
+  fake.emit(EventsResponse(chatId: 'ask', status: status));
+  await tester.pumpAndSettle();
+}
+
+final _pull = GitHubLink(repo: 'example/seeds', number: 12, pull: true);
 
 /// The whole row [text] is on.
 Finder _row(String text) => find.ancestor(
@@ -103,6 +116,63 @@ void main() {
       find.descendant(of: find.byType(NeedsCard), matching: find.text('1')),
       findsOne,
     );
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('why a chat needs you follows it from a prompt to failed '
+      'checks and back, though it needs you throughout', (tester) async {
+    // Nothing but the flag changes, as with a prompt no turn of the user's
+    // runs for.
+    final prompt = ChatStatus(waiting: true);
+    final fake = FakeDaemon([inboxChats().first..status = prompt]);
+    final phone = await _start(tester, fake);
+    final chat = phone.daemon!.chats['ask']!..failChecks([_pull]);
+    await tester.pumpAndSettle();
+    // The prompt first: it's what holds the agent.
+    expect(find.text('Waiting for your answer'), findsOne);
+
+    await _status(tester, fake, ChatStatus());
+    expect(chat.phase, ChatPhase.waiting);
+    expect(find.text('Pull request checks failed'), findsOne);
+    expect(find.byIcon(Icons.error_outline), findsOne);
+    await _status(tester, fake, prompt);
+    expect(find.text('Waiting for your answer'), findsOne);
+    expect(find.byIcon(Icons.error_outline), findsNothing);
+    expect(needsShown(tester), ['ask']);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('status events alone move a chat never opened in and out of '
+      'the card, and as it goes it says what it said', (tester) async {
+    final fake = FakeDaemon(inboxChats());
+    final phone = await startPhone(tester, fake);
+    await frames(tester, 30);
+    for (final id in ['ask', 'allow']) {
+      fake.emit(EventsResponse(chatId: id, status: ChatStatus()));
+      // Every frame of its leaving, the card's own with the last one.
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(find.text('Pull request checks failed'), findsNothing);
+        expect(find.byIcon(Icons.error_outline), findsNothing);
+        expect(
+          find.text('Waiting for your answer').evaluate().length,
+          find.byType(NeedsRow).evaluate().length,
+        );
+      }
+    }
+    expect(find.byType(NeedsCard), findsNothing);
+
+    // Several in a row, the last one standing: one row, not one each.
+    for (final s in [waits(), ChatStatus(busy: true), waits(), waits()]) {
+      fake.emit(EventsResponse(chatId: 'run', status: s));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(needsShown(tester), ['run']);
+    expect(restShown(tester), isNot(contains('run')));
+    expect(fake.calls.whereType<GetChatRequest>(), isEmpty);
     await endPhone(tester, phone);
   });
 

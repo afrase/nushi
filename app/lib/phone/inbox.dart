@@ -125,10 +125,23 @@ class Inbox {
   );
 }
 
-/// Why [chat], which needs the user, does, in a line: never the agent's
-/// words, which are in the chat, on the prompt itself.
-String needsWords(ChatState chat) =>
-    chat.waiting ? 'Waiting for your answer' : 'Pull request checks failed';
+/// Why a chat needs the user, in the list's words: never the agent's,
+/// which are in the chat, on the prompt itself.
+enum NeedsWhy {
+  answer('Waiting for your answer'),
+  checks('Pull request checks failed');
+
+  new(this.words);
+
+  final String words;
+
+  /// Why [chat] does now; null while it doesn't.
+  static NeedsWhy? of(ChatState chat) => !chat.needsYou
+      ? null
+      : chat.waiting
+      ? answer
+      : checks;
+}
 
 /// Builds with [daemon]'s [Inbox] for [query], again when the daemon's
 /// list changes, or a chat's look does in a way that changes the lists

@@ -56,9 +56,10 @@ class ChatRow extends StatelessWidget {
         final narrow = _narrow(context);
         final state = _State(chat);
         final under = assistant
-            ? chat.needsYou
-                  ? _line(context, needsWords(chat), size: 12)
-                  : null
+            ? switch (NeedsWhy.of(chat)) {
+                final why? => _line(context, why.words, size: 12),
+                null => null,
+              }
             : Row(
                 children: [
                   if (pin && chat.pin > 0) ...[
@@ -110,9 +111,10 @@ class ChatRow extends StatelessWidget {
 }
 
 /// A chat that needs the user, on the Needs you card: its project, its
-/// title and why, in a line ([needsWords]). It only opens the chat,
-/// where the prompt is answered.
-class NeedsRow extends StatelessWidget {
+/// title and why, in a line ([NeedsWhy]). It only opens the chat, where the
+/// prompt is answered. Once the chat no longer needs the user the row goes,
+/// and as it fades it still says why it was there.
+class NeedsRow extends StatefulWidget {
   const new(this.chat, {required this.onTap, super.key, this.twin = ''});
 
   final ChatState chat;
@@ -122,13 +124,23 @@ class NeedsRow extends StatelessWidget {
   final String twin;
 
   @override
+  State<NeedsRow> createState() => _NeedsRowState();
+}
+
+class _NeedsRowState extends State<NeedsRow> {
+  /// Why it needs the user, as last known: kept as the row goes.
+  NeedsWhy _why = NeedsWhy.answer;
+
+  @override
   Widget build(BuildContext context) {
+    final NeedsRow(:chat, :twin) = widget;
     final t = NushiTheme.of(context).t;
     return ListenableBuilder(
       listenable: chat.look,
       builder: (context, _) {
+        _why = NeedsWhy.of(chat) ?? _why;
         return PhoneRow(
-          onTap: onTap,
+          onTap: widget.onTap,
           minHeight: touch + 20,
           vertical: 12,
           child: Row(
@@ -143,9 +155,10 @@ class NeedsRow extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          chat.waiting
-                              ? Icons.help_outline
-                              : Icons.error_outline,
+                          switch (_why) {
+                            .answer => Icons.help_outline,
+                            .checks => Icons.error_outline,
+                          },
                           size: 14,
                           color: t.needs,
                         ),
@@ -171,7 +184,7 @@ class NeedsRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    _line(context, needsWords(chat), size: 13),
+                    _line(context, _why.words, size: 13),
                   ],
                 ),
               ),
