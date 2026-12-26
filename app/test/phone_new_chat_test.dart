@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart' show ToastLine;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -327,6 +328,7 @@ void main() {
       }
       expect(fake.started, isEmpty);
       // The answers stay in reach under a command longer than the screen.
+      await tester.pump(Settled.wait);
       await tester.tap(find.text('Start anyway'));
       await tester.pumpAndSettle();
       expect(fake.calls.whereType<TrustFolderRequest>().single.key, 'k');

@@ -85,6 +85,20 @@ class TrustAsk {
   String get _where => shownAs ?? folder.substring(folder.lastIndexOf('/') + 1);
 }
 
+/// The screen a start is for, when it asks on its own rather than in the
+/// window's trust card (`Daemon.trustAsk`): the phone's New chat, which can
+/// be gone, or another one there, by the time the daemon has read the folder.
+class StartFor {
+  const new({required this.ask, required this.wanted});
+
+  /// Shows a trust question there, and gives its answer.
+  final Future<bool> Function(TrustAsk ask) ask;
+
+  /// Whether it's still there. Once it isn't nothing is asked, trusted or
+  /// started for it.
+  final bool Function() wanted;
+}
+
 /// A move the phone has no card to ask about: the folder runs code of its
 /// own, and the phone asks that only on its new-chat screen. It ends the
 /// move saying where to approve it, rather than leave it waiting on a

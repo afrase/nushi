@@ -7,6 +7,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/daemon/daemon.dart' show DaemonLink, apiVersion;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -401,6 +402,7 @@ void main() {
     expect(find.text('Start Deshi here?'), findsOne);
     expect(find.text('Start with them'), findsOne);
     await render(tester, find.byType(PhoneApp), 'phone_trust_deshi_dark');
+    await tester.pump(Settled.wait); // it came under the finger
     await tester.tap(find.text('Start without them'));
     await tester.pumpAndSettle();
     expect(fake.started.single.agent, 'deshi');

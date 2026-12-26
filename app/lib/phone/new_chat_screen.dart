@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/agents/agents.dart';
-import 'package:nushi/agents/trust_card.dart';
+import 'package:nushi/agents/trust_ask.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -13,7 +13,7 @@ import 'package:nushi/phone/groups.dart';
 import 'package:nushi/phone/history.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/start_bar.dart';
-import 'package:nushi/phone/trust_runs.dart';
+import 'package:nushi/phone/trust_dialog.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -83,6 +83,11 @@ class _NewChatScreenState extends State<NewChatScreen> {
   int get _few => _recent.length == 6 ? 6 : 5;
 
   TrustAsk? _asked; // the trust question shown, until answered
+  ModalRoute<Object?>? _page;
+
+  /// Whether this is still a screen of the app's: not once it's going, as
+  /// it slides away.
+  bool get _here => mounted && (_page?.isActive ?? true);
 
   @override
   void initState() {
@@ -90,16 +95,19 @@ class _NewChatScreenState extends State<NewChatScreen> {
     _settle();
     agentList.addListener(_heard);
     listAgents(_daemon.client).ignore(); // as they are now, as on the Mac
-    _daemon.addListener(_trust);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _page = ModalRoute.of(context);
   }
 
   @override
   void dispose() {
     agentList.removeListener(_heard);
-    _daemon.removeListener(_trust);
     // Backing out is a no: the start doesn't wait on a question gone.
     _asked?.decide(start: false);
-    _daemon.trustAsk?.decide(start: false);
     _typed.dispose();
     super.dispose();
   }
@@ -121,35 +129,18 @@ class _NewChatScreenState extends State<NewChatScreen> {
   /// A folder that brings code of its own asks first, as on the Mac, with
   /// each thing it runs, exactly: "Start anyway" approves them, or "Start
   /// with them" for an agent that can start without ([TrustAsk.holdsBack]).
-  void _trust() {
-    final ask = _daemon.trustAsk;
-    if (ask == null || !mounted) return;
-    _daemon.trustAsk = null;
+  Future<bool> _trust(TrustAsk ask) {
+    if (!_here) return Future.value(false);
     _asked = ask;
     unawaited(
       showDialog<({bool without})>(
         context: context,
-        builder: (context) => nushiDialog(
-          'Start ${agentTitle(ask.agent)} here?',
-          TrustRuns(ask),
-          [
-            Button(label: 'Cancel', onPressed: () => Navigator.pop(context)),
-            if (ask.canLeaveOut)
-              Button(
-                label: ask.goOnWithout,
-                onPressed: () => Navigator.pop(context, (without: true)),
-              ),
-            Button(
-              label: ask.goOn,
-              kind: ButtonKind.primary,
-              onPressed: () => Navigator.pop(context, (without: false)),
-            ),
-          ],
-        ),
+        builder: (_) => TrustDialog(ask),
       ).then(
         (go) => ask.decide(start: go != null, without: go?.without ?? false),
       ),
     );
+    return ask.answer.future;
   }
 
   /// The folder a chat starts in: the one typed, else the one picked.
@@ -161,23 +152,27 @@ class _NewChatScreenState extends State<NewChatScreen> {
   /// Starts [agent] in [folder], which the bar showed as it was pressed. If
   /// either is another by now, the press was for what is no longer there.
   Future<void> _start(String agent, String folder) async {
-    if (!mounted || _starting) return;
+    if (!_here || _starting) return;
     if (agent != _agent || folder != _chosen) return;
+    // Done typing: what comes next has the keyboard's room.
+    FocusScope.of(context).unfocus();
     setState(() {
       _starting = true;
       // Kept, so that after a failure Start tries the same again.
       _picked = agent;
     });
     try {
-      final id = await _daemon.startChat(folder, agent);
+      final id = await _daemon.startChat(
+        folder,
+        agent,
+        by: StartFor(ask: _trust, wanted: () => _here),
+      );
       final chat = _daemon.chats[id];
-      if (!mounted) return;
-      if (chat != null) {
-        Navigator.of(context).pop();
-        await openPhoneChat(context, widget.phone, chat);
-      }
+      if (!_here || !mounted || chat == null) return;
+      Navigator.of(context).pop();
+      await openPhoneChat(context, widget.phone, chat);
     } on Object catch (e) {
-      if (mounted) {
+      if (_here && mounted) {
         showFailure(Toasts.maybeOf(context), errorText(e), replace: true);
       }
     } finally {

@@ -72,6 +72,33 @@ void main() {
     await endPhone(tester, phone, wait: const Duration(seconds: 9));
   });
 
+  for (final (name, size, scale) in [
+    ('390', usual, 1.0),
+    ('320', const Size(320, 568), 1.0),
+    ('320_x2', const Size(320, 568), 2.0),
+    ('side', const Size(844, 390), 1.0),
+    ('side_x2', const Size(844, 390), 2.0),
+  ]) {
+    renderTest('New chat, servers to allow: $name', (tester) async {
+      final fake = FakeDaemon(manyFolders())
+        ..answer = (input) => input is CheckFolderRequest
+            ? CheckFolderResponse(key: 'k', runs: folderRuns)
+            : null;
+      fake.agents = fake.agents
+          .where((a) => {'claude', 'deshi'}.contains(a.name))
+          .toList();
+      final phone = await openNewChat(tester, fake, size: size, scale: scale);
+      await pickRow(tester, 'Deshi');
+      await tester.tap(find.text('Start chat'));
+      await tester.pumpAndSettle();
+      await _draw(tester, 'servers_$name');
+      await tester.ensureVisible(find.text('Start with them'));
+      await tester.pumpAndSettle();
+      await _draw(tester, 'servers_${name}_end');
+      await endPhone(tester, phone);
+    });
+  }
+
   renderTest("New chat, a folder's code", (tester) async {
     final fake = FakeDaemon(manyFolders())
       ..answer = (input) => input is CheckFolderRequest

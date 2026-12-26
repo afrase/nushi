@@ -233,7 +233,7 @@ A distinct `runningLabel` such as "Saving…" appears immediately after a small 
 | `KeyCapButton` (`controls_keys.dart`) | Editable shortcut. `KeyCapLook` supports `key`, `chosen`, `none` ("None") and `listening` ("Press keys…"). Use `ring` for focus or listening. Omit `onTap` for fixed keys. | `KeyCap` beside actions |
 | `Toggle` | Solid `accent` track when on. Use `Toggle.offTrack` at half muted strength when off. Keep the knob in `onAccent`. | Avoid Material `Switch`. |
 | `SettingsSwitch` | On/off setting backed by `Toggle`. Use `run` for a call. | |
-| `nushiDialog` (`widgets.dart`) | Dialog with 460-wide content and large actions at the right. Set `width` for forms. `onClose` adds ×. | Avoid a local `AlertDialog`. |
+| `nushiDialog` (`widgets.dart`) | Dialog with 460-wide content and large actions at the right. Set `width` for forms. `onClose` adds ×. `tight` lets the title scroll with the rest, for a phone with little height. | Avoid a local `AlertDialog`. |
 | `confirm` | Yes or no. With `destructive`, focus Cancel. | |
 | `askText` (`ask_text.dart`) | One text field and an optional note. `check` keeps the dialog open on error. | |
 | `cardBox`, `floatBox`, `framed` (`theme.dart`) | Card, floating surface and image frame respectively | Avoid outlines on ordinary boxes. |
@@ -299,6 +299,7 @@ New chat and Settings are `PhoneGroup`s (`phone/groups.dart`): rows on one `rais
 - Pick one of a group's rows with `PhoneChoice`: a mark, the label, its detail under it, both whole. The picked row has the `selected` fill and a check. Keep the check's room on the others.
 - New chat has the agents first, then the folders. It opens on the last used of each. Show five folders with their paths, then how many more there are, No folder and a field for another path. The folders in sight always include the one it opened on.
 - **Start chat** stays under the lists and over the keyboard (`StartBar`), with what it would start in words, as the picked rows may be out of sight. That is the agent "in" the folder's path, on one line. A path too long for it keeps its end after `…/`, and a screen reader has all of it. What it says is what starts: the agent stays the one shown until it's tapped or the computer's agents change, and then a press on its way starts nothing. On a phone's side both are on one line.
+- What a folder runs is asked in a `TrustDialog`. It comes where Start chat was, so its ways on start deaf to a finger (`Settled`). Cancel doesn't. What runs scrolls over the buttons with its thumb in sight (`ThumbScroll`), or with the buttons at its end where there's little room.
 - Settings has what it's paired with first, a long value under its label and whole (the key is there to compare). Notifications is a group of its own. Forget is apart at the end, in red.
 - New chat is a screen, not a sheet: the browser's back follows screens (`PhoneHistory`).
 
