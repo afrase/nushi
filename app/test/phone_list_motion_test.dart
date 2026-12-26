@@ -1,7 +1,7 @@
-// The phone's chat list: rows and sections come and go with motion (the
-// fluidity review's idea 9): a chat that starts needing you leaves its
-// project, fading and folding, and comes into "Needs you", which grows in
-// with it and folds once none needs you; with Reduce Motion, at once.
+// The phone's chat list: "Needs you" comes and goes with motion (the
+// fluidity review's idea 9): it grows in with the first chat that needs
+// you, and folds once none does; with Reduce Motion, at once. The long
+// list under it builds only the rows on screen, which come and go at once.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -36,7 +36,7 @@ void main() {
   setUpAll(loadFonts);
 
   testWidgets('“Needs you” grows in with the chat that needs you, which '
-      'leaves its project; it folds once none does', (tester) async {
+      'leaves Recent; it folds once none does', (tester) async {
     final fake = FakeDaemon(_chats());
     final phone = await startPhone(tester, fake, size: const Size(390, 760));
     expect(find.text('Needs you'), findsNothing);
@@ -47,9 +47,7 @@ void main() {
     final full = tester.getSize(find.text('Needs you')).height;
     final mid = _height(tester, 'Needs you');
     expect(mid, greaterThan(0));
-    // Leaving its project, it's there twice for a moment: the one going
-    // fades.
-    expect(find.text('Review the Noise channel'), findsNWidgets(2));
+    expect(find.text('Review the Noise channel'), findsOneWidget);
     await tester.pump(Motion.standard);
     await tester.pump(Motion.standard);
     expect(find.text('Review the Noise channel'), findsOneWidget);
@@ -59,6 +57,8 @@ void main() {
     await _needs(tester, fake, false);
     await tester.pump(Motion.exit ~/ 2);
     expect(find.text('Needs you'), findsOneWidget); // folding
+    // Back in Recent already, as its row on the card fades.
+    expect(find.text('Review the Noise channel'), findsNWidgets(2));
     await tester.pump(Motion.exit);
     await tester.pump(Motion.standard);
     expect(find.text('Needs you'), findsNothing);

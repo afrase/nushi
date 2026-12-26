@@ -9,6 +9,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chat_screen.dart';
 import 'package:nushi/phone/chat_sheet.dart';
 import 'package:nushi/phone/chats_screen.dart';
+import 'package:nushi/phone/inbox_rows.dart' show NeedsRow;
 import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/phone/ui.dart';
 import 'package:nushi/sidebar/assistant_row.dart' show assistantIcon;
@@ -128,8 +129,13 @@ FakeDaemon _fake({bool on = true}) {
 
 /// The rows' titles, top to bottom.
 List<String> _rows(WidgetTester tester) => [
-  for (final r in tester.widgetList<ChatRow>(find.byType(ChatRow)))
-    if (r.assistant) 'Assistant' else r.chat.shownTitle,
+  for (final r in tester.widgetList(
+    find.byWidgetPredicate((w) => w is ChatRow || w is NeedsRow),
+  ))
+    if (r case ChatRow(assistant: true))
+      'Assistant'
+    else if (r case ChatRow(:final chat) || NeedsRow(:final chat))
+      chat.shownTitle,
 ];
 
 /// The assistant's row in the list.
@@ -146,7 +152,7 @@ Future<void> _open(WidgetTester tester) async {
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('on, its chat is first, above Needs you and Pinned', (
+  testWidgets('on, its chat is first, above Needs you and the rest', (
     tester,
   ) async {
     final phone = await startPhone(tester, _fake(), still: true);
@@ -166,12 +172,10 @@ void main() {
       ),
       findsOne,
     );
-    expect(find.widgetWithText(PhoneHeading, 'Assistant'), findsNothing);
+    expect(find.text('Assistant'), findsOne);
     expect(
       tester.getRect(_assistantRow()).bottom,
-      lessThanOrEqualTo(
-        tester.getRect(find.widgetWithText(PhoneHeading, 'Needs you')).top,
-      ),
+      lessThanOrEqualTo(tester.getRect(find.text('Needs you')).top),
     );
     await endPhone(tester, phone);
   });

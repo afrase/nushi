@@ -11,6 +11,10 @@ const touch = 44.0;
 /// Below this height above the keyboard, a screen drops its bar.
 const crampedHeight = 200.0;
 
+/// Below this height (a phone on its side) a home screen's large title
+/// ([PhoneScreen.large]) is a bar's again: the list needs the room.
+const _shortHeight = 500.0;
+
 /// The phone's text: larger than the Mac's.
 TextStyle phoneText(
   BuildContext context, {
@@ -31,9 +35,14 @@ class PhoneScreen extends StatelessWidget {
     super.key,
     this.actions = const [],
     this.bottom,
+    this.large = false,
   });
 
   final String title;
+
+  /// Whether [title] is the app's own heading, large and with no line
+  /// under it (the chats), rather than a bar over what was opened.
+  final bool large;
   final Widget body;
   final List<Widget> actions;
 
@@ -54,6 +63,7 @@ class PhoneScreen extends StatelessWidget {
     final cramped =
         mq.viewInsets.bottom > 0 &&
         mq.size.height - mq.viewInsets.bottom < crampedHeight;
+    final big = large && mq.size.height >= _shortHeight;
     return Scaffold(
       backgroundColor: t.base,
       body: SafeArea(
@@ -65,10 +75,14 @@ class PhoneScreen extends StatelessWidget {
               if (!cramped)
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: t.line)),
+                    border: big
+                        ? null
+                        : Border(bottom: BorderSide(color: t.line)),
                   ),
-                  child: SizedBox(
-                    height: touch + 8,
+                  child: ConstrainedBox(
+                    constraints: big
+                        ? const BoxConstraints(minHeight: touch + 20)
+                        : const BoxConstraints.tightFor(height: touch + 8),
                     child: Row(
                       children: [
                         if (back)
@@ -86,7 +100,7 @@ class PhoneScreen extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: phoneText(
                               context,
-                              size: 17,
+                              size: big ? 26 : 17,
                               weight: FontWeight.w600,
                             ),
                           ),
@@ -97,12 +111,16 @@ class PhoneScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              Expanded(child: body),
+              // Keyed: the bar above and [bottom] can both come or go in one
+              // step (the keyboard, on its side), and unkeyed the body would
+              // be built anew, its scroll and its field's focus gone.
+              Expanded(key: const ValueKey(#body), child: body),
               // A composer taller than the strip left (a reply's card and the
               // field, over the keyboard in landscape) scrolls, its field at
               // the bottom.
               if (bottom case final b?)
                 ConstrainedBox(
+                  key: const ValueKey(#bottom),
                   constraints: BoxConstraints(maxHeight: box.maxHeight),
                   child: SingleChildScrollView(
                     reverse: true,

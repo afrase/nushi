@@ -36,6 +36,7 @@ Use fill to distinguish adjacent surfaces (ADR [0111](adr/0111-surfaces-and-floa
 | `selected` | selected list row |
 | `hover`, `pressed` | pointer and press tints |
 | `quote` | quoted text |
+| `needsWash` | the phone's Needs you card: `base` half way to `needsSoft`, so a `needsSoft` count still shows on it |
 
 Use `line` for internal dividers and the composer edge. Use `floatLine` for floating elements. Fields use `fieldBorder`, `fieldBorderHover`, `focus` with a caret and `crashed` for errors.
 
@@ -67,7 +68,7 @@ Use `accent` for primary buttons and active switches, `accentPressed` during a p
 | Failure or destructive action | `crashed` on `crashedSoft` | |
 | Idle | `idle` | Ring |
 
-`ChatDot` and `PhaseDot` distinguish states by shape even with Reduce Motion. Every 3.9 seconds the background dots rotate twice, merge and separate. Keep them still in collapsed groups, in the background and with Reduce Motion. For sleeping chats, keep the dot slot empty. Use half-strength `textMuted` for the agent mark and italic title (`recededColor`, `recededTitle`). Show the moon only in the header. Use `textSecondary` on `raised` for states that require no action.
+`ChatDot` and `PhaseDot` distinguish states by shape even with Reduce Motion. Every 3.9 seconds the background dots rotate twice, merge and separate. Keep them still in collapsed groups, in the background and with Reduce Motion. For sleeping chats, keep the dot slot empty. Use half-strength `textMuted` for the agent mark and italic title (`recededColor`, `recededTitle`). On the phone, keep a sleeping chat's project in full `textMuted` so it reads at 4.5:1. Show the moon only in the header. Use `textSecondary` on `raised` for states that require no action.
 
 Only `lib/github` uses `githubGood` and `githubGoodSoft` for GitHub’s green indicators. They match `done` unless the theme uses yellow, as in Tokyo Night, Nord, Solarized, Gruvbox and One Dark. Elsewhere, keep `done` for completed tasks and added lines.
 
@@ -100,7 +101,7 @@ Use `theme.ui(color, size:, weight:)` for app text and `theme.code(color, size:)
 
 Use the nearest step, rounding ties down. The theme preview scales the same steps. Control labels use 13 w500, including `PillButton`, pill `MenuField`, `SendButton` and selection actions. Use semibold for open rows and selected segments.
 
-Use 13 for editor code and 12 for transcript blocks and tool rows. On the phone, `phoneText` is 16 and bar text is 14.
+Use 13 for editor code and 12 for transcript blocks and tool rows. On the phone, `phoneText` is 16 and bar text is 14. A phone screen's title is 17 w600. The chats' own, as the app's home, is 26 w600 with no line under it (`PhoneScreen.large`), and 17 again on a phone on its side.
 
 ### Spacing (`NushiTheme`, ADR [0072](adr/0072-the-chat-areas-spacing.md), [0111](adr/0111-surfaces-and-floating-panes.md))
 
@@ -216,7 +217,7 @@ A distinct `runningLabel` such as "Saving…" appears immediately after a small 
 | `WideButton` | Full row on a window or pane. Its `KeyCap` yields to the label (`GivesWay`). | Keep outside cards and bars. |
 | `MenuField` | Pick a value on `lifted`. Use `compact` in headers and rows or `pill` in the composer. For `waiting`, replace ▾ with a clock in `accentInk`. Mark the menu row Queued (`MenuEntry.pillTone`, ADR 0060). | `MenuButton` for actions |
 | `Segmented` | Short choices, chat tabs (`roomy`), Settings and JSON, or form values. Use `onCard` on cards and dialogs. For `waits`, mute the label and add a `needs` icon that explains the wait. Keep the segment clickable. `busy` replaces the icon with a spinner. | `PlainTabs` for related views (ADR [0071](adr/0071-one-look-for-tabs.md)) |
-| `PlainTabs` (`plain_tabs.dart`) | Views of one subject, such as pull request sections or history filters. Files use `PaneTabs`. | `Segmented` for form values |
+| `PlainTabs` (`plain_tabs.dart`), `InboxTabs` on the phone (`phone/inbox_parts.dart`) | Views of one subject, such as pull request sections or history filters. Files use `PaneTabs`. | `Segmented` for form values |
 | `AgentTabs` (`agent_tabs.dart`) | Installed agents (`Agent.path`) in daemon order. Give each a mark, name and focus stop. Use w500 widths on `raised`, with `text` on `segment` for the selection. Enter and Space select. | Move overflow into More. Keep the selected agent visible. A choice from More takes the last slot until another menu choice. Truncate the name before hiding More. |
 | `PathBar` (`path_bar.dart`) | Folder picker below the title. Use a filled `MenuField` with recent folders and Choose folder…. Show the last folder in `text` w500 and parents in `textSecondary`. Collapse the middle first, then the root. | `ScopeBar` gives the path two thirds of the row. Put search below it in narrow panes. For chats use `FolderButton`. |
 | `IconTap` | Clear icon action with a tooltip. Use `held` for a persistent tint, `lit` for an active toggle and `danger` for Stop. `.working` changes a spinner to ✕ on hover. `.line` draws a `LineIcon` (ADR [0072](adr/0072-the-chat-areas-spacing.md)). | Use `padding: IconTap.header` in headers. Share `serverGuard` across server Stop buttons. Use `Button` when the action needs words. |

@@ -93,7 +93,8 @@ void main() {
     final phone = await startPhone(
       tester,
       FakeDaemon([
-        for (var i = 0; i < 30; i++) chat('c$i', 'claude', 'Chat number $i'),
+        for (var i = 0; i < 30; i++)
+          chat('c$i', 'claude', 'Chat number $i', age: i),
       ]),
     );
     await tester.pumpAndSettle();
