@@ -9,10 +9,6 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// The daemon API whose GetContextUsage says the agent's auto-compact
-/// window ([AutoCompact]); below it the Context card has no row for it.
-const autoCompactApi = 174;
-
 /// The sizes the menu offers, largest first, as Claude Code's own menu:
 /// a model whose whole window is smaller ([AutoCompact.limit]) is offered
 /// none above it.

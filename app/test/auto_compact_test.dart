@@ -60,11 +60,10 @@ ConfigOption _models(String model) => ConfigOption(
 
 /// The Context card of chat c, an idle Claude chat whose context the
 /// daemon answers with [answers] in turn (the last again), alone in a
-/// window; [api] the daemon's, [commands] the agent's.
+/// window; [commands] the agent's.
 Future<(Daemon, FakeDaemon, ChatState)> _card(
   WidgetTester tester, {
   required List<GetContextUsageResponse?> answers,
-  int api = apiVersion,
   List<String> commands = const ['compact', 'autocompact'],
   bool busy = false,
   bool asleep = false,
@@ -77,7 +76,6 @@ Future<(Daemon, FakeDaemon, ChatState)> _card(
   widgetOrder.value = [];
   var asked = 0;
   final fake = FakeDaemon([Chat(id: 'c', agent: 'claude', folder: '/x')])
-    ..api = api
     ..on(
       (input) =>
           also?.call(input) ??
@@ -788,28 +786,16 @@ void main() {
     await closeView(tester, d);
   });
 
-  testWidgets('no row for an agent without /autocompact, an older daemon or '
-      'an older Claude', (tester) async {
-    for (final (name, commands, api, answer) in [
-      ('codex', const ['compact'], apiVersion, _answer(null)),
-      (
-        'old daemon',
-        const ['compact', 'autocompact'],
-        autoCompactApi - 1,
-        _answer(null),
-      ),
-      (
-        'old claude',
-        const ['compact', 'autocompact'],
-        apiVersion,
-        _answer(null),
-      ),
+  testWidgets('no row for an agent without /autocompact, or an older '
+      'Claude', (tester) async {
+    for (final (name, commands) in [
+      ('codex', const ['compact']),
+      ('old claude', const ['compact', 'autocompact']),
     ]) {
       final (d, _, _) = await _card(
         tester,
-        answers: [answer],
+        answers: [_answer(null)],
         commands: commands,
-        api: api,
       );
       expect(find.text('Auto-compact at'), findsNothing, reason: name);
       expect(find.byType(Skeleton), findsNothing, reason: name);
