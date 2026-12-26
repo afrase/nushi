@@ -77,7 +77,7 @@ func TestDeshiLoadsASkillTheUserNames(t *testing.T) {
 	}
 	b.offers("compact proof")
 	row := b.find(b.id, "Load skill: proof")
-	if !strings.Contains(row.Input, "/.agents/skills/proof/SKILL.md") {
+	if !strings.Contains(row.Input, "/.agents/skills/proof/SKILL.md") || !row.OfMessage {
 		t.Errorf("the row is %v", row)
 	}
 	b.shows(b.id, "USER_MESSAGE:/proof the rye page:", "TOOL_CALL::completed", "AGENT_MESSAGE:Proofed.:")

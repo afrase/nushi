@@ -3283,6 +3283,10 @@ message Item {
   // still comes as an item: a chat can be forked or gone back to after it.
   // API 189.
   string question_call = 54;
+  // For a tool call: no act of the agent's. The user's message before it named
+  // what it loaded (a skill by /name), and it is there as soon as the message
+  // is. API 191.
+  bool of_message = 55;
 }
 
 // The chat a message came from (ADR 0170). API 180.

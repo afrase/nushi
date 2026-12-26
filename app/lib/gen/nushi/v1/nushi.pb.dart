@@ -19654,6 +19654,7 @@ class Item extends $pb.GeneratedMessage {
     $core.bool? tooLong,
     $core.bool? unfinished,
     $core.String? questionCall,
+    $core.bool? ofMessage,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19707,6 +19708,7 @@ class Item extends $pb.GeneratedMessage {
     if (tooLong != null) result.tooLong = tooLong;
     if (unfinished != null) result.unfinished = unfinished;
     if (questionCall != null) result.questionCall = questionCall;
+    if (ofMessage != null) result.ofMessage = ofMessage;
     return result;
   }
 
@@ -19786,6 +19788,7 @@ class Item extends $pb.GeneratedMessage {
     ..aOB(52, _omitFieldNames ? '' : 'tooLong')
     ..aOB(53, _omitFieldNames ? '' : 'unfinished')
     ..aOS(54, _omitFieldNames ? '' : 'questionCall')
+    ..aOB(55, _omitFieldNames ? '' : 'ofMessage')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -20339,6 +20342,18 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasQuestionCall() => $_has(50);
   @$pb.TagNumber(54)
   void clearQuestionCall() => $_clearField(54);
+
+  /// For a tool call: no act of the agent's. The user's message before it named
+  /// what it loaded (a skill by /name), and it is there as soon as the message
+  /// is. API 191.
+  @$pb.TagNumber(55)
+  $core.bool get ofMessage => $_getBF(51);
+  @$pb.TagNumber(55)
+  set ofMessage($core.bool value) => $_setBool(51, value);
+  @$pb.TagNumber(55)
+  $core.bool hasOfMessage() => $_has(51);
+  @$pb.TagNumber(55)
+  void clearOfMessage() => $_clearField(55);
 }
 
 /// The chat a message came from (ADR 0170). API 180.

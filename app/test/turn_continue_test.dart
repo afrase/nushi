@@ -150,6 +150,8 @@ void main() {
       // A subagent started earlier: its step, and its report.
       _tool('x', parent: 'older'),
       _tool('r', report: true),
+      // The skill that the message names.
+      _tool('l')..ofMessage = true,
     ]) {
       expect(_label([_user('u', 'go'), it, _notice()]), 'Try again');
     }
