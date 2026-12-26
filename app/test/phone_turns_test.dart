@@ -9,6 +9,7 @@ import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/speaker_line.dart';
 import 'package:nushi/transcript/transcript.dart' show Transcript;
 import 'package:nushi/transcript/transcript_entries.dart';
+import 'package:nushi/transcript/transcript_pages.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -190,45 +191,70 @@ void main() {
     await endPhone(tester, phone);
   });
 
-  testWidgets('the page with what a turn answers puts its name above it, and '
-      'the words being read stay, a run in it open', (tester) async {
-    final c = fernChat(status: ChatStatus());
-    final paged = PagedChat(c, [
-      userSays('u0', 'Count the pots'),
-      call('r1', 'read', 'Read', paths: ['lib/timer.dart']),
-      call('r2', 'read', 'Read', paths: ['lib/schedule.dart']),
-      for (var i = 2; i < Daemon.recentItems; i++)
-        agentSays('m$i', 'Pot $i is dry.'),
-    ])..hold = Completer<void>();
-    final fake = FakeDaemon([c])..answer = paged.answer;
-    final phone = await startPhone(tester, fake, still: true);
-    phone.opening.value = c.id;
-    await tester.pumpAndSettle();
-    expect(find.byType(SpeakerLine), findsNothing);
-    final list = tester.state<ScrollableState>(
-      find
-          .descendant(
-            of: find.byType(Transcript),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    list.position.jumpTo(0);
-    await tester.pump();
-    await tester.tap(find.textContaining('Read 2 files'));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.textContaining('schedule.dart'), findsWidgets);
-    final pot = find.textContaining('Pot 4 is dry.');
-    final before = tester.getTopLeft(pot);
-    paged.hold!.complete();
-    paged.hold = null;
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Count the pots'), findsOne);
-    expect(find.byType(SpeakerLine), findsOne);
-    expect(tester.getTopLeft(pot).dy, closeTo(before.dy, 1));
-    expect(find.textContaining('schedule.dart'), findsWidgets);
-    await endPhone(tester, phone);
+  test('the entry held is the first left, or the last in sight whose line '
+      'above it comes or goes', () {
+    LaidEntry entry(String key, {bool name = false}) =>
+        (key: key, day: false, name: name);
+    final was = [entry('a'), entry('b'), entry('c')];
+    final older = entry('older');
+    ({int was, int now})? held(List<LaidEntry> now, {int seen = 3}) =>
+        heldEntry(was, now, shows: (i) => i < seen);
+    expect(held([older, ...was]), (was: 0, now: 1));
+    expect(held([older, was[1], was[2]]), (was: 1, now: 1));
+    final named = [older, was[0], entry('b', name: true), was[2]];
+    expect(held(named), (was: 1, now: 2));
+    expect(held(named, seen: 1), (was: 0, now: 1));
+    expect(held([older]), isNull);
   });
+
+  // What Nushi says of the chat goes above the name, not under it: the
+  // first row there is stays, and one below it gets the name.
+  for (final notices in [0, 1, 2]) {
+    testWidgets('the page with what a turn answers puts its name above it, and '
+        'the words being read stay, a run in it open, after $notices notices', (
+      tester,
+    ) async {
+      final c = fernChat(status: ChatStatus());
+      final paged = PagedChat(c, [
+        userSays('u0', 'Count the pots'),
+        for (var i = 0; i < notices; i++) _notice('n$i', 'branch_renamed'),
+        call('r1', 'read', 'Read', paths: ['lib/timer.dart']),
+        call('r2', 'read', 'Read', paths: ['lib/schedule.dart']),
+        for (var i = 2; i < Daemon.recentItems - notices; i++)
+          agentSays('m$i', 'Pot $i is dry.'),
+      ])..hold = Completer<void>();
+      final fake = FakeDaemon([c])..answer = paged.answer;
+      final phone = await startPhone(tester, fake, still: true);
+      phone.opening.value = c.id;
+      await tester.pumpAndSettle();
+      expect(find.byType(SpeakerLine), findsNothing);
+      final list = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(Transcript),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      list.position.jumpTo(0);
+      await tester.pump();
+      await tester.tap(find.textContaining('Read 2 files'));
+      await tester.pump(const Duration(seconds: 1));
+      final file = find.textContaining('schedule.dart').last;
+      expect(file, findsOne);
+      final fileAt = tester.getTopLeft(file);
+      final pot = find.textContaining('Pot 4 is dry.');
+      final before = tester.getTopLeft(pot);
+      paged.hold!.complete();
+      paged.hold = null;
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Count the pots'), findsOne);
+      expect(find.byType(SpeakerLine), findsOne);
+      expect(tester.getTopLeft(pot).dy, closeTo(before.dy, 1));
+      expect(tester.getTopLeft(file).dy, closeTo(fileAt.dy, 1));
+      await endPhone(tester, phone);
+    });
+  }
 
   testWidgets('the Mac has no such line: its header names the agent', (
     tester,

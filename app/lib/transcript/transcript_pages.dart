@@ -180,6 +180,31 @@ double? topOfChild(RenderFlex column, int i) {
   return (child?.parentData as FlexParentData?)?.offset.dy;
 }
 
+/// An entry laid out: its key, and whether a day's line and the agent's
+/// name are above it, in its own row.
+typedef LaidEntry = ({String key, bool day, bool name});
+
+/// Which entry to hold in its place as [was] becomes [now], entries added
+/// above: where it is in each. The first of [was] still there, unless one
+/// after it gains or loses a line above it (the name of who answers a
+/// message now read in, under a notice): the words under that line move
+/// against those over it, and as they are what's read, the last such entry
+/// that [shows] is held. Null when none is left: each has joined a run.
+({int was, int now})? heldEntry(
+  List<LaidEntry> was,
+  List<LaidEntry> now, {
+  required bool Function(int i) shows,
+}) {
+  final index = {for (final (i, e) in now.indexed) e.key: i};
+  ({int was, int now})? held;
+  for (final (i, e) in was.indexed) {
+    final at = index[e.key];
+    if (at == null) continue; // joined the run above it
+    if (held == null || e != now[at] && shows(i)) held = (was: i, now: at);
+  }
+  return held;
+}
+
 /// What keeps the first of [column]'s children in sight where it is, as
 /// one above it changes height: by how far its top moved in the layout
 /// that changes it, the list's offset into the column being [top]. Null

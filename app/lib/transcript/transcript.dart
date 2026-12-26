@@ -138,10 +138,11 @@ class _TranscriptState extends State<Transcript> {
   // The widget built for each entry, by key, and what it was built from.
   var _built = <String, (List<Object>, Widget)>{};
 
-  // The keys of the entries laid out at the last build, and whether a
-  // header was above them: when entries come in above them, the list moves
-  // down by their height in the same layout, so what shows stays put.
-  List<String> _laidKeys = const [];
+  // The entries laid out at the last build, each with whether a day and the
+  // agent's name were above it, and whether a header was above them all:
+  // when entries come in above them, the list moves down by their height in
+  // the same layout, so what shows stays put.
+  List<LaidEntry> _laid = const [];
   bool _hadHeader = false;
 
   // The plan pinned over the composer (pinnedPlan), as of the items'
@@ -268,17 +269,25 @@ class _TranscriptState extends State<Transcript> {
 
   /// Keeps what shows where it is as [laidOut] comes in with entries
   /// above those laid out at the last build (a page, or the chat filling
-  /// in): the first of those still there ends as far down the screen as it
-  /// did (its bottom, which its gap above doesn't move), in the layout
-  /// that adds them (BottomFollower.shift), not a frame after it.
+  /// in): one of those still there ([heldEntry]) ends as far down the
+  /// screen as it did (its bottom, which its gap above doesn't move), in
+  /// the layout that adds them (BottomFollower.shift), not a frame after
+  /// it.
   void _keepPlace(List<Object> laidOut, {required bool header}) {
-    final was = _laidKeys;
+    final was = _laid;
     final wasHeader = _hadHeader;
-    final keys = [for (final e in laidOut) _key(e)];
-    _laidKeys = keys;
+    final now = [
+      for (final e in laidOut)
+        (
+          key: _key(e),
+          day: _days?.containsKey(e) ?? false,
+          name: _speakers?.containsKey(e) ?? false,
+        ),
+    ];
+    _laid = now;
     _hadHeader = header;
-    if (was.isEmpty || keys.isEmpty) return;
-    if (keys.first == was.first && header == wasHeader) return;
+    if (was.isEmpty || now.isEmpty) return;
+    if (now.first.key == was.first.key && header == wasHeader) return;
     // A glide to the bottom keeps its own place, from the bottom.
     if (_follower.following ||
         _follower.gliding ||
@@ -287,27 +296,30 @@ class _TranscriptState extends State<Transcript> {
     }
     final column = _column.currentContext?.findRenderObject();
     if (column is! RenderFlex) return;
-    final index = {for (final (i, k) in keys.indexed) k: i};
-    for (final (i, k) in was.indexed) {
-      final at = index[k];
-      if (at == null) continue; // joined the run above it
-      // Its bottom: the top of the entry after it (the same one after it
-      // still), or its own top if it was the last.
-      final row = i + (wasHeader ? 1 : 0);
-      final next = topOfChild(column, row + 1) != null ? 1 : 0;
-      final top = topOfChild(column, row + next);
-      if (top == null) return;
-      final to = at + (header ? 1 : 0) + next;
-      _follower.shift = () {
-        final by = switch (topOfChild(column, to)) {
-          final now? => now - top,
-          null => 0.0,
-        };
-        _pickedAt += by; // a pick's place moves with what it shows
-        return by;
+    final above = wasHeader ? 1 : 0;
+    final position = _follower.scroll.position;
+    final end = position.pixels - _padTop + position.viewportDimension;
+    final held = heldEntry(
+      was,
+      now,
+      shows: (i) => (topOfChild(column, i + above) ?? end) < end,
+    );
+    if (held == null) return;
+    // Its bottom: the top of the entry after it (the same one after it
+    // still), or its own top if it was the last.
+    final row = held.was + above;
+    final next = topOfChild(column, row + 1) != null ? 1 : 0;
+    final top = topOfChild(column, row + next);
+    if (top == null) return;
+    final to = held.now + (header ? 1 : 0) + next;
+    _follower.shift = () {
+      final by = switch (topOfChild(column, to)) {
+        final now? => now - top,
+        null => 0.0,
       };
-      return;
-    }
+      _pickedAt += by; // a pick's place moves with what it shows
+      return by;
+    };
   }
 
   /// As the pinned plan changes, its card in the list becomes a line or the
@@ -676,7 +688,7 @@ class _TranscriptState extends State<Transcript> {
           layout: () => switch (_column.currentContext?.findRenderObject()) {
             final RenderFlex column when !_placing => (
               column: column,
-              keys: _laidKeys,
+              keys: [for (final e in _laid) e.key],
               skip: _hadHeader ? 1 : 0,
             ),
             _ => null,
