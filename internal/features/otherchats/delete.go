@@ -18,10 +18,7 @@ import (
 
 const deleteTool = "chats_delete"
 
-var (
-	errDeleteArgs = errors.New("chats_delete takes ids, 1 to 20 chats' ids from chats_list, and optionally stop")
-	errDeleteSelf = errors.New("that is this chat")
-)
+var errDeleteArgs = errors.New("chats_delete takes ids, 1 to 20 chats' ids from chats_list, and optionally stop")
 
 // deleteListed is chats_delete as MCP lists it.
 func deleteListed() tools.Tool {
@@ -73,7 +70,7 @@ func (s *Set) remove(ctx context.Context, g tools.Grant, raw json.RawMessage) (s
 	var titles []string
 	out.Left = s.each(ctx, deleteTool, args.IDs, records, func(r model.ChatRecord) error {
 		if r.ID == g.Chat {
-			return errDeleteSelf
+			return errThisChat
 		}
 		d, err := s.chats.DeleteBy(ctx, r.ID, by)
 		if err != nil {

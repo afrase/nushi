@@ -81,6 +81,19 @@ Agents with Nushi's tools can delete chats for good. Text an agent reads could m
   - Unsent review comments and unsaved edits in the app go with the chat. The daemon can't see them.
 - **See:** [ADR 0174](../adr/0174-an-agent-archives-and-deletes-chats.md), [ADR 0015](../adr/0015-delete-takes-the-agents-history.md), `internal/features/otherchats/delete.go`, `internal/features/chats/delete_by.go`.
 
+### Changing chats (`chats_update`)
+
+Agents with Nushi's tools can pin, color and stop chats and change their model and effort. Instructions an agent reads could make it put chats on a model that costs more.
+
+- **Writes:** The chat's pin, color, and its own model and effort. The agent's remembered model and effort stay. A stopped turn's line names the chat that asked.
+- **Runs:** A new model or effort wakes a sleeping chat, which starts its agent. No message is sent.
+- **Limits:** A call takes 1 to 20 chats and begins no further chat after 90 seconds.
+  - Archived chats, side chats and the assistant's chat are left alone. No chat can stop its own turn. The mode can't be changed. Hidden sessions lack the tool.
+  - Only colors of the app's and models and efforts the chat's agent offers are taken.
+  - Logs contain chat ids, the asking chat's id for a stop, and outcomes. They leave out what an agent offers and why it refused.
+- **Not covered:** `chats.agentsMessageChats` does not control it, and nothing counts calls. MCP annotations describe a nondestructive local action, so even prompting modes may skip approval. Freehand, OpenCode and Deshi never ask.
+- **See:** [ADR 0174](../adr/0174-an-agent-archives-and-deletes-chats.md), `internal/features/otherchats/update.go`, `internal/features/chats/update_by.go`.
+
 ### Reading other chats (`chats_list`, `chat_read`)
 
 This beta feature lets Claude, Codex, Freehand, OpenCode and Deshi read chats across projects, archived ones too. The reading agent's provider receives the text, including unmasked secrets.

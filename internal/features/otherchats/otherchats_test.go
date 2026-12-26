@@ -26,6 +26,7 @@ type fakeChats struct {
 	windows  [][2]time.Time
 	sending  // chat_send's and chat_new's (send_test.go)
 	keeping  // chats_archive's (archive_test.go)
+	changing // chats_update's (update_test.go)
 }
 
 func (f *fakeChats) List() ([]model.ChatRecord, error)      { return f.records, nil }

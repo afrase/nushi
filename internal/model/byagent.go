@@ -9,8 +9,17 @@ type ByAgent struct {
 	Stop bool
 }
 
-// ChatHeldError is why a chat an agent asked to archive, bring back or delete
-// stays as it is: something runs or waits there, or it is so already. Why is
+// ChatColors are the names a chat's color can have: the app's ChatColor, the
+// Chat message's color. A name reaches the daemon from any client and agent,
+// so only these are kept.
+var ChatColors = []string{"blue", "teal", "violet", "amber", "rust", "magenta", "slate", "green"}
+
+// ChatPicks are the model and the effort a chat was on before an agent changed
+// them, as people read them, each "" where it didn't change.
+type ChatPicks struct{ Model, Effort string }
+
+// ChatHeldError is why a chat an agent asked to change, archive, bring back or
+// delete stays as it is: something runs or waits there, or it is so already. Why is
 // a few words with the chat as "it", such as "it is working".
 type ChatHeldError struct{ Why string }
 

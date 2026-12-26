@@ -38,7 +38,8 @@ type Chats interface {
 	Activity(from, to time.Time, skip string, yield func(model.ChatActivity) bool) error
 	Rename(id, name string) error // as the user's Rename (chat_rename)
 	Sender
-	Keeper // chats_archive and chats_delete (several.go)
+	Keeper  // chats_archive and chats_delete (several.go)
+	Changer // chats_update (update.go)
 }
 
 // Sender is what chat_send and chat_new need of the chats (send.go,
@@ -75,8 +76,8 @@ func (s *Set) Use(c Chats) { s.chats = c }
 func (*Set) Instructions(tools.Grant) string { return "" }
 
 // Tools is chats_list and chat_read, chats_activity while the assistant
-// is on (activityOn), chat_rename (rename.go), chats_archive and
-// chats_delete (archive.go, delete.go; ADR 0174), and chat_send and
+// is on (activityOn), chat_rename (rename.go), chats_archive, chats_delete and
+// chats_update (archive.go, delete.go, update.go; ADR 0174), and chat_send and
 // chat_new while the setting lets agents message chats (messageChatsOn;
 // ADR 0170). The reads carry no annotations, as Nushi's other tools don't
 // (ADR 0068's reason): a readOnlyHint could let a harness run them unasked,
@@ -104,7 +105,7 @@ func (s *Set) Tools(g tools.Grant) []tools.Tool {
 		set = append(set, activityListed())
 	}
 	if !g.Hidden {
-		set = append(set, renameListed(), archiveListed(), deleteListed())
+		set = append(set, renameListed(), archiveListed(), deleteListed(), updateListed())
 	}
 	if s.messageChatsOn() && !g.Hidden {
 		set = append(set, sendListed(), newListed(s.readyTitles()))
@@ -123,8 +124,8 @@ var (
 	errTool     = errors.New("no such tool")
 )
 
-// Call runs one of the tools for the chat g names; none but chat_rename and
-// chats_archive ever takes that chat itself. chats_activity while the
+// Call runs one of the tools for the chat g names; none but chat_rename,
+// chats_archive and chats_update ever takes that chat itself. chats_activity while the
 // assistant is off, chat_send and chat_new with the setting off, and all
 // that write for a hidden session, are no tools.
 func (s *Set) Call(ctx context.Context, g tools.Grant, tool string, raw json.RawMessage) (string, error) {
@@ -155,6 +156,10 @@ func (s *Set) Call(ctx context.Context, g tools.Grant, tool string, raw json.Raw
 	case deleteTool:
 		if !g.Hidden {
 			return s.remove(ctx, g, raw)
+		}
+	case updateTool:
+		if !g.Hidden {
+			return s.update(ctx, g, raw)
 		}
 	case sendTool:
 		if s.messageChatsOn() && !g.Hidden {

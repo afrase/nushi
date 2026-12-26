@@ -87,7 +87,7 @@ Memory consolidation runs unattended. In a mode that asks nothing, tools can act
 - **Writes:** The chat record tracks the session under `Throwaway` until the agent deletes it at turn end, as for side chats. After a crash, the next open handles deletion.
 - **Limits:** Only consolidation can request this turn. No API exposes it. Nushi checks the assistant chat record before creating a session and rejects project chats.
   - Nushi cancels permission requests and declines questions. No timeout applies. The caller's context can cancel the turn. A restart blocks new runs and waits for active ones.
-  - A separate tool key excludes `chat_send`, `chat_new`, `chat_rename`, `chats_archive` and `chats_delete` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). This prevents text in day files from silently directing those chat actions. Commit message forks get the same restrictions.
+  - A separate tool key excludes `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete` and `chats_update` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)). This prevents text in day files from silently directing those chat actions. Commit message forks get the same restrictions.
 - **Not covered:** The prompt and home files can still direct the agent to use any tool its mode allows.
 - **See:** [ADR 0007](../adr/0007-harness-owns-permissions.md) and [ADR 0079](../adr/0079-stage-and-commit-from-changes.md)'s amendments of 2026-12-13, `internal/features/chats/hidden.go`.
 
@@ -120,7 +120,7 @@ Memory consolidation runs unattended. In a mode that asks nothing, tools can act
   - No automatic retry follows Stop, queue removal, Run now or a crash after the turn began.
   - `schedules/dream.md` runs at its time or later when a day file grew and the chat is idle. Only one consolidation runs at a time. Restarts wait for it.
 - **Not covered:** Anyone with write access to the home can schedule unattended actions as you. A project chat can also message the assistant through `chat_send` ([ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md)).
-  - Instructions say neither a scheduled turn nor `<nushi-from-chat/>` authorizes schedule or setup changes, and `<nushi-from-chat/>` no archiving or deleting. Only user requests should trigger `chat_send`, `chat_new`, `chat_rename`, `chats_archive` or `chats_delete`. A model that follows relayed instructions anyway could schedule work or delete chats.
+  - Instructions say neither a scheduled turn nor `<nushi-from-chat/>` authorizes schedule or setup changes, and `<nushi-from-chat/>` no archiving or deleting. Only user requests should trigger `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete` or `chats_update`. A model that follows relayed instructions anyway could schedule work or delete chats.
 - **See:** [ADR 0168](../adr/0168-the-assistant-one-endless-chat.md), `internal/features/schedule/`.
 
 ## Home and instructions

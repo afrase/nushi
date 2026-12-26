@@ -53,6 +53,6 @@ A third tool, `chat_rename {title, id?}`, sets a chat's title as the user's Rena
 - Its annotations say what it does: `destructiveHint` and `openWorldHint` false, `idempotentHint` true. `readOnlyHint` stays out, as it writes. A harness that asks only before a destructive or open-world call may run it unasked.
 
 ## Amendment (2026-12-26): a turn that another agent ended
-A stop, an unqueue and a chat closing tell the sender nothing, as the user did it and knows. Since [0174](0174-an-agent-archives-and-deletes-chats.md) an agent can end a turn too, by archiving or deleting the chat with `stop`. The chat that asked to be told would then wait for good, so it gets its `<nushi-chat-ended/>` with `failed`, also for a message whose turn hadn't begun. The chat whose agent did it isn't told of its own doing.
+A stop, an unqueue and a chat closing tell the sender nothing, as the user did it and knows. Since [0174](0174-an-agent-archives-and-deletes-chats.md) an agent can end a turn too, by stopping the turn, or by archiving or deleting the chat with `stop`. The chat that asked to be told would then wait for good, so it gets its `<nushi-chat-ended/>` with `failed`, also for a message whose turn hadn't begun. The chat whose agent did it isn't told of its own doing.
 
 `chat_send` and `chat_rename` refuse an archived chat by naming the way back: `chats_archive` with `archived` false.

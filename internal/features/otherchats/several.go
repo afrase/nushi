@@ -14,11 +14,11 @@ import (
 	"github.com/afrase/nushi/internal/tools"
 )
 
-// What chats_archive and chats_delete share: each takes several chats, so a
+// What chats_archive, chats_delete and chats_update share: each takes several chats, so a
 // tidy-up is one call and, where the harness asks, one question to the user.
 // A chat that can't go is left with why, and the others go on.
 
-// Keeper is what the two need of the chats: chats.Service. Each refuses a
+// Keeper is what the first two need of the chats: chats.Service. Each refuses a
 // chat where something runs or waits with a model.ChatHeldError.
 type Keeper interface {
 	ArchiveBy(id string, by model.ByAgent) error
@@ -42,15 +42,16 @@ const (
 var (
 	errNoSuchChat   = errors.New("no chat has this id: chats_list lists them")
 	errAssistantOwn = errors.New("the assistant's chat stays as it is")
+	errThisChat     = errors.New("that is this chat")
 	errOutOfTime    = errors.New("not reached in time: call again")
 )
 
-// idsSchema is the ids argument of both.
+// idsSchema is the ids argument of all three.
 func idsSchema(about string) string {
 	return fmt.Sprintf(`"ids":{"type":"array","minItems":1,"maxItems":%d,"items":{"type":"string","maxLength":%d},"description":%q}`, maxChats, maxID, about)
 }
 
-// stopSchema is the stop argument of both.
+// stopSchema is the stop argument of the first two.
 const stopSchema = `"stop":{"type":"boolean","description":"True also ends what still runs there. Only for chats the user said to stop."}`
 
 // goodIDs says ids are 1 to maxChats that could be chats'.
@@ -98,14 +99,17 @@ func (s *Set) each(ctx context.Context, tool string, ids []string, records []mod
 	return left
 }
 
-// whyLeft is err when it says what holds the chat, else failed: what broke is
-// for the log.
+// whyLeft is err when it says what holds the chat, or that the call's time is
+// up, else failed: what broke is for the log.
 func whyLeft(err error, chat, failed string) error {
 	if err == nil {
 		return nil
 	}
 	if held, ok := errors.AsType[*model.ChatHeldError](err); ok {
 		return held
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errOutOfTime
 	}
 	slog.Warn(failed, "chat", chat, "err", err)
 	return errors.New(failed)

@@ -295,7 +295,7 @@ func (c *chat) startTurnLocked(prompt []acp.ContentBlock, start turnStart) {
 	c.started, c.done, c.sent, c.heldBefore, c.held = time.Now(), done, sent, c.held, false
 	c.clock.start(c.started)
 	// The turn's first item is its prompt, just added.
-	c.turnFrom, c.stopped, c.steerFailed = max(len(c.items)-1, 0), false, false
+	c.turnFrom, c.stopped, c.stoppedBy, c.steerFailed = max(len(c.items)-1, 0), false, nil, false
 	c.promptTold, c.compacting, c.wish = true, false, nil
 	c.commandTurn = c.commandPromptLocked()
 	c.chain = chain{budget: &model.ChatBudget{}} // a turn of its own (from_chat.go); a run's sets its sender's after
@@ -453,7 +453,11 @@ var stopNotices = map[string]string{
 
 // stopNoticeLocked says how a turn stopped, for a reason that needs it.
 func (c *chat) stopNoticeLocked(reason string) {
-	if text := stopNotices[reason]; text != "" {
+	text := stopNotices[reason]
+	if reason == model.NoticeCancelled && c.stoppedBy != nil {
+		text = stoppedByText(*c.stoppedBy)
+	}
+	if text != "" {
 		c.noticeLocked(reason, text)
 	}
 }
@@ -542,6 +546,9 @@ func (c *chat) run(ctx context.Context, agent Agent, req *acp.PromptRequest, sta
 	// message either. One that the daemon asks for (compact.go) counts
 	// them, and is no message all the same.
 	held := c.runEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
+	if !c.stopping && !c.halting { // else what waits in the queue ends by it too
+		c.endedBy = ""
+	}
 	c.held = end != model.TurnDone && !back || held || c.heldBefore && (c.compacting || c.commandTurn && used != nil && noTokens(used))
 	c.compacting = false
 	c.wishedLocked(end)

@@ -117,7 +117,7 @@ func (c *chat) mayGoLocked(b *byAgent) error {
 	case c.sessionOpLocked() && b == nil:
 		return c.sessionOpErrLocked()
 	case c.sessionOpLocked():
-		return stays("it is still " + c.op.doing() + "; try again in a moment")
+		return c.stillHeldLocked()
 	case b == nil:
 		return nil
 	case b.wish != nil && c.wish != b.wish:
@@ -133,6 +133,11 @@ func (c *chat) mayGoLocked(b *byAgent) error {
 		return stays(why)
 	}
 	return nil
+}
+
+// stillHeldLocked is sessionOpErrLocked in words for an agent.
+func (c *chat) stillHeldLocked() error {
+	return stays("it is still " + c.op.doing() + "; try again in a moment")
 }
 
 // holdWordsLocked is what runs or waits in the chat, or "", in words for an agent

@@ -90,7 +90,7 @@ func TestAnAgentGivenNushisToolsReadsItsCalls(t *testing.T) {
 }
 
 // The agent's calls about other chats (chats_list, chat_read, ADR 0158;
-// chats_archive and chats_delete, ADR 0174) are read as Nushi's calls and
+// chats_archive, chats_delete and chats_update, ADR 0174) are read as Nushi's calls and
 // nothing more: no file a read names or writes (which would count as the chat
 // having written it, ADR 0068), no edit or delete of a file, and no show or
 // dev server start.
@@ -100,7 +100,7 @@ func TestAnAgentsReadOfAChatIsNoShowOrWrite(t *testing.T) {
 		if !a.Harness.Info().ClientMCP || !ok {
 			continue
 		}
-		for _, tool := range []string{"chats_list", "chat_read", "chats_archive", "chats_delete"} {
+		for _, tool := range []string{"chats_list", "chat_read", "chats_archive", "chats_delete", "chats_update"} {
 			for i, c := range nushisCalls[a.Agent.Name] {
 				it := model.Item{Kind: model.ToolCall, Title: sprintf(c.title, tool), ToolKind: c.kind}
 				var meta map[string]any

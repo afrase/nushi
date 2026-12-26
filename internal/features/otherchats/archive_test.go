@@ -160,12 +160,12 @@ func TestChatsArchiveStopsInTime(t *testing.T) {
 	}
 }
 
-// Every session has both but a hidden one, whatever the setting for messages
+// Every session has all three but a hidden one, whatever the setting for messages
 // says, and their annotations say which can be undone.
-func TestArchiveAndDeleteListed(t *testing.T) {
+func TestChangingToolsListed(t *testing.T) {
 	s, _ := sendSet()
 	s.UseDeps(Deps{MessageChats: func() bool { return false }})
-	for name, want := range map[string]tools.Annotations{archiveTool: {IdempotentHint: true}, deleteTool: {DestructiveHint: true}} {
+	for name, want := range map[string]tools.Annotations{archiveTool: {IdempotentHint: true}, deleteTool: {DestructiveHint: true}, updateTool: {IdempotentHint: true}} {
 		for _, g := range []tools.Grant{caller, {Chat: "caller", Side: true}, {Chat: "caller", Hidden: true}} {
 			var got *tools.Tool
 			for _, tool := range s.Tools(g) {

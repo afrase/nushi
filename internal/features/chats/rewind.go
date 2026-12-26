@@ -246,6 +246,7 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 		running = !c.started.IsZero()
 		prompted := c.promptRunsLocked()
 		done = c.done
+		c.stoppedBy = nil // the user's now, if an agent's stop still winds down
 		if err := c.cancelLocked(); err != nil || !takeBack || i < 0 || !prompted {
 			return err
 		}

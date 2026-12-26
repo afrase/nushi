@@ -42,3 +42,35 @@ func (s *Service) Pin(chatIDs []string) error {
 	}
 	return nil
 }
+
+// PinOne pins a chat under those pinned already, or unpins it, for an agent
+// (chats_update): it names one chat, not the whole order a client shows.
+func (s *Service) PinOne(chatID string, on bool) error {
+	s.pinMu.Lock()
+	defer s.pinMu.Unlock()
+	stored, err := s.sessions.Sessions()
+	if err != nil {
+		return err
+	}
+	last := 0
+	for _, r := range stored {
+		if last = max(last, r.Pin); r.ID == chatID && (r.Pin > 0) == on {
+			return nil
+		}
+	}
+	c, err := s.listed(chatID)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.record.Archived {
+		return errArchivedAlready
+	}
+	c.saveLocked(func(r *model.ChatRecord) {
+		if r.Pin = 0; on {
+			r.Pin = last + 1
+		}
+	})
+	return nil
+}

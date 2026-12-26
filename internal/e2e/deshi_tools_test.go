@@ -307,7 +307,7 @@ func TestAnotherChatWritesToDeshi(t *testing.T) {
 	}
 }
 
-// With every tool there is, Nushi's lines in the note on tool servers stay
+// With every tool there is, the assistant on, Nushi's lines in the note on tool servers stay
 // under the 10 KB from which deshi gives only the names of a server's tools. A
 // description that has grown too long fails here.
 func TestNushisToolsStandWholeInTheNote(t *testing.T) {
@@ -322,6 +322,7 @@ func TestNushisToolsStandWholeInTheNote(t *testing.T) {
 	testcheck.NoErr(t, json.Unmarshal([]byte(b.model()), &sent))
 	_, lines, _ := strings.Cut(sent.Messages[0].Content[0].Text, "\nnushi: ")
 	lines, _, whole := strings.Cut(lines, "</note>")
+	t.Logf("Nushi's lines are %d bytes", len(lines))
 	if !whole || len(lines) > 10<<10-len("nushi: ") {
 		t.Errorf("Nushi's lines are %d bytes: %s", len(lines), lines)
 	}
@@ -331,12 +332,18 @@ func TestNushisToolsStandWholeInTheNote(t *testing.T) {
 			t.Errorf("%s isn't there with its arguments", name)
 		}
 	}
-	for _, name := range []string{"jira_comment", "todo_add", "chat_send", "chats_archive", "chats_delete", "preview_start"} {
+	for _, name := range []string{"jira_comment", "todo_add", "chat_send", "chats_archive", "chats_delete", "chats_update", "preview_start"} {
 		if all[name] == nil {
 			t.Errorf("the chat has no %s: that isn't every tool", name)
 		}
 	}
 	if !strings.Contains(lines, "\n- ask(") {
 		t.Error("ask isn't there")
+	}
+	// Every agent that can start is named too, more than any computer has.
+	_, ready, _ := strings.Cut(string(all["chat_new"]), "Ready now: ")
+	ready, _, _ = strings.Cut(ready, ".")
+	if n := len(strings.Split(ready, ", ")); n < 10 || !strings.Contains(lines, ready) {
+		t.Errorf("%d agents are ready (%s), or the note doesn't name them", n, ready)
 	}
 }

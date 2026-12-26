@@ -77,7 +77,7 @@ func TestChatsActivity(t *testing.T) {
 	s, f := activitySet(true)
 	names, text, err := grantCall(t, s, activityTool, `{"from":"2026-03-10","to":"2026-03-11"}`)
 	testcheck.NoErr(t, err)
-	if !slices.Equal(names, []string{listTool, readTool, activityTool, renameTool, archiveTool, deleteTool, sendTool, newTool}) {
+	if !slices.Equal(names, []string{listTool, readTool, activityTool, renameTool, archiveTool, deleteTool, updateTool, sendTool, newTool}) {
 		t.Errorf("listed %v", names)
 	}
 	want := activityAnswer{From: "2026-03-10T00:00:00+09:00", To: "2026-03-11T00:00:00+09:00", Chats: []activityChat{

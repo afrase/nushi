@@ -167,7 +167,7 @@ func (c *chat) refusesRunLocked(r *promptRun, how Send) error {
 // done or failed one, or a reopen that failed before it, is told to its
 // sender once the chat settles, when it asked (Notify). A stop, an
 // unqueue or the chat closing tells nothing: the user ended it there. When
-// an agent did, archiving or deleting the chat (endedBy), the user may not
+// an agent did, stopping, archiving or deleting the chat (endedBy), the user may not
 // know, so the sender is told that it failed, unless it is the one that did.
 func (c *chat) chatRunEndedLocked(r *model.ChatRun, e model.ScheduledEnd, reopenFailed bool) {
 	if !r.Notify || r.From.Ended != "" {

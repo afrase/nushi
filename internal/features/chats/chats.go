@@ -359,12 +359,14 @@ type chat struct {
 	ended   []endedTurn
 	telling int
 
-	// endedBy is the chat whose agent archives or deletes this one, while
-	// that stops what runs here: whoever else waits for a turn of it is told
-	// (from_chat.go). wish is the chat's own wish to be archived as its
+	// endedBy is the chat whose agent archives, deletes or stops this one,
+	// while that ends what runs here: whoever else waits for a turn of it is
+	// told (from_chat.go). stoppedBy is the chat whose agent stopped the last
+	// turn (update_by.go), nil when the user did. wish is the chat's own wish to be archived as its
 	// turn ends (self_archive.go).
-	endedBy string
-	wish    *archiveWish
+	endedBy   string
+	stoppedBy *model.FromChat
+	wish      *archiveWish
 
 	// mending says a roll of the assistant's chat after a failure is under
 	// way (assistant_mend.go): no second one begins meanwhile; again is

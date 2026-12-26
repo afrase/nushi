@@ -304,7 +304,7 @@ Only `claudeacp` calls the `claudeagent` control protocol.
 - **Writes:** The tools key travels over stdin in `session/new`, `session/load` or `session/resume`. In 2.4.3 only the environment of `nushid tools-mcp`, a child of `opencode serve`, held the key. No opencode file contained it.
 - **Sends:** Every session gets Nushi's MCP server ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md), 2026-12-08). Scripts in `execute` call tools without individual prompts.
   - Rules may prompt for the whole script without naming the tool. Calls appear only after it finishes.
-  - `show` can open a page and `chat_read` can send another chat's text to the model provider. `chat_send`, `chat_new`, `chat_rename`, `chats_archive` and `chats_delete` can message, start, rename, archive or delete chats.
+  - `show` can open a page and `chat_read` can send another chat's text to the model provider. `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete` and `chats_update` can message, start, rename, archive, delete, change or stop chats.
 - **Limits:** Nushi offers only `compact`. Other advertised commands answer ACP immediately and start an unseen turn whose permission requests never arrive. Manually typed commands go as ordinary prompts.
 - **See:** `internal/opencode`, [opencode facts](../facts/opencode.md).
 
@@ -349,7 +349,7 @@ New chats require `freehand acp` 0.1.6 or newer. Discovery checks the version. E
   - Freehand keeps it in memory and passes it to a worker on stdin. Only `nushid tools-mcp` receives it in the environment. It stays off command lines.
 - **Writes:** `session.json` and `.state/acp-mcp.json` store only the server name and socket path. The socket lives in `/tmp/freehand-acp-<random>` (0700) until session close.
 - **Limits:** `bash` runs `freehand mcp call` without asking, like any command. Each command appears after execution.
-  - `show` opens pages, `chat_read` sends another chat's text to the provider and `chat_send`, `chat_new`, `chat_rename`, `chats_archive` and `chats_delete` message, start, rename, archive and delete chats.
+  - `show` opens pages, `chat_read` sends another chat's text to the provider and `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete` and `chats_update` message, start, rename, archive, delete, change and stop chats.
 - **Not covered:** Any process running as you can use the open socket or the key in the tools environment.
   - The MCP page blocks a personal `nushi` server. Adding one from a terminal still prevents Freehand sessions from starting in Nushi.
 - **See:** `internal/freehand` (`copy.go`, `fork.go` for the fork), [ADR 0014](../adr/0014-moving-a-chat-forks-it.md)'s amendment of 2026-12-11 on Freehand, [Freehand facts](../facts/freehand.md#moving-a-session).
@@ -403,7 +403,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Local and network servers can use plain `http`. That sends both key and chat without encryption.
 - **Limits:** The library reads the key itself and removes it from server errors before Nushi strips hidden characters and limits text to 500 bytes.
   - Nushi's own code, files, errors, logs and events never receive that connection key through this lookup.
-  - Hidden sessions lack `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete` and `ask`. Only open chats and side chats receive questions. The model supplies question text and previews. Only that chat gets the answer.
+  - Hidden sessions lack `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete`, `chats_update` and `ask`. Only open chats and side chats receive questions. The model supplies question text and previews. Only that chat gets the answer.
   - Live output shows the last 64 KiB. The library retains up to 1 GiB. Stop ends the turn and command. Background commands have separate Stop controls. Delete stops commands before removing the chat folder.
   - Rewind, compact, fork and move require a known chat or point. Rewind leaves files unchanged.
   - The log retains earlier content through rewind and compaction until Delete. Until then Nushi also keeps paths and senders for the last 100 rewound messages for Undo.

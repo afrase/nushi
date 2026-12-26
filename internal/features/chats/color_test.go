@@ -20,7 +20,7 @@ func TestSetColor(t *testing.T) {
 		return c.record.Color
 	}
 
-	for _, name := range chatColors {
+	for _, name := range model.ChatColors {
 		testcheck.NoErr(t, svc.SetColor(c.id, name))
 		if got := saved(); got != name {
 			t.Errorf("stored %q, want %q", got, name)
