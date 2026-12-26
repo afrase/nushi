@@ -4,6 +4,7 @@ import 'dart:math' show min;
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/composer/run_text.dart';
+import 'package:nushi/composer/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -96,10 +97,17 @@ class _QueuePillsState extends State<QueuePills> {
               constraints: const BoxConstraints(maxHeight: _rowsHigh),
               child: SingleChildScrollView(
                 primary: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 6,
-                  children: pills,
+                // One that goes leaves its buttons' place to another's.
+                child: Settled(
+                  what: [
+                    chat.started != null,
+                    for (final m in _shown) m.id,
+                  ].join(' '),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: pills,
+                  ),
                 ),
               ),
             )
@@ -184,6 +192,7 @@ class _QueuePillsState extends State<QueuePills> {
                   box.maxWidth >=
                       MediaQuery.textScalerOf(context).scale(_wordsFrom))
                 Padding(
+                  key: const ValueKey('now'),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: LinkText(
                     'Send now',
@@ -194,12 +203,16 @@ class _QueuePillsState extends State<QueuePills> {
               else
                 IconTap(
                   Icons.fast_forward,
+                  key: const ValueKey('now'),
                   size: 13,
                   tooltip: 'Send now: stop the turn and send it',
                   onTap: () => now(m),
                 ),
+            // Keyed, both: a press held on one is never the other's as Send
+            // now comes or goes.
             IconTap(
               Icons.close,
+              key: const ValueKey('remove'),
               size: 13,
               tooltip: 'Remove',
               onTap: () => onRemove(m),

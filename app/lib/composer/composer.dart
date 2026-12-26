@@ -407,11 +407,14 @@ class _ComposerState extends State<Composer> {
     }
   }
 
-  /// [act] on a queued message; nothing while the box is locked.
+  /// [act] on a queued message; nothing while the box is locked, nor once
+  /// the message has gone, its pill still fading under the press.
   FutureOr<void> Function(QueuedMessage) _unlocked(
     Future<void> Function(QueuedMessage) act,
   ) =>
-      (m) => _locked ? null : act(m);
+      (m) => _locked || !widget.chat.queue.any((q) => q.id == m.id)
+      ? null
+      : act(m);
 
   /// Takes a queued message back from the daemon, to edit unless [drop].
   Future<void> _unqueue(QueuedMessage m, {bool drop = false}) =>

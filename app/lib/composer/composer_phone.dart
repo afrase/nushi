@@ -1,5 +1,9 @@
+import 'dart:async' show FutureOr;
+
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/composer_parts.dart';
+import 'package:nushi/composer/composer_ways.dart';
+import 'package:nushi/composer/settled.dart';
 import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -16,8 +20,10 @@ import 'package:nushi/theme/theme.dart';
 /// keyboard up), beside it: Queue ("Send instead" where it takes the
 /// agent's question back), and Stop and send, which ends the turn. The
 /// field stays where it is in the tree as they come and go, so it keeps
-/// the keyboard.
-class PhoneBox extends StatelessWidget {
+/// the keyboard. A button that has just come, or moved, waits a moment
+/// before it takes a finger ([Settled]), and a press held as the buttons
+/// change does what was pressed while that's still offered, else nothing.
+class PhoneBox extends StatefulWidget {
   const new(
     this.chat,
     this.daemon, {
@@ -51,6 +57,9 @@ class PhoneBox extends StatelessWidget {
   /// Sends the box's message; `now` stops the turn first.
   final Future<void> Function({bool now}) onSend;
 
+  @override
+  State<PhoneBox> createState() => _PhoneBoxState();
+
   /// The narrowest box, for text at its own size, with the words of what's
   /// written beside it.
   static const _besideFrom = 520.0;
@@ -81,56 +90,70 @@ class PhoneBox extends StatelessWidget {
       : (shown * 0.28 / textHeight(context)).floor().clamp(2, _mostLines);
 
   static const _mostLines = 6;
+}
+
+class _PhoneBoxState extends State<PhoneBox> {
+  /// What is offered for what's written, as of this build.
+  List<PhoneWay> _ways = const [];
+
+  /// Goes [way], unless it's no longer offered: its button folds away for
+  /// a moment after, under a finger that may still be on it.
+  FutureOr<void> _go(PhoneWay way) =>
+      _ways.contains(way) ? widget.onSend(now: way == .now) : null;
 
   @override
   Widget build(BuildContext context) {
-    final line = lineHeight(context);
+    final PhoneBox(:chat, :written, :width, :pop) = widget;
+    final line = PhoneBox.lineHeight(context);
     Widget slot(Widget button) => SizedBox(
       width: TouchTargets.size,
       height: line,
       child: Center(child: button),
     );
-    final beside = width >= MediaQuery.textScalerOf(context).scale(_besideFrom);
-    final ways = written && chat.busy
-        ? [
-            if (chat.started != null)
-              Button(
-                label: 'Stop and send',
-                onPressed: () => onSend(now: true),
-              ),
-            Button(
-              label: takesQuestionBack(chat) ? 'Send instead' : 'Queue',
-              kind: ButtonKind.primary,
-              onPressed: onSend,
-            ),
-          ]
-        : const <Button>[];
+    final beside =
+        width >= MediaQuery.textScalerOf(context).scale(PhoneBox._besideFrom);
+    final ways = _ways = [
+      if (written && chat.busy) ...[
+        if (chat.started != null) .now,
+        if (takesQuestionBack(chat)) .instead else .queue,
+      ],
+    ];
     final sends = !chat.busy && (written || !chat.canStop);
+    // Where the buttons are: the last line goes up as the words come under
+    // it, and down again onto their place as they go.
+    final what = '$beside $ways ${chat.canStop} $sends';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            slot(plus),
-            Expanded(key: const ValueKey('field'), child: field),
+            Settled(
+              key: const ValueKey('plus'),
+              what: what,
+              child: slot(widget.plus),
+            ),
+            Expanded(key: const ValueKey('field'), child: widget.field),
             if (beside)
               for (final way in ways)
                 Padding(
-                  key: ValueKey(way.label),
+                  key: ValueKey(way),
                   padding: const EdgeInsets.only(left: 8),
                   child: SizedBox(
                     height: line,
                     child: Center(
                       child: ControlScale.large(
-                        child: Enter.pop(play: pop, child: way),
+                        child: Settled(
+                          what: what,
+                          child: Enter.pop(play: pop, child: way.button(_go)),
+                        ),
                       ),
                     ),
                   ),
                 ),
-            _Settled(
+            Settled(
               key: const ValueKey('end'),
-              what: (chat.canStop, sends),
+              what: what,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -138,7 +161,7 @@ class PhoneBox extends StatelessWidget {
                     Enter.pop(
                       key: const ValueKey('stop'),
                       play: pop,
-                      child: slot(_Stop(chat, daemon)),
+                      child: slot(_Stop(chat, widget.daemon)),
                     ),
                   if (sends)
                     Enter.pop(
@@ -147,10 +170,10 @@ class PhoneBox extends StatelessWidget {
                       child: slot(
                         RoundButton(
                           kind: RoundKind.primary,
-                          tooltip: needsModel && written
+                          tooltip: widget.needsModel && written
                               ? 'Pick a model first'
                               : 'Send',
-                          onPressed: written ? onSend : null,
+                          onPressed: written ? widget.onSend : null,
                           glyph: (color) =>
                               Icon(Icons.arrow_upward, size: 17, color: color),
                         ),
@@ -161,75 +184,18 @@ class PhoneBox extends StatelessWidget {
             ),
           ],
         ),
-        GrowLine(
-          child: beside || ways.isEmpty
-              ? null
-              : Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: _Ways(ways),
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-/// What can be done with what's written, across the box's foot: equal
-/// shares where each label fits its own, else each as its label needs, or
-/// one over another where they don't fit in a line.
-class _Ways extends StatelessWidget {
-  const new(this.ways);
-
-  final List<Button> ways;
-
-  static const _gap = 8.0;
-
-  @override
-  Widget build(BuildContext context) {
-    const size = ControlSize.touch;
-    final theme = NushiTheme.of(context);
-    double needs(String label) {
-      final text = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: theme.ui(
-            theme.t.text,
-            size: size.text,
-            weight: FontWeight.w500,
+        Settled(
+          what: what,
+          child: GrowLine(
+            child: beside || ways.isEmpty
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: PhoneWays(ways, onGo: _go),
+                  ),
           ),
         ),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      final width = text.width;
-      text.dispose();
-      return width.ceilToDouble() + 2 * size.pad + 1;
-    }
-
-    return ControlScale(
-      size: size,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final need = [for (final w in ways) needs(w.label)];
-          final room = box.maxWidth - _gap * (ways.length - 1);
-          final total = need.fold(0.0, (a, b) => a + b);
-          if (total > room) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: _gap,
-              children: ways,
-            );
-          }
-          final even = need.every((n) => n <= room / ways.length);
-          return Row(
-            spacing: _gap,
-            children: [
-              for (final (i, w) in ways.indexed)
-                Expanded(flex: even ? 1 : need[i].round(), child: w),
-            ],
-          );
-        },
-      ),
+      ],
     );
   }
 }
@@ -258,43 +224,4 @@ class _Stop extends StatelessWidget {
             ),
           ),
   );
-}
-
-/// [child], the button at the box's end, taking no tap for a moment after
-/// it's another one ([what] changed): Send becomes Stop under the finger
-/// that sent, and Stop becomes Send as a turn ends, and the second tap of
-/// two, or one meant for the button there was, would do the other thing.
-class _Settled extends StatefulWidget {
-  const new({required this.what, required this.child, super.key});
-
-  final Object what;
-  final Widget child;
-
-  // design: how long a state lasts, not motion
-  static const wait = Duration(milliseconds: 350);
-
-  @override
-  State<_Settled> createState() => _SettledState();
-}
-
-class _SettledState extends State<_Settled>
-    with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: _Settled.wait)
-    ..addStatusListener((_) => setState(() {}));
-
-  @override
-  void didUpdateWidget(_Settled old) {
-    super.didUpdateWidget(old);
-    if (old.what != widget.what) _c.forward(from: 0).ignore();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      AbsorbPointer(absorbing: _c.isAnimating, child: widget.child);
 }

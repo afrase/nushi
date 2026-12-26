@@ -278,8 +278,9 @@ On the phone `SpeakerLine` names the agent once a turn, above its first entry af
 
 `PhoneBox` is the composer's card on the phone, as wide as the transcript's column, its edge `focus` while it has the keyboard. The rest of its look is the Mac's.
 
-- Keep + and what sends or stops apart at the ends of the text, each in a `TouchTargets.size` slot centred on the last line. Show Send faint until there is something to send. Show Stop in its place while a turn runs. A button that takes the other's place ignores taps for a moment, so the second of two taps never does the other thing.
+- Keep + and what sends or stops apart at the ends of the text, each in a `TouchTargets.size` slot centred on the last line. Show Send faint until there is something to send. Show Stop in its place while a turn runs.
 - Write out what a draft can do while a turn runs: **Queue** (or **Send instead**) on the accent, **Stop and send** beside it. They go under the text at `ControlSize.touch`, one over another where the labels don't fit. A wide box (a phone on its side) has them beside the text.
+- Wrap buttons that can take each other's place in `Settled`: the box's, the queue's rows and the draft's cards. They ignore a finger for `Settled.wait` after one comes, goes or moves, with Reduce Motion too, so the second of two taps never does another thing. Key each button by what it does, so a press held as they change does what was pressed or nothing.
 - Keep the field in one place in the tree as buttons come and go. A tap on anything of the box keeps the keyboard.
 - Hints are short: "Message Claude" when idle, "Queue a message" during a turn.
 - The text grows to about a quarter of what the keyboard leaves of the screen, six lines at most, then scrolls.

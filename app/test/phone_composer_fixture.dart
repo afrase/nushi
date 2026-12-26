@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/composer.dart' show Composer;
+import 'package:nushi/composer/settled.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/phone.dart';
@@ -85,7 +86,7 @@ Future<void> says(
   }
   if (queue != null) emit(EventsResponse(queue: ChatQueue(messages: queue)));
   if (status != null) emit(EventsResponse(status: status));
-  await tester.pumpAndSettle();
+  await settled(tester);
 }
 
 /// The box's field.
@@ -96,7 +97,7 @@ final Finder boxField = find.descendant(
 
 Future<void> write(WidgetTester tester, String words) async {
   await tester.enterText(boxField, words);
-  await tester.pumpAndSettle();
+  await settled(tester);
 }
 
 /// A reply, a file and a picture on the draft.
@@ -124,3 +125,11 @@ Future<void> attachAll(WidgetTester tester, Phone phone) async {
   sent: [...fake.calls.whereType<SendPromptRequest>()],
   stopped: [...fake.calls.whereType<CancelTurnRequest>()],
 );
+
+/// Waits as long as a button that has just come, or moved, takes no tap
+/// (`composer/settled.dart`).
+Future<void> settled(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.pump(Settled.wait);
+  await tester.pumpAndSettle();
+}

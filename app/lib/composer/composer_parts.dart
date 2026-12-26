@@ -324,7 +324,9 @@ class SendButtons extends StatelessWidget {
           Enter.pop(key: const ValueKey('run'), play: pop, child: run)
         else if (written && chat.busy) ...[
           Enter.pop(
-            key: const ValueKey('queue'),
+            // Two things to do, so two buttons: a press held on one isn't
+            // the other's.
+            key: ValueKey(takesQuestionBack(chat) ? 'instead' : 'queue'),
             play: pop,
             child: takesQuestionBack(chat)
                 ? act('Send instead', sendKeyLabel, Icons.arrow_upward, onSend)

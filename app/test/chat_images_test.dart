@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/outbox.dart';
+import 'package:nushi/composer/settled.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -511,6 +512,7 @@ void main() {
       ];
       await tester.enterText(find.byType(TextField), 'And this one?');
       await tester.pump();
+      await tester.pump(Settled.wait); // Queue has just come
       await tester.tap(find.text('Queue'));
       await _frames(tester);
       final sent = fake.calls.whereType<SendPromptRequest>().single;
