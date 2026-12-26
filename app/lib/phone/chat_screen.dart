@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_files.dart';
@@ -23,6 +24,7 @@ import 'package:nushi/phone/ui.dart';
 import 'package:nushi/preview/preview.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/file_links.dart' show fileLinkRefusal;
+import 'package:nushi/transcript/jump_chip.dart';
 import 'package:nushi/transcript/transcript.dart';
 import 'package:nushi/transcript/turn_status.dart';
 
@@ -78,10 +80,11 @@ class ChatScreen extends StatelessWidget {
         body: LayoutBuilder(
           builder: (context, box) {
             final h = box.maxHeight;
+            Widget status(Widget? jump) => TurnFoot(chat, jump: jump, most: h);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _atMost(
+                atMost(
                   h * 0.6,
                   // Over the keyboard with little room, in a line, as the
                   // chats have it: what's typed and read needs the rest.
@@ -101,7 +104,8 @@ class ChatScreen extends StatelessWidget {
                 Expanded(
                   child: _Body(
                     chat,
-                    (afterSkeleton) => Previews(
+                    status: status,
+                    transcript: (afterSkeleton) => Previews(
                       open: (path) =>
                           PreviewScreen.open(context, daemon, chat, path),
                       refusal: (path) => fileLinkRefusal(daemon, chat, path),
@@ -121,13 +125,12 @@ class ChatScreen extends StatelessWidget {
                           loading: (percent) =>
                               TranscriptSkeleton(chat, percent: percent),
                           loadingAtOnce: afterSkeleton,
+                          foot: status,
                         ),
                       ),
                     ),
                   ),
                 ),
-                // The screen's room is the box's: the line folds between turns.
-                _atMost(h * 0.3, TurnStatus(chat, keepsRoom: false)),
               ],
             );
           },
@@ -168,7 +171,7 @@ class ChatScreen extends StatelessWidget {
   /// [child], a bar around the transcript, at its own height up to [max]:
   /// taller (a bar's words in large text, on a small phone), it scrolls,
   /// and the transcript keeps the rest.
-  static Widget _atMost(double max, Widget child) => ConstrainedBox(
+  static Widget atMost(double max, Widget child) => ConstrainedBox(
     constraints: BoxConstraints(maxHeight: max),
     // Not the screen's own scroll, which is the transcript's.
     child: SingleChildScrollView(primary: false, child: child),
@@ -193,6 +196,42 @@ class ChatScreen extends StatelessWidget {
     if (fork != null && context.mounted) {
       await openPhoneChat(context, phone, fork);
     }
+  }
+}
+
+/// Under the transcript: what the turn does ([TurnStatus]), and while the
+/// agent waits on an answer, [jump] (Jump to latest) at its end, clear of
+/// the prompt's buttons over it. The jump's room is kept as long as it
+/// waits, so nothing moves as the button comes and goes with a scroll.
+class TurnFoot extends StatelessWidget {
+  const new(this.chat, {required this.jump, required this.most, super.key});
+
+  final ChatState chat;
+  final Widget? jump;
+
+  /// The height of the room the transcript and this share.
+  final double most;
+
+  @override
+  Widget build(BuildContext context) {
+    // The screen's room is the box's: the line folds between turns.
+    final line = TurnStatus(chat, keepsRoom: false);
+    final waits = chat.waiting;
+    return ChatScreen.atMost(
+      waits ? math.min(most, math.max(touch, most * 0.3)) : most * 0.3,
+      // The same row waiting or not, so the line keeps its state.
+      Row(
+        children: [
+          Expanded(child: line),
+          SizedBox(
+            height: waits ? touch : 0,
+            // Its face's edge on the column's, its target around it.
+            width: waits ? touch + 20 - (touch - JumpChip.round) / 2 : 0,
+            child: Align(alignment: Alignment.centerLeft, child: jump),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -268,11 +307,13 @@ class Earlier extends StatelessWidget {
 /// is in. The transcript's own look while it can't be seen is the same
 /// skeleton: after this one it shows at once, so the two follow with no
 /// blank or move between; a chat opened loaded waits as the Mac does, so
-/// a short fill to where it was left never flashes it.
+/// a short fill to where it was left never flashes it. The turn's [status]
+/// is under either.
 class _Body extends StatefulWidget {
-  const new(this.chat, this.transcript);
+  const new(this.chat, {required this.status, required this.transcript});
 
   final ChatState chat;
+  final Widget Function(Widget? jump) status;
   final Widget Function(bool afterSkeleton) transcript;
 
   @override
@@ -287,7 +328,13 @@ class _BodyState extends State<_Body> {
     final chat = widget.chat;
     if (!chat.loaded && chat.items.isEmpty) {
       _skeleton = true;
-      return TranscriptSkeleton(chat);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: TranscriptSkeleton(chat)),
+          widget.status(null),
+        ],
+      );
     }
     return widget.transcript(_skeleton);
   }

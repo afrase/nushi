@@ -71,6 +71,7 @@ class Transcript extends StatefulWidget {
     this.header,
     this.footer,
     this.bottom,
+    this.foot,
     this.loading,
     this.loadingAtOnce = false,
   });
@@ -93,6 +94,12 @@ class Transcript extends StatefulWidget {
   /// Under the list (the chat's turn status and composer), the list's
   /// scrollbar running down beside it to the pane's bottom (OverBottom).
   final Widget? bottom;
+
+  /// Under the list on the phone (its turn's status), given Jump to latest
+  /// while the agent waits on an answer, null otherwise: over the list the
+  /// button would lie on the prompt's own as they scroll under it. Without
+  /// one it floats whatever the agent does.
+  final Widget Function(Widget? jump)? foot;
 
   /// What shows over the list while it can't be seen yet, in place of
   /// [TranscriptLoading], given how much of the fill is built: the phone's
@@ -1145,28 +1152,29 @@ class _TranscriptState extends State<Transcript> {
     final before = _built;
     _built = {};
     final behavior = ScrollConfiguration.of(context);
+    final needs = widget.items == null && chat.waiting;
+    final apart = needs && widget.foot != null;
+    final jump = ListenableBuilder(
+      listenable: _follower,
+      builder: (context, _) => ChipFade(
+        // It goes as Jump to latest glides down; none while the list
+        // can't be seen, where it would hold back at the kept place.
+        show: !_follower.following && !_follower.gliding && !_unseen,
+        builder: (context) => JumpChip(
+          // A prompt waits below: the chip says so.
+          needs: needs,
+          // The agent works below: Nushi's mark turns on it.
+          working: live,
+          onTap: () {
+            _vim?.leave(); // Jump to latest goes back to the stream
+            _follower.follow(glide: !reduceMotion(context));
+          },
+        ),
+      ),
+    );
     final view = LayoutBuilder(
       builder: (context, box) {
         final sides = chatSides(context, box.maxWidth);
-        final needs = widget.items == null && chat.waiting;
-        final jump = ListenableBuilder(
-          listenable: _follower,
-          builder: (context, _) => ChipFade(
-            // It goes as Jump to latest glides down; none while the list
-            // can't be seen, where it would hold back at the kept place.
-            show: !_follower.following && !_follower.gliding && !_unseen,
-            builder: (context) => JumpChip(
-              // A prompt waits below: the chip says so.
-              needs: needs,
-              // The agent works below: Nushi's mark turns on it.
-              working: live,
-              onTap: () {
-                _vim?.leave(); // Jump to latest goes back to the stream
-                _follower.follow(glide: !reduceMotion(context));
-              },
-            ),
-          ),
-        );
         // The selection gets the transcript's own box, as tall as the window
         // on a short chat, to place its toolbar and reply box in.
         return Stack(
@@ -1271,7 +1279,9 @@ class _TranscriptState extends State<Transcript> {
             // On the phone at the right, where a thumb reaches; on the Mac
             // in the middle of the column (#51), and of what the side
             // panes leave of it while they lie over the view.
-            if (TouchTargets.of(context))
+            if (apart)
+              const SizedBox.shrink()
+            else if (TouchTargets.of(context))
               Positioned(right: 20, bottom: 12, child: jump)
             else
               Positioned(
@@ -1293,6 +1303,15 @@ class _TranscriptState extends State<Transcript> {
       // What's opened by hand in it is kept as the chat's (folds.dart).
       child: FoldScope(chatId: widget.chat.id, child: view),
     );
+    if (widget.foot case final foot?) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: list),
+          foot(apart ? jump : null),
+        ],
+      );
+    }
     return under == null
         ? list
         : OverBottom(scroll: _follower.scroll, list: list, bottom: under);
