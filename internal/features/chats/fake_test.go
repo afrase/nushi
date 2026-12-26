@@ -491,7 +491,7 @@ func (f *fakeAgent) turn(ctx context.Context, req *acp.PromptRequest, gate chan 
 		f.history = append(f.history, u)
 		f.mu.Unlock()
 	}
-	stop := cmp.Or(f.turnStop, acp.StopReasonEndTurn)
+	var stop acp.StopReason
 	if gate != nil {
 		<-gate
 		f.mu.Lock()
@@ -507,7 +507,7 @@ func (f *fakeAgent) turn(ctx context.Context, req *acp.PromptRequest, gate chan 
 	if f.turnErr != nil {
 		return nil, f.turnErr
 	}
-	return &acp.PromptResponse{StopReason: stop, Usage: f.usage}, nil
+	return &acp.PromptResponse{StopReason: cmp.Or(stop, f.turnStop, acp.StopReasonEndTurn), Usage: f.usage}, nil
 }
 
 func (f *fakeAgent) Close() error {
