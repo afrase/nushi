@@ -159,6 +159,9 @@ func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *promptRu
 	case c.busyLocked():
 		return false, errors.New("the agent is still working on the last prompt")
 	}
+	if sched == nil {
+		c.wish = nil // the user goes on with the chat (self_archive.go)
+	}
 	// Taken: its uploads are saved now, under the lock, and nothing refuses
 	// it after them.
 	if err := s.saveUploadsLocked(c, &m); err != nil {
@@ -293,7 +296,7 @@ func (c *chat) startTurnLocked(prompt []acp.ContentBlock, start turnStart) {
 	c.clock.start(c.started)
 	// The turn's first item is its prompt, just added.
 	c.turnFrom, c.stopped, c.steerFailed = max(len(c.items)-1, 0), false, false
-	c.promptTold, c.compacting = true, false
+	c.promptTold, c.compacting, c.wish = true, false, nil
 	c.commandTurn = c.commandPromptLocked()
 	c.chain = chain{budget: &model.ChatBudget{}} // a turn of its own (from_chat.go); a run's sets its sender's after
 	c.endOwnTurnLocked(model.NotEnded, "")       // the prompt supersedes the agent's own turn
@@ -541,6 +544,7 @@ func (c *chat) run(ctx context.Context, agent Agent, req *acp.PromptRequest, sta
 	held := c.runEndLocked(model.ScheduledEnd{End: end, Quiet: quiet, Failure: failure, Acted: acted})
 	c.held = end != model.TurnDone && !back || held || c.heldBefore && (c.compacting || c.commandTurn && used != nil && noTokens(used))
 	c.compacting = false
+	c.wishedLocked(end)
 	c.deliverLocked()
 	c.goesOnLocked()
 	c.idleAfterTurnLocked()

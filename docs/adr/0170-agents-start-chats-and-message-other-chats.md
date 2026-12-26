@@ -1,6 +1,6 @@
 # 0170. Agents start chats and message other chats
 
-Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat; `chat_rename`). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
+Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat; `chat_rename`) and 2026-12-26 (a turn an agent ended). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
 
 ## Context
 An agent can read the other chats (0158) but can't act on them: the user still copies a brief from the assistant into a project chat, or opens a chat by hand for work an agent split off. The request: let agents start chats and send messages to other chats, the assistant included, while keeping loops, fan-out and forged marks out.
@@ -51,3 +51,8 @@ A third tool, `chat_rename {title, id?}`, sets a chat's title as the user's Rena
 - The answer gives the new title and the old one, so a rename can be put back. A chat's own title can be one the rules refuse (Codex titles a session with its whole first prompt): it is told on one line cut to 80 characters, and given back takes the name off, so the chat's own title shows again, whole. A name the user typed has no limit and is told whole; one past 80 characters only the user can put back.
 - Every session has it but a hidden one, whatever `chats.agentsMessageChats` says: it sends no agent anything, so neither the switch nor the hop limit and budget apply.
 - Its annotations say what it does: `destructiveHint` and `openWorldHint` false, `idempotentHint` true. `readOnlyHint` stays out, as it writes. A harness that asks only before a destructive or open-world call may run it unasked.
+
+## Amendment (2026-12-26): a turn that an agent's archive ended
+A stop, an unqueue and a chat closing tell the sender nothing, as the user did it and knows. Since [0174](0174-an-agent-archives-and-deletes-chats.md) an agent can end a turn too, by archiving the chat with `stop`. The chat that asked to be told would then wait for good, so it gets its `<nushi-chat-ended/>` with `failed`, also for a message whose turn hadn't begun. The chat whose agent archived it isn't told of its own doing.
+
+`chat_send` and `chat_rename` refuse an archived chat by naming the way back: `chats_archive` with `archived` false.

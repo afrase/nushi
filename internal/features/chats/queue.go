@@ -119,7 +119,7 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 		case taken:
 			// The user wrote into the turn: what its agent sends now is a
 			// round of the user's, as a turn of theirs is (from_chat.go).
-			c.chain = chain{budget: &model.ChatBudget{}}
+			c.chain, c.wish = chain{budget: &model.ChatBudget{}}, nil
 			continue
 		case c.indexLocked(id) < 0:
 			return // taken back (Stop) meanwhile: it is in the box

@@ -66,56 +66,101 @@ func (s *Service) Session(id string) (model.ChatRecord, error) {
 // Archive stops a chat's agent and marks the chat archived, and removes its
 // scratch folder if it is empty (clearScratch); its transcript stays
 // readable until the daemon restarts, and its side chat is kept
-// (sidesLeft). Unarchiving (archived false) reopens
-// it through session/load, which replays the transcript, in its scratch
-// folder made again; a side or focus chat of the assistant's chat stays
-// archived (errAssistantSide).
+// (sidesLeft). Unarchiving (archived false) reopens it through session/load,
+// which replays the transcript, in its scratch folder made again; a side or
+// focus chat of the assistant's chat stays archived (errAssistantSide).
 func (s *Service) Archive(chatID string, archived bool) error {
+	if archived {
+		return s.archive(chatID, nil)
+	}
 	c, err := s.stored(chatID)
 	if err != nil {
 		return err
 	}
-	if !archived {
-		if err := s.staysArchived(c); err != nil {
-			return err
-		}
+	if err := s.staysArchived(c); err != nil {
+		return err
 	}
 	c.mu.Lock()
-	if archived && c.record.Assistant {
-		c.mu.Unlock()
-		return ErrAssistant
+	c.unarchiveLocked()
+	c.mu.Unlock()
+	_, err = s.open(chatID)
+	return err
+}
+
+// archive is Archive for the user (b nil), or for an agent, whose guard
+// (by_agent.go) is asked in the hold that marks the chat.
+func (s *Service) archive(chatID string, b *byAgent) error {
+	c, err := s.stored(chatID)
+	if err != nil {
+		return err
 	}
-	if archived {
-		c.yieldAheadLocked()
+	s.lookOutside(b, chatID)
+	c.mu.Lock()
+	switch {
+	case c.record.Assistant:
+		err = ErrAssistant
+	case b != nil && c.record.Archived:
+		err = errArchivedAlready
+	default:
+		err = c.mayGoLocked(b)
 	}
-	if archived && c.sessionOpLocked() {
-		err := c.sessionOpErrLocked()
+	if err != nil {
 		c.mu.Unlock()
 		return err
 	}
-	if !archived && c.record.Archived {
-		c.outlived, c.reopenFailed, c.asleep, c.sessionGone = false, false, false, false // it reopens (its replay merged with the copy), and says again
-	}
-	c.saveLocked(func(s *model.ChatRecord) {
-		s.Archived, s.Done = archived, s.Done && !archived
-		if archived {
-			s.Pin = 0
-			if !c.record.Archived {
-				s.ArchivedAt = time.Now()
-			}
-		} else {
-			s.ArchivedAt = time.Time{}
-			s.SideOf = nil // a chat of its own now, no longer one Undo brings back
-		}
-	})
-	c.logLocked().Info("chat archived", "archived", archived)
+	c.archiveLocked(b)
 	c.mu.Unlock()
-	if archived {
-		s.stop(c)
-		s.clearScratch(c)
+	s.putAway(c, b)
+	return nil
+}
+
+// archiveLocked marks the chat archived and its agent stopping, together:
+// nothing from its queue starts before putAway stops the agent.
+func (c *chat) archiveLocked(b *byAgent) {
+	c.wish, c.stopping = nil, true
+	if b != nil {
+		c.endedBy = b.From.ID
 	}
-	_, err = s.open(chatID)
-	return err
+	c.saveLocked(func(r *model.ChatRecord) {
+		if !r.Archived {
+			r.ArchivedAt = time.Now()
+		}
+		r.Archived, r.Done, r.Pin = true, false, 0
+	})
+	by := "" // who asked, an id: the log has no titles
+	if b != nil {
+		by = b.From.ID
+	}
+	c.logLocked().Info("chat archived", "archived", true, "by", by)
+}
+
+// unarchiveLocked marks the chat open again: a chat of its own now, no longer
+// one Undo brings back (SideOf). It reopens, its replay merged with the copy,
+// and what kept its agent from running may be said again.
+func (c *chat) unarchiveLocked() {
+	if c.record.Archived {
+		c.outlived, c.reopenFailed, c.asleep, c.sessionGone = false, false, false, false
+	}
+	c.saveLocked(func(r *model.ChatRecord) {
+		r.Archived, r.ArchivedAt, r.SideOf = false, time.Time{}, nil
+	})
+	c.logLocked().Info("chat archived", "archived", false)
+}
+
+// putAway ends what runs in a chat just marked archived. For an agent's
+// archive it also tells the chats that wait on it, and writes who did it.
+func (s *Service) putAway(c *chat, b *byAgent) {
+	s.stop(c)
+	if b != nil {
+		c.mu.Lock()
+		c.tellLeftLocked()
+		c.archivedByLocked(b)
+		c.mu.Unlock()
+	}
+	s.clearScratch(c)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s.reopenLocked(c) // brought back while its agent stopped
 }
 
 // halt stops a chat's agent for good, before the chat goes. The chat

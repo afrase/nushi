@@ -107,6 +107,9 @@ type Terminals interface {
 	Within(dir string) bool
 	// CloseChat ends a chat's terminals.
 	CloseChat(chatID string)
+	// Running says which terminals run a program now, each its chat and
+	// "running <program>".
+	Running() []model.Hold
 }
 
 // UseTerminals tells the chats about the terminals, which need the chats
@@ -355,6 +358,13 @@ type chat struct {
 	chain   chain
 	ended   []endedTurn
 	telling int
+
+	// endedBy is the chat whose agent archives or deletes this one, while
+	// that stops what runs here: whoever else waits for a turn of it is told
+	// (from_chat.go). wish is the chat's own wish to be archived as its
+	// turn ends (self_archive.go).
+	endedBy string
+	wish    *archiveWish
 
 	// mending says a roll of the assistant's chat after a failure is under
 	// way (assistant_mend.go): no second one begins meanwhile; again is

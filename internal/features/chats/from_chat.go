@@ -166,7 +166,9 @@ func (c *chat) refusesRunLocked(r *promptRun, how Send) error {
 // chatRunEndedLocked notes how another chat's message's turn ended: a
 // done or failed one, or a reopen that failed before it, is told to its
 // sender once the chat settles, when it asked (Notify). A stop, an
-// unqueue or the chat closing tells nothing: the user ended it there.
+// unqueue or the chat closing tells nothing: the user ended it there. When
+// an agent did, archiving or deleting the chat (endedBy), the user may not
+// know, so the sender is told that it failed, unless it is the one that did.
 func (c *chat) chatRunEndedLocked(r *model.ChatRun, e model.ScheduledEnd, reopenFailed bool) {
 	if !r.Notify || r.From.Ended != "" {
 		return
@@ -176,6 +178,8 @@ func (c *chat) chatRunEndedLocked(r *model.ChatRun, e model.ScheduledEnd, reopen
 	case e.End == model.TurnDone:
 		end = model.ChatEndedDone
 	case e.End == model.TurnFailed, reopenFailed:
+		end = model.ChatEndedFailed
+	case c.endedBy != "" && c.endedBy != r.From.ID && !e.Unqueued:
 		end = model.ChatEndedFailed
 	default:
 		return
@@ -198,9 +202,13 @@ func (c *chat) settledLocked() bool {
 // counts in telling till the chat told holds it, so a restart can't
 // begin in between (holdsRestartLocked) and refuse it.
 func (c *chat) tellEndedLocked() {
-	if len(c.ended) == 0 || !c.settledLocked() {
-		return
+	if len(c.ended) > 0 && c.settledLocked() {
+		c.tellAllLocked()
 	}
+}
+
+// tellAllLocked is tellEndedLocked's telling, settled or not.
+func (c *chat) tellAllLocked() {
 	ended, from := c.ended, model.FromChat{ID: c.id, Title: c.nameLocked()}
 	c.ended = nil
 	s := c.svc
