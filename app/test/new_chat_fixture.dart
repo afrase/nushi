@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/groups.dart';
@@ -67,6 +68,7 @@ Future<Phone> openNewChat(
   EdgeInsets insets = EdgeInsets.zero,
   double scale = 1,
   Brightness brightness = Brightness.dark,
+  bool still = true,
 }) async {
   tester.platformDispatcher.textScaleFactorTestValue = scale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -76,11 +78,13 @@ Future<Phone> openNewChat(
     size: size,
     insets: insets,
     brightness: brightness,
-    still: true,
+    still: still,
   );
   await tester.pumpAndSettle();
   await tester.tap(find.bySemanticsLabel('New chat'));
   await tester.pumpAndSettle();
+  // The agents it hears of as it opens may change what it starts.
+  await tester.pump(Settled.wait);
   return phone;
 }
 

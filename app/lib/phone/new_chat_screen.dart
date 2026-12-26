@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/trust_card.dart';
+import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chats_screen.dart';
 import 'package:nushi/phone/groups.dart';
 import 'package:nushi/phone/history.dart';
@@ -53,45 +53,69 @@ class _NewChatScreenState extends State<NewChatScreen> {
     ...recentFolders(_daemon.chats.values),
   }.where((f) => !_daemon.isAssistantHome(f)).toList();
   late String _folder = widget.folder ?? _recent.firstOrNull ?? '';
-  String? _picked; // the agent tapped
+  final _typed = TextEditingController();
+  String? _picked; // the agent tapped, or started with
 
-  /// The agent a chat starts with: the one tapped while it's offered, else
-  /// the default among those offered ('' for none).
-  String get _agent => switch (_offered(knownAgents)) {
-    final offered when offered.contains(_picked) => _picked!,
-    final offered => defaultAgent(_daemon, offered),
-  };
+  /// The agent a chat starts with, as shown: the one tapped while it's
+  /// offered, else the default among those offered ('' for none). It changes
+  /// with a tap or the computer's agents ([_settle]), and not as a chat
+  /// starts elsewhere, which nothing here would say.
+  String _agent = '';
+
+  /// The chats there were as this opened, whose last agent is the default.
+  late final List<ChatState> _chats = [..._daemon.chats.values];
+
+  /// How often [_agent] became another without a tap: a press meant for the
+  /// one before doesn't start this one.
+  int _changes = 0;
 
   /// The agents offered: those installed on the computer, as the Mac's New
   /// chat dialog offers them (ADR 0037).
-  static List<String> _offered(Map<String, Agent> agents) => [
-    for (final a in agents.values)
+  static List<String> _offered() => [
+    for (final a in agentList.value.values)
       if (installed(a)) a.name,
   ];
-  final _typed = TextEditingController();
   bool _starting = false;
   bool _all = false; // every recent folder shows, as asked
 
   /// How many of them show at first; one more shows with them, as saying
   /// there's one more takes as much.
   int get _few => _recent.length == 6 ? 6 : 5;
+
   TrustAsk? _asked; // the trust question shown, until answered
 
   @override
   void initState() {
     super.initState();
+    _settle();
+    agentList.addListener(_heard);
     listAgents(_daemon.client).ignore(); // as they are now, as on the Mac
     _daemon.addListener(_trust);
   }
 
   @override
   void dispose() {
+    agentList.removeListener(_heard);
     _daemon.removeListener(_trust);
     // Backing out is a no: the start doesn't wait on a question gone.
     _asked?.decide(start: false);
     _daemon.trustAsk?.decide(start: false);
     _typed.dispose();
     super.dispose();
+  }
+
+  /// The computer's agents came, or changed.
+  void _heard() => setState(_settle);
+
+  /// Takes the agent to start with from the ones offered now.
+  void _settle() {
+    if (_starting) return; // what starts stays shown; again once it ends
+    final offered = _offered();
+    final to = offered.contains(_picked)
+        ? _picked!
+        : defaultAgent(_daemon, offered, chats: _chats);
+    if (to != _agent) _changes++;
+    _agent = to;
   }
 
   /// A folder that brings code of its own asks first, as on the Mac, with
@@ -134,16 +158,18 @@ class _NewChatScreenState extends State<NewChatScreen> {
     return typed.isEmpty ? _folder : typed;
   }
 
-  Future<void> _start() async {
-    if (_starting) return; // a second tap, before the first one shows
-    final agent = _agent;
+  /// Starts [agent] in [folder], which the bar showed as it was pressed. If
+  /// either is another by now, the press was for what is no longer there.
+  Future<void> _start(String agent, String folder) async {
+    if (!mounted || _starting) return;
+    if (agent != _agent || folder != _chosen) return;
     setState(() {
       _starting = true;
       // Kept, so that after a failure Start tries the same again.
       _picked = agent;
     });
     try {
-      final id = await _daemon.startChat(_chosen, agent);
+      final id = await _daemon.startChat(folder, agent);
       final chat = _daemon.chats[id];
       if (!mounted) return;
       if (chat != null) {
@@ -155,34 +181,41 @@ class _NewChatScreenState extends State<NewChatScreen> {
         showFailure(Toasts.maybeOf(context), errorText(e), replace: true);
       }
     } finally {
-      if (mounted) setState(() => _starting = false);
+      if (mounted) {
+        setState(() {
+          _starting = false;
+          _settle();
+        });
+      }
     }
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: agentList,
-    builder: (context, agents, _) => PhoneScreen(
-      title: 'New chat',
-      // Whole, not a lazy list: a field typed in and what's picked are
-      // there to scroll back to.
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [_agents(agents), _folders()],
-        ),
-      ),
-      bottom: (_) => StartBar(
-        agent: _agent,
-        folder: _chosen,
-        starting: _starting,
-        onStart: _start,
+  Widget build(BuildContext context) => PhoneScreen(
+    title: 'New chat',
+    // Whole, not a lazy list: a field typed in and what's picked are
+    // there to scroll back to.
+    body: SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [_agents(), _folders()],
       ),
     ),
+    bottom: (_) {
+      final (agent, folder) = (_agent, _chosen);
+      return StartBar(
+        agent: agent,
+        folder: folder,
+        changes: _changes,
+        starting: _starting,
+        onStart: () => _start(agent, folder),
+      );
+    },
   );
 
-  Widget _agents(Map<String, Agent> agents) {
+  Widget _agents() {
+    final agents = agentList.value;
     final offered = [
       for (final a in agents.values)
         if (installed(a)) a,
@@ -204,11 +237,14 @@ class _NewChatScreenState extends State<NewChatScreen> {
         for (final a in offered)
           PhoneChoice(
             a.title,
+            key: ValueKey(a.name),
             // Why it isn't ready, or why it didn't start before.
             detail: a.ready ? _daemon.cantStart[a.name] ?? '' : a.problem,
             mark: AgentMark(a.name),
             picked: _agent == a.name,
-            onTap: _starting ? null : () => setState(() => _picked = a.name),
+            onTap: _starting
+                ? null
+                : () => setState(() => _agent = _picked = a.name),
           ),
       ],
     );
@@ -222,6 +258,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
       final (name, parent) = folderParts(f, scratch: f.isEmpty);
       return PhoneChoice(
         name,
+        key: ValueKey(f),
         detail: parent,
         mark: icon(
           f.isEmpty ? Icons.folder_off_outlined : Icons.folder_outlined,

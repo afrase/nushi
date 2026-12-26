@@ -16,6 +16,7 @@ class StartBar extends StatelessWidget {
   const new({
     required this.agent,
     required this.folder,
+    required this.changes,
     required this.starting,
     required this.onStart,
     super.key,
@@ -26,6 +27,10 @@ class StartBar extends StatelessWidget {
 
   /// The folder's path, '' for none.
   final String folder;
+
+  /// Another each time [agent] became one nobody here picked: a press on
+  /// Start chat then ends, and it waits a moment before the next.
+  final int changes;
   final bool starting;
   final FutureOr<void> Function() onStart;
 
@@ -42,7 +47,9 @@ class StartBar extends StatelessWidget {
             ],
           );
     final start = Settled(
+      what: changes,
       child: PhoneButton(
+        key: ValueKey(changes),
         starting ? 'Starting…' : 'Start chat',
         primary: true,
         onTap: starting || agent.isEmpty ? null : onStart,
