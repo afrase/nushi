@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +14,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	_ "unsafe" // for go:linkname
+
+	"github.com/afrase/deshi/fake"
 
 	"github.com/afrase/nushi/internal/mcpserver"
 	"github.com/afrase/nushi/internal/testcheck"
@@ -23,7 +23,7 @@ import (
 
 // Run with fakeMCP set, the test binary is an MCP server on its stdin and
 // stdout instead. No test may touch the keys of whoever runs it, so sign-ins are
-// kept in memory, as the library's own tests keep them.
+// kept in memory.
 func TestMain(m *testing.M) {
 	switch os.Getenv(fakeMCP) {
 	case "":
@@ -39,22 +39,8 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	keysInMemory()
+	fake.KeysInMemory(m)
 	testcheck.RunInTempHome(m)
-}
-
-//go:linkname keysInMemory github.com/afrase/deshi/internal/keys.InMemory
-func keysInMemory()
-
-//go:linkname storeKey github.com/afrase/deshi/internal/keys.set
-var storeKey func(ctx context.Context, service, account string, key []byte) error
-
-// lockKeys has the key store refuse every key until the test ends.
-func lockKeys(t *testing.T) {
-	t.Helper()
-	open := storeKey
-	storeKey = func(context.Context, string, string, []byte) error { return errors.New("the keychain is locked") }
-	t.Cleanup(func() { storeKey = open })
 }
 
 const fakeMCP = "NUSHI_TEST_DESHI_MCP"

@@ -264,7 +264,7 @@ func TestAChangeWithABadKey(t *testing.T) {
 func TestAKeyStoreThatRefuses(t *testing.T) {
 	g := newGarden(t)
 	c := g.stored()
-	lockKeys(t)
+	fake.LockKeys(t)
 	c.BaseURL = "https://greenhouse.example"
 	_, err := g.host.SaveConnection(c, []byte(madeUp), false)
 	if err == nil || !strings.HasPrefix(err.Error(), "The connection is saved, but not this key: ") || !strings.Contains(err.Error(), "locked") {

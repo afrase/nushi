@@ -28,7 +28,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	keysInMemory()
+	fake.KeysInMemory(m) // never those of whoever runs the tests
 	testcheck.RunInTempHome(m)
 }
 

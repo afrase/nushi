@@ -308,7 +308,7 @@ func TestAnotherChatWritesToDeshi(t *testing.T) {
 }
 
 // With every tool there is, Nushi's lines in the note on tool servers stay
-// under the 8 KB from which deshi gives only the names of a server's tools. A
+// under the 10 KB from which deshi gives only the names of a server's tools. A
 // description that has grown too long fails here.
 func TestNushisToolsStandWholeInTheNote(t *testing.T) {
 	b := newBakery(t, fake.Reply{fake.Text("Hello.")})
@@ -322,7 +322,7 @@ func TestNushisToolsStandWholeInTheNote(t *testing.T) {
 	testcheck.NoErr(t, json.Unmarshal([]byte(b.model()), &sent))
 	_, lines, _ := strings.Cut(sent.Messages[0].Content[0].Text, "\nnushi: ")
 	lines, _, whole := strings.Cut(lines, "</note>")
-	if !whole || len(lines) > 8<<10-len("nushi: ") {
+	if !whole || len(lines) > 10<<10-len("nushi: ") {
 		t.Errorf("Nushi's lines are %d bytes: %s", len(lines), lines)
 	}
 	all := listTools(t, b.d, b.d.tools.Key(tools.Grant{Chat: id, Agent: "deshi", Issue: &model.ChatIssue{Site: "https://garden-and-bakery.example.net", Key: "BREAD-1234"}}))

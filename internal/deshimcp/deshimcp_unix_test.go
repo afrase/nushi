@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/afrase/deshi/fake"
+
 	"github.com/afrase/nushi/internal/deshi"
 	"github.com/afrase/nushi/internal/features/mcp"
 	"github.com/afrase/nushi/internal/features/trust"
@@ -339,7 +341,7 @@ func TestSigningInAndOut(t *testing.T) {
 		t.Errorf("after the sign-out: %q", s)
 	}
 
-	lockKeys(t)
+	fake.LockKeys(t)
 	err := g.Login(t.Context(), g.folder, "shed")
 	if err == nil || !strings.HasPrefix(err.Error(), "You are signed in to shed until Nushi restarts") {
 		t.Errorf("with a locked key store: %v", err)
