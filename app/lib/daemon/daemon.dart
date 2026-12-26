@@ -98,14 +98,11 @@ const apiVersion = 191;
 /// The API of the newest stable release at least 7 days old, raised in
 /// the commit that cuts each stable release (`docs/development.md`'s
 /// Releases); a gate at or below it goes (`api_floor_test.dart`).
-const apiFloor = 169;
+const apiFloor = 183;
 
 // The gates above the floor (ADR 0004) go here, oldest first; the
-// settings file's are `settingsMoreApi`, `settingsAllApi` and
-// `agentChatsApi` (settings_file.dart), the assistant's `assistantApi`,
-// `assistantBeta2Api`, `assistantNotesApi`, `todoApi` and `onceADayApi`
-// (daemon_assistant.dart), and the Context card's `autoCompactApi`
-// (auto_compact.dart).
+// settings file's are `deshiPromptApi` and `deshiApisApi`
+// (settings_file.dart).
 // Each is a `const <name>Api`: it guards a call or a request field a
 // daemon between the floor and the app's API lacks (a field an older
 // daemon would drop unsaid most of all), and goes with the floor once the
