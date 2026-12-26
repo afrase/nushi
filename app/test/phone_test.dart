@@ -322,7 +322,7 @@ void main() {
       );
     }
     final text = find.text(long);
-    expect(tester.widget<Text>(text).maxLines, 3);
+    expect(tester.widget<Text>(text).maxLines, isNull);
     final paragraph = tester.renderObject<RenderParagraph>(
       find.descendant(of: text, matching: find.byType(RichText)),
     );
