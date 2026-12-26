@@ -70,6 +70,7 @@ func (a *Agent) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*ac
 	}
 	id := acp.SessionID(chat.Info().ID)
 	s.serve(id, a.ask, req.MCPServers)
+	s.listCommands(false)
 	return &acp.NewSessionResponse{SessionID: id, ConfigOptions: asACP(s.options())}, nil
 }
 
@@ -80,6 +81,7 @@ func (a *Agent) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*ac
 func (a *Agent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
 	id := string(req.SessionID)
 	if s, err := a.session(req.SessionID); err == nil {
+		defer s.listCommands(false)
 		s.show.Lock()
 		defer s.show.Unlock()
 		s.serve(req.SessionID, a.ask, req.MCPServers)
@@ -97,6 +99,7 @@ func (a *Agent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*
 		return nil, err
 	}
 	s.serve(req.SessionID, a.ask, req.MCPServers)
+	s.listCommands(false)
 	return &acp.LoadSessionResponse{ConfigOptions: asACP(s.options())}, nil
 }
 
@@ -159,12 +162,12 @@ func (a *Agent) StartPrompt(ctx context.Context, req *acp.PromptRequest) (func(c
 		return nil, errNoModel
 	}
 	p, err := prompt(req.Prompt)
-	if err != nil {
-		return nil, err
+	if err != nil { // over an image
+		return nil, messageError{err}
 	}
 	wait, err := s.send(ctx, p, nil)
 	if err != nil {
-		return nil, said(err)
+		return nil, s.refused(err)
 	}
 	return answered(wait), nil
 }
@@ -249,7 +252,7 @@ func (a *Agent) Steer(ctx context.Context, id acp.SessionID, blocks []acp.Conten
 		return false, err
 	}
 	taken, err := s.chat.Steer(ctx, p)
-	return taken, said(err)
+	return taken, s.refused(err)
 }
 
 func (a *Agent) SetSessionConfigOption(ctx context.Context, req *acp.SetSessionConfigOptionRequest) (*acp.SetSessionConfigOptionResponse, error) {

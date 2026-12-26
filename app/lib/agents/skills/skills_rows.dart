@@ -48,9 +48,11 @@ Widget skillMenu(Skill skill, List<MenuEntry> more) => MenuIcon.line(
 );
 
 /// A switch for where it acts ([where]: "everywhere", "in this project"),
-/// disabled with [why] when it can't act; [onChanged] runs the change.
+/// disabled with [why] when it can't act; [onChanged] runs the change, which
+/// [agent]'s chats take when its words say so ([AgentWords]' skillApplies).
 class SkillSwitch extends StatelessWidget {
   const new({
+    required this.agent,
     required this.on,
     required this.where,
     required this.onChanged,
@@ -58,6 +60,7 @@ class SkillSwitch extends StatelessWidget {
     super.key,
   });
 
+  final String agent;
   final bool on;
   final String where;
   final String why;
@@ -70,8 +73,9 @@ class SkillSwitch extends StatelessWidget {
       context,
       why.isNotEmpty
           ? why
-          : '${on ? 'On' : 'Off'} $where. Chats pick up a '
-                'change when they restart.',
+          : '${on ? 'On' : 'Off'} $where. '
+                '${agentWords(agent).skillApplies ?? 'Chats pick up a change '
+                        'when they restart.'}',
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -89,7 +93,8 @@ class SkillSwitch extends StatelessWidget {
 /// A row's name and, under it, its author's text, plain (never Markdown or
 /// links), then [note], Nushi's own words, in a muted line of its own (a
 /// plugin's counts), so a long description never pushes it out or passes
-/// it off as the author's; dimmed when [off].
+/// it off as the author's; dimmed when [off]. [problem], why the agent can't
+/// use it, is never dimmed: it is what there is to read then.
 Widget skillNamed(
   BuildContext context,
   String name,
@@ -97,23 +102,25 @@ Widget skillNamed(
   required bool off,
   List<Widget> after = const [],
   String note = '',
+  String problem = '',
 }) {
   final theme = NushiTheme.of(context);
   final t = theme.t;
-  return Opacity(
+  final named = Opacity(
     opacity: off ? 0.5 : 1,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        // [after] goes below a name that leaves it no room.
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Flexible(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.ui(t.text, weight: FontWeight.w500),
-              ),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.ui(t.text, weight: FontWeight.w500),
             ),
             ...after,
           ],
@@ -129,13 +136,31 @@ Widget skillNamed(
       ],
     ),
   );
+  if (problem.isEmpty) return named;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      named,
+      Text(problem, style: theme.ui(t.textMuted, size: 11)),
+    ],
+  );
 }
 
-/// A skill's state in words, when it isn't plainly on or off.
-String? _stateWord(String state) => switch (state) {
+/// The state of a skill that its agent lists and can't use (API 191): its
+/// file is broken, or another of its name comes first. Its `problem` says
+/// which.
+const unusable = 'unusable';
+
+/// Whether a skill in [state] is switched on. One that can't be used shows
+/// off: the agent doesn't have it.
+bool skillOn(String state) => state != 'off' && state != unusable;
+
+/// A skill's state in words, for one that is used, but not in every way.
+/// Off shows in its switch, and why one can't be used in a line of its own.
+String? skillStateWord(String state) => switch (state) {
   'name-only' => 'Name only',
   'user-invocable-only' => 'Only by /name',
-  'off' => 'Off',
+  'model-only' => 'Not by /name',
   _ => null,
 };
 
@@ -178,7 +203,7 @@ class _SkillRow extends StatelessWidget {
     // group, another agent's, the agent's own built-in ones) and why:
     // Delete then shows off, its reason as its tooltip.
     final deletable = !plugin && skill.source != 'system';
-    final word = _stateWord(skill.state);
+    final word = skillStateWord(skill.state);
     return Row(
       children: [
         Expanded(
@@ -186,10 +211,10 @@ class _SkillRow extends StatelessWidget {
             context,
             skill.name,
             skill.description,
-            off: skill.state == 'off',
+            off: !skillOn(skill.state),
+            problem: skill.problem,
             after: [
-              const SizedBox(width: 8),
-              if (word != null && word != 'Off') Text(word, style: muted),
+              if (word != null) Text(word, style: muted),
               if (skill.linked.isNotEmpty)
                 tooltip(
                   context,
@@ -208,9 +233,12 @@ class _SkillRow extends StatelessWidget {
           )
         else
           SkillSwitch(
-            on: skill.state != 'off',
+            agent: list.agent,
+            on: skillOn(skill.state),
             where: switchWhere(list.agent, skill),
-            why: switchWhy(list, skill.setIn),
+            why: skill.state == unusable
+                ? skill.problem
+                : switchWhy(list, skill.setIn),
             onChanged: ({required on}) => setSkillOn(list, skill, on: on),
           ),
         skillMenu(skill, [
@@ -261,6 +289,7 @@ class BuiltInGroup extends StatelessWidget {
                 ),
               ),
               SkillSwitch(
+                agent: list.agent,
                 on: !r.builtInOff,
                 where: 'everywhere',
                 why: r.builtInSetIn.isEmpty

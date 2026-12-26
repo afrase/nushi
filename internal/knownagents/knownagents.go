@@ -6,7 +6,7 @@
 // and the e2e tests run its harnesses on fake agents. What each agent does is in its own packages: internal/claude*, internal/codex*,
 // internal/ante* (Ante's bridge too, ADR 0030), internal/omp*,
 // internal/opencode*, internal/pi (Pi's and PiG's bridge, ADR 0039, 0078),
-// internal/freehand*, internal/antigravity* and internal/deshi (a library in
+// internal/freehand*, internal/antigravity* and internal/deshi* (a library in
 // the daemon's own process, ADR 0173).
 package knownagents
 
@@ -35,6 +35,7 @@ import (
 	"github.com/afrase/nushi/internal/codextrust"
 	"github.com/afrase/nushi/internal/deshi"
 	"github.com/afrase/nushi/internal/deshimcp"
+	"github.com/afrase/nushi/internal/deshiskills"
 	"github.com/afrase/nushi/internal/features/agents"
 	"github.com/afrase/nushi/internal/features/chats"
 	"github.com/afrase/nushi/internal/features/mcp"
@@ -172,9 +173,9 @@ func All(projects string) []Agent {
 			// harness of the library's (ADR 0173).
 			Harness: deshi.Harness{}, Local: deshi.Harness{}, Open: openDeshi(host), Connections: host,
 			Agent:  agents.Agent{BuiltIn: host.Ready},
-			Skills: deshi.Skills{}, Trust: deshi.Trust{Host: host},
-			// Its MCP servers are read, changed, checked and signed in to
-			// by the same one harness.
+			Skills: deshiskills.Deshi{Host: host}, Trust: deshi.Trust{Host: host},
+			// Its skills and MCP servers are read, changed, checked and
+			// signed in to by the same one harness.
 			MCP: func(func() (model.AgentRun, error)) mcp.Config {
 				return deshimcp.Deshi{Host: host, Open: browser.Open}
 			},

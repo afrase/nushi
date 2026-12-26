@@ -31,7 +31,10 @@ type inside struct {
 	goes    chan struct{} // a Continue came
 	free    chan error    // each Free's answer
 	history model.HistoryTold
-	last    *inside // the one opened last, for a fork or a move
+	lists   []model.Command // told of each session it opens, before the answer
+	last    *inside         // the one opened last, for a fork or a move
+	used    *acp.Usage      // of each turn
+	looks   chan struct{}   // when it isn't nil, a StartPrompt says so here, and waits until it is called off
 }
 
 // busyError says another program works in the session.
@@ -40,7 +43,16 @@ type busyError struct{}
 func (busyError) Error() string                { return "busy" }
 func (busyError) InUse() (program, cmd string) { return "The bakery's CLI", "" }
 
-func (a *inside) StartPrompt(_ context.Context, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
+func (a *inside) StartPrompt(ctx context.Context, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
+	if a.looks != nil {
+		a.looks <- struct{}{}
+		select {
+		case <-ctx.Done():
+			return nil, unsentError{ctx.Err()}
+		case <-time.After(5 * time.Second):
+			return nil, errors.New("nobody called it off")
+		}
+	}
 	select {
 	case err := <-a.refuse:
 		return nil, err
@@ -67,7 +79,7 @@ func (a *inside) Cancel(ctx context.Context, n *acp.CancelNotification) error {
 func (a *inside) turn(ctx context.Context) (*acp.PromptResponse, error) {
 	select {
 	case err := <-a.ends:
-		return &acp.PromptResponse{StopReason: acp.StopReasonEndTurn}, err
+		return &acp.PromptResponse{StopReason: acp.StopReasonEndTurn, Usage: a.used}, err
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-a.done:
@@ -82,7 +94,30 @@ func (a *inside) Continue(context.Context, acp.SessionID) (func(context.Context)
 
 func (a *inside) Free(context.Context, acp.SessionID) error { return <-a.free }
 
+func (a *inside) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
+	resp, err := a.proc.NewSession(ctx, req)
+	if err == nil {
+		a.list(resp.SessionID)
+	}
+	return resp, err
+}
+
+func (a *inside) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*acp.ForkSessionResponse, error) {
+	resp, err := a.proc.ForkSession(ctx, req)
+	if err == nil {
+		a.list(resp.SessionID)
+	}
+	return resp, err
+}
+
+func (a *inside) list(id acp.SessionID) {
+	if a.lists != nil {
+		a.in(string(id), model.CommandsListed{Commands: a.lists})
+	}
+}
+
 func (a *inside) LoadSession(_ context.Context, req *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
+	a.list(req.SessionID)
 	a.in(string(req.SessionID), a.history)
 	return &acp.LoadSessionResponse{}, nil
 }
@@ -101,7 +136,7 @@ func insideChatOf(t *testing.T, as func(*inside) Agent) (*Service, *inside, *cha
 	open := func(tell func(string, model.AgentEvent), ask Ask, _ *slog.Logger) (Agent, error) {
 		b := a
 		if a.last != nil { // the first may still be read from
-			b = &inside{ends: a.ends, refuse: a.refuse, cancels: a.cancels, went: a.went, goes: a.goes, free: a.free, history: a.history}
+			b = &inside{ends: a.ends, refuse: a.refuse, cancels: a.cancels, went: a.went, goes: a.goes, free: a.free, history: a.history, lists: a.lists}
 		}
 		a.last = b
 		b.proc = &proc{&fakeAgent{steerable: true}, make(chan struct{})}
@@ -124,6 +159,31 @@ func (a *inside) bake(t *testing.T, svc *Service, c *chat) string {
 		t.Fatal("the message went without its id")
 	}
 	return id
+}
+
+// A Stop reaches an agent that hasn't taken the message yet, as while it looks at a
+// disk that doesn't answer: the message waits in the queue, or is back in the box.
+func TestAStopBeforeTheMessageIsTaken(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	a.looks = make(chan struct{}, 1)
+	for _, back := range []bool{true, false} {
+		testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Bake"}, SendIdle))
+		<-a.looks
+		m, err := svc.Stop(t.Context(), c.id, back)
+		testcheck.NoErr(t, err)
+		if back != (m != nil && m.Text == "Bake") {
+			t.Errorf("taken back: %v, it gave %v", back, m)
+		}
+		idle(t, c)
+		c.mu.Lock()
+		if waits := len(c.queue) == 1; waits == back {
+			t.Errorf("taken back: %v, the queue has %v", back, c.queue)
+		}
+		c.mu.Unlock()
+		if got := shownLines(c); strings.Contains(got, "Bake") || strings.Contains(got, "failed") {
+			t.Errorf("it shows %s", got)
+		}
+	}
 }
 
 // shownLines is the transcript as kind letters and texts.

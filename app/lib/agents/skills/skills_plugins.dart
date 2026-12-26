@@ -93,16 +93,14 @@ class _PluginRow extends StatelessWidget {
             note: counts,
             off: !plugin.enabled,
             after: [
-              const SizedBox(width: 8),
               if (plugin.version.isNotEmpty) Text(plugin.version, style: muted),
-              if (plugin.scope != 'user') ...[
-                const SizedBox(width: 8),
+              if (plugin.scope != 'user')
                 Text('installed for this project', style: muted),
-              ],
             ],
           ),
         ),
         SkillSwitch(
+          agent: list.agent,
           on: plugin.enabled,
           where: plugin.switchScope == 'user'
               ? 'everywhere'

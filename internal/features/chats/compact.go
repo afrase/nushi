@@ -3,6 +3,7 @@ package chats
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -30,8 +31,42 @@ type TooLong interface {
 	TooLong()
 }
 
-// compactCommand is what a Compacter's chats offer.
+// compactCommand is what a Compacter's chats offer, beside what it lists.
 var compactCommand = model.Command{Name: "compact", Description: "Sum up the chat so far, to make room", Hint: "[what to keep]"}
+
+// withCompactLocked is listed, the commands the agent lists, with /compact
+// first if it is a Compacter. One of its own by that name goes: /compact never
+// reaches the agent.
+func (c *chat) withCompactLocked(listed []model.Command) []model.Command {
+	if _, ok := c.agent.(Compacter); !ok {
+		return listed
+	}
+	out := []model.Command{compactCommand}
+	for _, cmd := range listed {
+		if !isCompact(cmd) {
+			out = append(out, cmd)
+		}
+	}
+	return out
+}
+
+func isCompact(cmd model.Command) bool {
+	return strings.TrimPrefix(cmd.Name, "/") == compactCommand.Name
+}
+
+// offerCompactLocked takes listed, what a new agent told while its session
+// was being opened. A Compacter that told nothing yet offers /compact beside
+// what the chat had, unless it is among what the chat offers till then
+// (commandsLocked).
+func (c *chat) offerCompactLocked(listed []model.Command) {
+	_, compacts := c.agent.(Compacter)
+	switch {
+	case listed != nil:
+		c.commandsListedLocked(listed)
+	case compacts && !slices.ContainsFunc(c.commandsLocked(), isCompact):
+		c.commandsListedLocked(c.commands)
+	}
+}
 
 // compactsLocked says m is /compact for a Compacter, with its hint. One with
 // files or images is a message like any other.
@@ -47,25 +82,18 @@ func (c *chat) compactsLocked(m model.Message) (hint string, ok bool) {
 
 // compactLocked starts the turn that makes the chat shorter.
 func (c *chat) compactLocked(hint string, plain bool) {
-	c.startTurnLocked(nil, func(agent Agent, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
+	c.startTurnLocked(nil, func(ctx context.Context, agent Agent, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
 		by, ok := agent.(Compacter)
 		if !ok {
 			return nil, errNoCompact
 		}
-		return startCompact(by, req.SessionID, hint, plain)
+		return by.Compact(ctx, req.SessionID, hint, plain)
 	})
 	c.turnFrom, c.compacting = len(c.items), c.agent != nil
 }
 
 // promptRunsLocked says the running turn has a message.
 func (c *chat) promptRunsLocked() bool { return !c.started.IsZero() && !c.compacting }
-
-// startCompact is by's Compact, as startTurn starts a prompt.
-//
-//nolint:contextcheck // a turn outlives the request that started it
-func startCompact(by Compacter, id acp.SessionID, hint string, plain bool) (func(context.Context) (*acp.PromptResponse, error), error) {
-	return by.Compact(context.Background(), id, hint, plain)
-}
 
 var errNoCompact = errors.New("the agent can't compact without its model")
 

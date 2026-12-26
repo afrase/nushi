@@ -21,7 +21,7 @@ func (g *garden) fork(a *Agent, sid acp.SessionID, at string) (acp.SessionID, mo
 	g.follow(made.SessionID) // the other may be at work
 	_, err = a.LoadSession(g.t.Context(), &acp.LoadSessionRequest{SessionID: made.SessionID})
 	testcheck.NoErr(g.t, err)
-	told, _ := g.all()[0].(model.HistoryTold)
+	told, _ := last[model.HistoryTold](g)
 	return made.SessionID, told
 }
 

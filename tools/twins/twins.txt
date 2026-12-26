@@ -142,3 +142,8 @@ todo-note-name: which note: names the To do list reads and writes (one .md file 
   seen: the app took any note: under todo/ as its own, so a note in a folder there showed "No notes yet." with Edit on, and its save was refused (2026-12-17 review)
   daemon: internal/features/assistant/todonote.go validNote noteOutside
   app: app/lib/assistant/todo_words.dart validNote notesOutside
+
+reply-marks: the marks of the cards in front of a message, and that the words the user typed begin after the line that ends the cards
+  seen: the daemon finds the /name of a skill for Deshi behind the cards that the app's composer writes and reads (Deshi's skills, 2026-12-26)
+  daemon: internal/deshi/skills_unix.go cards cardsEnd typedWords
+  app: app/lib/composer/replies.dart withReplies _marker _from _end _endLine _markLine

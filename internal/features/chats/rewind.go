@@ -328,8 +328,10 @@ func (s *Service) Stop(ctx context.Context, chatID string, takeBack bool) (*mode
 // aren't an answer: a background one goes on working after the turn that
 // started it, its steps added at the end. After a message steered into a
 // running turn they are that turn's work (Ante's subagents run within
-// their call), as its own steps are. The app's unanswered (rewind.dart)
-// keeps the same rule; both sides' tests read testdata/unanswered.json.
+// their call), as its own steps are. What the message itself loaded
+// (OfMessage) is no answer either. The app's unanswered (rewind.dart)
+// keeps the same rule but for that; both sides' tests read
+// testdata/unanswered.json.
 // A schedule's message (Scheduled) is never taken back: it isn't the
 // user's to edit, and a Stop leaves their box empty (ADR 0168); nor is
 // another chat's (FromChat, ADR 0170).
@@ -343,7 +345,7 @@ func lastUnanswered(items []model.Item) int {
 	}
 	steered := items[i].Steered
 	if slices.ContainsFunc(items[i+1:], func(it model.Item) bool {
-		return (it.Parent == "" || steered) && (it.Kind == model.AgentMessage || it.Kind == model.ToolCall)
+		return (it.Parent == "" || steered) && (it.Kind == model.AgentMessage || it.Kind == model.ToolCall && !it.OfMessage)
 	}) {
 		return -1
 	}

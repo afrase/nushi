@@ -2274,7 +2274,9 @@ message Skill {
   string plugin = 4;
   // Its folder, which holds SKILL.md; with one_file, its one file.
   string path = 5;
-  // "on", "name-only", "user-invocable-only" or "off"; set_in names a
+  // "on", "name-only", "user-invocable-only", "off", or from API 191
+  // "model-only" (only the agent itself uses it, /name doesn't) and
+  // "unusable" (problem says why, and it has no switch); set_in names a
   // settings file that decides it other than the one SetSkillOn changes.
   string state = 6;
   string set_in = 7;
@@ -2304,16 +2306,24 @@ message Skill {
   // leaves the row out, as before.
   string trash_why = 15;
   string link_why = 16;
+  // Why the request's agent can't use the skill, or how little its chats
+  // hear of it, as a sentence for a person. Empty when all is well, and
+  // from a daemon before API 191.
+  string problem = 17;
 }
 
 message SkillAgent {
   string agent = 1;
-  // "on", "off", or "untrusted": it loads once the folder is trusted.
+  // "on", "off", or "untrusted": it loads once the folder is trusted. Also
+  // the other states of Skill. An agent that has it as "unusable" (API
+  // 191) lists the skill but doesn't load it.
   string state = 2;
   string set_in = 3;
   // The agent's own skill folder that links to it, when that's how it
   // loads it.
   string via = 4;
+  // As Skill's, for this agent (API 191).
+  string problem = 5;
 }
 
 message Plugin {
@@ -3273,6 +3283,10 @@ message Item {
   // still comes as an item: a chat can be forked or gone back to after it.
   // API 189.
   string question_call = 54;
+  // For a tool call: no act of the agent's. The user's message before it named
+  // what it loaded (a skill by /name), and it is there as soon as the message
+  // is. API 191.
+  bool of_message = 55;
 }
 
 // The chat a message came from (ADR 0170). API 180.

@@ -31,6 +31,7 @@ type session struct {
 	log  *slog.Logger
 	tell func(model.AgentEvent)
 	asks chan string // has the id of a call to ask's row while it is shown and no question came of it yet
+	menu menu
 
 	// view is what is shown, under show: its timers show output too. It is
 	// never taken while mu is held, nor by what the chat calls with its own
@@ -199,11 +200,14 @@ func (s *session) took(e harness.Event) {
 	began, foreign := s.began(e)
 	s.shown(e, began, foreign)
 	switch b := e.Body.(type) {
+	case harness.TurnStarted:
+		s.listCommands(true)
 	case harness.TurnEnded:
 		s.show.Lock()
 		long := s.view.tooLong()
 		s.show.Unlock()
 		s.endTurn(b, long)
+		s.listCommands(false) // it may have written a skill
 	case harness.OptionsChanged:
 		if b.Refused != "" || b.Moved != "" { // which counts for the other chats too
 			s.host.relist()
@@ -301,6 +305,7 @@ func (s *session) shown(e harness.Event, began, foreign bool) {
 		s.last = max(s.last, e.N)
 		if in, sent := e.Body.(harness.Input); sent { // the chat shows what it sent
 			s.view.sent(e.N, in)
+			s.view.loaded(e.N, in)
 		} else {
 			s.view.take(e)
 		}
@@ -368,7 +373,9 @@ func (s *session) forget(a *answer) (stopped bool) {
 
 // begin starts a turn with start, and returns the answer that waits for its
 // end. A Stop that came for was, the wait for a turn that is over, counts for
-// this one: it then doesn't start.
+// this one: it then doesn't start. Nor does it when start is called off (its
+// context is done) while the library still looks at the skills and servers, which
+// may be on a slow disk.
 func (s *session) begin(id string, was *answer, start func() error) (*answer, error) {
 	s.turns.Lock()
 	defer s.turns.Unlock()
@@ -378,7 +385,8 @@ func (s *session) begin(id string, was *answer, start func() error) (*answer, er
 		return nil, errStopped
 	}
 	if err := start(); err != nil {
-		if s.forget(a) && errors.Is(err, harness.ErrRunning) { // that one isn't what was to stop
+		stopped := s.forget(a)
+		if errors.Is(err, context.Canceled) || stopped && errors.Is(err, harness.ErrRunning) { // the turn that runs isn't what was to stop
 			return nil, errStopped
 		}
 		return nil, s.unconnected(err)
@@ -420,14 +428,14 @@ func (s *session) send(ctx context.Context, p harness.Prompt, was *answer) (wait
 		taken, err := s.chat.Steer(ctx, p)
 		if err != nil {
 			s.forget(a)
-			return ending{}, unsentError{said(err)}
+			return ending{}, unsentError{s.refused(err)}
 		}
 		if taken {
 			return a.wait(ctx)
 		}
 		next, err := s.send(ctx, p, a) // that turn is over
 		if err != nil {
-			return ending{}, unsentError{said(err)}
+			return ending{}, unsentError{s.refused(err)}
 		}
 		return next(ctx)
 	}, nil

@@ -14,3 +14,9 @@ The Skills view was asked to cover every agent, above all the shared convention:
 - A PiG project switch changes a file the repository may commit (one key, no absolute paths); `-skills/<folder>` turns off every project skill in a folder of that name.
 - When Claude reads `.agents/skills`, `claudeskills.Shared` adds those roots, `reads_shared` turns true and the link offer goes (`docs/facts/claude.md` says what was seen).
 - Amends 0051: the page is every agent's.
+
+**Amendment (2026-12-26): Deshi among the readers, and skills an agent can't use.**
+- **Deshi is a library in the daemon**, so `deshiskills` asks it and reads no file itself ([0173](0173-an-agent-in-the-daemons-own-process.md)). Its switch is by name, everywhere.
+- **A shared row has the picked agent's words.** Agents can name one skill differently (by its front matter, its folder or a link), and a switch goes by the agent's own name. So the name, description and tokens are the picked agent's, or those of the first agent that lists the skill if the picked one doesn't. Before, they were always the first one's, and a switch could send a name that its agent didn't know.
+- **An agent can list a skill that it can't use** (`unusable`), because its file is broken or another of its name comes first. It says why (`problem`), and the skill has no switch there. A shared one that no agent can use is only on the page of an agent that lists it.
+- **Deshi's linked roots are listed**, as its library says what it uses. They have no Delete: a repository could otherwise point it at any folder with skills. Nor has a shared skill that a worktree gets from the main checkout, where other agents would lose it. Only the page of an agent that lists such a skill shows it: others would have a project's one set of skills twice. A skill that another agent has from its own place keeps its Delete.

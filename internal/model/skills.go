@@ -80,10 +80,13 @@ type Skill struct {
 	// (opencode's lone <name>.md, or the SKILL.md right in a place).
 	Path    string
 	OneFile bool
-	// State is "on", "name-only", "user-invocable-only" or "off"; SetIn
-	// names a settings file that decides it other than the one Nushi
-	// changes for the skill.
+	// State is "on", "name-only", "user-invocable-only", "model-only", "off"
+	// or SkillUnusable; SetIn names a settings file that decides it other
+	// than the one Nushi changes for the skill.
 	State, SetIn string
+	// Problem is why the agent can't use the skill, or how little its chats
+	// hear of it, as a sentence for a person; "" when all is well.
+	Problem string
 	// Tokens is about what listing the skill costs every session's
 	// context.
 	Tokens int
@@ -108,13 +111,19 @@ type Skill struct {
 	TrashWhy, LinkWhy string
 }
 
+// SkillUnusable is the state of a skill that the agent lists and can't use:
+// its file is broken, or another skill of its name comes first. Problem says
+// which.
+const SkillUnusable = "unusable"
+
 // SkillAgent is a shared skill as one agent has it.
 type SkillAgent struct {
 	// Agent is the agent's name ("codex").
 	Agent string
 	// State is "on", "off", or "untrusted": the agent loads it once the
-	// folder is trusted. SetIn is as Skill's.
-	State, SetIn string
+	// folder is trusted, or another of Skill's. SetIn and Problem are as
+	// Skill's.
+	State, SetIn, Problem string
 	// Via is the agent's own skill folder that is a link to it (Claude's
 	// .claude/skills/<name>), when that's how the agent loads it.
 	Via string

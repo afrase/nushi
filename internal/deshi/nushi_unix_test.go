@@ -109,6 +109,42 @@ func TestEachSessionHasItsOwnKey(t *testing.T) {
 	}
 }
 
+// slowShed is a shed that says when it is asked for its tools and doesn't answer.
+type slowShed struct {
+	shed
+
+	asked chan struct{}
+	over  <-chan struct{}
+}
+
+func (s slowShed) List(string) ([]tools.Tool, string, error) {
+	s.asked <- struct{}{}
+	<-s.over
+	return nil, "", tools.ErrKey
+}
+
+// A message that is called off while the library still looks at what goes with it,
+// tools or skills, never got into the chat.
+func TestAMessageCalledOff(t *testing.T) {
+	g := newGarden(t)
+	slow := slowShed{asked: make(chan struct{}, 9), over: t.Context().Done()}
+	g.host.UseNushi(slow, Wishes{})
+	s, err := g.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: g.folder, MCPServers: entry("own")})
+	testcheck.NoErr(t, err)
+	g.pick(s.SessionID, modelOption, "shed/rose-1")
+	ctx, callOff := context.WithCancel(t.Context())
+	went := make(chan error, 1)
+	go func() {
+		_, err := g.StartPrompt(ctx, &acp.PromptRequest{SessionID: s.SessionID, Prompt: words("m-1", "Rake")})
+		went <- err
+	}()
+	<-slow.asked
+	callOff()
+	if err := <-went; !errors.Is(err, errStopped) {
+		t.Errorf("it says %v", err)
+	}
+}
+
 // Where nobody looks there is no ask, and calling it all the same asks nobody.
 func TestNoAskWhereNobodyLooks(t *testing.T) {
 	g, sid := tooled(t, fake.Reply{fake.Text("Hello.")},

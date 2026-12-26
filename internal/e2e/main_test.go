@@ -14,6 +14,7 @@ func TestMain(m *testing.M) {
 	if os.Getenv(scalesRan) != "" { // the MCP server of a test, scales
 		os.Exit(serveScales())
 	}
+	keysInMemory(m)
 	testcheck.RunInTempHome(m)
 	if fakeServer.dir != "" {
 		_ = os.RemoveAll(fakeServer.dir)

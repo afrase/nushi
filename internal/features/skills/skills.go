@@ -19,6 +19,7 @@ import (
 	"github.com/afrase/nushi/internal/logs"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/realpath"
+	"github.com/afrase/nushi/internal/skillfile"
 )
 
 // Reader is one agent's skills.
@@ -152,7 +153,7 @@ func (s *Service) list(ctx context.Context, agent, folder string, filesOnly bool
 		out.About[source] = logs.Tilde(line, home) // as the app shows a path
 	}
 	_, out.HasBuiltIn = r.(BuiltIn)
-	shared := s.shared(ctx, folder, map[string]model.Skills{agent: out})
+	shared := s.shared(ctx, folder, agent, &out)
 	vias := map[string]bool{}
 	for _, sk := range shared {
 		for _, a := range sk.Agents {
@@ -161,6 +162,7 @@ func (s *Service) list(ctx context.Context, agent, folder string, filesOnly bool
 	}
 	out.Skills = slices.DeleteFunc(out.Skills, func(sk model.Skill) bool { return sk.Source == "shared" || vias[sk.Path] })
 	for i := range out.Skills {
+		out.Skills[i].Problem = logs.Tilde(out.Skills[i].Problem, home)
 		err := s.canTrashOwn(r, folder, out.Skills[i].Path)
 		out.Skills[i].NoTrash, out.Skills[i].TrashWhy = err != nil, said(err)
 	}
@@ -190,27 +192,50 @@ func said(err error) string {
 
 // shared is every shared skill some agent loads in folder, by path (its
 // root's links resolved: agents spell the folder differently), with the
-// agents that load it, in the agents' order. lists are agents' lists
-// already read.
-func (s *Service) shared(ctx context.Context, folder string, lists map[string]model.Skills) []model.Skill {
+// agents that load it, in the agents' order. page is the agent asked for,
+// and list its list if already read. Agents can have one skill under
+// different names (its front matter's, its folder's, a link's), and a switch
+// goes by the agent's own: so a row has page's name, description, tokens and
+// problem if page lists it, else the words of the first agent that does.
+// NoTrash is set, with TrashWhy, for one that no agent has from a place of
+// folder's own (elsewhere). Such a skill, and one that no agent can use, is only
+// on the page of an agent that lists it.
+func (s *Service) shared(ctx context.Context, folder, page string, list *model.Skills) []model.Skill {
 	var out []model.Skill
+	home, _ := os.UserHomeDir()
+	top := skillfile.Top(realpath.Of(folder))
 	for _, name := range s.order {
-		for _, sk := range s.sharedOf(ctx, name, folder, lists) {
+		read := list
+		if name != page {
+			read = nil
+		}
+		for _, sk := range s.sharedOf(ctx, name, folder, read) {
+			away := elsewhere(top, sk)
 			sk.Path = filepath.Join(realpath.Of(filepath.Dir(sk.Path)), filepath.Base(sk.Path))
+			sk.Problem = logs.Tilde(sk.Problem, home)
 			i := slices.IndexFunc(out, func(o model.Skill) bool { return o.Path == sk.Path })
 			if i < 0 {
 				i = len(out)
 				base := sk
-				base.Source, base.State, base.SetIn, base.Agents = "shared", "on", "", nil
+				base.Source, base.State, base.SetIn, base.Problem, base.Agents = "shared", "on", "", "", nil
+				base.NoTrash, base.TrashWhy = away != "", away
 				out = append(out, base)
+			} else if out[i].NoTrash && away == "" { // another agent has it from its own place
+				out[i].NoTrash, out[i].TrashWhy, out[i].Everywhere = false, "", sk.Everywhere
 			}
-			a := model.SkillAgent{Agent: name, State: sk.State, SetIn: sk.SetIn}
+			if name == page && !slices.ContainsFunc(out[i].Agents, func(a model.SkillAgent) bool { return a.Agent == page }) {
+				out[i].Name, out[i].Description, out[i].Tokens, out[i].Problem = sk.Name, sk.Description, sk.Tokens, sk.Problem
+			}
+			a := model.SkillAgent{Agent: name, State: sk.State, SetIn: sk.SetIn, Problem: sk.Problem}
 			if len(sk.Agents) == 1 {
 				a.Via = sk.Agents[0].Via
 			}
 			out[i].Agents = append(out[i].Agents, a)
 		}
 	}
+	out = slices.DeleteFunc(out, func(sk model.Skill) bool {
+		return !slices.ContainsFunc(sk.Agents, func(a model.SkillAgent) bool { return a.Agent == page || a.State != model.SkillUnusable && !sk.NoTrash })
+	})
 	// The project's first, nearest first, then yours; by name in a folder.
 	slices.SortStableFunc(out, func(a, b model.Skill) int {
 		if a.Everywhere != b.Everywhere {
@@ -221,20 +246,40 @@ func (s *Service) shared(ctx context.Context, folder string, lists map[string]mo
 	return out
 }
 
+// elsewhere says why a project's shared skill isn't deleted from a page whose
+// repository begins at top, "" if it may be. The project can have .agents, or
+// .agents/skills in it, as a link, which may lead anywhere. And Deshi reads the main
+// checkout's in a worktree that has none: other agents lose the skill there, which
+// this page can't tell.
+func elsewhere(top string, sk model.Skill) string {
+	root := filepath.Dir(sk.Path)
+	above := filepath.Dir(root)
+	switch at := filepath.Dir(above); {
+	case sk.Everywhere:
+		return ""
+	case skillfile.Linked(at, filepath.Join(filepath.Base(above), filepath.Base(root))):
+		return "the project has its folder as a link"
+	case top != "" && !realpath.Within(at, top):
+		return "it is in the main checkout. Delete it there"
+	default:
+		return ""
+	}
+}
+
 // sharedOf is the shared skills agent name loads in folder: its
-// SharedReader's, else the shared ones its list has (from lists when read
-// already; what a list that fails gives still counts).
-func (s *Service) sharedOf(ctx context.Context, name, folder string, lists map[string]model.Skills) []model.Skill {
+// SharedReader's, else the shared ones its list has (list when read already;
+// what a list that fails gives still counts).
+func (s *Service) sharedOf(ctx context.Context, name, folder string, list *model.Skills) []model.Skill {
 	r := s.readers[name]
 	if sr, ok := r.(SharedReader); ok {
 		return sr.Shared(ctx, folder)
 	}
-	l, ok := lists[name]
-	if !ok {
-		l, _ = r.List(ctx, folder)
+	if list == nil {
+		l, _ := r.List(ctx, folder)
+		list = &l
 	}
 	var out []model.Skill
-	for _, sk := range l.Skills {
+	for _, sk := range list.Skills {
 		if sk.Source == "shared" {
 			out = append(out, sk)
 		}
@@ -350,6 +395,9 @@ func (s *Service) trashOwn(ctx context.Context, r Reader, folder, path string) e
 // canTrashShared says why Trash wouldn't move the shared skill sk, or a
 // link to it an agent lists, and moves nothing.
 func (s *Service) canTrashShared(folder string, sk model.Skill) error {
+	if sk.NoTrash {
+		return fmt.Errorf("Nushi doesn't move %s to the Trash: %s", sk.Path, sk.TrashWhy)
+	}
 	for _, a := range sk.Agents {
 		if a.Via != "" {
 			if err := s.canTrashOwn(s.readers[a.Agent], folder, a.Via); err != nil {
@@ -370,7 +418,7 @@ func (s *Service) Trash(ctx context.Context, agent, folder, path string) error {
 	if err := absolute(folder); err != nil {
 		return err
 	}
-	shared := s.shared(ctx, folder, nil)
+	shared := s.shared(ctx, folder, agent, nil)
 	i := slices.IndexFunc(shared, func(sk model.Skill) bool { return sk.Path == path })
 	if i < 0 {
 		r, err := s.reader(agent)
@@ -418,7 +466,7 @@ func (s *Service) Link(ctx context.Context, agent, folder, path string) error {
 	if err != nil {
 		return err
 	}
-	l, err := s.linker(ctx, r, agent, folder, path, s.shared(ctx, folder, nil))
+	l, err := s.linker(ctx, r, agent, folder, path, s.shared(ctx, folder, agent, nil))
 	if err != nil {
 		return err
 	}

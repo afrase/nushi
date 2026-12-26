@@ -143,16 +143,18 @@ A project's `.mcp.json` can name programs to run and servers to contact. Deshi u
 - **Runs:** Deshi executes every model command without a sandbox or permission prompt.
   - Accepted servers run as you when the model first calls them, or when a check asks them ([Deshi's MCP servers](mcp-and-skills.md#deshis-mcp-servers)).
   - If the file has servers, one `git config` run of up to 5 s finds the repository's main checkout.
-- **Reads:** The nearest `.mcp.json` from the chat folder up to the repository root, or only the chat folder's outside a repository. The library follows no link out of the repository.
+- **Reads:** The nearest `.mcp.json` from the chat folder up to the repository root, or only the chat folder's outside a repository. The library follows no link to it out of the repository.
   - The card shows each command line or address exactly, even a token typed there. Hiding part of a command could hide what it does.
   - For environment values and headers it shows only names, and the names of variables taken from your environment. If an entry names its own sign-in address, the card shows that too. Unusable entries don't appear.
   - From the repository root through the chat folder, Deshi sends each `AGENTS.md` or fallback `CLAUDE.md` to the model without asking.
+  - Deshi also tells the model the name and description of each skill in the project's `.agents/skills` and `.claude/skills` without asking. The model reads a skill's text when it uses it. The card doesn't show skills.
+  - Nothing in a skill runs by itself, but the model may do what it says ([Deshi's skills](mcp-and-skills.md#deshis-skills)).
 - **Writes:** "Start with them" stores a hash of every entry in the data folder's list of trusted folders. Any changed, added or removed server asks again. Your own on/off switch doesn't. "Start without them" stores nothing.
   - Trust covers subfolders and the repository's worktrees where the file has the same entries.
   - Adding, editing or removing a server in Settings keeps a trusted folder trusted if no other entry changed meanwhile.
 - **Limits:** Every message checks trust again. Without it, chats started by `chat_new`, a schedule or a fork still start, but leave the project's servers out.
   - A chat on a pull request's head starts without servers that nobody trusted. If a fork's head has the entries you trusted, the card asks on every start, because their files are the fork's.
-  - Deshi reads instruction files of up to 32 KB each and 64 KB total. It follows no links outside the repository.
+  - Deshi reads instruction files of up to 32 KB each and 64 KB total. It follows no links to them outside the repository. Skills can come through such links.
 - **Not covered:** The hash covers entries, not the scripts they start. A changed script in the folder runs without a new card.
   - The library asks for trust just before it reads the file. A file replaced between those two steps counts as trusted until the next message.
 - **See:** [`internal/deshi/trust_unix.go`](../../internal/deshi/trust_unix.go), [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md), [Deshi facts](../facts/deshi.md), [Deshi in the daemon](running-agents.md#deshi-in-the-daemon).

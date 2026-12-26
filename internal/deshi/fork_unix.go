@@ -65,6 +65,7 @@ func (a *Agent) ForkSession(ctx context.Context, req *acp.ForkSessionRequest) (*
 	}
 	forked := acp.SessionID(s.chat.Info().ID)
 	s.serve(forked, a.ask, req.MCPServers)
+	s.listCommands(false)
 	return &acp.ForkSessionResponse{SessionID: forked, ConfigOptions: asACP(s.options())}, nil
 }
 

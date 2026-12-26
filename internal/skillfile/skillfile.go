@@ -237,11 +237,14 @@ func Top(folder string) string {
 func CanTrash(project, yours []string, path string) error {
 	name := filepath.Base(path)
 	root := filepath.Dir(path)
-	if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.HasPrefix(name, ".") ||
-		!slices.Contains(project, root) && !slices.Contains(yours, root) {
+	_, err := os.Stat(filepath.Join(path, "SKILL.md"))
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.HasPrefix(name, ".") || err != nil {
 		return fmt.Errorf("%s isn't a skill's folder", path)
 	}
-	if _, err := os.Stat(filepath.Join(path, "SKILL.md")); err != nil {
+	if !slices.Contains(project, root) && !slices.Contains(yours, root) {
+		if filepath.Base(root) == "skills" && filepath.Base(filepath.Dir(root)) == ".claude" { // which other agents read too
+			return fmt.Errorf("Nushi moves %s to the Trash only on Claude's page, as it is in Claude's folder", path)
+		}
 		return fmt.Errorf("%s isn't a skill's folder", path)
 	}
 	if !slices.Contains(project, root) {

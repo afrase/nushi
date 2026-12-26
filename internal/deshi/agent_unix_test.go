@@ -28,7 +28,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	keysInMemory()
+	fake.KeysInMemory(m) // never those of whoever runs the tests
 	testcheck.RunInTempHome(m)
 }
 
@@ -146,6 +146,17 @@ func (g *garden) all() []model.AgentEvent {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return slices.Clone(g.told)
+}
+
+// last is the last told event of its kind. The commands come when they are read, so
+// an event's place among the others says little.
+func last[T model.AgentEvent](g *garden) (e T, ok bool) {
+	for _, told := range g.all() {
+		if t, is := told.(T); is {
+			e, ok = t, true
+		}
+	}
+	return e, ok
 }
 
 func (g *garden) clear() { g.follow("") }

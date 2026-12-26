@@ -32,6 +32,9 @@ func (Trust) Key(string) string { return "" }
 // LookUp does nothing for the same reason.
 func (*Host) LookUp() {}
 
+// SkillsChanged has no chat to tell.
+func (*Host) SkillsChanged() {}
+
 // Prompts are nothing, too.
 func (*Host) Prompts() (deshis, nushis string) { return "", "" }
 

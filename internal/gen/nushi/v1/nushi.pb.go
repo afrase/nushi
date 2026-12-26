@@ -10273,7 +10273,9 @@ type Skill struct {
 	Plugin string `protobuf:"bytes,4,opt,name=plugin,proto3" json:"plugin,omitempty"`
 	// Its folder, which holds SKILL.md; with one_file, its one file.
 	Path string `protobuf:"bytes,5,opt,name=path,proto3" json:"path,omitempty"`
-	// "on", "name-only", "user-invocable-only" or "off"; set_in names a
+	// "on", "name-only", "user-invocable-only", "off", or from API 191
+	// "model-only" (only the agent itself uses it, /name doesn't) and
+	// "unusable" (problem says why, and it has no switch); set_in names a
 	// settings file that decides it other than the one SetSkillOn changes.
 	State string `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
 	SetIn string `protobuf:"bytes,7,opt,name=set_in,json=setIn,proto3" json:"set_in,omitempty"`
@@ -10301,8 +10303,12 @@ type Skill struct {
 	// skills/torii is already there"), from API 162; link_why only from an
 	// agent Nushi links for. Empty from an older daemon: the app then
 	// leaves the row out, as before.
-	TrashWhy      string `protobuf:"bytes,15,opt,name=trash_why,json=trashWhy,proto3" json:"trash_why,omitempty"`
-	LinkWhy       string `protobuf:"bytes,16,opt,name=link_why,json=linkWhy,proto3" json:"link_why,omitempty"`
+	TrashWhy string `protobuf:"bytes,15,opt,name=trash_why,json=trashWhy,proto3" json:"trash_why,omitempty"`
+	LinkWhy  string `protobuf:"bytes,16,opt,name=link_why,json=linkWhy,proto3" json:"link_why,omitempty"`
+	// Why the request's agent can't use the skill, or how little its chats
+	// hear of it, as a sentence for a person. Empty when all is well, and
+	// from a daemon before API 191.
+	Problem       string `protobuf:"bytes,17,opt,name=problem,proto3" json:"problem,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10449,15 +10455,26 @@ func (x *Skill) GetLinkWhy() string {
 	return ""
 }
 
+func (x *Skill) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
 type SkillAgent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Agent string                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
-	// "on", "off", or "untrusted": it loads once the folder is trusted.
+	// "on", "off", or "untrusted": it loads once the folder is trusted. Also
+	// the other states of Skill. An agent that has it as "unusable" (API
+	// 191) lists the skill but doesn't load it.
 	State string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
 	SetIn string `protobuf:"bytes,3,opt,name=set_in,json=setIn,proto3" json:"set_in,omitempty"`
 	// The agent's own skill folder that links to it, when that's how it
 	// loads it.
-	Via           string `protobuf:"bytes,4,opt,name=via,proto3" json:"via,omitempty"`
+	Via string `protobuf:"bytes,4,opt,name=via,proto3" json:"via,omitempty"`
+	// As Skill's, for this agent (API 191).
+	Problem       string `protobuf:"bytes,5,opt,name=problem,proto3" json:"problem,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10516,6 +10533,13 @@ func (x *SkillAgent) GetSetIn() string {
 func (x *SkillAgent) GetVia() string {
 	if x != nil {
 		return x.Via
+	}
+	return ""
+}
+
+func (x *SkillAgent) GetProblem() string {
+	if x != nil {
+		return x.Problem
 	}
 	return ""
 }
@@ -15454,7 +15478,11 @@ type Item struct {
 	// names none). The transcript shows the question and not that call, which
 	// still comes as an item: a chat can be forked or gone back to after it.
 	// API 189.
-	QuestionCall  string `protobuf:"bytes,54,opt,name=question_call,json=questionCall,proto3" json:"question_call,omitempty"`
+	QuestionCall string `protobuf:"bytes,54,opt,name=question_call,json=questionCall,proto3" json:"question_call,omitempty"`
+	// For a tool call: no act of the agent's. The user's message before it named
+	// what it loaded (a skill by /name), and it is there as soon as the message
+	// is. API 191.
+	OfMessage     bool `protobuf:"varint,55,opt,name=of_message,json=ofMessage,proto3" json:"of_message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15844,6 +15872,13 @@ func (x *Item) GetQuestionCall() string {
 		return x.QuestionCall
 	}
 	return ""
+}
+
+func (x *Item) GetOfMessage() bool {
+	if x != nil {
+		return x.OfMessage
+	}
+	return false
 }
 
 // The chat a message came from (ADR 0170). API 180.
@@ -35228,7 +35263,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\n" +
 	"AboutEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb3\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xcd\x03\n" +
 	"\x05Skill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x16\n" +
@@ -35248,13 +35283,15 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\bno_trash\x18\r \x01(\bR\anoTrash\x12\x17\n" +
 	"\ano_link\x18\x0e \x01(\bR\x06noLink\x12\x1b\n" +
 	"\ttrash_why\x18\x0f \x01(\tR\btrashWhy\x12\x19\n" +
-	"\blink_why\x18\x10 \x01(\tR\alinkWhy\"a\n" +
+	"\blink_why\x18\x10 \x01(\tR\alinkWhy\x12\x18\n" +
+	"\aproblem\x18\x11 \x01(\tR\aproblem\"{\n" +
 	"\n" +
 	"SkillAgent\x12\x14\n" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x15\n" +
 	"\x06set_in\x18\x03 \x01(\tR\x05setIn\x12\x10\n" +
-	"\x03via\x18\x04 \x01(\tR\x03via\"\xbc\x02\n" +
+	"\x03via\x18\x04 \x01(\tR\x03via\x12\x18\n" +
+	"\aproblem\x18\x05 \x01(\tR\aproblem\"\xbc\x02\n" +
 	"\x06Plugin\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -35581,7 +35618,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x14\n" +
 	"\x05group\x18\x04 \x01(\tR\x05group\x12\x1d\n" +
 	"\n" +
-	"is_default\x18\x05 \x01(\bR\tisDefault\"\x95\r\n" +
+	"is_default\x18\x05 \x01(\bR\tisDefault\"\xb4\r\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x12.nushi.v1.ItemKindR\x04kind\x12\x12\n" +
@@ -35643,7 +35680,9 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\n" +
 	"unfinished\x185 \x01(\bR\n" +
 	"unfinished\x12#\n" +
-	"\rquestion_call\x186 \x01(\tR\fquestionCallJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"F\n" +
+	"\rquestion_call\x186 \x01(\tR\fquestionCall\x12\x1d\n" +
+	"\n" +
+	"of_message\x187 \x01(\bR\tofMessageJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"F\n" +
 	"\bFromChat\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +

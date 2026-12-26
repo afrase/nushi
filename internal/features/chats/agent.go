@@ -162,7 +162,7 @@ func resumes(init *acp.InitializeResponse) bool {
 func (c *chat) notOpeningLocked() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.opening, c.early = false, nil
+	c.opening, c.early, c.earlyListed = false, nil, nil
 }
 
 // newSession has agent start a session in folder.
@@ -344,22 +344,20 @@ func (s *Service) useLocked(c *chat, o opened) (tookChanged bool) {
 	if took := c.tookLocked(); c.record.Took == nil || *c.record.Took != *took {
 		c.record.Took, tookChanged = took, true
 	}
-	if _, ok := o.agent.(Compacter); ok {
-		c.commandsListedLocked([]model.Command{compactCommand})
-	}
 	c.endOwnTurnLocked(model.NotEnded, "")                  // the old agent's, which orphanLocked ended
 	c.canLoad, c.asleep, c.reapplying = o.load, false, true // until reapply
 	c.mcpChanged = false                                    // the new agent has the MCP servers as they are now
 	c.unsendLocked(c.failure)                               // it runs: why it couldn't is stale
 	c.emitLocked(model.Event{ChatID: c.id, Config: c.configShownLocked()})
 	go s.watch(c, o.agent)
-	early := c.early
-	c.opening, c.early = false, nil
+	early, listed := c.early, c.earlyListed[o.sid]
+	c.opening, c.early, c.earlyListed = false, nil, nil
 	for _, n := range early {
 		if string(n.SessionID) == o.sid {
 			c.updateLocked(n, nil)
 		}
 	}
+	c.offerCompactLocked(listed)
 	return tookChanged
 }
 

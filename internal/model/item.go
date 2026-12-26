@@ -230,6 +230,10 @@ type Item struct {
 	// Compaction says a tool call is the harness's own compaction of the
 	// conversation, as its kind reads it: hidden in the assistant's chat.
 	Compaction bool `json:",omitempty"`
+	// OfMessage says a tool call is no act of the agent's: the user's message
+	// before it named what it loaded (a skill by /name), and it is there as soon
+	// as the message is.
+	OfMessage bool `json:",omitempty"`
 	// Sent is when a message was sent: a user message through Nushi, an
 	// agent's as it began to arrive, else what the replay (SentMeta, or
 	// the harness's own replay meta read by chats' SentReader) or the

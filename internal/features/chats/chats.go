@@ -234,6 +234,7 @@ type chat struct {
 	commands     []model.Command
 	opening      bool                       // a session is being opened; its id isn't known yet
 	early        []*acp.SessionNotification // what came before its id did (SessionUpdate)
+	earlyListed  map[string][]model.Command // the commands an agent in the daemon told while it is being opened, by session (tell)
 	usage        model.Usage
 	record       model.ChatRecord
 	ultracode    atomic.Bool           // record.Ultracode, read where mu isn't held
@@ -253,6 +254,7 @@ type chat struct {
 	idleAtEnd    bool                  // a focus chat left open past the side chats' grace for its turn: closed as that ends (focusIdle)
 	done         chan struct{}         // closed when the running turn ends
 	sent         chan struct{}         // closed once the running turn's prompt is written
+	callOff      context.CancelFunc    // ends that writing, for an agent that takes it so (cancelLocked)
 	seq          int64                 // the last event's number
 	lastItem     int                   // the last item id given (item-N), never reused
 	probes       map[string]*silentRun // throwaway forks' runs, by session id
@@ -643,6 +645,9 @@ func (c *chat) cancelLocked() error {
 	case <-c.sent:
 		return cancelTurn(agent, cancel, c.svc.timing.stopGrace())
 	default: // the cancel must not reach the agent before the prompt
+		if c.kind.inProcess() { // one that may still wait for a disk
+			c.callOff()
+		}
 		sent := c.sent
 		go func() {
 			<-sent

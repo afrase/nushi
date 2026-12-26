@@ -114,6 +114,13 @@ func (connectionError) AtConnection() {}
 
 func (e connectionError) Unwrap() error { return e.error }
 
+// messageError is why a message is refused for what is in it (chats.AtMessage).
+type messageError struct{ error }
+
+func (messageError) AtMessage() {}
+
+func (e messageError) Unwrap() error { return e.error }
+
 // maxWords is how much of a server's words is shown.
 const maxWords = 500
 

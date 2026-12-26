@@ -1,6 +1,6 @@
 # 0173. An agent runs in the daemon's own process
 
-Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers).
+Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers) and 2026-12-26 (skills).
 
 ## Context
 Every agent so far is a program of its own that speaks the Agent Client Protocol to the daemon, some through a bridge. deshi (`github.com/afrase/deshi`) is a Go library: one shell tool, a chat that is one file which only grows, and an API of numbered events. A bridge for it would be a second process that turns those events into ACP updates, which the daemon then turns back, and on the way loses what the library knows and ACP has no words for: that a turn is its own, how it ended, that a try of a request is void and when the next one starts, the end of a command in the background.
@@ -16,7 +16,7 @@ Every agent so far is a program of its own that speaks the Agent Client Protocol
 - **Try again and Continue go on without a new message** (`ContinueTurn`), so the prompt isn't in the chat twice.
 - **It goes back in place** (`Rewinder`): to before a message of the user's, or to after a step of its own. No fork, no new session, no process ended. The way back is a rewind to the line that says it went back, which is why nothing asks before. A Stop's take-back is the same call.
 - **The transcript follows the history after each of these too.** After a compaction, a rewind, a fork or a move the agent tells its history again, with the ids that are gone, and the chat is what it says. Nothing is cut or copied by Nushi's own reckoning.
-- **`/compact` is a turn without a message** (`Compacter`). The line of the summary comes from the history. When a request fails in a way that may mean the chat is too long, the notice offers the way that asks no model.
+- **`/compact` is a turn without a message** (`Compacter`). The chat puts it first in every list of commands the agent tells, in place of one of the agent's by that name. The line of the summary comes from the history. When a request fails in a way that may mean the chat is too long, the notice offers the way that asks no model.
 - **A commit message is one question** (`Asker`), with no fork, mode or session to delete.
 - **No sleep.** An idle chat holds no process and no history in memory, so there is nothing to save.
 - **When the daemon stops, a running turn isn't cancelled**, it is closed. The history then says it was interrupted, not that the user stopped it, and Continue is offered.
@@ -73,3 +73,15 @@ The library now starts the user's MCP servers and a project's. Settings › MCP 
 - **Sign-in pages open from the daemon** through `internal/browser`, which Codex's sign-in on Linux uses too.
 
 Turned down: refusing to start a chat in an untrusted folder, since the servers are all that needs the trust; `"enabled": false` in `.mcp.json`, which would turn a server off for everybody.
+
+## Amended 2026-12-26: skills
+The library finds the skills in `.agents/skills` and `.claude/skills`, tells the model of them, and loads the one that a message names with `/name`. They get the same page, menu and rows as the other agents' skills.
+
+- **`internal/deshiskills` works on the one harness of the `Host`**, as `deshimcp` does. Nushi reads no `SKILL.md` for Deshi: the page shows what the library says a chat gets, with its reason for a skill that isn't used. Settings has no second reading of the files that could differ.
+- **The library is told which words the user typed** (`Prompt.Slash`), since only Nushi knows. They come after the cards of a reply or a review comment. Nushi's own hidden messages have none, so a `/` there stays text.
+- **A message that names a skill which can't be used isn't sent.** The user asked for the skill, and a model without it would do something else.
+- **The menu is told again when a turn begins or ends and after a switch.** Watching folders would be one more thing that runs, for a file that is usually written in a turn. A skill made outside a turn works when it is typed. The files are read beside the chat's events, so a slow disk holds up none, and no chat waits for them to open.
+- **The row "Load skill" comes from the log**, so it is there after a reopen. It belongs to the user's message (`Item.OfMessage`): it is no answer, and a Stop still takes the message back.
+- **A skill that the model picks has no row of its own.** The command that reads the file is there. Guessing skills from commands was turned down.
+- **A project's skills need no trust card.** They are text, as its `AGENTS.md` is, and nothing in one runs by itself.
+- **The switch is by name, for all folders**, in the library's own `skills.json`. A skill is known by its name, so one line holds in every worktree and no skill's file changes.

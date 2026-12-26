@@ -98,6 +98,7 @@ Nushi prepares a new session when context passes half the window, `SOUL.md` chan
 | A reply fails after a tool runs | Nushi shows the error without retrying. The tool may already have acted. |
 | Two consecutive turns fail after tool use | Nushi starts a fresh session before the next message without resending either turn. |
 | The agent needs setup or sign-in | Follow the notice before continuing. |
+| Deshi refuses the message, such as one with a skill that is off | Nushi says why and keeps the session. |
 
 ## Schedules
 

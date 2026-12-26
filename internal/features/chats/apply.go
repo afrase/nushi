@@ -63,9 +63,10 @@ func (c *chat) applyLocked(e model.AgentEvent) {
 	}
 }
 
-// commandsListedLocked takes the commands the agent offers, and remembers
-// them for its next chat.
+// commandsListedLocked takes the commands the agent offers, with /compact for
+// a Compacter, and remembers them for its next chat.
 func (c *chat) commandsListedLocked(listed []model.Command) {
+	listed = c.withCompactLocked(listed)
 	c.commands = c.kind.withTerminalCommands(listed)
 	c.emitLocked(model.Event{ChatID: c.id, Commands: slices.Clone(c.commands)})
 	if len(listed) > 0 && !slices.Equal(listed, c.svc.remembered.Commands(c.kind.Name)) {

@@ -194,7 +194,7 @@ func TestTrash(t *testing.T) {
 		{filepath.Join(config, "skills"), "isn't a skill's folder"},
 		{filepath.Join(config, "skills", "mine", "..", "..", "skills"), "isn't a skill's folder"},
 		{filepath.Join(top, ".agents", "skills", "release"), "isn't a skill's folder"},
-		{filepath.Join(top, ".claude", "skills", "claudeproj"), "isn't a skill's folder"},
+		{filepath.Join(top, ".claude", "skills", "claudeproj"), "only on Claude's page"},
 	} {
 		err := trashOwn(ctx, deeper, c.path)
 		if err == nil || !strings.Contains(err.Error(), c.want) {

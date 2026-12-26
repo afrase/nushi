@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -136,6 +137,137 @@ func TestListMergesShared(t *testing.T) {
 	}
 	if _, err := svc.List(ctx, "claude", "rel"); err == nil {
 		t.Error("a relative folder: not refused")
+	}
+}
+
+// Agents name one shared skill differently. The row on each agent's page has
+// that agent's words, so its switch sends the name it knows; an agent that
+// doesn't list the skill sees the first one's.
+func TestASharedRowHasThePagesAgentsWords(t *testing.T) {
+	calls := &[]string{}
+	reader := func(agent, skill string, tokens int) *fakeReader {
+		return &fakeReader{name: agent, calls: calls, list: model.Skills{Skills: []model.Skill{
+			{Name: skill, Description: skill + " for a recipe", Tokens: tokens, Source: "shared", Path: "/r/.agents/skills/page-proof", State: "on"}}}}
+	}
+	claude := &fakeClaude{name: "claude", calls: calls}
+	for i, link := range []string{"proof-link", "second-link"} {
+		claude.shared = append(claude.shared, model.Skill{Name: link, Description: link + " for a recipe", Tokens: 5 + i, Source: "shared",
+			Path: "/r/.agents/skills/page-proof", State: "on", Agents: []model.SkillAgent{{Via: "/r/.claude/skills/" + link}}})
+	}
+	none := func([]string, []string, string) error { return nil }
+	svc := New([]string{"codex", "claude", "ante", "pi"}, map[string]Reader{
+		"codex": reader("codex", "Page Proof", 7), "claude": claude, "ante": reader("ante", "page-proof", 9), "pi": &fakeReader{name: "pi", calls: calls},
+	}, none, nil)
+	for _, tc := range []struct {
+		agent, name string
+		tokens      int
+	}{{"codex", "Page Proof", 7}, {"claude", "proof-link", 5}, {"ante", "page-proof", 9}, {"pi", "Page Proof", 7}} {
+		l, err := svc.List(t.Context(), tc.agent, "/r")
+		testcheck.NoErr(t, err)
+		if len(l.Skills) != 1 {
+			t.Fatalf("%s's page has %q", tc.agent, show(l.Skills))
+		}
+		row := l.Skills[0]
+		if row.Name != tc.name || row.Description != tc.name+" for a recipe" || row.Tokens != tc.tokens {
+			t.Errorf("%s's row is %q, %q, %d tokens; want %q, %d", tc.agent, row.Name, row.Description, row.Tokens, tc.name, tc.tokens)
+		}
+		var agents []string
+		for _, a := range row.Agents {
+			agents = append(agents, a.Agent)
+		}
+		if want := []string{"codex", "claude", "claude", "ante"}; !slices.Equal(agents, want) {
+			t.Errorf("on %s's page %q load it, want %q", tc.agent, agents, want)
+		}
+	}
+}
+
+// A skill that one agent can't use stays on the row with that agent's reason,
+// and other pages have it only while some agent uses it. The row's own problem is
+// that of the page's agent.
+func TestASkillThatAnAgentCantUse(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	calls := &[]string{}
+	shared := func(name, state, problem string) model.Skill {
+		return model.Skill{Name: name, Source: "shared", Path: "/r/.agents/skills/" + name, State: state, Problem: problem}
+	}
+	const noEnd = "Not used: its front matter has no closing ---."
+	first := "Not used here: " + home + "/bakery/.agents/skills/tidy comes first."
+	codex := &fakeReader{name: "codex", calls: calls, list: model.Skills{Skills: []model.Skill{shared("glaze", "on", "")}}}
+	deshi := &fakeReader{name: "deshi", calls: calls, list: model.Skills{Skills: []model.Skill{
+		shared("glaze", model.SkillUnusable, noEnd), shared("crumb", model.SkillUnusable, noEnd),
+		{Name: "tidy", Source: "user", Path: "/r/.claude/skills/tidy", State: model.SkillUnusable, Problem: first}}}}
+	svc := New([]string{"codex", "deshi", "pi"}, map[string]Reader{"codex": codex, "deshi": deshi, "pi": &fakeReader{name: "pi", calls: calls}},
+		func([]string, []string, string) error { return nil }, func(context.Context, []string, []string, string) error { return nil })
+	for _, tc := range []struct {
+		agent string
+		want  []string
+	}{
+		{"deshi", []string{"user tidy |Not used here: ~/bakery/.agents/skills/tidy comes first.", "shared crumb deshi:unusable |" + noEnd, "shared glaze codex:on deshi:unusable |" + noEnd}},
+		{"codex", []string{"shared glaze codex:on deshi:unusable |"}},
+		{"pi", []string{"shared glaze codex:on deshi:unusable |"}},
+	} {
+		l, err := svc.List(t.Context(), tc.agent, "/r")
+		testcheck.NoErr(t, err)
+		got := show(l.Skills)
+		for i, sk := range l.Skills {
+			got[i] += " |" + sk.Problem
+			for _, a := range sk.Agents {
+				if want := map[string]string{"deshi": noEnd}[a.Agent]; a.Problem != want {
+					t.Errorf("on %s's page %s says of %s %q, want %q", tc.agent, a.Agent, sk.Name, a.Problem, want)
+				}
+			}
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s's page has\n%q\nwant\n%q", tc.agent, got, tc.want)
+		}
+	}
+	const crumb = "/r/.agents/skills/crumb"
+	if err := svc.Link(t.Context(), "codex", "/r", crumb); err == nil {
+		t.Error("codex was given a skill that its page doesn't show")
+	}
+	testcheck.NoErr(t, svc.Trash(t.Context(), "deshi", "/r", crumb)) // it is that page's to delete
+}
+
+// A project's .agents/skills that is a link may lead anywhere, so what is there
+// isn't deleted, unless another agent has it from its own place, which is yours.
+func TestNothingIsDeletedThroughAProjectsLink(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	testcheck.NoErr(t, err)
+	yours, repo := filepath.Join(dir, "home", ".agents", "skills"), filepath.Join(dir, "bakery")
+	testcheck.Write(t, filepath.Join(yours, "proof", "SKILL.md"), "Weigh it.")
+	testcheck.Link(t, yours, filepath.Join(repo, ".agents", "skills"))
+	calls := &[]string{}
+	reader := func(name string, sk model.Skill) *fakeReader {
+		sk.Name, sk.Source, sk.State = "proof", "shared", "on"
+		return &fakeReader{name: name, calls: calls, list: model.Skills{Skills: []model.Skill{sk}}}
+	}
+	through := reader("deshi", model.Skill{Path: filepath.Join(repo, ".agents", "skills", "proof")})
+	direct := reader("codex", model.Skill{Path: filepath.Join(yours, "proof"), Everywhere: true})
+	for _, tc := range []struct {
+		name    string
+		readers map[string]Reader
+		order   []string
+		kept    bool
+	}{
+		{"through the link alone", map[string]Reader{"deshi": through}, []string{"deshi"}, true},
+		{"and from its place", map[string]Reader{"deshi": through, "codex": direct}, []string{"deshi", "codex"}, false},
+		{"from its place first", map[string]Reader{"deshi": through, "codex": direct}, []string{"codex", "deshi"}, false},
+	} {
+		*calls = nil
+		svc := New(tc.order, tc.readers, func([]string, []string, string) error { return nil }, func(_ context.Context, project, yours []string, _ string) error {
+			*calls = append(*calls, fmt.Sprint(project, yours))
+			return nil
+		})
+		l, err := svc.List(t.Context(), "deshi", repo)
+		testcheck.NoErr(t, err)
+		if len(l.Skills) != 1 || l.Skills[0].NoTrash != tc.kept || (l.Skills[0].TrashWhy != "") != tc.kept {
+			t.Errorf("%s: %+v", tc.name, l.Skills)
+		}
+		err = svc.Trash(t.Context(), "deshi", repo, filepath.Join(yours, "proof"))
+		if want := fmt.Sprint([]string(nil), []string{yours}); (err != nil) != tc.kept || !tc.kept && !slices.Equal(*calls, []string{want}) || tc.kept && len(*calls) > 0 {
+			t.Errorf("%s: %v, moved %q", tc.name, err, *calls)
+		}
 	}
 }
 
