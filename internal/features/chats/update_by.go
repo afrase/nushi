@@ -52,6 +52,9 @@ func (c *chat) stopByLocked(by model.FromChat) (<-chan struct{}, error) {
 	case runs && c.stopped:
 		return nil, stays("it is stopping already")
 	case !runs && !c.ownTurn && !c.waitsLocked():
+		if why := c.holdBesideTurnLocked("it"); why != "" { // chats_list may call it working for that
+			return nil, stays("no turn runs there, but " + why)
+		}
 		return nil, stays("no turn runs there")
 	}
 	c.logLocked().Info("turn stopped", "by", by.ID)

@@ -58,6 +58,15 @@ func TestAnAgentStopsATurn(t *testing.T) {
 	p.cb.mu.Unlock()
 }
 
+// Work in the background isn't the turn's, so a stop leaves it, and says what it is.
+func TestAnAgentsStopNamesWhatElseRuns(t *testing.T) {
+	p := newChatPair(t, Options{})
+	p.cb.mu.Lock()
+	p.cb.items = append(p.cb.items, npmTest())
+	p.cb.mu.Unlock()
+	wantHeld(t, p.svc.StopBy(t.Context(), p.cb.id, tidy(true).From), "no turn runs there, but it runs in background: npm test")
+}
+
 // An agent that doesn't heed the stop is said to work on.
 func TestAnAgentsStopIsNotHeeded(t *testing.T) {
 	p := newChatPair(t, Options{Timing: Timing{StopGrace: time.Millisecond}})
