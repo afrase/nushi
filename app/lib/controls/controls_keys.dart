@@ -97,8 +97,8 @@ enum KeyCapLook {
 /// [height] high (more as the text grows), hugging its key and at least
 /// [minWidth] wide so a short key isn't a crumb. [ring] draws the 2-point
 /// focus ring (the keyboard's focus, or listening); [lit], the row it
-/// sits on is under the pointer, puts the row's tint on it too, so the
-/// cap keeps its edge there. Without [onTap] it's a key that can't change
+/// sits on is under the pointer, puts the row's tint on a plain cap so
+/// it keeps its edge. Without [onTap] it's a key that can't change
 /// (a fixed one): `textSecondary`, no hover, hand or focus. [typed]:
 /// listening, [keys] are those pressed so far, waiting for more.
 class KeyCapButton extends StatelessWidget {
@@ -174,12 +174,11 @@ class KeyCapButton extends StatelessWidget {
         theme.code(on ? t.text : t.textSecondary, size: 12),
       ),
     };
-    final base = switch (look) {
+    final fill = switch (look) {
       KeyCapLook.listening || KeyCapLook.chosen => t.accentSoft,
       KeyCapLook.none => null,
-      KeyCapLook.key => t.lifted,
+      KeyCapLook.key => lit ? Color.alphaBlend(t.hover, t.lifted) : t.lifted,
     };
-    final fill = lit && base != null ? Color.alphaBlend(t.hover, base) : base;
     final ringed = ring || (on && (ShowLook.of(context)?.focus ?? false));
     final border = ringed
         ? Border.all(color: t.focus, width: 2)
@@ -213,6 +212,9 @@ class KeyCapButton extends StatelessWidget {
       onTap: onTap,
       tooltip: tooltip,
       fill: fill,
+      // The row already shows hover. Never tint the cap twice or
+      // darken a chosen or listening key's accent under its letters.
+      tint: !lit && (look == KeyCapLook.key || look == KeyCapLook.none),
       child: box,
     );
   }

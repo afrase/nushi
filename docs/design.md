@@ -368,7 +368,7 @@ Use `PromptBox` (`prompt_box.dart`) for text that agents read. Keep the box in p
 
 #### Keyboard shortcuts
 
-Use a 36-point row (`shortcut_row.dart`). Put the name on the left and `ShortcutField` (`shortcut_field.dart`) on the right. Its `KeyCapButton` uses unscaled code at 12, width at least 46 and height 24 or more for larger text. Use `lifted` by default, `accentSoft` and `accentInk` for a chosen key and a `fieldBorder` outline for "None".
+Use a 36-point row (`shortcut_row.dart`). Put the name on the left and `ShortcutField` (`shortcut_field.dart`) on the right. Its `KeyCapButton` uses unscaled code at 12, width at least 46 and height 24 or more for larger text. Use `lifted` by default, `accentSoft` and `accentInk` for a chosen key and a `fieldBorder` outline for "None". Only plain caps take the row’s hover tint, once. Chosen and listening keys keep their accent colours.
 
 - Clicking the row starts listening. Grow "Press keys…" to the left. The cap is the only focus stop for assignment. Show its ring for keyboard focus (`:focus-visible`) or listening. Fixed keys take no hover, focus or pointer.
 - Align caps to the widest slot in each group. Reserve slots for Reset and No key. Show Reset for changes. Show No key on hover or focus and keep it reachable by Tab.
@@ -411,7 +411,7 @@ Drag a `Resizable` edge only during a primary press. Stop on release, even outsi
 
 Use `hover` and `pressed` over the fill. Lighten a hovered primary button. Use `focusRing` for a 2-point keyboard ring in `focus`. On an accent fill, draw it outside with a 2-point `onAccent` edge (`accentFocusRing`). Active toggles use `lit` or `held` without changing shape. Use `IconTap(lit:)` when the state must stand out.
 
-`Tap` uses hover tint for focus. When a list takes focus as one unit (`FileList`), switch the selected row from `selected` to `accentSoft`. A focused pane (`DiffKeys`) uses an inset 2-point ring. Reserve its space even without focus.
+`Tap` uses hover tint for focus on ordinary rows and a 2-point inset `focusRing` over the fill on selected rows. When a list takes focus as one unit (`FileList`), switch the selected row from `selected` to `accentSoft`. A focused pane (`DiffKeys`) uses an inset 2-point ring. Reserve its space even without focus.
 
 Disable controls at 45% opacity (`_faded`), including `PillLink`. Remove the hand pointer and focus. Grey the `IconTap` glyph instead. Use `line` for disabled field borders.
 

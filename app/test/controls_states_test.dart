@@ -1,0 +1,64 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/controls.dart';
+import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/theme/theme.dart';
+
+import 'harness.dart';
+
+void main() {
+  for (final t in [Tokens.light, Tokens.dark]) {
+    testWidgets('Tab marks the selected row without shifting it, '
+        '${t.brightness.name}', (tester) async {
+      const selected = Text('General');
+      await tester.pumpWidget(
+        themed(
+          Column(
+            children: [
+              Tap(
+                onTap: () {},
+                selected: true,
+                fill: t.accentSoft,
+                padding: const EdgeInsets.all(8),
+                child: selected,
+              ),
+              Tap(onTap: () {}, child: const Text('Appearance')),
+            ],
+          ),
+          tokens: t,
+        ),
+      );
+      final label = find.byWidget(selected);
+      final at = tester.getRect(label);
+      final content = tester.element(label);
+      BoxDecoration layer(DecorationPosition position) =>
+          tester
+                  .widgetList<DecoratedBox>(
+                    find.ancestor(
+                      of: label,
+                      matching: find.byType(DecoratedBox),
+                    ),
+                  )
+                  .firstWhere((box) => box.position == position)
+                  .decoration
+              as BoxDecoration;
+      BoxBorder? ring() => layer(DecorationPosition.foreground).border;
+      expect(ring(), isNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(
+        tester.element(label),
+        same(content),
+        reason: 'keep menu anchors mounted',
+      );
+      expect(ring(), Border.all(color: t.focus, width: 2));
+      expect(layer(DecorationPosition.background).color, t.accentSoft);
+      expect(tester.getRect(label), at);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(tester.element(label), same(content));
+      expect(ring(), isNull);
+      expect(layer(DecorationPosition.background).color, t.accentSoft);
+    });
+  }
+}
