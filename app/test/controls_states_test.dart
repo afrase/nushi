@@ -18,6 +18,17 @@ void main() {
       tester,
     ) async {
       const states = ['rest', 'hover', 'press'];
+      final controls = <String, Widget Function(String)>{
+        for (final k in ButtonKind.values)
+          k.name: (label) => Button(label: label, kind: k, onPressed: () {}),
+        'pill': (label) => PillButton(label: label, onPressed: () {}),
+        'active': (label) =>
+            PillButton(label: label, on: true, onPressed: () {}),
+        'link': (label) => PillLink(label, onTap: () {}),
+        for (final tone in NoteTone.values)
+          'note ${tone.name}': (label) =>
+              NotePill(label, tone: tone, onTap: () {}),
+      };
       await tester.pumpWidget(
         themed(
           Column(
@@ -29,14 +40,10 @@ void main() {
                     pressed: state == 'press',
                     focus: false,
                   ),
-                  child: Row(
+                  child: Wrap(
                     children: [
-                      for (final k in ButtonKind.values)
-                        Button(
-                          label: '${k.name} $state',
-                          kind: k,
-                          onPressed: () {},
-                        ),
+                      for (final MapEntry(:key, :value) in controls.entries)
+                        value('$key $state'),
                     ],
                   ),
                 ),
@@ -45,10 +52,10 @@ void main() {
           tokens: t,
         ),
       );
-      for (final k in ButtonKind.values) {
+      for (final key in controls.keys) {
         final fills = <Color>{};
         for (final state in states) {
-          final label = '${k.name} $state';
+          final label = '$key $state';
           final f = find.text(label);
           final ink = tester.widget<Text>(f).style!.color!;
           final box = tester.widget<Container>(
@@ -68,7 +75,7 @@ void main() {
             reason: '$label rounded',
           );
         }
-        expect(fills, hasLength(states.length), reason: k.name);
+        expect(fills, hasLength(states.length), reason: key);
       }
     });
   }

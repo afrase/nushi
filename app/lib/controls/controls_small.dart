@@ -360,25 +360,28 @@ class PillLink extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       tooltip: tooltip,
-      builder: (context, look) => _faded(
-        look,
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: room / 2,
-            vertical: 2,
+      builder: (context, look) {
+        final (ink, fill) = _tintedPair(t, look, t.accentInk, t.accentSoft);
+        return _faded(
+          look,
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: room / 2,
+              vertical: 2,
+            ),
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(NushiTheme.pill),
+            ),
+            foregroundDecoration: focusRing(
+              t,
+              look,
+              radius: BorderRadius.circular(NushiTheme.pill),
+            ),
+            child: Text(text, style: theme.code(ink, size: 11.5)),
           ),
-          decoration: BoxDecoration(
-            color: _over(t, look, t.accentSoft),
-            borderRadius: BorderRadius.circular(NushiTheme.pill),
-          ),
-          foregroundDecoration: focusRing(
-            t,
-            look,
-            radius: BorderRadius.circular(NushiTheme.pill),
-          ),
-          child: Text(text, style: theme.code(t.accentInk, size: 11.5)),
-        ),
-      ),
+        );
+      },
     );
   }
 }

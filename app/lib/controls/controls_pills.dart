@@ -80,12 +80,12 @@ class PillButton extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final finished = done ?? false;
-    final fg = finished
+    final baseInk = finished
         ? t.onAccent
         : on
         ? t.accentInk
         : t.text;
-    final fill = finished
+    final baseFill = finished
         ? t.accent
         : on
         ? t.accentSoft
@@ -102,6 +102,7 @@ class PillButton extends StatelessWidget {
       tooltip: tooltip,
       ownBusy: true,
       builder: (context, look) {
+        final (fg, fill) = _tintedPair(t, look, baseInk, baseFill);
         final tall = small ? smallHeight : height;
         final box = Container(
           height: lines > 1 ? null : tall,
@@ -110,10 +111,7 @@ class PillButton extends StatelessWidget {
             horizontal: pad + lent,
             vertical: lines > 1 ? 6 : 0,
           ),
-          decoration: BoxDecoration(
-            color: finished ? fill : _over(t, look, fill),
-            borderRadius: round,
-          ),
+          decoration: BoxDecoration(color: fill, borderRadius: round),
           foregroundDecoration: focusRing(t, look, radius: round),
           child: busyFace(
             look,
@@ -305,9 +303,9 @@ class NotePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final (ink, fill) = colors(t, tone);
+    final (baseInk, baseFill) = colors(t, tone);
     final round = BorderRadius.circular(NushiTheme.pill);
-    Widget pill(ControlLook? look) => Container(
+    Widget pill(ControlLook? look, Color ink, Color fill) => Container(
       height: small
           ? smallHeight
           : body
@@ -317,10 +315,7 @@ class NotePill extends StatelessWidget {
         left: (icon == null && !busy ? 9 : 7) - (small ? 2 : 0),
         right: (trailing == null ? 9 : 5) - (small ? 2 : 0),
       ),
-      decoration: BoxDecoration(
-        color: look == null ? fill : _over(t, look, fill),
-        borderRadius: round,
-      ),
+      decoration: BoxDecoration(color: fill, borderRadius: round),
       foregroundDecoration: look == null
           ? null
           : focusRing(t, look, radius: round),
@@ -357,13 +352,18 @@ class NotePill extends StatelessWidget {
       ),
     );
     if (onTap == null) {
-      final plain = pill(null);
+      final plain = pill(null, baseInk, baseFill);
       return tip.isEmpty ? plain : tooltip(context, tip, plain);
     }
     return Pressable(
       onTap: onTap,
       tooltip: tip,
-      builder: (_, look) => pill(look),
+      builder: (_, look) {
+        final (ink, fill) = tone == NoteTone.solid
+            ? (baseInk, _primaryFill(t, look))
+            : _tintedPair(t, look, baseInk, baseFill);
+        return pill(look, ink, fill);
+      },
     );
   }
 }
