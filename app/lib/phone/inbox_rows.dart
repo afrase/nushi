@@ -12,7 +12,7 @@ import 'package:nushi/theme/theme.dart';
 
 /// Whether the screen has little room for its text's size (a small phone,
 /// or large text): a row's state then goes under its title.
-bool _narrow(BuildContext context) {
+bool inboxNarrow(BuildContext context) {
   final mq = MediaQuery.of(context);
   return mq.size.width / mq.textScaler.scale(1) < 300;
 }
@@ -54,7 +54,7 @@ class ChatRow extends StatelessWidget {
         final title = phoneText(context, size: 15, weight: FontWeight.w500);
         // Asleep, its title and mark recede; where it is stays readable.
         final small = asleep ? t.textMuted : t.textSecondary;
-        final narrow = _narrow(context);
+        final narrow = inboxNarrow(context);
         final state = _State(chat);
         final under = assistant
             ? switch (NeedsWhy.of(chat)) {
@@ -112,8 +112,8 @@ class ChatRow extends StatelessWidget {
 }
 
 /// A chat that needs the user, on the Needs you card: its project, its
-/// title and why ([NeedsWhy]). It only opens the chat, where the
-/// prompt is answered. Once the chat no longer needs the user the row goes,
+/// title and why ([NeedsWhy]). Tap to open the chat and answer
+/// the prompt. Once the chat no longer needs the user the row goes,
 /// and as it fades it still says why it was there.
 class NeedsRow extends StatefulWidget {
   const new(this.chat, {required this.onTap, super.key, this.before = ''});
@@ -193,7 +193,7 @@ class _NeedsRowState extends State<NeedsRow> {
                 const SizedBox(width: 10),
                 ColorChip(c),
               ],
-              if (!_narrow(context)) ...[
+              if (!inboxNarrow(context)) ...[
                 const SizedBox(width: 8),
                 Icon(Icons.chevron_right, size: 18, color: t.needs),
               ],
