@@ -354,6 +354,8 @@ For progress text, use a small spinner in the text colour with `BusyWords` (`loa
 
 ### Settings
 
+Reveal the selected section in the navigation when Settings opens, switches sections or shrinks. Keep manual scroll positions on ordinary updates.
+
 Put labels on the left (13, `text`) and controls on the right. Keep descriptions to one line (12, `textMuted`). Use `descriptionLines` for external text and `note` for independent information. Separate rows with hairlines. Move single rows into adjacent groups and put group actions beside the title. Use `Segmented` for two values and `Button` for actions. Open long editable text in a dialog. Show Edited and Reset after changes.
 
 #### Accounts and providers
