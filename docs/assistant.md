@@ -221,7 +221,7 @@ Use **⋯** to set a due date, record who you're waiting for or move an item to 
 Open a task to see its source, project, dates, linked files and notes. **From the chat** preserves a project chat's original words. Use **Notes › Edit** for your own text.
 
 - **Save** creates a note if necessary and preserves the original heading, source and quoted text. Drafts survive navigation and restarts. **Cancel** or **Esc** discards them.
-- **Changed meanwhile** shows a newer version below your draft. **Save** again replaces it. **Cancel** keeps the newer version.
+- If someone changes the notes while you edit, **Save** stops and **Changed meanwhile** shows the newer version below your draft. **Overwrite notes** replaces it. **Cancel** keeps the newer version. If you leave and reopen the draft, **Save** checks again.
 - If the item disappears, your draft stays visible with **Save** disabled. Undo a pending row change or reopen a completed item before editing.
 - Use **Files** for oversized notes. The notes editor accepts only `.md` files directly inside `todo/`.
 
