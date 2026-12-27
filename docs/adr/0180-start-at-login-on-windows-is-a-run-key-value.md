@@ -17,7 +17,7 @@ Start at login is `startup.startAtLogin`, which the app gives the system's login
 ## Consequences
 - Settings › General offers Start at login on Windows where the app has its `nushid.exe` beside it and no `NUSHI_DATA`, as on the Mac and Linux.
 - Windows lists the entry under Startup apps by the app's file description, Nushi.
-- An uninstaller should delete the value, as Linux's `install.sh --uninstall` deletes its entry. There's no Windows installer yet. Until one does, the value outlives the app: Windows tries it at every login, Startup apps lists it, and a `nushi.exe` written at that path later runs at login.
+- The installer (ADR 0177) removes the value on uninstall when it starts this copy, as Linux removes its own entry. A manual deletion leaves the value in place. Windows tries that path at each login.
 - What the daemon says on stderr before it starts itself again (a data folder it refuses) goes nowhere at login: no app is there to log it. The started daemon's goes to `nushid.log`.
 
 ## Alternatives considered
