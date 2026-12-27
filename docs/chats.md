@@ -8,6 +8,8 @@ Before your first chat, recent folders come from Claude sessions. Hover at the l
 
 The sidebar's spend counts turns completed since midnight. Click it for **Settings › Usage** or select memory to compare awake chats. **⌘J** opens Jira even before setup.
 
+**Usage** shows the amounts agents report. **Not reported** means the agent supplied no spend figure. A reported zero stays separate from a missing amount, and positive spend under one cent appears as `<$0.01` for USD. If the period has no positive spend, the page leads with tokens.
+
 A restart restores tabs, panes, reading positions and navigation history. Find bars close.
 
 ### Settings

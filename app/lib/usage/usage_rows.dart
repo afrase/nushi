@@ -17,17 +17,8 @@ TextStyle tabular(TextStyle s) =>
 /// "$3.10, 2.00 EUR"); '' when no turn reported a cost.
 String spendOf(UsageTotals t) => [
   for (final c in t.cost)
-    if (cost(Usage(cost: c.amount, currency: c.currency)) case final s
-        when s.isNotEmpty)
-      s,
+    if (c.currency.isNotEmpty) money(c.amount, c.currency),
 ].join(', ');
-
-/// [amount] in [currency], as [spendOf] writes it; "0" for nothing.
-String money(double amount, String currency) =>
-    switch (cost(Usage(cost: amount, currency: currency))) {
-      '' => '0',
-      final s => s,
-    };
 
 /// The tokens counted as used: what went in and came out, not what the
 /// cache read or wrote (shown apart, never folded in).
@@ -49,14 +40,14 @@ String cachedShare(UsageTotals t) {
 }
 
 /// What the page measures by: the spend in [currency] (the one most was
-/// spent in), or tokens when nothing in the range reported a cost.
+/// spent in), or tokens when the range has no positive spend.
 final class UsageMeasure {
   const new(this.currency, {this.cached = false});
 
   /// By the currency most of [t] was spent in, or tokens; a Cached column
   /// when anything in [t] was read from the cache.
   factory mostSpent(UsageTotals t) {
-    final paid = [...t.cost.where((c) => c.amount > 0)]
+    final paid = [...t.cost.where((c) => c.amount > 0 && c.currency.isNotEmpty)]
       ..sort((a, b) => b.amount.compareTo(a.amount));
     return UsageMeasure(
       paid.firstOrNull?.currency,
@@ -77,18 +68,21 @@ final class UsageMeasure {
     cached: cached && rows.any((t) => t.cacheReadTokens > 0),
   );
 
-  /// Whether any turn in the range reported a cost.
+  /// Whether the range has positive spend in a known currency.
   bool get costs => currency != null;
 
-  /// [t]'s amount by it.
-  double of(UsageTotals t) => switch (currency) {
-    final c? => t.cost.where((x) => x.currency == c).firstOrNull?.amount ?? 0,
+  /// A missing amount has no bar. A reported zero has an empty one.
+  double? reported(UsageTotals t) => switch (currency) {
+    final c? => t.cost.where((x) => x.currency == c).firstOrNull?.amount,
     null => tokensOf(t).toDouble(),
   };
 
+  /// For sorting and scaling, missing spend ranks with zero.
+  double of(UsageTotals t) => reported(t) ?? 0;
+
   /// [v] as written: money or a token count.
   String write(double v) => switch (currency) {
-    final c? => money(v, c),
+    final c? => v == 0 ? '0' : money(v, c),
     null => tokens(v.round()),
   };
 }
@@ -112,13 +106,15 @@ List<Widget> usageColumns(
       SizedBox(
         width: UsageBarRow.spendWidth,
         child: Text(
-          spent.isEmpty ? 'No cost' : spent,
+          spent.isEmpty ? 'Not reported' : spent,
           key: spent.isEmpty ? const ValueKey('usage-no-cost') : null,
           textAlign: TextAlign.right,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: spent.isEmpty ? muted : style,
-          semanticsLabel: spent.isEmpty ? '$agentWords: no cost' : null,
+          semanticsLabel: spent.isEmpty
+              ? '$agentWords, spend not reported'
+              : null,
         ),
       ),
     ],
@@ -197,7 +193,7 @@ class UsageBarRow extends StatelessWidget {
     this.muted = false,
   });
 
-  /// The spend column's width: "$1234.56" and room.
+  /// Room for the spend or “Not reported”.
   static const spendWidth = 80.0;
 
   /// The tokens column's width: "123.4M".
@@ -229,7 +225,7 @@ class UsageBarRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final share = top <= 0 ? 0.0 : (measure.of(totals) / top).clamp(0.0, 1.0);
+    final amount = measure.reported(totals);
     Widget name = Text.rich(
       TextSpan(
         children: [
@@ -243,7 +239,10 @@ class UsageBarRow extends StatelessWidget {
       style: theme.ui(muted ? t.textMuted : t.text),
     );
     if (tip.isNotEmpty) name = tooltip(context, tip, name);
-    final bar = ShareBar(share);
+    const gap = 5.0;
+    final bar = amount == null
+        ? null
+        : ShareBar(top <= 0 ? 0 : (amount / top).clamp(0.0, 1.0));
     return LayoutBuilder(
       builder: (context, box) {
         final stacked = box.maxWidth < stackBelow;
@@ -260,11 +259,20 @@ class UsageBarRow extends StatelessWidget {
                   const SizedBox(width: 10),
                 ],
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 5,
-                    children: [name, bar],
-                  ),
+                  // Keep the row's height and center a name with no track.
+                  child: bar == null
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: (gap + ShareBar.height) / 2,
+                          ),
+                          child: name,
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: gap,
+                          children: [name, bar],
+                        ),
                 ),
               ] else ...[
                 // The mark is in the label's share, so every group's bars
@@ -282,7 +290,7 @@ class UsageBarRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(flex: 5, child: bar),
+                Expanded(flex: 5, child: bar ?? const SizedBox.shrink()),
               ],
               ...usageColumns(theme, totals, measure, agentWords: label),
             ],
@@ -298,6 +306,9 @@ class UsageBarRow extends StatelessWidget {
 class ShareBar extends StatelessWidget {
   const new(this.share, {super.key, this.color});
 
+  /// The track's height, reserved even when the amount is unavailable.
+  static const height = 6.0;
+
   final double share;
 
   /// The fill's color; the accent's unless given (a limit's state).
@@ -308,7 +319,7 @@ class ShareBar extends StatelessWidget {
     final t = NushiTheme.of(context).t;
     final round = BorderRadius.circular(NushiTheme.pill);
     return Container(
-      height: 6,
+      height: height,
       decoration: BoxDecoration(color: t.lifted, borderRadius: round),
       alignment: Alignment.centerLeft,
       child: share <= 0

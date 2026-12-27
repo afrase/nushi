@@ -73,7 +73,7 @@ class _UsageDayChartState extends State<UsageDayChart> {
       for (final d in all) measure.of(byKey[dayKey(d)] ?? UsageTotals()),
     ];
     final top = values.fold(0.0, max);
-    final lines = _ticks(top);
+    final lines = _ticks(top, minimum: measure.costs ? 0.01 : 1);
     final scale = max(top, lines.last);
     final small = tabular(theme.ui(t.textMuted, size: 11.5));
     // The scale's labels' column: as wide as its widest.
@@ -338,10 +338,11 @@ TextAlign _valueAlign(double at, double slot, double from, double to) =>
 
 /// Round lines up the scale for [top]: 0, then steps of 1, 2, 2.5 or 5
 /// times a power of ten, about three of them, the last at or past [top]
-/// so the highest bar stays under it.
-List<double> _ticks(double top) {
-  if (top <= 0) return [0, 1];
-  final raw = top / 3;
+/// so the highest bar stays under it. Keep the step at least a cent
+/// or one token so small values don't repeat the same label.
+List<double> _ticks(double top, {required double minimum}) {
+  if (top <= minimum) return [0, minimum];
+  final raw = max(top / 3, minimum);
   final p = pow(10, (log(raw) / ln10).floor()).toDouble();
   final step = [1, 2, 2.5, 5, 10].map((m) => m * p).firstWhere((s) => s >= raw);
   return [for (var v = 0.0; v < top + step - 1e-9; v += step) v];

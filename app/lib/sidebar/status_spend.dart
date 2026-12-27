@@ -108,15 +108,11 @@ class TodaySpend extends ValueNotifier<Spent?> {
 final class Spent {
   const new(this.amount, this.turns);
 
-  /// [t]'s spend in the currency most was spent in, or null when nothing
-  /// reported a cost, or one too small to write as more than nothing
-  /// ("$0.00").
+  /// [t]'s spend in its leading currency, or null without positive spend.
   static Spent? of(UsageTotals t) {
     final measure = UsageMeasure.mostSpent(t);
     if (!measure.costs) return null;
-    final amount = measure.write(measure.of(t));
-    if (!amount.contains(RegExp('[1-9]'))) return null;
-    return Spent(amount, t.turns.toInt());
+    return Spent(measure.write(measure.of(t)), t.turns.toInt());
   }
 
   /// "$12.40".

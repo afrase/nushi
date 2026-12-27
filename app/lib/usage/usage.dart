@@ -17,10 +17,16 @@ String _short(double v) =>
 /// The session's cost so far, as the agent reports it ("$0.19"), or ''.
 /// Nothing for a cost of 0: a login that isn't paid by the token (a
 /// subscription) reports 0, and some agents (oh-my-pi) send nothing then.
-String cost(Usage u) {
-  if (u.currency.isEmpty || u.cost == 0) return '';
-  final amount = u.cost.toStringAsFixed(2);
-  return u.currency == 'USD' ? '\$$amount' : '$amount ${u.currency}';
+String cost(Usage u) =>
+    u.currency.isEmpty || u.cost == 0 ? '' : money(u.cost, u.currency);
+
+/// A reported amount. Keep sub-cent spend distinct from a reported zero.
+String money(double amount, String currency) {
+  if (amount > 0 && amount < 0.01) {
+    return currency == 'USD' ? r'<$0.01' : '<0.01 $currency';
+  }
+  final digits = amount.toStringAsFixed(2);
+  return currency == 'USD' ? '\$$digits' : '$digits $currency';
 }
 
 /// The last turn's tokens ("950 in, 210 out"), or ''.
