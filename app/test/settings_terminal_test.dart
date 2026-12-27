@@ -1,13 +1,35 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/terminals/terminal_find.dart' show terminalStyle;
 
 import 'fake_daemon.dart';
+import 'harness.dart';
 import 'settings_harness.dart';
 
 void main() {
   setUpAll(loadFonts);
+
+  testWidgets('preview icons wrap with their filenames at 720', (tester) async {
+    final d = await pumpSettingsApp(
+      tester,
+      settingsFake(),
+      SettingsSection.terminal,
+      size: const Size(720, 900),
+    );
+    final preview = tester.renderObject<RenderParagraph>(
+      find.byKey(const ValueKey('terminal-preview')),
+    );
+    final text = preview.text.toPlainText();
+    double top(int at) =>
+        preview.getOffsetForCaret(TextPosition(offset: at), Rect.zero).dy;
+    for (final icon in RegExp('[\ue000-\uf8ff]').allMatches(text)) {
+      // The icon and its name use different fonts on the same line.
+      expect(top(icon.start), closeTo(top(icon.end + 1), 2));
+    }
+    d.dispose();
+  }, variant: onMac);
 
   // The preview draws its Nerd Font icons as the terminal does: through
   // the bundled fallback, not the picked font's ?-box
