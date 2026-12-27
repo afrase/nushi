@@ -331,6 +331,17 @@ void main() {
           );
           expect(header.top, pane.top);
           expect(header.height, PaneHeader.height);
+          if (name == 'github' || name == 'jira') {
+            final title = find.descendant(
+              of: find.byType(PaneHeader),
+              matching: find.text(name == 'github' ? 'GitHub' : 'Jira'),
+            );
+            expect(tester.getTopLeft(title).dx, pane.left + NushiTheme.gutter);
+            expect(tester.widget<Text>(title).style!.fontSize, 14);
+            final close = tester.getRect(find.byTooltip('Close\u2002Esc'));
+            expect(close.size, const Size.square(32));
+            expect(pane.right - close.right, PaneHeader.buttonsEnd);
+          }
           expectTextInside(tester, width);
           await closeView(tester, d);
         }, variant: onMac);
