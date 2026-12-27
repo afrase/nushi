@@ -97,6 +97,14 @@ Anyone holding a paired phone has full access to chats, permissions, terminals, 
 - **Not covered:** A phone can read the token through a terminal and make those calls locally, including pairing another device.
 - **See:** [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/api/api.go` (`macOnly`).
 
+### Pinning and archiving chats on the phone
+
+Archiving a chat stops its agent and closes its terminals. Swiping left in the chat list only reveals the buttons.
+
+- **Sends:** Tapping **Pin** or **Unpin** sends the full pin order to the daemon. **Archive** requests the chat’s terminals and sends the chat ID to archive it after any confirmations.
+- **Limits:** The phone asks before stopping background tasks or running terminal programs. The assistant’s chat has no pin or archive actions.
+- **See:** `app/lib/phone/inbox_swipe.dart`, `app/lib/phone/chat_sheet.dart`, `app/lib/chats/chat_menu.dart`, `app/lib/sidebar/chat_pins.dart`.
+
 ### Pasting into a message
 
 - **Reads:** Tapping **+ › Paste** asks the browser for clipboard items. Nushi reads plain text or, when the item has no text, a PNG. On browsers with only text access it asks for text. Opening **+** alone does not request the clipboard. With the phone’s own Paste menu, the browser inserts plain text directly and Nushi receives files from the paste event.

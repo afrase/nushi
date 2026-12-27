@@ -45,6 +45,8 @@ To disconnect, choose **Settings › Forget this Mac** on the phone. This remove
 
 The [assistant](assistant.md) appears first when enabled. While a chat waits for you, **Needs you** follows. Tap a chat there to see what it asks and answer. Below, **Recent** lists every other chat, last active first, and **Pinned** lists the pinned ones in the order you set on the computer.
 
+Swipe left on a chat to reveal **Pin** or **Unpin** and **Archive**. Tap a button to act, or swipe right to close the buttons. Archiving stops the agent and removes the chat from the phone list. You can unarchive it on the computer.
+
 The chat bar names the project and branch under the title. In a chat you can answer prompts and stop a turn with ■. When **Stop and send** appears, use **+ › Stop and keep draft** to stop without sending.
 
 The message box uses your browser’s text selection and spelling controls. It shows Markdown as plain text while you type.

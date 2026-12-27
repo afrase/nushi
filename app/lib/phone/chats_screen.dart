@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/actions/app_actions.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -10,6 +11,7 @@ import 'package:nushi/phone/connection_bar.dart';
 import 'package:nushi/phone/inbox.dart';
 import 'package:nushi/phone/inbox_parts.dart';
 import 'package:nushi/phone/inbox_rows.dart';
+import 'package:nushi/phone/inbox_swipe.dart';
 import 'package:nushi/phone/new_chat_screen.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/settings_screen.dart';
@@ -222,7 +224,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
             child: Center(child: _none(context, daemon)),
           )
         else ...[
-          SliverToBoxAdapter(child: _top(inbox)),
+          SliverToBoxAdapter(child: _top(daemon, inbox)),
           SliverToBoxAdapter(
             child: InboxTabs(
               tab: _tab,
@@ -236,19 +238,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
             // A chat that moves in the list keeps its row.
             findChildIndexCallback: (key) =>
                 at[(key as ValueKey<String>).value],
-            itemBuilder: (context, i) {
-              final c = rest[i];
-              return Lined(
-                key: ValueKey(c.id),
-                first: i == 0,
-                child: ChatRow(
-                  c,
-                  pin: _tab == InboxTab.recent,
-                  before: inbox.before(c),
-                  onTap: () => _open(c),
-                ),
-              );
-            },
+            itemBuilder: (_, i) => _row(daemon, inbox, rest[i], i),
           ),
           SliverToBoxAdapter(
             child: Padding(
@@ -268,7 +258,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
   /// grows in, the card with the first, and one that no longer does fades
   /// and folds, the card with the last; at once with Reduce Motion, for
   /// another query's matches, and while a chat's screen is over this one.
-  Widget _top(Inbox inbox) {
+  Widget _top(Daemon daemon, Inbox inbox) {
     final unseen = !TickerMode.valuesOf(context).enabled;
     final sections = [
       if (inbox.assistant case final a?)
@@ -285,15 +275,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
           rows: SlideList<Object>(
             unseen: unseen,
             count: needs.length,
-            item: (i, _) => Lined(
-              key: ValueKey(needs[i].id),
-              first: i == 0,
-              child: NeedsRow(
-                needs[i],
-                before: inbox.before(needs[i]),
-                onTap: () => _open(needs[i]),
-              ),
-            ),
+            item: (i, _) => _row(daemon, inbox, needs[i], i, needs: true),
           ),
         ),
     ];
@@ -302,6 +284,35 @@ class _ChatsScreenState extends State<ChatsScreen> {
       unseen: unseen,
       count: sections.length,
       item: (i, _) => sections[i],
+    );
+  }
+
+  /// Both lists use the same actions. Ask from the screen so a dialog
+  /// can outlive a row that scrolls away or moves to another list.
+  Widget _row(
+    Daemon daemon,
+    Inbox inbox,
+    ChatState c,
+    int i, {
+    bool needs = false,
+  }) {
+    final t = NushiTheme.of(context).t;
+    return Lined(
+      key: ValueKey(c.id),
+      first: i == 0,
+      child: InboxSwipe(
+        actions: () => chatActions(context, daemon, c),
+        background: needs ? t.needsWash : t.base,
+        open: () => _open(c),
+        row: (tap) => needs
+            ? NeedsRow(c, before: inbox.before(c), onTap: tap)
+            : ChatRow(
+                c,
+                pin: _tab == InboxTab.recent,
+                before: inbox.before(c),
+                onTap: tap,
+              ),
+      ),
     );
   }
 
