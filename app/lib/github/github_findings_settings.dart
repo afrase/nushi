@@ -52,12 +52,16 @@ class _FindingsGroupState extends State<FindingsGroup> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
+    // Leave as much room for the hint as the field takes, plus the
+    // setting's menu and gaps. Otherwise use a line of its own.
+    const fieldWidth = 260.0;
+    const stackBelow = 2 * fieldWidth + 40;
     Widget field(
       TextEditingController c,
       ValueNotifier<String> to,
       String hint,
     ) => SizedBox(
-      width: 260,
+      width: fieldWidth,
       child: TextField(
         controller: c,
         inputFormatters: findingWordsLimits,
@@ -91,12 +95,14 @@ class _FindingsGroupState extends State<FindingsGroup> {
               'Bot logins',
               setting: 'github.reviewBots.logins',
               description: 'Comma-separated',
+              stackBelow: stackBelow,
               control: field(_bots, githubFindingBots, 'github-actions'),
             ),
             SettingsRow(
               'Heading that starts the findings',
               setting: 'github.reviewBots.headings',
               description: 'Any of these words, comma-separated, any case',
+              stackBelow: stackBelow,
               control: field(
                 _headings,
                 githubFindingHeadings,
