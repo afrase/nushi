@@ -236,7 +236,7 @@ Use **⇧⌘P** in a terminal because **⌘K** clears it. The palette lists pinn
 
 ### Side chats
 
-Press **⇧⌘B** to ask a question in a separate conversation with the current chat's context. The side chat inherits mode, model and effort. Changes there affect only that side chat. **Context** lists its usage separately.
+Press **⇧⌘B** to ask a question in a separate conversation with the current chat's context. The side chat inherits mode, model and effort. Changes there affect only that side chat. **Context** lists its usage separately. When neither chat has reported usage yet, the rows are labeled **Main chat** and **Side chat**.
 
 - **⇧⌘B** or **−** hides the pane without ending the chat. A dot marks ongoing work or an unseen result.
 - Open a task card to inspect a side chat's subagent or workflow. Stop and reply actions there apply to the side chat. The task pane hides with it.

@@ -467,6 +467,13 @@ class _ChatDetailsState extends State<_ChatDetails> {
     builder: (context, _) => _panel(chat.side.value),
   );
 
+  Widget _unreported(NushiTheme theme) {
+    return Text(
+      'Not reported yet',
+      style: theme.ui(theme.t.textMuted, size: 12),
+    );
+  }
+
   /// The Context widget's line for [side], the chat's side chat: its own
   /// meter and cost, always under the chat's, so neither changes meaning
   /// with the focus. What fills it isn't asked: the breakdown is the chat's.
@@ -480,10 +487,7 @@ class _ChatDetailsState extends State<_ChatDetails> {
         final u = side.usage;
         final spent = cost(u);
         if (u.contextSize == 0 && spent.isEmpty) {
-          return Text(
-            'Not reported yet',
-            style: theme.ui(t.textMuted, size: 12),
-          );
+          return _unreported(theme);
         }
         return Row(
           mainAxisSize: MainAxisSize.min,
@@ -602,7 +606,10 @@ class _ChatDetailsState extends State<_ChatDetails> {
             summary: ContextMeter(u, breakdown: _context),
             rows: [
               if (u.contextSize == 0 && cost(u).isEmpty && _context == null)
-                (null, 'Not reported yet'),
+                if (side == null)
+                  (null, 'Not reported yet')
+                else
+                  ('Main chat', _unreported(theme)),
               // As Claude's rail: the line, the bar, what fills it.
               if (u.contextSize > 0 || _context != null)
                 (

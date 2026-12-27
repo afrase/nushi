@@ -338,7 +338,7 @@ Use 12-point tabular figures in `textMuted` for durations ("12s", "1m 04s"). Kee
 
 Use a 56-point header with no fill and a hairline below. Set titles at 14 semibold on the gutter. Use 32-square icons 12 from the edge, `barGap` between controls and `groupGap` between groups. Inset hover and active fills by 2 for icons at least 28 wide. Move the terminal, Files, browser and details buttons into ⋯ together. Empty header space drags the window (ADR [0080](adr/0080-no-title-bar.md)).
 
-Align Files and browser headers with the chat header (ADR [0123](adr/0123-side-panes-right-of-the-rail.md)). Keep `PaneEndButtons` 8 from the right. Put the path or address below. Use 32-point boxes for file actions. Put options in ⋯ with checks before shortcuts. Share preferences with View and the palette (`view_options.dart`). In narrow panes, shorten the caption, hide it and then shorten the name (`PaneTitle`). Drop optional controls before clipping buttons. Show an icon, a line such as "Open files appear here" and a muted instruction in an empty pane.
+Align Files and browser headers with the chat header (ADR [0123](adr/0123-side-panes-right-of-the-rail.md)). Keep `PaneEndButtons` 8 from the right. Put the path or address below. Use 32-point boxes for file actions. Put options in ⋯ with checks before shortcuts. Share preferences with View and the palette (`view_options.dart`). Show a side chat’s caption only when it fits in full. Drop it before shortening the name (`PaneTitle`). Drop optional controls before clipping buttons. Show an icon, a line such as "Open files appear here" and a muted instruction in an empty pane.
 
 ### Loading and refresh
 
