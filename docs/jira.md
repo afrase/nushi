@@ -29,7 +29,7 @@ You can also choose a board's active sprint, a saved search or a Jira Query Lang
 
 For these three lists, use "Everyone ▾" to filter by **Me**, **Unassigned** or a person on the list. Nushi remembers the assignee filter for each site and list.
 
-"All sites" combines your open issues across sites. If one site fails, the error names the site and gives the reason. The other sites still show their issues. On a failed refresh, Nushi keeps the site's previous rows. The bar shows "Couldn't refresh, as of" with the last time all sites answered.
+"All sites" combines your open issues across sites. Each row shows the site before the summary so you can distinguish issues with the same key. If one site fails, the error names the site and gives the reason. The other sites still show their issues. On a failed refresh, Nushi keeps the site's previous rows. The bar shows "Couldn't refresh, as of" with the last time all sites answered.
 
 ### Read or move an issue
 
