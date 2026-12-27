@@ -121,16 +121,15 @@ class AgentRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          if (here && a.ready)
+          if (a.builtIn)
+            Button(label: 'Model providers', onPressed: onConnections),
+          if (here && a.ready) ...[
+            if (a.builtIn) const SizedBox(width: 8),
             const Padding(
               padding: EdgeInsets.only(top: 2),
               child: NotePill('Ready', tone: NoteTone.done),
             ),
-          if (a.builtIn)
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: Button(label: 'Model providers', onPressed: onConnections),
-            ),
+          ],
         ],
       ),
     );
