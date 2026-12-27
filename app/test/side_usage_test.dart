@@ -18,25 +18,28 @@ import 'harness.dart';
 Future<(Daemon, FakeDaemon, ChatState)> _app(
   WidgetTester tester, {
   bool hidden = false,
+  bool reported = true,
   Size size = const Size(1700, 760),
   Brightness brightness = Brightness.dark,
 }) async {
   final fake = FakeDaemon([chat('c', 'claude', 'Fix the login redirect')]);
   final d = await openApp(tester, fake, size: size, brightness: brightness);
-  fake.emit(
-    EventsResponse(
-      chatId: 'c',
-      seq: Int64(1),
-      usage: Usage(
-        contextUsed: Int64(37400),
-        contextSize: Int64(1000000),
-        cost: 0.42,
-        currency: 'USD',
-        inputTokens: Int64(950),
-        outputTokens: Int64(210),
+  if (reported) {
+    fake.emit(
+      EventsResponse(
+        chatId: 'c',
+        seq: Int64(1),
+        usage: Usage(
+          contextUsed: Int64(37400),
+          contextSize: Int64(1000000),
+          cost: 0.42,
+          currency: 'USD',
+          inputTokens: Int64(950),
+          outputTokens: Int64(210),
+        ),
       ),
-    ),
-  );
+    );
+  }
   final side = ChatState('s', '/Users/me/nushi')
     ..agent = 'claude'
     ..loaded = true;
@@ -86,6 +89,34 @@ Finder _says(String text) => find.descendant(
 
 void main() {
   setUpAll(loadFonts);
+
+  testWidgets('before either chat reports usage, the two values line up', (
+    tester,
+  ) async {
+    final (d, _, _) = await _app(tester, reported: false);
+    final chat = d.chats['c']!;
+    final main = find.descendant(
+      of: _context,
+      matching: find.text('Main chat'),
+    );
+    expect(main, findsOne);
+    expect(tester.getTopLeft(main).dx, tester.getTopLeft(_label).dx);
+    final values = find.descendant(
+      of: _context,
+      matching: find.text('Not reported yet'),
+    );
+    expect(values, findsNWidgets(2));
+    expect(
+      tester.getTopRight(values.first).dx,
+      tester.getTopRight(values.last).dx,
+    );
+    await d.closeSide(chat);
+    await tester.pumpAndSettle();
+    expect(main, findsNothing);
+    expect(_label, findsNothing);
+    expect(values, findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
 
   for (final hidden in [false, true]) {
     final state = hidden ? 'hidden' : 'shown';

@@ -224,7 +224,8 @@ mixin TodoOps on State<TodoPage> implements TodoRowHost {
             ..version = r.entry.bodyVersion;
         });
       }
-      keepNotesVersion(n.draft, n.version);
+      // Only this box shows the newer version. A reopened draft keeps
+      // its original version so a plain Save can't overwrite the change.
       throw const TodoNotesRefused('');
     }
     throw TodoNotesRefused(c.changed ? todoChangedWords : c.refused);

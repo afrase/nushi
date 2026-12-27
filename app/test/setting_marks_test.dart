@@ -184,6 +184,27 @@ void main() {
     );
     await tester.ensureVisible(control);
     await tester.pumpAndSettle();
+    void checkSpacing() {
+      for (final title in [
+        'Open local links in built-in browser',
+        'Sleep idle chats',
+        'Copy selected text as',
+      ]) {
+        final label = find.text(title);
+        final parent = find.ancestor(
+          of: label,
+          matching: find.byType(SettingsRow),
+        );
+        final hint = tester.widget<SettingsRow>(parent).description!;
+        expect(
+          tester.getRect(find.text(hint)).top,
+          closeTo(tester.getRect(label).bottom, 1),
+          reason: title,
+        );
+      }
+    }
+
+    checkSpacing();
     final (rowAt, at) = (tester.getRect(row), tester.getRect(control));
     await tester.tap(control);
     await tester.pump(const Duration(milliseconds: 250));
@@ -195,6 +216,7 @@ void main() {
       ),
       findsOneWidget,
     );
+    checkSpacing();
     expect(tester.getRect(control), at, reason: "a control doesn't move");
     expect(tester.getRect(row), rowAt);
     linksInBrowserTab.value = true;

@@ -209,9 +209,9 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('notes changed meanwhile: the save is refused, the box keeps '
-      'the text and shows theirs under Changed meanwhile; the second Save '
-      'names their version', (tester) async {
+  testWidgets('a conflict flags the overwrite and keeps both versions', (
+    tester,
+  ) async {
     final fake = _fake();
     final d = await openTodo(tester, fake: fake);
     await _open(tester, _stall);
@@ -230,15 +230,16 @@ void main() {
       inTodoRow(_stall, find.text('Theirs, from the agent.')),
       findsWidgets,
     );
+    final warning = inTodoRow(_stall, find.textContaining('Notes changed.'));
     expect(
-      inTodoRow(
-        _stall,
-        find.textContaining('Save replaces the version shown above'),
-      ),
-      findsOne,
+      tester.getBottomLeft(warning).dy,
+      lessThan(tester.getTopLeft(_box(_stall)).dy),
     );
+    expect(inTodoRow(_stall, find.text('Save')), findsNothing);
+    final overwrite = _button(tester, _stall, 'Overwrite notes');
+    expect(overwrite.kind, ButtonKind.destructive);
     final first = fake.todoChanges.single.bodyVersion;
-    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.tap(find.widgetWithText(Button, 'Overwrite notes'));
     await tester.pumpAndSettle();
     expect(fake.todoChanges, hasLength(2));
     expect(first, 'sha256:todo/2026-10-12-renew-the-market-stall.md');
@@ -352,7 +353,7 @@ void main() {
     await tester.tap(find.widgetWithText(Button, 'Save'));
     await tester.pumpAndSettle();
     expect(inTodoRow(flour, find.text('Changed meanwhile')), findsOne);
-    await tester.tap(find.widgetWithText(Button, 'Save'));
+    await tester.tap(find.widgetWithText(Button, 'Overwrite notes'));
     await tester.pumpAndSettle();
     expect(_box(flour), findsNothing);
     expect(
@@ -388,9 +389,17 @@ void main() {
     expect(fake.todoChanges.single.bodyVersion, 'sha256:$note');
     expect(e.body, 'Result 2026-10-12: renewed online.');
     expect(inTodoRow(_stall, find.text('Changed meanwhile')), findsOne);
-    expect(commentDraft('version:todo-body:$note'), 'sha256:$note-1');
-    await tester.tap(find.widgetWithText(Button, 'Save'));
-    await tester.pumpAndSettle();
+    // Leaving a conflict mustn't turn the next plain Save into an overwrite.
+    await leaveAndBack(tester, d);
+    await _open(tester, _stall);
+    expect(inTodoRow(_stall, find.text('Save')), findsOne);
+    await tester.showKeyboard(_box(_stall));
+    await press(tester, LogicalKeyboardKey.enter, cmd: true);
+    expect(fake.todoChanges.last.bodyVersion, 'sha256:$note');
+    expect(e.body, 'Result 2026-10-12: renewed online.');
+    expect(inTodoRow(_stall, find.text('Overwrite notes')), findsOne);
+    await tester.showKeyboard(_box(_stall));
+    await press(tester, LogicalKeyboardKey.enter, cmd: true);
     expect(fake.todoChanges.last.bodyVersion, 'sha256:$note-1');
     expect(e.body, 'Mine.');
     expect(commentDraft('version:todo-body:$note'), isEmpty);

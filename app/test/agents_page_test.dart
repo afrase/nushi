@@ -103,6 +103,25 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('Ready lines up even beside Model providers', (tester) async {
+    final d = await pumpSettingsApp(
+      tester,
+      settingsFake(),
+      SettingsSection.agents,
+      size: const Size(720, 900),
+    );
+    final providers = tester.getRect(
+      find.widgetWithText(Button, 'Model providers'),
+    );
+    final pills = find.widgetWithText(NotePill, 'Ready');
+    final edge = tester.getRect(pills.first).right;
+    expect(providers.right, lessThan(edge));
+    for (var i = 1; i < pills.evaluate().length; i++) {
+      expect(tester.getRect(pills.at(i)).right, edge);
+    }
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets("the shell's environment: when it was read, and Reload", (
     tester,
   ) async {

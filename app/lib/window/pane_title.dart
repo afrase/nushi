@@ -2,22 +2,14 @@ import 'package:flutter/widgets.dart';
 
 import 'package:nushi/text/text_width.dart';
 
-/// A pane's name and what it says after it, in its top row (a `PaneHeader`),
-/// taking the room the row leaves it and never more: [caption] takes what
-/// [title] leaves, cut short with an ellipsis; with less room than [title]
-/// and a few letters of it, [caption] goes and [title] is cut short; with
-/// too little for even that, both go (a pane narrowed for a narrow window,
-/// ADR 0123). Each is a one-line [Text] with its own style.
+/// The title in a pane's top row. Show the explanatory caption only
+/// when the entire phrase fits, then shorten the title itself (ADR 0123).
 class PaneTitle extends StatelessWidget {
   const new({required this.title, this.caption, this.gap = 8, super.key});
 
   final Text title;
   final Text? caption;
   final double gap;
-
-  /// The least a caption is worth showing at: fewer than a few letters say
-  /// nothing.
-  static const captionLeast = 40.0;
 
   /// The least room a cut title is shown in.
   static const titleLeast = 24.0;
@@ -26,11 +18,12 @@ class PaneTitle extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final room = box.maxWidth;
-      final width = textWidth(
+      double measure(Text t) => textWidth(
         context,
-        title.data!,
-        title.style ?? const TextStyle(),
-      );
+        t.data!,
+        t.style ?? const TextStyle(),
+      ).ceilToDouble();
+      final width = measure(title);
       Text cut(Text t) => Text(
         t.data!,
         style: t.style,
@@ -39,12 +32,12 @@ class PaneTitle extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       );
       final caption = this.caption;
-      if (caption != null && room >= width + gap + captionLeast) {
+      if (caption != null && room >= width + gap + measure(caption)) {
         return Row(
           children: [
             title,
             SizedBox(width: gap),
-            Expanded(child: cut(caption)),
+            caption,
           ],
         );
       }

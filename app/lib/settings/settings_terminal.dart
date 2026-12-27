@@ -13,10 +13,12 @@ import 'package:nushi/theme/theme.dart';
 /// What Settings › Terminal shows in the picked font: a prompt with a
 /// folder and a branch, `ls` with file-type icons (folder, Go, Dart,
 /// Markdown) and a test's output, its icons drawn as the terminal's.
+/// A nonbreaking space keeps each icon with its name on narrow lines.
 const terminalPreview =
-    '\u{f07b} ~/nushi  \u{f418} main \$ ls\n'
-    '\u{e5ff} cmd  \u{e65e} main.go  \u{e64c} l10n.dart  \u{f48a} NOTES.md\n'
-    '\u{f07b} ~/nushi  \u{f418} main \$ go test ./app\n'
+    '\u{f07b}\u00a0~/nushi  \u{f418}\u00a0main \$ ls\n'
+    '\u{e5ff}\u00a0cmd  \u{e65e}\u00a0main.go  '
+    '\u{e64c}\u00a0l10n.dart  \u{f48a}\u00a0NOTES.md\n'
+    '\u{f07b}\u00a0~/nushi  \u{f418}\u00a0main \$ go test ./app\n'
     'ok  nushi/app  0.42s';
 
 const _sizes = [10.0, 11.0, 12.0, 12.5, 13.0, 14.0, 15.0, 16.0, 18.0, 20.0];

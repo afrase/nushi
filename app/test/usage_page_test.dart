@@ -61,7 +61,7 @@ void main() {
     expect(find.text(r'$145.80'), findsOneWidget);
     expect(find.text('5.8M'), findsWidgets); // in and out, not the cache
     expect(find.text('412'), findsOneWidget);
-    expect(find.text('Ante and Codex report no cost'), findsOneWidget);
+    expect(find.text('Spend not reported by Ante and Codex'), findsOneWidget);
     // The cache read back is a figure of its own, its share of the input
     // under it; the old line apart from the tokens is gone.
     expect(find.text('4.1M in, 1.6M out'), findsOneWidget);
@@ -88,8 +88,7 @@ void main() {
     }
     expect(find.text('Spend by day'), findsOneWidget);
     expect(find.text('Costliest chats'), findsOneWidget);
-    // Codex's row says it has no cost rather than a $0.
-    expect(find.byKey(const ValueKey('usage-no-cost')), findsWidgets);
+    expect(find.text('Not reported'), findsWidgets);
     expect(find.text(r'$0.00'), findsNothing);
     // A project by the sidebar's name, its path under the pointer.
     expect(find.text('lumen-docs'), findsOneWidget);
@@ -384,7 +383,7 @@ void main() {
     final (_, d) = await _open(tester, noCostUsage());
     expect(find.byKey(const ValueKey('usage-spend')), findsNothing);
     expect(find.textContaining(r'$'), findsNothing);
-    expect(find.text('Ante and Codex report no cost'), findsOneWidget);
+    expect(find.text('Spend not reported by Ante and Codex'), findsOneWidget);
     expect(find.text('Tokens by day'), findsOneWidget);
     expect(find.text('Chats that used the most'), findsOneWidget);
     expect(find.text('11.4M'), findsOneWidget);
@@ -393,7 +392,7 @@ void main() {
 
   testWidgets('one agent with no cost is named on its own', (tester) async {
     final (_, d) = await _open(tester, busyUsage()..noCost.remove('ante'));
-    expect(find.text('Codex reports no cost'), findsOneWidget);
+    expect(find.text('Spend not reported by Codex'), findsOneWidget);
     d.dispose();
   });
 

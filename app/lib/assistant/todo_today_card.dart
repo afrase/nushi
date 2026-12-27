@@ -87,7 +87,11 @@ class _TodoTodayBodyState extends State<TodoTodayBody> {
       }
       final items = _items(list);
       if (items.isEmpty) {
-        return const TodoCardLine(words: 'Nothing on your list.');
+        return TodoCardLine(
+          words: list.entries.isEmpty
+              ? 'Nothing on your list'
+              : 'No open items',
+        );
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

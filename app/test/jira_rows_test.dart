@@ -8,7 +8,9 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/jira/jira_people.dart';
+import 'package:nushi/jira/jira_tasks.dart';
 import 'package:nushi/jira/jira_work.dart';
+import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
@@ -202,6 +204,65 @@ void _expectColumns(WidgetTester tester) {
 
 void main() {
   setUpAll(loadFonts);
+
+  for (final (width, prefix, stacked) in [
+    (720.0, 'orchard', false),
+    (720.0, 'orchard-deliveries-distribution-center', true),
+    (1700.0, 'orchard-deliveries-distribution-center', false),
+  ]) {
+    testWidgets('All sites keeps duplicate keys distinct at $width ($prefix)', (
+      tester,
+    ) async {
+      const title =
+          'Keep the route preview visible when the departure date '
+          'changes in the journey planner';
+      final sites = [
+        for (final location in ['north', 'south'])
+          JiraSite(
+            id: '$prefix-$location.example',
+            url: 'https://$prefix-$location.example',
+          ),
+      ];
+      final (_, d) = await openView(
+        tester,
+        window: true,
+        size: Size(width, 900),
+        sites: sites,
+        more: (input) => input is ListJiraIssuesRequest
+            ? ListJiraIssuesResponse(
+                issues: [_is('MAP-24', title, 'To Do', 'new')],
+              )
+            : null,
+      );
+      await _list(tester, sites.first.id);
+      await _list(tester, 'All sites');
+      expect(find.byType(TaskRow), findsNWidgets(2));
+      for (final site in sites) {
+        final row = find.byKey(ValueKey('${site.id} MAP-24'));
+        final host = find.descendant(of: row, matching: find.text(site.id));
+        final summary = find.descendant(of: row, matching: find.text(title));
+        expect(
+          tester.renderObject<RenderParagraph>(host).didExceedMaxLines,
+          isFalse,
+        );
+        final name = tester.getRect(host);
+        final text = tester.getRect(summary);
+        expect(name.width, greaterThan(0));
+        expect(text.width, greaterThan(0));
+        expect(name.overlaps(text), isFalse);
+        expect(
+          stacked ? name.bottom <= text.top : name.right < text.left,
+          isTrue,
+        );
+      }
+      await render(
+        tester,
+        find.byType(NushiApp),
+        'jira_sites_${width.toInt()}_$prefix',
+      );
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
 
   test('initials, colors and plain names', () {
     expect(initials('Ann Lee'), 'AL');

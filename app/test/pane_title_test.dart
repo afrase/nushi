@@ -26,7 +26,7 @@ void main() {
             width: width,
             child: const PaneTitle(
               title: Text('Side chat'),
-              caption: Text('not added to the chat'),
+              caption: Text('Separate thread'),
             ),
           ),
         ),
@@ -40,22 +40,24 @@ void main() {
     ];
   }
 
-  testWidgets('the caption is cut, then goes, then the title is cut, then '
-      'goes', (tester) async {
-    expect(await shows(tester, 400), ['Side chat', 'not added to the chat']);
-    // Room for the title and a few letters of the caption.
-    final title = tester.getSize(find.text('Side chat')).width;
-    expect(await shows(tester, title + 8 + PaneTitle.captionLeast), [
-      'Side chat',
-      'not added to the chat',
-    ]);
-    final cut = tester.renderObject<RenderParagraph>(
-      find.text('not added to the chat'),
+  testWidgets('the caption fits whole or goes before the title shortens', (
+    tester,
+  ) async {
+    expect(await shows(tester, 400), ['Side chat', 'Separate thread']);
+    final title = tester.getSize(find.text('Side chat')).width.ceilToDouble();
+    final caption = tester
+        .getSize(find.text('Separate thread'))
+        .width
+        .ceilToDouble();
+    final both = title + 8 + caption;
+    expect(await shows(tester, both), ['Side chat', 'Separate thread']);
+    expect(
+      tester
+          .renderObject<RenderParagraph>(find.text('Separate thread'))
+          .didExceedMaxLines,
+      isFalse,
     );
-    expect(cut.didExceedMaxLines, isTrue);
-    expect(await shows(tester, title + 8 + PaneTitle.captionLeast - 1), [
-      'Side chat',
-    ]);
+    expect(await shows(tester, both - 1), ['Side chat']);
     expect(await shows(tester, title), ['Side chat']);
     expect(await shows(tester, PaneTitle.titleLeast), ['Side chat']);
     expect(

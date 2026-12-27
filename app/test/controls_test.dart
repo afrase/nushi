@@ -334,7 +334,10 @@ void main() {
       tester.getCenter(find.text('Forget')),
     );
     await tester.pump();
-    expect(fill('Forget').color, Color.alphaBlend(t.pressed, t.crashedSoft));
+    expect(
+      fill('Forget').color!.toARGB32(),
+      Color.alphaBlend(t.pressed, t.crashedSoft).toARGB32(),
+    );
     await press.up();
   });
 

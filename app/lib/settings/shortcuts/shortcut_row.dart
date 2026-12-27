@@ -70,7 +70,7 @@ class ShortcutRow extends StatefulWidget {
   static const slot = 26.0;
 
   /// Whether the row round [context] is under the pointer, with its tint:
-  /// its cap takes the tint too, so it keeps its edge on the row.
+  /// a plain cap takes the tint too, so it keeps its edge on the row.
   static bool pointedAt(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PointedAt>()?.on ?? false;
 

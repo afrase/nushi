@@ -71,8 +71,8 @@ class SettingsNav extends StatelessWidget {
     );
     Widget row(SettingsSection s) {
       final on = s == section;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 1),
+      return _NavRow(
+        selected: on,
         child: Tap(
           key: ValueKey('settings-nav-${s.name}'),
           selected: on,
@@ -120,23 +120,66 @@ class SettingsNav extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(right: BorderSide(color: t.line)),
       ),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(8, 18, 8, 10),
-        children: [
-          // The modal's one title: each page has its own name beside it.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 2, 8, 2),
-            child: Text(
-              'Settings',
-              style: theme.ui(t.text, size: 14, weight: FontWeight.w600),
+      // The short list must build even its last row for a section
+      // opened directly. Leave a margin at either end of the viewport.
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The modal's one title: each page has its own name beside it.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 2, 8, 2),
+              child: Text(
+                'Settings',
+                style: theme.ui(t.text, size: 14, weight: FontWeight.w600),
+              ),
             ),
-          ),
-          for (final (h, sections) in settingsGroups) ...[
-            heading(h),
-            for (final s in sections) row(s),
+            for (final (h, sections) in settingsGroups) ...[
+              heading(h),
+              for (final s in sections) row(s),
+            ],
           ],
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// Reveal a newly selected section and keep it in view as the window
+/// shrinks. An ordinary rebuild must leave the user's scroll alone.
+class _NavRow extends StatefulWidget {
+  const new({required this.selected, required this.child});
+
+  final bool selected;
+  final Widget child;
+
+  @override
+  State<_NavRow> createState() => _NavRowState();
+}
+
+class _NavRowState extends State<_NavRow> {
+  double? _height;
+
+  @override
+  Widget build(BuildContext context) {
+    final height = widget.selected ? MediaQuery.sizeOf(context).height : null;
+    if (height != null && height != _height) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.selected) return;
+        for (final policy in [
+          ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        ]) {
+          Scrollable.ensureVisible(context, alignmentPolicy: policy);
+        }
+      });
+    }
+    _height = height;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 1),
+      child: widget.child,
     );
   }
 }

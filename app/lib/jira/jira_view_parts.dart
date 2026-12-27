@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:nushi/controls/ask_text.dart';
 import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/menu.dart';
@@ -6,9 +5,8 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
-import 'package:nushi/keys/keys.dart';
 import 'package:nushi/theme/theme.dart';
-import 'package:nushi/window/panes.dart';
+import 'package:nushi/window/service_header.dart';
 
 /// Asks which board's active sprint is the sprint list.
 Future<JiraBoard?> pickBoard(BuildContext context, List<JiraBoard> boards) =>
@@ -135,18 +133,16 @@ class JiraBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    return PaneHeader(
-      plain: true,
-      inset: 20,
-      end: 8,
-      lead: Row(
-        children: [
-          Text('Jira', style: theme.ui(t.text, weight: FontWeight.w600)),
-          const SizedBox(width: 12),
-          if (sites.isNotEmpty)
-            MenuField(
+    return ServiceHeader(
+      title: 'Jira',
+      fresh: fresh,
+      lineStill: lineStill,
+      onRefresh: onRefresh,
+      onClose: onClose,
+      filters: [
+        if (sites.isNotEmpty)
+          Flexible(
+            child: MenuField(
               compact: true,
               entries: [
                 for (final s in sites)
@@ -166,31 +162,8 @@ class JiraBar extends StatelessWidget {
               ],
               label: Text(site?.id ?? 'All sites'),
             ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (fresh?.lineText(
-                context,
-                // Narrow, the site's menu keeps its room, as GitHub's bar.
-                short: MediaQuery.sizeOf(context).width < 1000,
-                still: lineStill,
-              )
-              case final line?)
-            Padding(padding: const EdgeInsets.only(right: 8), child: line),
-          IconTap(
-            Icons.refresh,
-            tooltip: withKey('Refresh', cmdLabel(LogicalKeyboardKey.keyR)),
-            onTap: onRefresh,
           ),
-          IconTap(
-            Icons.close,
-            tooltip: withKey('Close', 'Esc'),
-            onTap: onClose,
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

@@ -1,15 +1,13 @@
-import 'package:flutter/services.dart';
 import 'package:nushi/controls/freshness.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/github/github_filters.dart';
-import 'package:nushi/keys/keys.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/text/text_width.dart';
 import 'package:nushi/theme/theme.dart';
-import 'package:nushi/window/panes.dart';
+import 'package:nushi/window/service_header.dart';
 
 /// Review requested's choice: "Only me" (pull requests asking me by
 /// name) or "Me and my teams" (a team of mine asked too).
@@ -89,87 +87,54 @@ class GitHubBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
     final h = host;
-    return PaneHeader(
-      plain: true,
-      inset: 20,
-      end: 8,
-      lead: Row(
-        children: [
-          Text('GitHub', style: theme.ui(t.text, weight: FontWeight.w600)),
-          // The filters in a row of their own: a Flexible beside a Spacer would
-          // take half the free width, leaving the buttons mid-bar.
-          Expanded(
-            child: Row(
-              children: [
-                const SizedBox(width: 12),
-                if (hosts.length > 1)
-                  MenuField(
-                    compact: true,
-                    entries: [
-                      for (final x in hosts)
-                        MenuEntry(
-                          x.host,
-                          detail: x.login,
-                          checked: x.host == h?.host,
-                          onPick: () => onHost(x.host),
-                        ),
-                    ],
-                    label: Text(h?.host ?? ''),
-                  )
-                else if (h != null)
-                  Flexible(child: _Account(h)),
-                const SizedBox(width: 12),
-                if (h != null) ...[
-                  Flexible(
-                    child: ReposMenu(
-                      known: known,
-                      knownRepos: knownRepos,
-                      owners: owners,
-                      hidden: hidden,
-                      seen: seen,
-                      onKnown: onKnown,
-                      onOwners: onOwners,
-                      onHidden: onHidden,
-                    ),
+    return ServiceHeader(
+      title: 'GitHub',
+      fresh: fresh,
+      lineStill: lineStill,
+      onRefresh: onRefresh,
+      onClose: onClose,
+      filters: [
+        if (hosts.length > 1)
+          Flexible(
+            child: MenuField(
+              compact: true,
+              entries: [
+                for (final x in hosts)
+                  MenuEntry(
+                    x.host,
+                    detail: x.login,
+                    checked: x.host == h?.host,
+                    onPick: () => onHost(x.host),
                   ),
-                  const SizedBox(width: 12),
-                  ValueListenableBuilder(
-                    valueListenable: githubDays,
-                    builder: (context, days, _) =>
-                        UpdatedMenu(days: days, onPick: onDays),
-                  ),
-                ],
               ],
+              label: Text(h?.host ?? ''),
+            ),
+          )
+        else if (h != null)
+          Flexible(child: _Account(h)),
+        const SizedBox(width: 12),
+        if (h != null) ...[
+          Flexible(
+            child: ReposMenu(
+              known: known,
+              knownRepos: knownRepos,
+              owners: owners,
+              hidden: hidden,
+              seen: seen,
+              onKnown: onKnown,
+              onOwners: onOwners,
+              onHidden: onHidden,
             ),
           ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (fresh?.lineText(
-                context,
-                // Narrow, the filters keep their room.
-                short: MediaQuery.sizeOf(context).width < 1000,
-                still: lineStill,
-              )
-              case final line?)
-            Padding(padding: const EdgeInsets.only(right: 8), child: line),
-          IconTap(
-            Icons.refresh,
-            tooltip: withKey('Refresh', cmdLabel(LogicalKeyboardKey.keyR)),
-            onTap: onRefresh,
-          ),
-          IconTap(
-            Icons.close,
-            tooltip: withKey('Close', 'Esc'),
-            onTap: onClose,
+          const SizedBox(width: 12),
+          ValueListenableBuilder(
+            valueListenable: githubDays,
+            builder: (context, days, _) =>
+                UpdatedMenu(days: days, onPick: onDays),
           ),
         ],
-      ),
+      ],
     );
   }
 }

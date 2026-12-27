@@ -58,8 +58,7 @@ class UsageTotalsCard extends StatelessWidget {
     final u = r.totals;
     final none = r.noCost.isEmpty
         ? null
-        : '${andList(r.noCost.map(agentTitle))} '
-              '${r.noCost.length == 1 ? 'reports' : 'report'} no cost';
+        : 'Spend not reported by ${andList(r.noCost.map(agentTitle))}';
     final read = u.cacheReadTokens.toInt();
     final written = u.cacheWriteTokens.toInt();
     final figures = [

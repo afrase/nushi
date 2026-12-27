@@ -87,22 +87,28 @@ const shownTasks = 4;
 const _stopRoom = 22.0;
 
 /// A task's row: [icon], [name] (which takes what's left), [time], and
-/// [stop] while it runs; a click opens its pane ([open]).
+/// [stop] while it runs. Highlight the row whose pane is open.
 Widget _row(
   BuildContext context, {
   required IconData icon,
   required Widget name,
   required Widget time,
-  required VoidCallback open,
+  required ChatState chat,
+  required String id,
   required String tooltip,
   Widget? stop,
 }) {
   final t = NushiTheme.of(context).t;
-  return Tap(
-    onTap: open,
-    tooltip: tooltip,
-    tint: false,
-    padding: const EdgeInsets.symmetric(vertical: 1),
+  return ValueListenableBuilder(
+    valueListenable: chat.pane,
+    builder: (context, open, child) => Tap(
+      onTap: () => chat.openPane(id),
+      tooltip: tooltip,
+      selected: open == id,
+      fill: open == id ? t.accentSoft : null,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      child: child!,
+    ),
     child: SizedBox(
       height: _stopRoom,
       child: Row(
@@ -181,7 +187,8 @@ class _CommandRow extends StatelessWidget {
         state: sh.state == 'done' || sh.state == 'running' ? 'done' : sh.state,
         runs: runs,
       ),
-      open: () => chat.openPane(it.id),
+      chat: chat,
+      id: it.id,
       tooltip: [commandState(it), if (last.isNotEmpty) last].join('\n'),
       stop: runs ? stopButton(context, daemon, chat, it.id) : null,
     );
@@ -221,7 +228,8 @@ class _AgentRow extends StatelessWidget {
         runs: subagentRunning(s),
         worked: () => subagentWorked(sa, running: subagentRunning(s)),
       ),
-      open: () => chat.openPane(s.call.id),
+      chat: chat,
+      id: s.call.id,
       tooltip: [
         if (s.call.agent.isNotEmpty) s.call.agent,
         if (subagentState(s) case final st when st.isNotEmpty) st,
@@ -269,7 +277,8 @@ class _WorkflowRow extends StatelessWidget {
             : w.state,
         runs: runs && !w.stalled,
       ),
-      open: () => chat.openPane(it.id),
+      chat: chat,
+      id: it.id,
       tooltip: [
         'Workflow',
         workflowState(w),

@@ -191,7 +191,7 @@ The agent, your editor and Nushi can all change the list and notes.
   - Open items include body and quote as text only for notes up to 32 KiB.
 - **Limits:** `macOnly` excludes paired devices. The phone has no To do page. Calls fail while off. An unresolved move blocks reads and writes with an explanation.
   - Nushi finds the listed line by note or nearest match to its old position. A tie or missing match returns the current list without changes. Undo keeps 50 changes in memory.
-  - Body saves bypass Undo and require the listed version, an open item, at most 32 KiB and a direct `.md` note in `todo/`.
+  - Body saves bypass Undo and require the listed version, an open item, at most 32 KiB and a direct `.md` note in `todo/`. After a conflict, **Overwrite notes** targets the newer version shown below the draft. Reopening a draft checks the original version again.
   - Consolidation blocks adds, ticks, body saves, new notes, list Undo and `todo_add` so Undo last consolidation cannot reverse them.
   - Nushi says “The consolidation is running. Try again when it ends.” No-op requests still work. A blocked Undo stays available.
 - **Not covered:** An agent write can still race the rename after the final read. Home history follows its usual commit schedule and can combine changes.

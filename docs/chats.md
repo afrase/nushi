@@ -8,6 +8,8 @@ Before your first chat, recent folders come from Claude sessions. Hover at the l
 
 The sidebar's spend counts turns completed since midnight. Click it for **Settings › Usage** or select memory to compare awake chats. **⌘J** opens Jira even before setup.
 
+**Usage** shows the amounts agents report. **Not reported** means the agent supplied no spend figure. A reported zero stays separate from a missing amount, and positive spend under one cent appears as `<$0.01` for USD. If the period has no positive spend, the page leads with tokens.
+
 A restart restores tabs, panes, reading positions and navigation history. Find bars close.
 
 ### Settings
@@ -85,7 +87,7 @@ Nushi sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your shell sets it. Use `CLA
 
 Claude's **Auto-compact at** sends `/autocompact` and saves the choice per model. Choose **Auto**, 1M, 500k, 400k or 300k. Environment overrides, disabled compaction or a smaller context window can prevent changes. A project override may keep a different size. Freehand usage comes from session files and depends on known model limits and prices.
 
-**Background tasks** retains finished results. A [Claude workflow](adr/0127-claudes-workflows-show-in-the-chat.md) reports tokens but no cost. The desktop [Workflow pane](adr/0139-the-workflow-card-says-each-thing-once-and-opens-in-place.md) refreshes steps every 3 seconds and keeps the last successful result. An hour without file activity marks a workflow stalled. On the phone, stop it from the chat menu.
+**Background tasks** highlights the task open in a side pane and retains finished results. A [Claude workflow](adr/0127-claudes-workflows-show-in-the-chat.md) reports tokens but no cost. The desktop [Workflow pane](adr/0139-the-workflow-card-says-each-thing-once-and-opens-in-place.md) refreshes steps every 3 seconds and keeps the last successful result. An hour without file activity marks a workflow stalled. On the phone, stop it from the chat menu.
 
 ## Themes
 
@@ -136,7 +138,7 @@ Reopening or using a terminal or `!` command recreates an empty folder as needed
 
 **Arrange** controls [grouping, sorting and row details](adr/0089-sidebar-sections-are-the-macs.md). **Reset to defaults** preserves sections. The phone keeps its own order.
 
-Manual sorting works within projects. Global sorts also affect **Archived**, which normally lists recent archives first.
+Manual sorting works within projects. Global sorts also affect **Archived**, which normally lists recent archives first. Hover over a shortened folder name, branch or issue key in a desktop chat row to read it in full.
 
 Use **⇅** on a project to override the sidebar sort or choose **Sidebar’s sort** to restore it. Overrides live in `sidebar.projectSorts` by folder, with `"ascending"` for the alternate direction ([ADR 0120](adr/0120-each-project-sorts-its-own-way.md)).
 
@@ -236,7 +238,7 @@ Use **⇧⌘P** in a terminal because **⌘K** clears it. The palette lists pinn
 
 ### Side chats
 
-Press **⇧⌘B** to ask a question in a separate conversation with the current chat's context. The side chat inherits mode, model and effort. Changes there affect only that side chat. **Context** lists its usage separately.
+Press **⇧⌘B** to ask a question in a separate conversation with the current chat's context. The side chat inherits mode, model and effort. Changes there affect only that side chat. **Context** lists its usage separately. When neither chat has reported usage yet, the rows are labeled **Main chat** and **Side chat**.
 
 - **⇧⌘B** or **−** hides the pane without ending the chat. A dot marks ongoing work or an unseen result.
 - Open a task card to inspect a side chat's subagent or workflow. Stop and reply actions there apply to the side chat. The task pane hides with it.

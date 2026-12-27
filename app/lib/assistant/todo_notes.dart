@@ -44,10 +44,8 @@ void retitleNotes(TodoRow r, String was, String now) {
   if (r.notes case final n? when n.draft == from) n.draft = to;
 }
 
-/// Keeps [version], the notes' version the box of [draft] was opened on
-/// or last shown, beside its draft, so a box opened again from the draft
-/// (the page left, the app quit) saves against the notes it was written
-/// on, not the ones listed now; '' (none, or the box closed) forgets it.
+/// Keeps the notes' original [version] beside [draft] so a reopened box
+/// still checks for a conflict. An empty version clears it.
 void keepNotesVersion(String draft, String version) =>
     keepCommentDraft('version:$draft', version);
 
@@ -137,9 +135,8 @@ class TodoNotesPart extends StatelessWidget {
   }
 }
 
-/// The notes' box: the notes to edit, Save and Cancel; under it, once a
-/// save was refused because they changed meanwhile, the notes as they
-/// are now.
+/// The draft and its actions. After a conflict, flag the overwrite above
+/// the draft and show the newer notes below it for comparison.
 class _NotesBox extends StatelessWidget {
   const new({required this.row, required this.host, required this.notes});
 
@@ -156,13 +153,22 @@ class _NotesBox extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
+        if (theirs != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'Notes changed. Overwriting will replace the saved version.',
+              style: theme.ui(t.needs, size: 12, weight: FontWeight.w500),
+            ),
+          ),
         CommentBox(
           key: ValueKey(notes.draft),
           draft: notes.draft,
           initial: row.entry.body,
           allowEmpty: true,
           autofocus: true,
-          label: 'Save',
+          label: theirs == null ? 'Save' : 'Overwrite notes',
+          kind: theirs == null ? ButtonKind.secondary : ButtonKind.destructive,
           runningLabel: 'Saving…',
           hint: 'What it is and why (Markdown)',
           blocked: row.gone ? todoGoneWords : '',
@@ -191,9 +197,7 @@ class _NotesBox extends StatelessWidget {
                     ),
                   ),
                 Text(
-                  'These notes changed while you were editing. Save replaces '
-                  'the version shown above with your edits. Cancel keeps the '
-                  'saved version.',
+                  'Cancel keeps the saved version.',
                   style: theme.ui(t.textMuted, size: 12),
                 ),
               ],

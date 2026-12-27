@@ -355,7 +355,7 @@ class _Row extends StatelessWidget {
                   style: theme.ui(t.text, size: 12, weight: FontWeight.w600),
                 ),
                 caption: Text(
-                  'not added to the chat',
+                  'Separate thread',
                   style: theme.ui(t.textMuted, size: 12),
                 ),
               ),

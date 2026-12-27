@@ -366,7 +366,7 @@ class _JiraIssuePaneState extends State<JiraIssuePane> {
             CommentBox(
               draft: 'jira ${widget.site} ${widget.issueKey} comment',
               onPost: _comment,
-              primary: true,
+              kind: ButtonKind.primary,
             ),
           ]),
         ],

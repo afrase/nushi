@@ -105,6 +105,7 @@ class _ChatsGroup extends StatelessWidget {
         SettingsRow(
           'Sleep idle chats',
           setting: 'chats.sleepAfterMinutes',
+          stackBelow: 360,
           description: 'The agent stops; your next message wakes it.',
           control: DaemonChoiceField(
             settings: settings,
@@ -187,6 +188,7 @@ class _CopyRow extends StatelessWidget {
     builder: (context, form, _) => SettingsRow(
       'Copy selected text as',
       setting: 'chats.copySelectionAs',
+      stackBelow: 420,
       description:
           "For ${cmdLabel(LogicalKeyboardKey.keyC)}, Vim's y and Copy. "
           '${keyLabel(const Cmd(LogicalKeyboardKey.keyC, shift: true))} '

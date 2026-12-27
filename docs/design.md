@@ -68,7 +68,7 @@ Use `accent` for primary buttons and active switches, `accentPressed` during a p
 | Failure or destructive action | `crashed` on `crashedSoft` | |
 | Idle | `idle` | Ring |
 
-`ChatDot` and `PhaseDot` distinguish states by shape even with Reduce Motion. Every 3.9 seconds the background dots rotate twice, merge and separate. Keep them still in collapsed groups, in the background and with Reduce Motion. For sleeping chats, keep the dot slot empty. Use half-strength `textMuted` for the agent mark and italic title (`recededColor`, `recededTitle`). On the phone, keep a sleeping chat's project in full `textMuted` so it reads at 4.5:1. Show the moon only in the header. Use `textSecondary` on `raised` for states that require no action.
+`ChatDot` and `PhaseDot` distinguish states by shape even with Reduce Motion. Every 3.9 seconds the background dots rotate twice, merge and separate. Keep them still in collapsed groups, in the background and with Reduce Motion. For sleeping chats, keep the dot slot empty. Use half-strength `textMuted` for the agent mark (`recededColor`). Keep the italic title (`recededTitle`) and the phone’s project name in full `textMuted` so they read at 4.5:1. Show the moon only in the header. Use `textSecondary` on `raised` for states that require no action.
 
 Only `lib/github` uses `githubGood` and `githubGoodSoft` for GitHub’s green indicators. They match `done` unless the theme uses yellow, as in Tokyo Night, Nord, Solarized, Gruvbox and One Dark. Elsewhere, keep `done` for completed tasks and added lines.
 
@@ -338,7 +338,7 @@ Use 12-point tabular figures in `textMuted` for durations ("12s", "1m 04s"). Kee
 
 Use a 56-point header with no fill and a hairline below. Set titles at 14 semibold on the gutter. Use 32-square icons 12 from the edge, `barGap` between controls and `groupGap` between groups. Inset hover and active fills by 2 for icons at least 28 wide. Move the terminal, Files, browser and details buttons into ⋯ together. Empty header space drags the window (ADR [0080](adr/0080-no-title-bar.md)).
 
-Align Files and browser headers with the chat header (ADR [0123](adr/0123-side-panes-right-of-the-rail.md)). Keep `PaneEndButtons` 8 from the right. Put the path or address below. Use 32-point boxes for file actions. Put options in ⋯ with checks before shortcuts. Share preferences with View and the palette (`view_options.dart`). In narrow panes, shorten the caption, hide it and then shorten the name (`PaneTitle`). Drop optional controls before clipping buttons. Show an icon, a line such as "Open files appear here" and a muted instruction in an empty pane.
+Align Files and browser headers with the chat header (ADR [0123](adr/0123-side-panes-right-of-the-rail.md)). Keep `PaneEndButtons` 8 from the right. Put the path or address below. Use 32-point boxes for file actions. Put options in ⋯ with checks before shortcuts. Share preferences with View and the palette (`view_options.dart`). Show a side chat’s caption only when it fits in full. Drop it before shortening the name (`PaneTitle`). Drop optional controls before clipping buttons. Show an icon, a line such as "Open files appear here" and a muted instruction in an empty pane.
 
 ### Loading and refresh
 
@@ -354,7 +354,9 @@ For progress text, use a small spinner in the text colour with `BusyWords` (`loa
 
 ### Settings
 
-Put labels on the left (13, `text`) and controls on the right. Keep descriptions to one line (12, `textMuted`). Use `descriptionLines` for external text and `note` for independent information. Separate rows with hairlines. Move single rows into adjacent groups and put group actions beside the title. Use `Segmented` for two values and `Button` for actions. Open long editable text in a dialog. Show Edited and Reset after changes.
+Reveal the selected section in the navigation when Settings opens, switches sections or shrinks. Keep manual scroll positions on ordinary updates.
+
+Put labels on the left (13, `text`) and controls on the right. Use `SettingsRow.stackBelow` for wide controls that would squeeze the label in a narrow window. Keep descriptions to one line (12, `textMuted`). Use `descriptionLines` for external text and `note` for independent information. Separate rows with hairlines. Move single rows into adjacent groups and put group actions beside the title. Use `Segmented` for two values and `Button` for actions. Open long editable text in a dialog. Show Edited and Reset after changes.
 
 #### Accounts and providers
 
@@ -368,7 +370,7 @@ Use `PromptBox` (`prompt_box.dart`) for text that agents read. Keep the box in p
 
 #### Keyboard shortcuts
 
-Use a 36-point row (`shortcut_row.dart`). Put the name on the left and `ShortcutField` (`shortcut_field.dart`) on the right. Its `KeyCapButton` uses unscaled code at 12, width at least 46 and height 24 or more for larger text. Use `lifted` by default, `accentSoft` and `accentInk` for a chosen key and a `fieldBorder` outline for "None".
+Use a 36-point row (`shortcut_row.dart`). Put the name on the left and `ShortcutField` (`shortcut_field.dart`) on the right. Its `KeyCapButton` uses unscaled code at 12, width at least 46 and height 24 or more for larger text. Use `lifted` by default, `accentSoft` and `accentInk` for a chosen key and a `fieldBorder` outline for "None". Only plain caps take the row’s hover tint, once. Chosen and listening keys keep their accent colours.
 
 - Clicking the row starts listening. Grow "Press keys…" to the left. The cap is the only focus stop for assignment. Show its ring for keyboard focus (`:focus-visible`) or listening. Fixed keys take no hover, focus or pointer.
 - Align caps to the widest slot in each group. Reserve slots for Reset and No key. Show Reset for changes. Show No key on hover or focus and keep it reachable by Tab.
@@ -385,7 +387,7 @@ Keep problems visible during folding. Use `Disclosure` with `HoldEnd.hold` and s
 
 #### Preferences and JSON
 
-Use `SettingsRow.setting` or `SettingsGroup.setting` with `SettingMarks` (`setting_mark.dart`, ADR 0166). Reserve label space for an accent **Changed** pill when the effective value differs from the default. Reserve a `MenuIcon` slot before the control. Show it on hover, focus or while open. Right-click must offer the same menu even when the slot cannot fit. Include Reset setting, Show in settings.json, Copy setting ID and Copy setting as JSON. For unreadable files, show `SettingsBrokenNotice` with a repair action.
+Use `SettingsRow.setting` or `SettingsGroup.setting` with `SettingMarks` (`setting_mark.dart`, ADR 0166). Reserve room beside the label for an accent **Changed** pill when the effective value differs from the default. Wrap long labels beside the pill. When space is tight, move the pill below the description. Keep the label and its hint together and the control in place as the pill comes and goes. Reserve a `MenuIcon` slot before the control. Show it on hover, focus or while open. Right-click must offer the same menu even when the slot cannot fit. Include Reset setting, Show in settings.json, Copy setting ID and Copy setting as JSON. For unreadable files, show `SettingsBrokenNotice` with a repair action.
 
 Keep `SettingsJsonToggle` at the top right, 8 before Close. Mark unsaved edits with `needs`. If the daemon stops responding, keep JSON visible with `waits` and explain why on press. Replace its warning with `busy` during restart. Reserve room with `SettingsCorner` and `CornerRoom`. Move actions below the title when necessary. Keep the title, actions and `head` fixed above the scrolling list. Draw a hairline when rows scroll underneath.
 
@@ -409,9 +411,9 @@ Merge is the only primary action. Open one segment list at a time. Use the first
 
 Drag a `Resizable` edge only during a primary press. Stop on release, even outside the view. Ignore two-finger scrolling and other buttons (ADR [0080](adr/0080-no-title-bar.md)).
 
-Use `hover` and `pressed` over the fill. Lighten a hovered primary button. Use `focusRing` for a 2-point keyboard ring in `focus`. On an accent fill, draw it outside with a 2-point `onAccent` edge (`accentFocusRing`). Active toggles use `lit` or `held` without changing shape. Use `IconTap(lit:)` when the state must stand out.
+Use `hover` and `pressed` over the fill. Lighten a hovered primary button if its label keeps 4.5:1 contrast. Otherwise darken it halfway to the pressed shade. Adjust ink lightness on tinted button and pill fills to keep labels readable. Use `focusRing` for a 2-point keyboard ring in `focus`. On an accent fill, draw it outside with a 2-point `onAccent` edge (`accentFocusRing`). Active toggles use `lit` or `held` without changing shape. Use `IconTap(lit:)` when the state must stand out.
 
-`Tap` uses hover tint for focus. When a list takes focus as one unit (`FileList`), switch the selected row from `selected` to `accentSoft`. A focused pane (`DiffKeys`) uses an inset 2-point ring. Reserve its space even without focus.
+`Tap` uses hover tint for focus on ordinary rows and a 2-point inset `focusRing` over the fill on selected rows. When a list takes focus as one unit (`FileList`), switch the selected row from `selected` to `accentSoft`. A focused pane (`DiffKeys`) uses an inset 2-point ring. Reserve its space even without focus.
 
 Disable controls at 45% opacity (`_faded`), including `PillLink`. Remove the hand pointer and focus. Grey the `IconTap` glyph instead. Use `line` for disabled field borders.
 

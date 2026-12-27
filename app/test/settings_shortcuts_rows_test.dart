@@ -235,6 +235,22 @@ void main() {
       // Changed: Reset stays, the cap wears the accent's soft fill.
       expect(isChosen(tester, 'pin'), isTrue);
       expect(isChosen(tester, 'find'), isFalse);
+      // Moving from the row to the key keeps the chosen fill, even
+      // though both the row and the key see the pointer.
+      for (final over in [inRow('pin', 'Pin chat'), keyOf('pin')]) {
+        await mouse.moveTo(tester.getCenter(over));
+        await tester.pumpAndSettle();
+        final cap = tester.widget<Container>(
+          find
+              .descendant(of: keyOf('pin'), matching: find.byType(Container))
+              .first,
+        );
+        expect(
+          (cap.decoration! as BoxDecoration).color,
+          Tokens.dark.accentSoft,
+        );
+      }
+      await mouse.moveTo(Offset.zero);
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       expect(resetOf('pin'), findsOne);

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/usage/usage.dart';
+import 'package:nushi/usage/usage_chart.dart';
 import 'package:nushi/usage/usage_rows.dart';
 
 import 'harness.dart';
@@ -65,6 +66,74 @@ void main() {
     expect(cost(Usage(cost: 1.5, currency: 'EUR')), '1.50 EUR');
     expect(cost(Usage(cost: 0, currency: 'USD')), '');
     expect(cost(Usage(cost: 0.19)), '');
+  });
+
+  test('usage totals distinguish missing, zero and sub-cent spend', () {
+    expect(spendOf(usageTotals()), '');
+    expect(spendOf(usageTotals(usd: 0)), r'$0.00');
+    expect(spendOf(usageTotals(usd: 0.003)), r'<$0.01');
+    expect(spendOf(usageTotals(usd: 0.01)), r'$0.01');
+    expect(cost(Usage(cost: 0.009, currency: 'EUR')), '<0.01 EUR');
+    expect(cost(Usage(cost: 0.002, currency: 'USD')), r'<$0.01');
+    expect(UsageMeasure.mostSpent(usageTotals(usd: 0)).costs, isFalse);
+  });
+
+  testWidgets('only a reported zero gets an empty spend track', (tester) async {
+    for (final width in [360.0, 660.0]) {
+      Future<void> show(double? usd) => tester.pumpWidget(
+        themed(
+          Center(
+            child: SizedBox(
+              width: width,
+              child: UsageBarRow(
+                label: 'Grove',
+                totals: usageTotals(usd: usd, input: 48),
+                measure: const UsageMeasure('USD'),
+                top: 10,
+              ),
+            ),
+          ),
+        ),
+      );
+      await show(null);
+      final row = find.byType(UsageBarRow);
+      final height = tester.getSize(row).height;
+      final missing = find.text('Not reported');
+      expect(
+        tester.widget<Text>(missing).semanticsLabel,
+        'Grove, spend not reported',
+      );
+      expect(
+        tester.getCenter(find.text('Grove')).dy,
+        tester.getCenter(missing).dy,
+      );
+      expect(find.text('48'), findsOne);
+      expect(find.byType(ShareBar), findsNothing);
+      await show(0);
+      expect(tester.getSize(row).height, height);
+      expect(find.text(r'$0.00'), findsOne);
+      expect(tester.widget<ShareBar>(find.byType(ShareBar)).share, 0);
+    }
+  });
+
+  testWidgets('sub-cent spend keeps whole-cent chart ticks', (tester) async {
+    final tiny = usageTotals(usd: 0.003, turns: 1);
+    await tester.pumpWidget(
+      themed(
+        Center(
+          child: UsageDayChart(
+            days: [UsageGroup(key: usageDay(0), totals: tiny)],
+            first: fixtureNow,
+            today: fixtureNow,
+            measure: UsageMeasure.mostSpent(tiny),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('0'), findsOne);
+    expect(find.text(r'$0.01'), findsOne);
+    expect(find.text(r'<$0.01'), findsOne);
+    expect(find.text(r'$0.00'), findsNothing);
   });
 
   test('what /context lists says how full it is, without the free space, '

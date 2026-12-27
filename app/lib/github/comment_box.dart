@@ -60,7 +60,7 @@ class CommentBox extends StatefulWidget {
     this.autofocus = false,
     this.onCancel,
     this.note = '',
-    this.primary = false,
+    this.kind = ButtonKind.secondary,
     this.draft,
     this.initial = '',
     this.allowEmpty = false,
@@ -97,8 +97,8 @@ class CommentBox extends StatefulWidget {
   /// octo").
   final String note;
 
-  /// Its button is the accent's (a conversation's box).
-  final bool primary;
+  /// The action's button, including a destructive one for an overwrite.
+  final ButtonKind kind;
   final bool autofocus;
 
   /// Posts the text; it throws when it was refused (the box keeps it).
@@ -302,7 +302,7 @@ class _CommentBoxState extends State<CommentBox> {
               running: _busy,
               hint: cmdEnterLabel,
               tooltip: widget.blocked,
-              kind: widget.primary ? ButtonKind.primary : ButtonKind.secondary,
+              kind: widget.kind,
               onPressed:
                   _busy ||
                       widget.blocked.isNotEmpty ||

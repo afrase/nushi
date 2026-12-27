@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/chats/new_chat.dart';
 import 'package:nushi/controls/card_list.dart';
@@ -129,6 +131,7 @@ class TaskList extends StatelessWidget {
     final collapsed = jiraCollapsed.value[place] ?? const [];
     final columns = (
       key: _keyWidth(context, theme),
+      site: sites ? _siteWidth(context, theme) : null,
       priority: wide,
       people: people,
     );
@@ -183,7 +186,6 @@ class TaskList extends StatelessWidget {
                         daemon: daemon,
                         task: task,
                         selected: idOf(task) == selected,
-                        site: sites,
                         columns: columns,
                         onOpen: () => onOpen(task),
                         onMoved: onMoved,
@@ -194,6 +196,16 @@ class TaskList extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  /// Measure each host once, so the summaries line up across cards.
+  double _siteWidth(BuildContext context, NushiTheme theme) {
+    final style = theme.ui(theme.t.textMuted, size: 11.5);
+    var width = 0.0;
+    for (final site in tasks.map((t) => t.site).toSet()) {
+      width = max(width, textWidth(context, site, style));
+    }
+    return width.ceilToDouble();
   }
 
   /// The key's column: as wide as a long key (`ABCD-12345`).
@@ -207,11 +219,11 @@ class TaskList extends StatelessWidget {
       16;
 }
 
-/// A row's columns, the same in every row and card: the key's width,
+/// A row's columns, the same in every row and card: the key and site widths,
 /// whether the priority and the assignee show.
-typedef TaskColumns = ({double key, bool priority, bool people});
+typedef TaskColumns = ({double key, double? site, bool priority, bool people});
 
-/// A row of the task list: its key (and site, when [site]), summary, its
+/// A row of the task list: its key, site in All sites, summary, its
 /// chats (a click opens the newest), and in columns of their own the
 /// priority, the status (a menu of the moves) and the assignee. Start
 /// work (a menu of folders, then the New chat dialog with the issue
@@ -222,7 +234,6 @@ class TaskRow extends StatelessWidget {
     required this.daemon,
     required this.task,
     required this.selected,
-    required this.site,
     required this.columns,
     required this.onOpen,
     required this.onMoved,
@@ -233,7 +244,6 @@ class TaskRow extends StatelessWidget {
   final Daemon daemon;
   final Task task;
   final bool selected;
-  final bool site;
   final TaskColumns columns;
   final VoidCallback onOpen;
   final Future<void> Function() onMoved;
@@ -272,23 +282,7 @@ class TaskRow extends StatelessWidget {
             style: theme.code(t.textSecondary, size: 11.5),
           ),
         ),
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: is_.summary),
-                if (site)
-                  TextSpan(
-                    text: '  ${task.site}',
-                    style: theme.ui(t.textMuted, size: 11.5),
-                  ),
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.ui(t.text),
-          ),
-        ),
+        Expanded(child: _summary(theme)),
         if (chats.isNotEmpty) ChatMarks(daemon, chats),
         if (cols.priority)
           SizedBox(
@@ -323,6 +317,41 @@ class TaskRow extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+
+  /// Only the summary can be cut. When two sites share a key, even the
+  /// last letters of a long host can be what tells the issues apart.
+  Widget _summary(NushiTheme theme) {
+    final title = Text(
+      task.issue.summary,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.ui(theme.t.text),
+    );
+    final width = columns.site;
+    if (width == null) return title;
+    final site = Text(
+      task.site,
+      style: theme.ui(theme.t.textMuted, size: 11.5),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Give the summary at least a key's worth of room.
+        if (box.maxWidth < width + 12 + columns.key) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [site, title],
+          );
+        }
+        return Row(
+          children: [
+            SizedBox(width: width, child: site),
+            const SizedBox(width: 12),
+            Expanded(child: title),
+          ],
+        );
+      },
     );
   }
 }

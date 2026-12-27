@@ -29,19 +29,20 @@ class SplitButton extends StatelessWidget {
     BuildContext context,
     ControlLook look,
     BorderRadius r,
-    Widget child,
+    Widget Function(Color) child,
   ) {
     final t = NushiTheme.of(context).t;
+    final (ink, fill) = _buttonColors(t, kind, look);
     final size = ControlSize.of(context);
     return _faded(
       look,
       Container(
         height: size.height,
         padding: EdgeInsets.symmetric(horizontal: size.pad - 2),
-        decoration: _buttonBox(t, kind, look, r),
+        decoration: BoxDecoration(color: fill, borderRadius: r),
         foregroundDecoration: _ring(t, kind, look, r),
         // As wide as its content, whatever room it's given.
-        child: Center(widthFactor: 1, child: child),
+        child: Center(widthFactor: 1, child: child(ink)),
       ),
     );
   }
@@ -49,8 +50,6 @@ class SplitButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
-    final t = theme.t;
-    final fg = _fg(t, kind);
     final size = ControlSize.of(context);
     final round = Radius.circular(size.radius);
     return Row(
@@ -65,7 +64,7 @@ class SplitButton extends StatelessWidget {
               context,
               look,
               BorderRadius.horizontal(left: round),
-              busyFace(
+              (fg) => busyFace(
                 look,
                 ink: fg,
                 size: size.icon,
@@ -89,7 +88,7 @@ class SplitButton extends StatelessWidget {
               context,
               look,
               BorderRadius.horizontal(right: round),
-              Icon(Icons.keyboard_arrow_down, size: 15, color: fg),
+              (fg) => Icon(Icons.keyboard_arrow_down, size: 15, color: fg),
             ),
           ),
         ),

@@ -198,14 +198,15 @@ void main() {
         if (e.done || e.group == 'waiting' || e.group == 'later') e,
     ];
     final d = await openToday(tester, fake: fake);
-    expect(inTodayCard(find.text('Nothing on your list.')), findsOne);
+    expect(inTodayCard(find.text('No open items')), findsOne);
     expect(inTodayCard(find.byType(Button)), findsNothing);
     expect(inTodayCard(find.text('See all')), findsOne);
     fake
       ..todoEntries = <pb.TodoEntry>[]
       ..sendTodoChanged();
     await tester.pumpAndSettle();
-    expect(inTodayCard(find.text('Nothing on your list.')), findsOne);
+    expect(inTodayCard(find.text('Nothing on your list')), findsOne);
+    expect(inTodayCard(find.text('No open items')), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 

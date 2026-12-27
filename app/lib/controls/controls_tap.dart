@@ -60,6 +60,7 @@ class Tap extends StatelessWidget {
     final on = onTap != null;
     final rest = fill ?? (selected ? t.selected : null);
     final touch = TouchTargets.of(context);
+    final corners = BorderRadius.circular(radius);
     return Pressable(
       onTap: onTap,
       onSecondaryTapUp: onSecondaryTapUp,
@@ -70,21 +71,29 @@ class Tap extends StatelessWidget {
       selected: on && selected ? true : null,
       ownTarget: true,
       ownBusy: true,
-      builder: (context, look) => Container(
-        padding: padding,
-        constraints: touch
-            ? const BoxConstraints(minHeight: TouchTargets.size)
-            : null,
-        alignment: touch ? AlignmentDirectional.centerStart : null,
-        decoration: BoxDecoration(
-          color: look.pressed
-              ? (rest == null ? t.pressed : Color.alphaBlend(t.pressed, rest))
-              : !selected && tint && (look.hover || look.focus)
-              ? (rest == null ? t.hover : Color.alphaBlend(t.hover, rest))
-              : rest,
-          borderRadius: BorderRadius.circular(radius),
+      // Keep this layer mounted. Adding it on focus would replace
+      // the child subtree and close menus anchored in the row.
+      builder: (context, look) => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration:
+            (selected ? focusRing(t, look, radius: corners) : null) ??
+            const BoxDecoration(),
+        child: Container(
+          padding: padding,
+          constraints: touch
+              ? const BoxConstraints(minHeight: TouchTargets.size)
+              : null,
+          alignment: touch ? AlignmentDirectional.centerStart : null,
+          decoration: BoxDecoration(
+            color: look.pressed
+                ? (rest == null ? t.pressed : Color.alphaBlend(t.pressed, rest))
+                : !selected && tint && (look.hover || look.focus)
+                ? (rest == null ? t.hover : Color.alphaBlend(t.hover, rest))
+                : rest,
+            borderRadius: corners,
+          ),
+          child: child,
         ),
-        child: child,
       ),
     );
   }
