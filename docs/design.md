@@ -409,7 +409,7 @@ Merge is the only primary action. Open one segment list at a time. Use the first
 
 Drag a `Resizable` edge only during a primary press. Stop on release, even outside the view. Ignore two-finger scrolling and other buttons (ADR [0080](adr/0080-no-title-bar.md)).
 
-Use `hover` and `pressed` over the fill. Lighten a hovered primary button. Use `focusRing` for a 2-point keyboard ring in `focus`. On an accent fill, draw it outside with a 2-point `onAccent` edge (`accentFocusRing`). Active toggles use `lit` or `held` without changing shape. Use `IconTap(lit:)` when the state must stand out.
+Use `hover` and `pressed` over the fill. Lighten a hovered primary button if its label keeps 4.5:1 contrast. Otherwise darken it halfway to the pressed shade. Adjust ink lightness on tinted danger, destructive and active button fills to keep labels readable. Use `focusRing` for a 2-point keyboard ring in `focus`. On an accent fill, draw it outside with a 2-point `onAccent` edge (`accentFocusRing`). Active toggles use `lit` or `held` without changing shape. Use `IconTap(lit:)` when the state must stand out.
 
 `Tap` uses hover tint for focus on ordinary rows and a 2-point inset `focusRing` over the fill on selected rows. When a list takes focus as one unit (`FileList`), switch the selected row from `selected` to `accentSoft`. A focused pane (`DiffKeys`) uses an inset 2-point ring. Reserve its space even without focus.
 
