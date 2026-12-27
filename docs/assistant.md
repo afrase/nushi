@@ -201,7 +201,9 @@ Nushi lists regular files at any depth, excluding hidden files and links. Direct
 
 Use **Add to your list** and press **Enter**. If an open item already exists, choose **Show** to find it. You can also edit `TODO.md` directly.
 
-Today shows the first five open items. Dated items come first, overdue first, then undated items from oldest to newest. File order breaks ties. **Waiting**, **Someday** and **Done** start collapsed on the full page. For task dates, the day starts at **04:00** in the assistant's time zone.
+Today shows the first five open items. **No open items** means only **Waiting**, **Someday** or **Done** items remain. Choose **See all** to find them in their collapsed sections.
+
+Dated items come first, overdue first, then undated items from oldest to newest. File order breaks ties. For task dates, the day starts at **04:00** in the assistant's time zone.
 
 | Action | Key |
 | --- | --- |
