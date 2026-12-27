@@ -42,7 +42,8 @@ Nushi no longer uses `npm ci` to install Node adapters.
 
 - **Writes:** Nothing to `<data>/agents`. Nushi leaves that folder intact.
 - **Runs:** Nothing from that folder.
-- **Limits:** v0.66.0 still expects codex-acp there ([ADR 0108](../adr/0108-beta-versions.md)). You can remove the old adapters once you stop using releases before v0.67.0. A custom `NUSHI_DATA` may contain an unrelated `agents` folder.
+- **Limits:** This holds on Windows too, which never had an install: the old installer refused it there for lack of a sandbox ([ADR 0181](../adr/0181-nushi-installs-nothing-for-an-agent-on-windows.md)).
+  - v0.66.0 still expects codex-acp there ([ADR 0108](../adr/0108-beta-versions.md)). You can remove the old adapters once you stop using releases before v0.67.0. A custom `NUSHI_DATA` may contain an unrelated `agents` folder.
 - **See:** [ADR 0066](../adr/0066-claude-through-nushis-go-agent.md) for Claude's adapter, used until 2026-11-04. [ADR 0142](../adr/0142-codex-through-nushis-go-agent.md) for Codex's, used until 2026-12-07.
 
 ## What agents send
@@ -303,6 +304,8 @@ Only `claudeacp` calls the `claudeagent` control protocol.
 - **Runs:** Nushi finds and starts your `opencode acp` (2.0.0 or newer) like other CLIs. Its child server uses 127.0.0.1 with a random port and password.
   - Stop sends SIGTERM (`agentproc.StopBySignal`). After exit or the grace period, Nushi closes input and kills the group.
   - Closing input first would leave shell commands running unsupervised. Stopping or sleeping a chat also stops background commands. Nushi cannot list or stop them individually.
+  - Windows has no SIGTERM, so Stop closes input at once. Nushi identifies opencode by its pid and creation time, even if it has already exited. It kills the processes left in that tree, including orphans and children the daemon's job reports during shutdown. It waits for their handles to signal for the rest of the grace period, at least 3 s, and logs a warning if it cannot confirm they have exited. Close, which kills opencode at the daemon's shutdown or a failed start, ends its tree the same way ([ADR 0133](../adr/0133-windows-reads-listeners-and-memory-and-binds-commands-to-a-job.md)'s amendment of 2026-12-27).
+  - On Windows, a process started with `CREATE_BREAKAWAY_FROM_JOB`, or one whose start the job did not report, survives the stop.
 - **Reads:** Only a running opencode lists, loads, forks or permanently removes sessions. Moves use its CLI as above. Nushi never reads `opencode.db`, which holds sessions and sign-ins.
 - **Writes:** The tools key travels over stdin in `session/new`, `session/load` or `session/resume`. In 2.4.3 only the environment of `nushid tools-mcp`, a child of `opencode serve`, held the key. No opencode file contained it.
 - **Sends:** Every session gets Nushi's MCP server ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md), 2026-12-08). Scripts in `execute` call tools without individual prompts.
