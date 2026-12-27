@@ -85,7 +85,7 @@ Nushi sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your shell sets it. Use `CLA
 
 Claude's **Auto-compact at** sends `/autocompact` and saves the choice per model. Choose **Auto**, 1M, 500k, 400k or 300k. Environment overrides, disabled compaction or a smaller context window can prevent changes. A project override may keep a different size. Freehand usage comes from session files and depends on known model limits and prices.
 
-**Background tasks** retains finished results. A [Claude workflow](adr/0127-claudes-workflows-show-in-the-chat.md) reports tokens but no cost. The desktop [Workflow pane](adr/0139-the-workflow-card-says-each-thing-once-and-opens-in-place.md) refreshes steps every 3 seconds and keeps the last successful result. An hour without file activity marks a workflow stalled. On the phone, stop it from the chat menu.
+**Background tasks** highlights the task open in a side pane and retains finished results. A [Claude workflow](adr/0127-claudes-workflows-show-in-the-chat.md) reports tokens but no cost. The desktop [Workflow pane](adr/0139-the-workflow-card-says-each-thing-once-and-opens-in-place.md) refreshes steps every 3 seconds and keeps the last successful result. An hour without file activity marks a workflow stalled. On the phone, stop it from the chat menu.
 
 ## Themes
 

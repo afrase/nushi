@@ -50,6 +50,42 @@ void main() {
     await closeView(tester, d);
   });
 
+  testWidgets('the selection follows the open task and clears when it closes', (
+    tester,
+  ) async {
+    final d = Daemon(transport: FakeDaemon([]));
+    final chat = ChatState('c', '/tmp/orchard');
+    chat.items.addAll([
+      workflowCall('running', id: 'w')..workflow.name = 'Update catalog',
+      _subagent('a', 'running')..agentId = 'leaf',
+      Item(
+        id: 'cmd',
+        title: 'Preview catalog',
+        backgroundCommand: BackgroundCommand(state: 'running'),
+      ),
+    ]);
+    await show(tester, chat, d);
+    final rows = ['Update catalog', 'Task a', 'Preview catalog'];
+    Tap row(String title) => tester.widget<Tap>(
+      find
+          .ancestor(of: find.textContaining(title), matching: find.byType(Tap))
+          .first,
+    );
+    for (final name in [...rows, null]) {
+      if (name == null) {
+        chat.pane.value = null;
+      } else {
+        await tester.tap(find.textContaining(name));
+      }
+      await tester.pump();
+      for (final title in rows) {
+        expect(row(title).selected, title == name);
+        expect(row(title).fill != null, title == name);
+      }
+    }
+    await closeView(tester, d);
+  });
+
   testWidgets('a running task shows its Stop, and holds still as the pointer '
       'crosses it', (tester) async {
     final d = Daemon(transport: FakeDaemon([]));
