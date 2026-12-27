@@ -57,7 +57,7 @@ void main() {
 
       // What says it sleeps.
       final title = style('Measure the shelves for the new pots');
-      expect(title.color, recededColor(t));
+      expect(title.color, t.textMuted);
       expect(title.fontStyle, FontStyle.italic);
       expect(
         tester.widget<AgentMark>(inRow(find.byType(AgentMark))).color,
@@ -71,11 +71,14 @@ void main() {
   test("every built-in theme's muted ink reads on its background", () {
     for (final theme in builtInThemes) {
       for (final t in [theme.dark, theme.light]) {
-        expect(
-          contrast(t.textMuted, t.base),
-          greaterThanOrEqualTo(_readable),
-          reason: '${theme.name} ${t == theme.dark ? 'dark' : 'light'}',
-        );
+        final title = recededTitle(const TextStyle(), t).color!;
+        for (final surface in [t.base, t.window]) {
+          expect(
+            contrast(Color.alphaBlend(title, surface), surface),
+            greaterThanOrEqualTo(_readable),
+            reason: '${theme.name} ${t.brightness.name} on $surface',
+          );
+        }
       }
     }
   });

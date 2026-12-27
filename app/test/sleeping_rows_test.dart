@@ -152,7 +152,7 @@ void main() {
       ),
       findsOne,
     );
-    expect(_titleColor(tester, 'Old spike on caching'), recededColor(t));
+    expect(_titleColor(tester, 'Old spike on caching'), t.textMuted);
     expect(_titleColor(tester, 'Tidy the README'), t.textSecondary);
     // Its agent's mark muted too, as an archived chat's.
     AgentMark mark(String title) => tester.widget<AgentMark>(
@@ -161,7 +161,7 @@ void main() {
     expect(mark('Old spike on caching').color, recededColor(t));
     expect(mark('Tidy the README').color, isNull);
     // Pinned, it's the same.
-    expect(_titleColor(tester, 'Keep this'), recededColor(t));
+    expect(_titleColor(tester, 'Keep this'), t.textMuted);
     expect(
       tester.widget<Text>(find.text('Keep this').first).style?.fontStyle,
       FontStyle.italic,
@@ -215,7 +215,7 @@ void main() {
       findsNothing,
     );
     _expectSlot(tester, asleep);
-    expect(_titleColor(tester, 'Old spike on caching'), recededColor(t));
+    expect(_titleColor(tester, 'Old spike on caching'), t.textMuted);
     expect(_titleColor(tester, 'Tidy the README'), t.text);
     expect(_titleColor(tester, 'Asleep, unseen'), t.text);
     // Its state still in a word at the row's end.
