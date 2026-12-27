@@ -7,9 +7,11 @@ import 'package:nushi/settings/settings.dart';
 import 'package:nushi/sidebar/arrangement.dart';
 import 'package:nushi/sidebar/sidebar.dart';
 import 'package:nushi/text/clock.dart';
+import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
+import 'sidebar_fixture.dart';
 
 /// Chats of all five agents, in each status.
 final List<Chat> sidebarChats = [
@@ -46,6 +48,62 @@ final List<Chat> sidebarChats = [
 
 void main() {
   setUpAll(loadFonts);
+
+  for (final width in [235.0, 260.0, 340.0]) {
+    for (final tokens in renderThemes) {
+      final suffix = '${width.toInt()}_${tokens.name}';
+      testWidgets(
+        'archived chats keep their titles and space between labels, $suffix',
+        (tester) async {
+          const folder = 'greenhouse-inventory-synchronization';
+          const key = 'GREENHOUSE-135767';
+          final (d, _) = await arrangedSidebar(
+            tester,
+            width: width,
+            tokens: tokens == Brightness.dark ? Tokens.dark : Tokens.light,
+            chats: [
+              chat('z', 'codex', 'Sort the harvest', folder: '/tmp/orchard'),
+              chat('a', 'claude', 'Fix cart search', folder: '/tmp/$folder')
+                ..archived = true,
+              chat('b', 'claude', 'Test sync', folder: '/tmp/orchard')
+                ..jiraKey = 'SEED-27'
+                ..archived = true,
+              chat(
+                  'c',
+                  'codex',
+                  'Make the delivery time editable',
+                  folder: '/tmp/$folder',
+                )
+                ..jiraKey = key
+                ..archived = true,
+            ],
+          );
+          await tester.tap(find.text('Archived  3'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          Rect rect(String text) => tester.getRect(find.text(text).last);
+          expect(rect('Fix cart search').width, greaterThan(80));
+          expect(
+            rect('Make the delivery time editable').width,
+            greaterThan(40),
+          );
+          expect(rect(folder).left - rect(key).right, closeTo(6, 0.01));
+          expect(
+            rect('orchard').left - rect('SEED-27').right,
+            closeTo(6, 0.01),
+          );
+          expect(rect(folder).right, lessThan(width));
+          await render(
+            tester,
+            find.byKey(const Key('shot')),
+            'archive_$suffix',
+          );
+          await closeView(tester, d);
+        },
+        variant: onMac,
+      );
+    }
+  }
 
   // Reported: "New chat looks a little weird it's all the way to the left."
   for (final width in [1700.0, 720.0]) {

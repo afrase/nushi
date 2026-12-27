@@ -136,7 +136,7 @@ Reopening or using a terminal or `!` command recreates an empty folder as needed
 
 **Arrange** controls [grouping, sorting and row details](adr/0089-sidebar-sections-are-the-macs.md). **Reset to defaults** preserves sections. The phone keeps its own order.
 
-Manual sorting works within projects. Global sorts also affect **Archived**, which normally lists recent archives first.
+Manual sorting works within projects. Global sorts also affect **Archived**, which normally lists recent archives first. Hover over a shortened folder name, branch or issue key in a desktop chat row to read it in full.
 
 Use **⇅** on a project to override the sidebar sort or choose **Sidebar’s sort** to restore it. Overrides live in `sidebar.projectSorts` by folder, with `"ascending"` for the alternate direction ([ADR 0120](adr/0120-each-project-sorts-its-own-way.md)).
 

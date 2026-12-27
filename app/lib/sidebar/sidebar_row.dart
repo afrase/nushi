@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_colors.dart';
@@ -84,7 +86,7 @@ class _SidebarRowState extends State<SidebarRow> {
         widget.movable ?? (Widget child, {required bool enabled}) => child;
     final shows = sidebarShows.value;
     // Asleep, it recedes further than an archived one: no dot, its mark
-    // and title faint, the title italic; open, it reads as the open chat.
+    // faint, its title muted and italic; open, it reads as the open chat.
     final quiet = recedes(chat) && !shown;
     // Not the chat itself, which notifies at every item, usage or config.
     return ListenableBuilder(
@@ -173,8 +175,10 @@ class _SidebarRowState extends State<SidebarRow> {
                           tooltip(context, tildePath(chat.home), tile),
                           const SizedBox(width: 8),
                         ],
-                        Expanded(
-                          child: _renaming
+                        _title(
+                          room,
+                          needs,
+                          _renaming
                               ? RenameField(
                                   chat: chat,
                                   daemon: daemon,
@@ -187,7 +191,7 @@ class _SidebarRowState extends State<SidebarRow> {
                                   overflow: TextOverflow.ellipsis,
                                   // The open chat's stands out from
                                   // the rest, which are a step quieter;
-                                  // a sleeping one's is faint and italic.
+                                  // a sleeping one's is muted and italic.
                                   style: quiet
                                       ? recededTitle(theme.ui(t.textMuted), t)
                                       : theme.ui(
@@ -202,52 +206,6 @@ class _SidebarRowState extends State<SidebarRow> {
                                         ),
                                 ),
                         ),
-                        if (widget.project)
-                          // At most a third of the row, so a narrow sidebar
-                          // keeps the title.
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: room / 3),
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                // One with no folder says so in Pinned
-                                // while a project shows.
-                                !chat.scratch
-                                    ? folderParts(chat.home).$1
-                                    : pinnedElsewhere(chat)
-                                    ? 'No folder'
-                                    : '',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.ui(t.textMuted, size: 11.5),
-                              ),
-                            ),
-                          )
-                        else if (needs || !shows.contains(RowPart.branch))
-                          const SizedBox.shrink()
-                        else if (chat.jiraKey.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: Text(
-                              chat.jiraKey,
-                              style: theme.code(t.textMuted, size: 11),
-                            ),
-                          )
-                        else if (chat.worktree case final wt?)
-                          // At most two fifths of the row: the title has the
-                          // rest, and what follows stays at the row's end.
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: room * 0.4),
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                wt.branch.replaceFirst('nushi/', ''),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.code(t.textMuted, size: 11),
-                              ),
-                            ),
-                          ),
                         if (needs)
                           const Padding(
                             padding: EdgeInsets.only(left: 6),
@@ -255,11 +213,6 @@ class _SidebarRowState extends State<SidebarRow> {
                           ),
                         if (chat.pull != null)
                           PullDot(chat, PullStates.of(daemon)),
-                        if (chat.archived && !chat.scratch)
-                          Text(
-                            folderParts(chat.home).$1,
-                            style: theme.ui(t.textMuted, size: 11.5),
-                          ),
                         if (widget.time case final at?)
                           Padding(
                             padding: const EdgeInsets.only(left: 6),
@@ -290,6 +243,71 @@ class _SidebarRowState extends State<SidebarRow> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// The title gets what the labels leave, after the row's fixed controls
+  /// have taken their places. Archived can show both a key and a folder.
+  Widget _title(double room, bool needs, Widget title) {
+    final chat = widget.chat;
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final folder = (widget.project || chat.archived) && !chat.scratch
+        ? folderParts(chat.home).$1
+        : widget.project && pinnedElsewhere(chat)
+        ? 'No folder'
+        : null;
+    final branch =
+        !widget.project && !needs && sidebarShows.value.contains(RowPart.branch)
+        ? chat.jiraKey.isNotEmpty
+              ? chat.jiraKey
+              : chat.worktree?.branch.replaceFirst('nushi/', '')
+        : null;
+    if (folder == null && branch == null) return Expanded(child: title);
+
+    Widget label(String text, double limit, TextStyle style) => ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: limit),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: tooltip(
+          context,
+          text,
+          Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
+      ),
+    );
+
+    return Expanded(
+      child: LayoutBuilder(
+        builder: (context, space) {
+          // Leave the title a third with both labels. Give the key the
+          // larger share so a short one still fits at the minimum width.
+          final both = folder != null && branch != null;
+          final width = space.maxWidth;
+          return Row(
+            children: [
+              Expanded(child: title),
+              if (branch != null)
+                label(
+                  branch,
+                  min(room * 0.4, width * (both ? 0.36 : 0.6)),
+                  theme.code(t.textMuted, size: 11),
+                ),
+              if (folder != null)
+                label(
+                  folder,
+                  min(room / 3, width * (both ? 0.30 : 0.6)),
+                  theme.ui(t.textMuted, size: 11.5),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
