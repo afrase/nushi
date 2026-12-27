@@ -478,29 +478,25 @@ class SettingsRow extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final name = Text(label, style: theme.ui(t.text));
-    final words = Column(
+    final pill = changed ?? const _ChangedRoom();
+    Widget words({bool pillBelow = false}) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (more == null)
+        if (more == null || pillBelow)
           name
         else
-          // The pill after the label, or under it where the words' column
-          // is too narrow for both, its room kept while it's away: laid
-          // out alike with it and without it (a long label in a narrow
-          // window), the row keeps its height as it comes and goes, so
-          // the control beside it never moves as it's pressed.
-          Wrap(
+          // A long title wraps beside Changed. Its reserved space never
+          // pushes the hint away from the last word of the title.
+          Row(
+            mainAxisSize: MainAxisSize.min,
             spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              name,
-              // As tall as the label's line, the pill reaching into the
-              // row's padding.
+              Flexible(child: name),
               Align(
                 widthFactor: 1,
                 heightFactor: 14 / NotePill.height,
-                child: changed ?? const _ChangedRoom(),
+                child: pill,
               ),
             ],
           ),
@@ -515,6 +511,7 @@ class SettingsRow extends StatelessWidget {
           ),
         if (note case final n? when n.isNotEmpty)
           Text(n, style: theme.ui(t.textMuted, size: 12)),
+        if (pillBelow) pill,
       ],
     );
     // The ⋯ keeps its room left of the control, as a key row's Reset
@@ -525,17 +522,21 @@ class SettingsRow extends StatelessWidget {
       children: [
         Expanded(
           child: more == null
-              ? words
+              ? words()
               : LayoutBuilder(
-                  builder: (context, box) => Row(
-                    children: [
-                      Expanded(child: words),
-                      if (box.maxWidth >= _roomForMore) ...[
-                        const SizedBox(width: 8),
-                        more,
+                  builder: (context, box) {
+                    final menu = box.maxWidth >= _roomForMore;
+                    final room =
+                        box.maxWidth - (menu ? SettingMarks.moreWidth + 8 : 0);
+                    return Row(
+                      children: [
+                        // A wide field can leave less than a word beside
+                        // the pill. Keep the whole label and hint together.
+                        Expanded(child: words(pillBelow: room < 130)),
+                        if (menu) ...[const SizedBox(width: 8), more],
                       ],
-                    ],
-                  ),
+                    );
+                  },
                 ),
         ),
         if (control case final c?) ...[
@@ -557,11 +558,11 @@ class SettingsRow extends StatelessWidget {
                     spacing: 8,
                     children: [
                       if (more == null)
-                        words
+                        words()
                       else
                         Row(
                           children: [
-                            Expanded(child: words),
+                            Expanded(child: words()),
                             more,
                           ],
                         ),

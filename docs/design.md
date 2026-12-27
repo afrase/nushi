@@ -356,7 +356,7 @@ For progress text, use a small spinner in the text colour with `BusyWords` (`loa
 
 Reveal the selected section in the navigation when Settings opens, switches sections or shrinks. Keep manual scroll positions on ordinary updates.
 
-Put labels on the left (13, `text`) and controls on the right. Keep descriptions to one line (12, `textMuted`). Use `descriptionLines` for external text and `note` for independent information. Separate rows with hairlines. Move single rows into adjacent groups and put group actions beside the title. Use `Segmented` for two values and `Button` for actions. Open long editable text in a dialog. Show Edited and Reset after changes.
+Put labels on the left (13, `text`) and controls on the right. Use `SettingsRow.stackBelow` for wide controls that would squeeze the label in a narrow window. Keep descriptions to one line (12, `textMuted`). Use `descriptionLines` for external text and `note` for independent information. Separate rows with hairlines. Move single rows into adjacent groups and put group actions beside the title. Use `Segmented` for two values and `Button` for actions. Open long editable text in a dialog. Show Edited and Reset after changes.
 
 #### Accounts and providers
 
@@ -387,7 +387,7 @@ Keep problems visible during folding. Use `Disclosure` with `HoldEnd.hold` and s
 
 #### Preferences and JSON
 
-Use `SettingsRow.setting` or `SettingsGroup.setting` with `SettingMarks` (`setting_mark.dart`, ADR 0166). Reserve label space for an accent **Changed** pill when the effective value differs from the default. Reserve a `MenuIcon` slot before the control. Show it on hover, focus or while open. Right-click must offer the same menu even when the slot cannot fit. Include Reset setting, Show in settings.json, Copy setting ID and Copy setting as JSON. For unreadable files, show `SettingsBrokenNotice` with a repair action.
+Use `SettingsRow.setting` or `SettingsGroup.setting` with `SettingMarks` (`setting_mark.dart`, ADR 0166). Reserve room beside the label for an accent **Changed** pill when the effective value differs from the default. Wrap long labels beside the pill. When space is tight, move the pill below the description. Keep the label and its hint together and the control in place as the pill comes and goes. Reserve a `MenuIcon` slot before the control. Show it on hover, focus or while open. Right-click must offer the same menu even when the slot cannot fit. Include Reset setting, Show in settings.json, Copy setting ID and Copy setting as JSON. For unreadable files, show `SettingsBrokenNotice` with a repair action.
 
 Keep `SettingsJsonToggle` at the top right, 8 before Close. Mark unsaved edits with `needs`. If the daemon stops responding, keep JSON visible with `waits` and explain why on press. Replace its warning with `busy` during restart. Reserve room with `SettingsCorner` and `CornerRoom`. Move actions below the title when necessary. Keep the title, actions and `head` fixed above the scrolling list. Draw a hairline when rows scroll underneath.
 
