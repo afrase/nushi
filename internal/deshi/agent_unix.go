@@ -251,10 +251,7 @@ func (a *Agent) Steer(ctx context.Context, id acp.SessionID, blocks []acp.Conten
 	if err != nil {
 		return false, err
 	}
-	if fromAChat(p.Notes) {
-		p.Cause = causeChat // no answer to a question that is open
-	}
-	taken, err := s.chat.Steer(ctx, p)
+	taken, err := s.steer(ctx, p)
 	return taken, s.refused(err)
 }
 
