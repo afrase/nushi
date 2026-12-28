@@ -45,7 +45,7 @@ enum ProviderKind {
   /// What it takes to add one, with a daemon that speaks all [apis] or only
   /// Anthropic's.
   String takes({required bool apis}) => switch (this) {
-    openai || anthropic => 'An API key is all it takes.',
+    openai || anthropic => 'Needs an API key.',
     gateway when apis =>
       'Works with OpenAI’s and Anthropic’s APIs, local servers too.',
     gateway => 'Works with Anthropic’s API, local servers too.',
