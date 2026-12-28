@@ -18,12 +18,24 @@ func TestDeshiInspection(t *testing.T) {
 	saysOfOven(t, func(c *deshi.Connection) {
 		c.Models = map[string]deshi.Said{"rye-1": {Prices: &deshi.Prices{Input: new(2.0), Output: new(4.0), CacheRead: new(0.2), CacheWrite: new(3.0)}}}
 	})
-	b.say(b.id, "Which topping?")
+	b.skill(b.folder, "proof", proof("Check the dough.", "Keep covered."))
+	b.say(b.id, "/proof Which topping?")
 	view := func(at int64, section int32) *nushiv1.InspectSessionResponse {
 		t.Helper()
 		return must(b.c.InspectSession(t.Context(), connect.NewRequest(&nushiv1.InspectSessionRequest{ChatId: b.id, At: at, Section: section})))
 	}
 	r := view(0, 0)
+	if r.Capabilities != nil || len(r.Activity.GetTools()) != 1 || r.Activity.Tools[0].Kind != "bash" || len(r.Activity.Skills) != 1 || r.Activity.Skills[0].Loads != 1 || r.Activity.SkillTokens <= 0 {
+		t.Fatal("missing session activity or unsolicited inventory")
+	}
+	inventory := must(b.c.InspectSession(t.Context(), connect.NewRequest(&nushiv1.InspectSessionRequest{ChatId: b.id, At: r.At, Capabilities: true})))
+	c := inventory.Capabilities
+	if inventory.At != r.At || inventory.Activity != nil || len(c.GetSkills()) != 1 || c.Skills[0].Display != "whole" || c.Skills[0].Name != "proof" || len(c.NativeTools) < 2 {
+		t.Fatal("wrong skills or native tools")
+	}
+	if len(c.Servers) == 0 || c.Servers[0].Scope != "host" || len(c.Servers[0].Tools) == 0 || c.Servers[0].Tools[0].InputSchema == "" {
+		t.Error("missing host tool schemas")
+	}
 	if r.Total.Requests != 2 || r.Total.Estimated <= 0 || r.Total.Reported != 0 || len(r.Turns) != 1 || r.Providers["oven"].Output != r.Total.Output || r.Text != "" {
 		t.Fatalf("request counts or estimate: %v", r.Total)
 	}
@@ -49,12 +61,15 @@ func TestDeshiInspection(t *testing.T) {
 	if len(modelRequests(b.server)) != 2 {
 		t.Fatal("inspection sent a model request")
 	}
-	b.compact("/compact", 4)
+	b.compact("/compact", 5)
 	now := view(0, 0)
 	if len(now.Compactions) != 1 || now.Total.Requests != 3 || now.Turns[1].Attempts[0].Purpose != "compact" {
 		t.Fatal("missing summary cost")
 	}
 	all := must(b.c.GetDeshiSpending(t.Context(), connect.NewRequest(&nushiv1.GetDeshiSpendingRequest{})))
+	if len(all.Activity.GetSkills()) != 1 || all.Activity.Skills[0].Loads != 1 || len(all.Activity.Tools) != 1 {
+		t.Error("missing aggregated activity")
+	}
 	if all.Total.Requests != 3 || all.Providers["oven"].Estimated != now.Total.Estimated || len(all.Folders) != 1 {
 		t.Fatal("wrong spending across sessions")
 	}

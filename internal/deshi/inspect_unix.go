@@ -22,6 +22,16 @@ func (a *Agent) Inspect(ctx context.Context, id acp.SessionID, q model.Inspectio
 	if err != nil {
 		return model.Inspection{}, err
 	}
+	if q.Capabilities {
+		if q.Section != 0 || q.Offset != 0 {
+			return model.Inspection{}, errors.New("request capabilities separately from context text")
+		}
+		inventory, err := s.chat.Capabilities(ctx, q.At)
+		if err != nil {
+			return model.Inspection{}, said(err)
+		}
+		return capabilities(inventory), nil
+	}
 	var c harness.ContextReport
 	var ledger harness.Account
 	if q.At == 0 {
@@ -70,6 +80,7 @@ func sectionText(c harness.ContextReport, q model.InspectionQuery) (model.Inspec
 }
 
 func spending(out *model.Inspection, a harness.Account) {
+	out.Activity = activity(a.Activity)
 	out.Total = totals(a.Total)
 	out.Providers = groups(a.Providers)
 	for _, t := range a.Turns {
@@ -159,7 +170,7 @@ func (h *Host) Spending(ctx context.Context) (model.Spending, error) {
 	if err != nil {
 		return model.Spending{}, said(err)
 	}
-	return model.Spending{Total: totals(sums.Total), Folders: groups(sums.Folders), Providers: groups(sums.Providers)}, nil
+	return model.Spending{Activity: activity(sums.Activity), Total: totals(sums.Total), Folders: groups(sums.Folders), Providers: groups(sums.Providers)}, nil
 }
 
 func groups(in map[string]harness.Totals) map[string]model.SessionSpend {

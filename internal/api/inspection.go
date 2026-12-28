@@ -12,7 +12,7 @@ import (
 // InspectSession serves a local desktop's explicit request only.
 func (s *server) InspectSession(ctx context.Context, req *connect.Request[nushiv1.InspectSessionRequest]) (*connect.Response[nushiv1.InspectSessionResponse], error) {
 	m := req.Msg
-	i, err := s.Chats.InspectSession(ctx, m.ChatId, model.InspectionQuery{At: m.At, Section: m.Section, Offset: m.Offset})
+	i, err := s.Chats.InspectSession(ctx, m.ChatId, model.InspectionQuery{At: m.At, Section: m.Section, Offset: m.Offset, Capabilities: m.Capabilities})
 	if err != nil {
 		return nil, refused(err)
 	}
@@ -23,7 +23,10 @@ func (s *server) InspectSession(ctx context.Context, req *connect.Request[nushiv
 	for _, v := range i.Compactions {
 		out.Compactions = append(out.Compactions, &nushiv1.ContextChange{Record: v.Record, Before: v.Before, After: v.After})
 	}
-	if m.At == 0 {
+	if i.Capabilities != nil {
+		out.Capabilities = capabilitiesProto(i.Capabilities)
+	} else if m.At == 0 {
+		out.Activity = activityProto(i.Activity)
 		out.Total = spendProto(i.Total)
 		out.Providers = groupProto(i.Providers)
 		for _, t := range i.Turns {
@@ -58,7 +61,7 @@ func (s *server) GetDeshiSpending(ctx context.Context, _ *connect.Request[nushiv
 	if err != nil {
 		return nil, refused(err)
 	}
-	return connect.NewResponse(&nushiv1.GetDeshiSpendingResponse{Total: spendProto(totals.Total), Folders: groupProto(totals.Folders), Providers: groupProto(totals.Providers)}), nil
+	return connect.NewResponse(&nushiv1.GetDeshiSpendingResponse{Activity: activityProto(totals.Activity), Total: spendProto(totals.Total), Folders: groupProto(totals.Folders), Providers: groupProto(totals.Providers)}), nil
 }
 
 func groupProto(in map[string]model.SessionSpend) map[string]*nushiv1.SessionSpend {

@@ -5969,6 +5969,8 @@ message InspectSessionRequest {
   int32 section = 3;
   // Byte position in the text of that section.
   int64 offset = 4;
+  // Read the current inventory against the catalogue retained at 'at'.
+  bool capabilities = 5;
 }
 
 message InspectSessionResponse {
@@ -5983,6 +5985,72 @@ message InspectSessionResponse {
   map<string, SessionSpend> providers = 9;
   string text = 10;
   int64 next_offset = 11;
+  SessionCapabilities capabilities = 12;
+  ActivityReport activity = 13;
+}
+
+message SessionCapabilities {
+  repeated string native_tools = 1;
+  repeated SkillCapability skills = 2;
+  repeated ServerCapability servers = 3;
+  bool incomplete = 4;
+}
+
+message SkillCapability {
+  string name = 1;
+  string file = 2;
+  string description = 3;
+  string scope = 4;
+  string state = 5;
+  string hidden_by = 6;
+  string display = 7;
+}
+
+message ServerCapability {
+  string name = 1;
+  string scope = 2;
+  string transport = 3;
+  string state = 4;
+  string auth = 5;
+  string display = 6;
+  repeated CapabilityTool tools = 7;
+}
+
+message CapabilityTool {
+  string name = 1;
+  string description = 2;
+  string input_schema = 3;
+  bool clipped = 4;
+}
+
+message ActivityReport {
+  int64 skill_tokens = 1;
+  int64 mcp_tokens = 2;
+  repeated SkillActivity skills = 3;
+  repeated ToolActivity tools = 4;
+}
+
+message SkillActivity {
+  string name = 1;
+  string file = 2;
+  int64 loads = 3;
+  int64 reads = 4;
+  int64 tokens = 5;
+}
+
+message ToolActivity {
+  string kind = 1;
+  string server = 2;
+  string tool = 3;
+  int64 calls = 4;
+  int64 failed = 5;
+  int64 repeated = 6;
+  int64 truncated = 7;
+  int64 result_tokens = 8;
+  int64 bytes = 9;
+  int64 wait_ms = 10;
+  int64 starts = 11;
+  int64 startup_ms = 12;
 }
 
 message ContextSection {
@@ -6047,4 +6115,5 @@ message GetDeshiSpendingResponse {
   SessionSpend total = 1;
   map<string, SessionSpend> providers = 2;
   map<string, SessionSpend> folders = 3;
+  ActivityReport activity = 4;
 }

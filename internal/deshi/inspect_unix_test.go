@@ -65,3 +65,16 @@ func TestPricesSurviveEditingAListedModel(t *testing.T) {
 		t.Fatal("clearing the window lost prices")
 	}
 }
+
+func TestInspectionSchemaLimit(t *testing.T) {
+	schema := []byte(strings.Repeat("a", (32<<10)-1) + "🍞")
+	server := harness.ServerCapability{}
+	for range 34 {
+		server.Tools = append(server.Tools, harness.CapabilityTool{Name: "recipe", Schema: schema})
+	}
+	out := capabilities(harness.CapabilityReport{Servers: []harness.ServerCapability{server}})
+	tools := out.Capabilities.Servers[0].Tools
+	if len(tools) != 34 || len(tools[0].Schema) != (32<<10)-1 || !utf8.ValidString(tools[0].Schema) || !tools[0].Clipped || tools[33].Schema != "" || !tools[33].Clipped {
+		t.Error("expected UTF-8 schema previews with a total byte limit")
+	}
+}

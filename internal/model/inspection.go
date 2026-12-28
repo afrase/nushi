@@ -3,13 +3,16 @@ package model
 // InspectionQuery identifies a snapshot of a session. A nonzero Section
 // requests only one page of its text, never the full session.
 type InspectionQuery struct {
-	At      int64
-	Section int32
-	Offset  int64
+	Capabilities bool
+	At           int64
+	Section      int32
+	Offset       int64
 }
 
 // Inspection is an agent's view of retained context and session spending.
 type Inspection struct {
+	Capabilities                  *Capabilities
+	Activity                      Activity
 	At, Tokens, Window, CompactAt int64
 	Sections                      []ContextSection
 	Compactions                   []ContextChange
@@ -58,6 +61,7 @@ type RequestSpend struct {
 
 // Spending covers all the saved sessions of one harness.
 type Spending struct {
+	Activity           Activity
 	Total              SessionSpend
 	Folders, Providers map[string]SessionSpend
 }

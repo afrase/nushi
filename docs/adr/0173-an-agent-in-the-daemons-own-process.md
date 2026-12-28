@@ -86,10 +86,12 @@ The library finds the skills in shared `.agents/skills` folders, tells the model
 - **A project's skills need no trust card.** They are text, as its `AGENTS.md` is, and nothing in one runs by itself.
 - **The switch is by name, for all folders**, in the library's own `skills.json`. A skill is known by its name, so one line holds in every worktree and no skill's file changes.
 
-## Amended 2026-12-28 for session inspection (API 192)
+## Amended 2026-12-28 for session inspection (APIs 192 and 193)
 
 Deshi owns the request log. A transcript can omit a failed request or a rewound turn, and a fork copies context without taking on the parent's costs. The desktop therefore asks Deshi for a snapshot through an optional `chats.Inspector`. On resume the meter starts at the last record in the history, so it counts a reply arriving during the read only once.
 
 The Context card gets aggregate counts for an idle chat. The local desktop can request a report, then read text by snapshot, section and offset. Reading all saved sessions is a separate, explicit action. No inspector action changes a prompt, starts a turn or installs a tool.
+
+API 193 adds skill and tool activity from the same log. A separate request compares today's inventory with the catalogue retained at the chosen record. This keeps skill scans, cached tool definitions and saved sign-in state out of routine context updates. An unconnected server stays unconnected. Only direct reads Deshi can verify against a discovered file count as reads. Explicit loads are counted separately.
 
 [Usage](0136-usage-in-the-daemons-sqlite-database.md) keeps the cost that the agent reported. Estimates have a separate field on the live meter. Deshi keeps the estimate and its source with the request, so changing a price never changes old totals.

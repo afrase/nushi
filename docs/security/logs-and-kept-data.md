@@ -84,11 +84,13 @@
 
 The desktop can show private project paths, instructions, messages and tool results, including text that compaction removed from the current context.
 
-- **Reads:** Deshi reads its own session logs. The idle Context card asks for counts. `InspectSession` uses an open chat ID. `GetDeshiSpending` reads all saved sessions on demand, including command-line chats, for totals by folder and provider. The desktop requests these totals only when you select **View spending**.
-- **Writes:** Deshi records the USD estimate and price source with a request when available. Nushi can keep the numeric estimate with the chat's usage and category counts in `context.json`. It keeps no extra copy of inspected text.
+- **Reads:** Deshi reads its own session logs. The idle Context card asks for counts. `InspectSession` uses an open chat ID. `GetDeshiSpending` reads all saved sessions on demand, including command-line chats, for totals by folder and provider. The desktop requests these totals and activity only when you select **View spending**.
+  - Opening **Capabilities** reads shared skills, MCP settings, saved sign-in status, cached definitions and the host's current tool list. It does not start, probe or sign in to an MCP server.
+- **Writes:** Deshi records the USD estimate and price source with a request when available. Deshi also records catalogue detail, verified skill reads, clipping and connection timing in its log. Nushi can keep the numeric estimate with the chat's usage and category counts in `context.json`. It keeps no extra copy of inspected text.
 - **Sends:** Both inspection calls are local only (`macOnly`). The usual chat updates include the numeric estimate. The inspection makes no model or tool requests.
 - **Limits:** The app requests text only after **View text**, with a specific log record and section. Each page holds at most 32,768 bytes of plain UTF-8. The inspector omits image data, provider payloads and private reasoning.
-- **Not covered:** Source names and retained text can contain secrets. The inspector does not redact them.
+  - Activity includes names, paths, times and counts. Commands, arguments and outputs stay out of these totals. Capability reports omit connection settings. Tool schemas are limited to 32 KiB each and 1 MiB combined, with clipping marked.
+- **Not covered:** Skill descriptions, tool definitions, source names and retained text can contain secrets. The inspector does not redact them.
 - **See:** [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md), [inspection calls](../../internal/api/inspection.go).
 
 ### Account limits an agent reports

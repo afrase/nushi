@@ -44990,12 +44990,14 @@ class InspectSessionRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? at,
     $core.int? section,
     $fixnum.Int64? offset,
+    $core.bool? capabilities,
   }) {
     final result = InspectSessionRequest._();
     if (chatId != null) result.chatId = chatId;
     if (at != null) result.at = at;
     if (section != null) result.section = section;
     if (offset != null) result.offset = offset;
+    if (capabilities != null) result.capabilities = capabilities;
     return result;
   }
 
@@ -45016,6 +45018,7 @@ class InspectSessionRequest extends $pb.GeneratedMessage {
     ..aInt64(2, _omitFieldNames ? '' : 'at')
     ..aI(3, _omitFieldNames ? '' : 'section')
     ..aInt64(4, _omitFieldNames ? '' : 'offset')
+    ..aOB(5, _omitFieldNames ? '' : 'capabilities')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -45079,6 +45082,16 @@ class InspectSessionRequest extends $pb.GeneratedMessage {
   $core.bool hasOffset() => $_has(3);
   @$pb.TagNumber(4)
   void clearOffset() => $_clearField(4);
+
+  /// Read the current inventory against the catalogue retained at 'at'.
+  @$pb.TagNumber(5)
+  $core.bool get capabilities => $_getBF(4);
+  @$pb.TagNumber(5)
+  set capabilities($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCapabilities() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCapabilities() => $_clearField(5);
 }
 
 class InspectSessionResponse extends $pb.GeneratedMessage {
@@ -45094,6 +45107,8 @@ class InspectSessionResponse extends $pb.GeneratedMessage {
     $core.Iterable<$core.MapEntry<$core.String, SessionSpend>>? providers,
     $core.String? text,
     $fixnum.Int64? nextOffset,
+    SessionCapabilities? capabilities,
+    ActivityReport? activity,
   }) {
     final result = InspectSessionResponse._();
     if (at != null) result.at = at;
@@ -45107,6 +45122,8 @@ class InspectSessionResponse extends $pb.GeneratedMessage {
     if (providers != null) result.providers.addEntries(providers);
     if (text != null) result.text = text;
     if (nextOffset != null) result.nextOffset = nextOffset;
+    if (capabilities != null) result.capabilities = capabilities;
+    if (activity != null) result.activity = activity;
     return result;
   }
 
@@ -45144,6 +45161,10 @@ class InspectSessionResponse extends $pb.GeneratedMessage {
         packageName: const $pb.PackageName('nushi.v1'))
     ..aOS(10, _omitFieldNames ? '' : 'text')
     ..aInt64(11, _omitFieldNames ? '' : 'nextOffset')
+    ..aOM<SessionCapabilities>(12, _omitFieldNames ? '' : 'capabilities',
+        subBuilder: SessionCapabilities.$_createMessage)
+    ..aOM<ActivityReport>(13, _omitFieldNames ? '' : 'activity',
+        subBuilder: ActivityReport.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -45246,6 +45267,829 @@ class InspectSessionResponse extends $pb.GeneratedMessage {
   $core.bool hasNextOffset() => $_has(10);
   @$pb.TagNumber(11)
   void clearNextOffset() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  SessionCapabilities get capabilities => $_getN(11);
+  @$pb.TagNumber(12)
+  set capabilities(SessionCapabilities value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasCapabilities() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearCapabilities() => $_clearField(12);
+  @$pb.TagNumber(12)
+  SessionCapabilities ensureCapabilities() => $_ensure(11);
+
+  @$pb.TagNumber(13)
+  ActivityReport get activity => $_getN(12);
+  @$pb.TagNumber(13)
+  set activity(ActivityReport value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasActivity() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearActivity() => $_clearField(13);
+  @$pb.TagNumber(13)
+  ActivityReport ensureActivity() => $_ensure(12);
+}
+
+class SessionCapabilities extends $pb.GeneratedMessage {
+  factory SessionCapabilities({
+    $core.Iterable<$core.String>? nativeTools,
+    $core.Iterable<SkillCapability>? skills,
+    $core.Iterable<ServerCapability>? servers,
+    $core.bool? incomplete,
+  }) {
+    final result = SessionCapabilities._();
+    if (nativeTools != null) result.nativeTools.addAll(nativeTools);
+    if (skills != null) result.skills.addAll(skills);
+    if (servers != null) result.servers.addAll(servers);
+    if (incomplete != null) result.incomplete = incomplete;
+    return result;
+  }
+
+  SessionCapabilities._();
+
+  factory SessionCapabilities.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SessionCapabilities()..mergeFromBuffer(data, registry);
+  factory SessionCapabilities.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SessionCapabilities()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SessionCapabilities',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SessionCapabilities.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'nativeTools')
+    ..pPM<SkillCapability>(2, _omitFieldNames ? '' : 'skills',
+        subBuilder: SkillCapability.$_createMessage)
+    ..pPM<ServerCapability>(3, _omitFieldNames ? '' : 'servers',
+        subBuilder: ServerCapability.$_createMessage)
+    ..aOB(4, _omitFieldNames ? '' : 'incomplete')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SessionCapabilities clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SessionCapabilities copyWith(void Function(SessionCapabilities) updates) =>
+      super.copyWith((message) => updates(message as SessionCapabilities))
+          as SessionCapabilities;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use SessionCapabilities() / SessionCapabilities.new instead')
+  static SessionCapabilities create() => SessionCapabilities._();
+  static $pb.GeneratedMessage $_createMessage() => SessionCapabilities._();
+  @$core.override
+  SessionCapabilities createEmptyInstance() => SessionCapabilities._();
+  @$core.pragma('dart2js:noInline')
+  static SessionCapabilities getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SessionCapabilities>(
+          SessionCapabilities.$_createMessage);
+  static SessionCapabilities? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get nativeTools => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<SkillCapability> get skills => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<ServerCapability> get servers => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $core.bool get incomplete => $_getBF(3);
+  @$pb.TagNumber(4)
+  set incomplete($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasIncomplete() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearIncomplete() => $_clearField(4);
+}
+
+class SkillCapability extends $pb.GeneratedMessage {
+  factory SkillCapability({
+    $core.String? name,
+    $core.String? file,
+    $core.String? description,
+    $core.String? scope,
+    $core.String? state,
+    $core.String? hiddenBy,
+    $core.String? display,
+  }) {
+    final result = SkillCapability._();
+    if (name != null) result.name = name;
+    if (file != null) result.file = file;
+    if (description != null) result.description = description;
+    if (scope != null) result.scope = scope;
+    if (state != null) result.state = state;
+    if (hiddenBy != null) result.hiddenBy = hiddenBy;
+    if (display != null) result.display = display;
+    return result;
+  }
+
+  SkillCapability._();
+
+  factory SkillCapability.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillCapability()..mergeFromBuffer(data, registry);
+  factory SkillCapability.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillCapability()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SkillCapability',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SkillCapability.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aOS(2, _omitFieldNames ? '' : 'file')
+    ..aOS(3, _omitFieldNames ? '' : 'description')
+    ..aOS(4, _omitFieldNames ? '' : 'scope')
+    ..aOS(5, _omitFieldNames ? '' : 'state')
+    ..aOS(6, _omitFieldNames ? '' : 'hiddenBy')
+    ..aOS(7, _omitFieldNames ? '' : 'display')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillCapability clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillCapability copyWith(void Function(SkillCapability) updates) =>
+      super.copyWith((message) => updates(message as SkillCapability))
+          as SkillCapability;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SkillCapability() / SkillCapability.new instead')
+  static SkillCapability create() => SkillCapability._();
+  static $pb.GeneratedMessage $_createMessage() => SkillCapability._();
+  @$core.override
+  SkillCapability createEmptyInstance() => SkillCapability._();
+  @$core.pragma('dart2js:noInline')
+  static SkillCapability getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SkillCapability>(
+          SkillCapability.$_createMessage);
+  static SkillCapability? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get file => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set file($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFile() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFile() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get description => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set description($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDescription() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDescription() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get scope => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set scope($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasScope() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearScope() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get state => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set state($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasState() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearState() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get hiddenBy => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set hiddenBy($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasHiddenBy() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearHiddenBy() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get display => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set display($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDisplay() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDisplay() => $_clearField(7);
+}
+
+class ServerCapability extends $pb.GeneratedMessage {
+  factory ServerCapability({
+    $core.String? name,
+    $core.String? scope,
+    $core.String? transport,
+    $core.String? state,
+    $core.String? auth,
+    $core.String? display,
+    $core.Iterable<CapabilityTool>? tools,
+  }) {
+    final result = ServerCapability._();
+    if (name != null) result.name = name;
+    if (scope != null) result.scope = scope;
+    if (transport != null) result.transport = transport;
+    if (state != null) result.state = state;
+    if (auth != null) result.auth = auth;
+    if (display != null) result.display = display;
+    if (tools != null) result.tools.addAll(tools);
+    return result;
+  }
+
+  ServerCapability._();
+
+  factory ServerCapability.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ServerCapability()..mergeFromBuffer(data, registry);
+  factory ServerCapability.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ServerCapability()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ServerCapability',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ServerCapability.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aOS(2, _omitFieldNames ? '' : 'scope')
+    ..aOS(3, _omitFieldNames ? '' : 'transport')
+    ..aOS(4, _omitFieldNames ? '' : 'state')
+    ..aOS(5, _omitFieldNames ? '' : 'auth')
+    ..aOS(6, _omitFieldNames ? '' : 'display')
+    ..pPM<CapabilityTool>(7, _omitFieldNames ? '' : 'tools',
+        subBuilder: CapabilityTool.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ServerCapability clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ServerCapability copyWith(void Function(ServerCapability) updates) =>
+      super.copyWith((message) => updates(message as ServerCapability))
+          as ServerCapability;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ServerCapability() / ServerCapability.new instead')
+  static ServerCapability create() => ServerCapability._();
+  static $pb.GeneratedMessage $_createMessage() => ServerCapability._();
+  @$core.override
+  ServerCapability createEmptyInstance() => ServerCapability._();
+  @$core.pragma('dart2js:noInline')
+  static ServerCapability getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ServerCapability>(
+          ServerCapability.$_createMessage);
+  static ServerCapability? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get scope => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set scope($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasScope() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearScope() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get transport => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set transport($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTransport() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTransport() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get state => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set state($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasState() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearState() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get auth => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set auth($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAuth() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAuth() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get display => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set display($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasDisplay() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearDisplay() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $pb.PbList<CapabilityTool> get tools => $_getList(6);
+}
+
+class CapabilityTool extends $pb.GeneratedMessage {
+  factory CapabilityTool({
+    $core.String? name,
+    $core.String? description,
+    $core.String? inputSchema,
+    $core.bool? clipped,
+  }) {
+    final result = CapabilityTool._();
+    if (name != null) result.name = name;
+    if (description != null) result.description = description;
+    if (inputSchema != null) result.inputSchema = inputSchema;
+    if (clipped != null) result.clipped = clipped;
+    return result;
+  }
+
+  CapabilityTool._();
+
+  factory CapabilityTool.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CapabilityTool()..mergeFromBuffer(data, registry);
+  factory CapabilityTool.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CapabilityTool()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CapabilityTool',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: CapabilityTool.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aOS(2, _omitFieldNames ? '' : 'description')
+    ..aOS(3, _omitFieldNames ? '' : 'inputSchema')
+    ..aOB(4, _omitFieldNames ? '' : 'clipped')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CapabilityTool clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CapabilityTool copyWith(void Function(CapabilityTool) updates) =>
+      super.copyWith((message) => updates(message as CapabilityTool))
+          as CapabilityTool;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CapabilityTool() / CapabilityTool.new instead')
+  static CapabilityTool create() => CapabilityTool._();
+  static $pb.GeneratedMessage $_createMessage() => CapabilityTool._();
+  @$core.override
+  CapabilityTool createEmptyInstance() => CapabilityTool._();
+  @$core.pragma('dart2js:noInline')
+  static CapabilityTool getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CapabilityTool>(
+          CapabilityTool.$_createMessage);
+  static CapabilityTool? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get description => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set description($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDescription() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDescription() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get inputSchema => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set inputSchema($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasInputSchema() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearInputSchema() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get clipped => $_getBF(3);
+  @$pb.TagNumber(4)
+  set clipped($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasClipped() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearClipped() => $_clearField(4);
+}
+
+class ActivityReport extends $pb.GeneratedMessage {
+  factory ActivityReport({
+    $fixnum.Int64? skillTokens,
+    $fixnum.Int64? mcpTokens,
+    $core.Iterable<SkillActivity>? skills,
+    $core.Iterable<ToolActivity>? tools,
+  }) {
+    final result = ActivityReport._();
+    if (skillTokens != null) result.skillTokens = skillTokens;
+    if (mcpTokens != null) result.mcpTokens = mcpTokens;
+    if (skills != null) result.skills.addAll(skills);
+    if (tools != null) result.tools.addAll(tools);
+    return result;
+  }
+
+  ActivityReport._();
+
+  factory ActivityReport.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActivityReport()..mergeFromBuffer(data, registry);
+  factory ActivityReport.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActivityReport()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ActivityReport',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ActivityReport.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'skillTokens')
+    ..aInt64(2, _omitFieldNames ? '' : 'mcpTokens')
+    ..pPM<SkillActivity>(3, _omitFieldNames ? '' : 'skills',
+        subBuilder: SkillActivity.$_createMessage)
+    ..pPM<ToolActivity>(4, _omitFieldNames ? '' : 'tools',
+        subBuilder: ToolActivity.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActivityReport clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActivityReport copyWith(void Function(ActivityReport) updates) =>
+      super.copyWith((message) => updates(message as ActivityReport))
+          as ActivityReport;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ActivityReport() / ActivityReport.new instead')
+  static ActivityReport create() => ActivityReport._();
+  static $pb.GeneratedMessage $_createMessage() => ActivityReport._();
+  @$core.override
+  ActivityReport createEmptyInstance() => ActivityReport._();
+  @$core.pragma('dart2js:noInline')
+  static ActivityReport getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ActivityReport>(
+          ActivityReport.$_createMessage);
+  static ActivityReport? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get skillTokens => $_getI64(0);
+  @$pb.TagNumber(1)
+  set skillTokens($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSkillTokens() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSkillTokens() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get mcpTokens => $_getI64(1);
+  @$pb.TagNumber(2)
+  set mcpTokens($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMcpTokens() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMcpTokens() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<SkillActivity> get skills => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<ToolActivity> get tools => $_getList(3);
+}
+
+class SkillActivity extends $pb.GeneratedMessage {
+  factory SkillActivity({
+    $core.String? name,
+    $core.String? file,
+    $fixnum.Int64? loads,
+    $fixnum.Int64? reads,
+    $fixnum.Int64? tokens,
+  }) {
+    final result = SkillActivity._();
+    if (name != null) result.name = name;
+    if (file != null) result.file = file;
+    if (loads != null) result.loads = loads;
+    if (reads != null) result.reads = reads;
+    if (tokens != null) result.tokens = tokens;
+    return result;
+  }
+
+  SkillActivity._();
+
+  factory SkillActivity.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillActivity()..mergeFromBuffer(data, registry);
+  factory SkillActivity.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillActivity()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SkillActivity',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SkillActivity.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aOS(2, _omitFieldNames ? '' : 'file')
+    ..aInt64(3, _omitFieldNames ? '' : 'loads')
+    ..aInt64(4, _omitFieldNames ? '' : 'reads')
+    ..aInt64(5, _omitFieldNames ? '' : 'tokens')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillActivity clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillActivity copyWith(void Function(SkillActivity) updates) =>
+      super.copyWith((message) => updates(message as SkillActivity))
+          as SkillActivity;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SkillActivity() / SkillActivity.new instead')
+  static SkillActivity create() => SkillActivity._();
+  static $pb.GeneratedMessage $_createMessage() => SkillActivity._();
+  @$core.override
+  SkillActivity createEmptyInstance() => SkillActivity._();
+  @$core.pragma('dart2js:noInline')
+  static SkillActivity getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SkillActivity>(
+          SkillActivity.$_createMessage);
+  static SkillActivity? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get file => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set file($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFile() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFile() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get loads => $_getI64(2);
+  @$pb.TagNumber(3)
+  set loads($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLoads() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLoads() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get reads => $_getI64(3);
+  @$pb.TagNumber(4)
+  set reads($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasReads() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearReads() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get tokens => $_getI64(4);
+  @$pb.TagNumber(5)
+  set tokens($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasTokens() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearTokens() => $_clearField(5);
+}
+
+class ToolActivity extends $pb.GeneratedMessage {
+  factory ToolActivity({
+    $core.String? kind,
+    $core.String? server,
+    $core.String? tool,
+    $fixnum.Int64? calls,
+    $fixnum.Int64? failed,
+    $fixnum.Int64? repeated,
+    $fixnum.Int64? truncated,
+    $fixnum.Int64? resultTokens,
+    $fixnum.Int64? bytes,
+    $fixnum.Int64? waitMs,
+    $fixnum.Int64? starts,
+    $fixnum.Int64? startupMs,
+  }) {
+    final result = ToolActivity._();
+    if (kind != null) result.kind = kind;
+    if (server != null) result.server = server;
+    if (tool != null) result.tool = tool;
+    if (calls != null) result.calls = calls;
+    if (failed != null) result.failed = failed;
+    if (repeated != null) result.repeated = repeated;
+    if (truncated != null) result.truncated = truncated;
+    if (resultTokens != null) result.resultTokens = resultTokens;
+    if (bytes != null) result.bytes = bytes;
+    if (waitMs != null) result.waitMs = waitMs;
+    if (starts != null) result.starts = starts;
+    if (startupMs != null) result.startupMs = startupMs;
+    return result;
+  }
+
+  ToolActivity._();
+
+  factory ToolActivity.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ToolActivity()..mergeFromBuffer(data, registry);
+  factory ToolActivity.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ToolActivity()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ToolActivity',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ToolActivity.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'kind')
+    ..aOS(2, _omitFieldNames ? '' : 'server')
+    ..aOS(3, _omitFieldNames ? '' : 'tool')
+    ..aInt64(4, _omitFieldNames ? '' : 'calls')
+    ..aInt64(5, _omitFieldNames ? '' : 'failed')
+    ..aInt64(6, _omitFieldNames ? '' : 'repeated')
+    ..aInt64(7, _omitFieldNames ? '' : 'truncated')
+    ..aInt64(8, _omitFieldNames ? '' : 'resultTokens')
+    ..aInt64(9, _omitFieldNames ? '' : 'bytes')
+    ..aInt64(10, _omitFieldNames ? '' : 'waitMs')
+    ..aInt64(11, _omitFieldNames ? '' : 'starts')
+    ..aInt64(12, _omitFieldNames ? '' : 'startupMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ToolActivity clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ToolActivity copyWith(void Function(ToolActivity) updates) =>
+      super.copyWith((message) => updates(message as ToolActivity))
+          as ToolActivity;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ToolActivity() / ToolActivity.new instead')
+  static ToolActivity create() => ToolActivity._();
+  static $pb.GeneratedMessage $_createMessage() => ToolActivity._();
+  @$core.override
+  ToolActivity createEmptyInstance() => ToolActivity._();
+  @$core.pragma('dart2js:noInline')
+  static ToolActivity getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ToolActivity>(
+          ToolActivity.$_createMessage);
+  static ToolActivity? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get kind => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set kind($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKind() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get server => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set server($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasServer() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearServer() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get tool => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set tool($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTool() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTool() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get calls => $_getI64(3);
+  @$pb.TagNumber(4)
+  set calls($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCalls() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCalls() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get failed => $_getI64(4);
+  @$pb.TagNumber(5)
+  set failed($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasFailed() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearFailed() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get repeated => $_getI64(5);
+  @$pb.TagNumber(6)
+  set repeated($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRepeated() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRepeated() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get truncated => $_getI64(6);
+  @$pb.TagNumber(7)
+  set truncated($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasTruncated() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearTruncated() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get resultTokens => $_getI64(7);
+  @$pb.TagNumber(8)
+  set resultTokens($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasResultTokens() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearResultTokens() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get bytes => $_getI64(8);
+  @$pb.TagNumber(9)
+  set bytes($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasBytes() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearBytes() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get waitMs => $_getI64(9);
+  @$pb.TagNumber(10)
+  set waitMs($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasWaitMs() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearWaitMs() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get starts => $_getI64(10);
+  @$pb.TagNumber(11)
+  set starts($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasStarts() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearStarts() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get startupMs => $_getI64(11);
+  @$pb.TagNumber(12)
+  set startupMs($fixnum.Int64 value) => $_setInt64(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasStartupMs() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearStartupMs() => $_clearField(12);
 }
 
 class ContextSection extends $pb.GeneratedMessage {
@@ -46001,11 +46845,13 @@ class GetDeshiSpendingResponse extends $pb.GeneratedMessage {
     SessionSpend? total,
     $core.Iterable<$core.MapEntry<$core.String, SessionSpend>>? providers,
     $core.Iterable<$core.MapEntry<$core.String, SessionSpend>>? folders,
+    ActivityReport? activity,
   }) {
     final result = GetDeshiSpendingResponse._();
     if (total != null) result.total = total;
     if (providers != null) result.providers.addEntries(providers);
     if (folders != null) result.folders.addEntries(folders);
+    if (activity != null) result.activity = activity;
     return result;
   }
 
@@ -46038,6 +46884,8 @@ class GetDeshiSpendingResponse extends $pb.GeneratedMessage {
         valueCreator: SessionSpend.$_createMessage,
         valueDefaultOrMaker: SessionSpend.getDefault,
         packageName: const $pb.PackageName('nushi.v1'))
+    ..aOM<ActivityReport>(4, _omitFieldNames ? '' : 'activity',
+        subBuilder: ActivityReport.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -46081,6 +46929,17 @@ class GetDeshiSpendingResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(3)
   $pb.PbMap<$core.String, SessionSpend> get folders => $_getMap(2);
+
+  @$pb.TagNumber(4)
+  ActivityReport get activity => $_getN(3);
+  @$pb.TagNumber(4)
+  set activity(ActivityReport value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasActivity() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearActivity() => $_clearField(4);
+  @$pb.TagNumber(4)
+  ActivityReport ensureActivity() => $_ensure(3);
 }
 
 class NushiServiceApi {
