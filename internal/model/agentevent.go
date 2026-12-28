@@ -76,6 +76,7 @@ type UsageTold struct {
 	// last one told stands.
 	Costed   bool
 	Cost     float64
+	Estimate float64 `json:",omitempty"` // USD estimate for requests with no reported cost
 	Currency string
 	Before   *float64 // what the session had cost before the turn, when told (SpentBefore)
 	Model    string   // the model the figures are of; "" when not told

@@ -67,7 +67,17 @@ const ModelsDev = "https://models.dev/api.json"
 // Ask puts a form to the user and waits for the answer (chats.Ask).
 type Ask = func(context.Context, *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error)
 
-// stopCommand is the one extension of an Agent's Call: it ends a command
+const contextCounts = "deshi/context"
+
+// Context gives the idle chat's Context card counts only. The separate,
+// local Inspect call is the only one that can read actual text.
+func (Harness) Context(ctx context.Context, call func(context.Context, string, any, any) error, id string) (model.ContextUsage, error) {
+	var out model.ContextUsage
+	err := call(ctx, contextCounts, id, &out)
+	return out, err
+}
+
+// stopCommand is an extension of an Agent's Call: it ends a command
 // that runs in the background, with all that it started.
 const stopCommand = "deshi/stopCommand"
 

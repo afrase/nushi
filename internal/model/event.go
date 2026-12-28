@@ -103,6 +103,7 @@ type Usage struct {
 	Used, Size int64
 	// The session's cost so far.
 	Cost     float64
+	Estimate float64 `json:",omitempty"` // USD estimate for requests with no reported cost
 	Currency string
 	// The last turn's tokens.
 	Input, Output, CachedRead, CachedWrite int64

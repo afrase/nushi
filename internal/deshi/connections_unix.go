@@ -113,7 +113,7 @@ func setTyped(c *harness.Connection, rows []model.TypedModel, listed []model.Lis
 }
 
 // saysMore is whether the file says something of a model that Nushi doesn't show.
-func saysMore(s harness.Said) bool { return len(s.Efforts) > 0 || s.NoEffort }
+func saysMore(s harness.Said) bool { return len(s.Efforts) > 0 || s.NoEffort || s.Prices != nil }
 
 // SaveConnection adds a connection (add), or changes the one of its name,
 // and keeps key for it unless that is blank. What the file has beyond a

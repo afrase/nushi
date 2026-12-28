@@ -52,6 +52,21 @@ func TestDeshiUsesTheUsersAndAProjectsServers(t *testing.T) {
 	if _, err := os.Stat(ran); err == nil || strings.Count(transcript(b.get(b.id).Items), "750 grams") != 1 {
 		t.Errorf("a project's server ran before anybody trusted it:\n%s", transcript(b.get(b.id).Items))
 	}
+	report := must(b.c.InspectSession(ctx, connect.NewRequest(&nushiv1.InspectSessionRequest{ChatId: b.id})))
+	if len(report.Activity.GetTools()) != 2 || report.Activity.Tools[0].Server != "scales" || report.Activity.Tools[0].Tool != "weigh" || report.Activity.Tools[0].Starts != 1 || report.Activity.Tools[1].Kind != "rejected" {
+		t.Error("expected one execution and one rejected call")
+	}
+	inventory := must(b.c.InspectSession(ctx, connect.NewRequest(&nushiv1.InspectSessionRequest{ChatId: b.id, At: report.At, Capabilities: true})))
+	states := map[string]string{}
+	for _, s := range inventory.Capabilities.GetServers() {
+		states[s.Name] = s.State
+	}
+	if states["scales"] != "connected" || states["shop-scales"] != "not allowed" {
+		t.Error("wrong server availability")
+	}
+	if _, err := os.Stat(ran); !os.IsNotExist(err) {
+		t.Error("inspection started a project server")
+	}
 	list := b.deshisServers()
 	if list.GetFolderTrusted() || len(list.Servers) != 2 || !list.Servers[1].Untrusted || strings.Contains(list.Servers[1].ConfigJson, ran) {
 		t.Errorf("before the card: %v", list)

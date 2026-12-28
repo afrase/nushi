@@ -665,6 +665,11 @@ service NushiService {
   // limits agents reported. The Mac's only: it names project folders and
   // chats' titles, which the phone has no page for. API 126.
   rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
+
+  // Desktop only. Text from the chat log is read on explicit request.
+  rpc InspectSession(InspectSessionRequest) returns (InspectSessionResponse);
+  // Read totals across stored Deshi logs only when explicitly requested.
+  rpc GetDeshiSpending(GetDeshiSpendingRequest) returns (GetDeshiSpendingResponse);
   // The assistant as it stands (ADR 0168): on or off, its chat, agent and
   // home, and Nushi's own instructions for it. Open to a device, whose
   // app shows its chat only while it is on. API 170.
@@ -1113,6 +1118,8 @@ message Usage {
   int64 output_tokens = 6;
   int64 cached_read_tokens = 7;
   int64 cached_write_tokens = 8;
+  // USD estimate for requests without a reported cost.
+  double estimated_usd = 9;
 }
 
 // A slash command the agent offers; it is sent as a prompt starting with
@@ -5952,4 +5959,162 @@ message TestConnectionResponse {
   // or failed, which may pass) or "failed" (any other, which waiting doesn't
   // mend). Empty without a problem. API 188.
   string failure = 4;
+}
+
+// A snapshot of the active session. At zero, include spending as well.
+message InspectSessionRequest {
+  string chat_id = 1;
+  int64 at = 2;
+  // One-based section in the snapshot at 'at'. Zero returns metadata only.
+  int32 section = 3;
+  // Byte position in the text of that section.
+  int64 offset = 4;
+  // Read the current inventory against the catalogue retained at 'at'.
+  bool capabilities = 5;
+}
+
+message InspectSessionResponse {
+  int64 at = 1;
+  int64 tokens = 2;
+  int64 window = 3;
+  int64 compact_at = 4;
+  repeated ContextSection sections = 5;
+  repeated ContextChange compactions = 6;
+  SessionSpend total = 7;
+  repeated TurnSpend turns = 8;
+  map<string, SessionSpend> providers = 9;
+  string text = 10;
+  int64 next_offset = 11;
+  SessionCapabilities capabilities = 12;
+  ActivityReport activity = 13;
+}
+
+message SessionCapabilities {
+  repeated string native_tools = 1;
+  repeated SkillCapability skills = 2;
+  repeated ServerCapability servers = 3;
+  bool incomplete = 4;
+}
+
+message SkillCapability {
+  string name = 1;
+  string file = 2;
+  string description = 3;
+  string scope = 4;
+  string state = 5;
+  string hidden_by = 6;
+  string display = 7;
+}
+
+message ServerCapability {
+  string name = 1;
+  string scope = 2;
+  string transport = 3;
+  string state = 4;
+  string auth = 5;
+  string display = 6;
+  repeated CapabilityTool tools = 7;
+}
+
+message CapabilityTool {
+  string name = 1;
+  string description = 2;
+  string input_schema = 3;
+  bool clipped = 4;
+}
+
+message ActivityReport {
+  int64 skill_tokens = 1;
+  int64 mcp_tokens = 2;
+  repeated SkillActivity skills = 3;
+  repeated ToolActivity tools = 4;
+}
+
+message SkillActivity {
+  string name = 1;
+  string file = 2;
+  int64 loads = 3;
+  reserved 4;
+  reserved "reads";
+  int64 tokens = 5;
+}
+
+message ToolActivity {
+  string kind = 1;
+  string server = 2;
+  string tool = 3;
+  int64 calls = 4;
+  int64 failed = 5;
+  int64 repeated = 6;
+  int64 truncated = 7;
+  int64 result_tokens = 8;
+  int64 bytes = 9;
+  int64 wait_ms = 10;
+  int64 starts = 11;
+  int64 startup_ms = 12;
+}
+
+message ContextSection {
+  string kind = 1;
+  string source = 2;
+  int64 tokens = 3;
+  int64 record = 4;
+  bool has_content = 5;
+}
+
+message ContextChange {
+  int64 record = 1;
+  int64 before = 2;
+  int64 after = 3;
+}
+
+// USD amounts are disjoint. Reasoning is included in output.
+message SessionSpend {
+  int64 input = 1;
+  int64 output = 2;
+  int64 cache_read = 3;
+  int64 cache_write = 4;
+  int64 reasoning = 5;
+  double reported = 6;
+  double estimated = 7;
+  int64 requests = 8;
+  int64 missing = 9;
+  int64 unpriced = 10;
+  int64 model_ms = 11;
+  int64 shell_ms = 12;
+  int64 mcp_ms = 13;
+  int64 estimated_requests = 14;
+}
+
+message TurnSpend {
+  int64 turn = 1;
+  string connection = 2;
+  string model = 3;
+  string cause = 4;
+  int64 elapsed_ms = 5;
+  string how = 6;
+  bool rewound = 7;
+  SessionSpend total = 8;
+  repeated RequestSpend attempts = 9;
+  int64 started_ms = 10;
+}
+
+message RequestSpend {
+  int64 request = 1;
+  string purpose = 2;
+  string status = 3;
+  bool retry = 4;
+  int64 bytes = 5;
+  SessionSpend total = 6;
+  string price_source = 7;
+  bool rewound = 8;
+}
+
+message GetDeshiSpendingRequest {}
+
+message GetDeshiSpendingResponse {
+  SessionSpend total = 1;
+  map<string, SessionSpend> providers = 2;
+  map<string, SessionSpend> folders = 3;
+  ActivityReport activity = 4;
 }

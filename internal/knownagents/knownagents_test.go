@@ -230,7 +230,7 @@ func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 		"pig":         {[]string{"ContextAsker", "Forker", "GoneReader"}, nil},
 		"freehand":    {[]string{"GoneReader", "NoticeReader"}, nil},
 		"antigravity": {[]string{"AskTitler", "GoneReader", "OutputReader", "ToolReader"}, nil},
-		"deshi":       {[]string{"Forker", "GoneReader", "TaskStopper"}, nil},
+		"deshi":       {[]string{"ContextAsker", "Forker", "GoneReader", "TaskStopper"}, nil},
 	}
 	for _, a := range All("") {
 		w := want[a.Agent.Name]

@@ -98,26 +98,26 @@ func (b *bakery) want(folder string, want ...string) {
 func TestList(t *testing.T) {
 	b := newBakery(t)
 	b.skill("bakery/.agents/skills/proof")
-	b.skill("bakery/.claude/skills/label", "disable-model-invocation: true")
-	b.skill("bakery/.claude/skills/scale", "user-invocable: false")
+	b.skill("bakery/.agents/skills/label", "disable-model-invocation: true")
+	b.skill("bakery/.agents/skills/scale", "user-invocable: false")
 	b.write("bakery/.agents/skills/glaze", "---\nname: glaze\nGlaze it.\n")
 	b.skill(".agents/skills/proof")
 	b.skill(".agents/skills/crumb")
-	b.skill(".claude/skills/tidy")
+	b.skill(".agents/skills/tidy")
 	b.want(b.folder,
 		"shared crumb in ~/.agents/skills/crumb: on, everywhere",
 		"shared glaze in ~/bakery/.agents/skills/glaze: unusable. Not used: its front matter has no closing ---.",
-		"project label in ~/bakery/.claude/skills/label: user-invocable-only",
+		"shared label in ~/bakery/.agents/skills/label: user-invocable-only",
 		"shared proof in ~/bakery/.agents/skills/proof: on",
 		"shared proof in ~/.agents/skills/proof: unusable, everywhere. Not used here: ~/bakery/.agents/skills/proof comes first.",
-		"project scale in ~/bakery/.claude/skills/scale: model-only",
-		"user tidy in ~/.claude/skills/tidy: on")
+		"shared scale in ~/bakery/.agents/skills/scale: model-only",
+		"shared tidy in ~/.agents/skills/tidy: on, everywhere")
 	l := b.list(b.folder)
 	if !l.ReadsShared || l.NoSwitch != "" || l.NoSkills != "" || l.Skills[0].Description != "About crumb." || l.Skills[0].Tokens == 0 {
 		t.Errorf("got %+v", l)
 	}
 
-	testcheck.NoErr(t, os.Symlink(filepath.Join(b.home, ".agents", "skills", "crumb"), filepath.Join(b.folder, ".claude", "skills", "crust")))
+	testcheck.NoErr(t, os.Symlink(filepath.Join(b.home, ".agents", "skills", "crumb"), filepath.Join(b.folder, ".agents", "skills", "crust")))
 	i := slices.IndexFunc(b.list(b.folder).Skills, func(s model.Skill) bool { return s.Linked != "" })
 	if i < 0 || b.list(b.folder).Skills[i].Name != "crumb" {
 		t.Errorf("a linked folder doesn't say so: %q", b.lines(b.folder))
@@ -144,20 +144,20 @@ func TestSetSkillOn(t *testing.T) {
 	b.skill("bakery/.agents/skills/proof")
 	b.skill(".agents/skills/proof")
 	b.skill(".claude/skills/proof")
+	b.skill("bakery/.codex/skills/other")
 	b.write("bakery/.agents/skills/glaze", "---\nname: glaze\n")
 	set := func(source, name string, on bool) error { return b.SetSkillOn(t.Context(), b.folder, source, name, on) }
 	testcheck.NoErr(t, set("shared", "proof", false))
 	if got := b.list(b.folder).Skills[1]; got.State != "off" {
 		t.Errorf("got %+v", got)
 	}
-	b.want(b.home, "shared proof in ~/.agents/skills/proof: off, everywhere",
-		"user proof in ~/.claude/skills/proof: unusable. Not used here: ~/.agents/skills/proof comes first.")
+	b.want(b.home, "shared proof in ~/.agents/skills/proof: off, everywhere")
 	testcheck.NoErr(t, set("shared", "proof", true))
 	if got := b.list(b.folder).Skills[1]; got.State != "on" {
 		t.Errorf("got %+v", got)
 	}
 	for _, c := range []struct{ source, name, want string }{
-		{"user", "proof", "Not used here: " + b.folder + "/.agents/skills/proof comes first."},
+		{"user", "proof", "Deshi has no skill proof here any more"},
 		{"shared", "glaze", "Not used: its front matter has no closing ---."},
 		{"project", "scone", "Deshi has no skill scone here any more"},
 	} {
@@ -229,8 +229,8 @@ func TestDeshiReadsASkillAsTheOthersDo(t *testing.T) {
 func TestAFolderOfSkillsThatIsALink(t *testing.T) {
 	b := newBakery(t)
 	b.skill("pantry/proof")
-	b.skill("bakery/.agents/skills/label")
-	testcheck.Link(t, filepath.Join(b.home, "pantry"), filepath.Join(b.folder, ".claude", "skills"))
+	b.skill(".agents/skills/label")
+	testcheck.Link(t, filepath.Join(b.home, "pantry"), filepath.Join(b.folder, ".agents", "skills"))
 	rye := filepath.Join(b.home, "rye")
 	testcheck.NoErr(t, os.MkdirAll(filepath.Join(rye, ".git"), 0o700))
 	testcheck.Link(t, filepath.Join(b.home, "pantry"), filepath.Join(rye, ".agents", "skills"))
@@ -238,7 +238,7 @@ func TestAFolderOfSkillsThatIsALink(t *testing.T) {
 		t.Error("something was deleted")
 		return nil
 	})
-	for folder, want := range map[string]map[string]bool{b.folder: {"label": false, "proof": true}, rye: {"proof": true}} {
+	for folder, want := range map[string]map[string]bool{b.folder: {"label": false, "proof": true}, rye: {"label": false, "proof": true}} {
 		l, err := page.List(t.Context(), "deshi", folder)
 		testcheck.NoErr(t, err)
 		if len(l.Skills) != len(want) {
@@ -255,20 +255,18 @@ func TestAFolderOfSkillsThatIsALink(t *testing.T) {
 	}
 }
 
-// The page says where a skill is deleted that it doesn't delete itself: Claude's, and
-// the main checkout's in a worktree that has none.
+// Delete a skill from the main checkout in that checkout.
 func TestWhereASkillIsDeleted(t *testing.T) {
 	b := newBakery(t)
 	testcheck.NoErr(t, os.RemoveAll(filepath.Join(b.folder, ".git")))
 	testcheck.Git(t, b.folder, "init", "-q")
 	testcheck.Git(t, b.folder, "commit", "-q", "--allow-empty", "-m", "Start")
-	tree := filepath.Join(b.folder, ".claude", "worktrees", "rye")
+	tree := filepath.Join(b.folder, "worktrees", "rye")
 	testcheck.Git(t, b.folder, "worktree", "add", "-q", tree)
 	b.skill("bakery/.agents/skills/proof")
 	b.skill("bakery/.claude/skills/label")
-	b.skill(".claude/skills/tidy")
+	b.skill(".agents/skills/tidy")
 	page := skills.New([]string{"deshi"}, map[string]skills.Reader{"deshi": b.Deshi}, skillfile.CanTrash, nil)
-	const claudes = " to the Trash only on Claude's page, as it is in Claude's folder"
 	for folder, proof := range map[string]string{b.folder: "", tree: "Nushi doesn't move ~/bakery/.agents/skills/proof to the Trash: it is in the main checkout. Delete it there"} {
 		l, err := page.List(t.Context(), "deshi", folder)
 		testcheck.NoErr(t, err)
@@ -276,7 +274,7 @@ func TestWhereASkillIsDeleted(t *testing.T) {
 		for _, s := range l.Skills {
 			got[s.Name] = s.TrashWhy
 		}
-		if want := map[string]string{"proof": proof, "label": "Nushi moves ~/bakery/.claude/skills/label" + claudes, "tidy": "Nushi moves ~/.claude/skills/tidy" + claudes}; !maps.Equal(got, want) {
+		if want := map[string]string{"proof": proof, "tidy": ""}; !maps.Equal(got, want) {
 			t.Errorf("%s: got %q, want %q", folder, got, want)
 		}
 	}
@@ -286,12 +284,12 @@ func TestWhereASkillIsDeleted(t *testing.T) {
 // they have their switch.
 func TestAFolderThatIsGone(t *testing.T) {
 	b := newBakery(t)
-	b.skill(".claude/skills/tidy")
+	b.skill(".agents/skills/tidy")
 	gone := filepath.Join(b.home, "gone")
-	b.want(gone, "user tidy in ~/.claude/skills/tidy: on")
+	b.want(gone, "shared tidy in ~/.agents/skills/tidy: on, everywhere")
 	if line := b.list(gone).About["project"]; !strings.HasPrefix(line, "Can’t read this folder: ") {
 		t.Errorf("the project's line is %q", line)
 	}
-	testcheck.NoErr(t, b.SetSkillOn(t.Context(), gone, "user", "tidy", false))
-	b.want(gone, "user tidy in ~/.claude/skills/tidy: off")
+	testcheck.NoErr(t, b.SetSkillOn(t.Context(), gone, "shared", "tidy", false))
+	b.want(gone, "shared tidy in ~/.agents/skills/tidy: off, everywhere")
 }
