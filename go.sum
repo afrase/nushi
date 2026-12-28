@@ -8,8 +8,8 @@ github.com/afrase/claude-acp-go v0.9.5 h1:e3VCCzYcibcxcDWImHBo/AQQRFkUJ+ideKao4i
 github.com/afrase/claude-acp-go v0.9.5/go.mod h1:Xy0X76gNo1ja/Bx6l71KpkmpzZy5A7H1DJjq+ncnss8=
 github.com/afrase/codex-acp-go v0.7.0 h1:Ojo7NdImQfNSc6WyxyASARXX1ROOYIBK4ydiEo62jic=
 github.com/afrase/codex-acp-go v0.7.0/go.mod h1:RKb/uKlHWPmiBqJAg2amq2o3s3+Dl/3AFw4aETfH3zo=
-github.com/afrase/deshi v0.0.0-20261228082534-2986e971cd08 h1:mTwqZ2kD9/tTI2cnnDvfiUu/1D1eRBKW7IwCpe0hI6s=
-github.com/afrase/deshi v0.0.0-20261228082534-2986e971cd08/go.mod h1:kuC5h5spEBIXx1b9kU0iL8X/RqV3Pt9wxC8v2ITg6mA=
+github.com/afrase/deshi v0.0.0-20261228082850-e3fcc25c46d7 h1:XKF3V3stPzsYEk9fBrVGXJ4aQDKM2aUrBv3RL9BrQ/w=
+github.com/afrase/deshi v0.0.0-20261228082850-e3fcc25c46d7/go.mod h1:kuC5h5spEBIXx1b9kU0iL8X/RqV3Pt9wxC8v2ITg6mA=
 github.com/andybalholm/brotli v1.3.0 h1:IdkhjSe/+34U+fP7FSR2Q6Poj1hnHUa2GoWmzXJd6qY=
 github.com/andybalholm/brotli v1.3.0/go.mod h1:rzTDkvFWvIrjDXZHkuS16NPggd91W3kUSvPlQ1pLaKY=
 github.com/creack/pty v1.1.24 h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=
