@@ -124,7 +124,7 @@ func TestChatSend(t *testing.T) {
 		t.Errorf("listed %v", names)
 	}
 	testcheck.NoErr(t, err)
-	if text != `{"status":"queued","title":"Fix the footer","note":"The chat is working; the message goes when its turn ends."}` {
+	if text != `{"status":"queued","title":"Fix the footer","note":"The chat is working; the message goes in at its agent's next step, or when its turn ends."}` {
 		t.Errorf("queued: %s", text)
 	}
 }

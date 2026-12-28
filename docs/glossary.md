@@ -41,7 +41,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Phase** | A workflow stage. "Review 5/7" means five agents finished. Skipped phases show "not reached". | `WorkflowPhase`, `Workflow.planned` | 0127, 0141 |
 | **Background command** | A command the agent leaves running, including Claude’s Monitor watch. | `BackgroundCommand`, `Item.TaskID`, `BackgroundCommandPane` | |
 | **Queue** | Messages awaiting delivery. Steering delivers a queued message during the current turn. While Deshi waits for an answer, **Send instead** takes its question back. | `QueuedMessage`, `ChatQueue`, `SendPrompt.queue`, `Unqueue`, `QueuePills` | |
-| **Message from a chat** | A separate turn from `chat_send` or `chat_new`. **From** names the sender. **Started by** names the creator. | `Item.FromChat`, `Chat.StartedBy`, `chats.PromptFrom`, `features/otherchats` | 0170 |
+| **Message from a chat** | A message from `chat_send` or `chat_new`, sent into the running turn or as its own. **From** names the sender. **Started by** names the creator. | `Item.FromChat`, `Chat.StartedBy`, `chats.PromptFrom`, `features/otherchats` | 0170 |
 | **Stop and send** | Stop the current turn and start another with your message. Queue can steer a running turn instead. | `SendPrompt.now` | |
 | **Side chat** | A fork beside the original chat. Hiding it keeps it active. Closing it archives any conversation. Archiving the original keeps it. | `ForkChat`, `CloseSideChat`, `KeepSideChat`, `RestoreSideChat`, `ChatRecord.Side` | 0027, 0067, 0115 |
 | **Fork** | A separate conversation through a chosen reply or the latest message. Both chats share files and start with the same picks. | `ForkAsChat`, `Item.forkable` | 0067 |

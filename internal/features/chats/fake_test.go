@@ -595,9 +595,13 @@ func (f *fakeAgent) Call(ctx context.Context, method string, params, result any)
 	return json.Unmarshal([]byte(answer), result)
 }
 
-func (f *fakeAgent) Steer(_ context.Context, _ acp.SessionID, prompt []acp.ContentBlock) (bool, error) {
+func (f *fakeAgent) Steer(ctx context.Context, _ acp.SessionID, prompt []acp.ContentBlock) (bool, error) {
 	if f.steerGate != nil {
-		<-f.steerGate
+		select {
+		case <-f.steerGate:
+		case <-ctx.Done():
+			return false, ctx.Err()
+		}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

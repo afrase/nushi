@@ -88,3 +88,14 @@ func fit(i harness.Image) (harness.Image, error) {
 	}
 	return harness.Image{Type: kind, Data: data}, nil
 }
+
+// causeChat is why another chat's message is there: the user didn't write it.
+const causeChat = "chat"
+
+// fromAChat says that a message is another chat's agent's, or that a turn there
+// has ended, by the tag that Nushi puts in front.
+func fromAChat(notes []harness.Note) bool {
+	return slices.ContainsFunc(notes, func(n harness.Note) bool {
+		return strings.HasPrefix(n.Text, "<nushi-from-chat ") || strings.HasPrefix(n.Text, "<nushi-chat-ended ")
+	})
+}

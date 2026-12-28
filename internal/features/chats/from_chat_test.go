@@ -108,33 +108,6 @@ func TestAMessageFromAChatIsATurnOfItsOwn(t *testing.T) {
 	}
 }
 
-// On an agent that takes messages into a running turn, a message from a
-// chat waits for the turn's end and starts the next: never steered in.
-func TestAMessageFromAChatIsNeverSteered(t *testing.T) {
-	p := newChatPair(t, Options{})
-	p.b.steerable, p.cb.steer = true, true
-	p.b.gate = make(chan struct{})
-	testcheck.NoErr(t, p.svc.Prompt(t.Context(), p.cb.id, model.Message{Text: "one"}, SendIdle))
-	sent, err := p.svc.PromptFrom(t.Context(), p.cb.id, p.from(false), "Update the seed list.")
-	testcheck.NoErr(t, err)
-	if sent {
-		t.Error("a busy chat took it at once")
-	}
-	if q := p.cb.queueCopy(); len(q) != 1 || q[0].FromChat == nil || q[0].FromChat.ID != p.ca.id {
-		t.Errorf("queue = %+v", q)
-	}
-	ranTool(p.cb, "t1")
-	if _, steered := p.b.texts(); len(steered) != 0 {
-		t.Errorf("steered %q", steered)
-	}
-	p.b.release()
-	if blocks := promptOf(t, p.b, 2); blocks[0].Text.Text != p.fromNoteOf() {
-		t.Errorf("the next turn's prompt = %+v", blocks)
-	}
-	p.b.release()
-	idle(t, p.cb)
-}
-
 func (c *chat) queueCopy() []model.Message {
 	c.mu.Lock()
 	defer c.mu.Unlock()

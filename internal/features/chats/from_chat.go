@@ -14,11 +14,11 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// A message from another chat (ADR 0170) is a turn of its own, as a
-// schedule's is (scheduled.go): a bare <nushi-from-chat id="…"
+// A message from another chat (ADR 0170) is a bare <nushi-from-chat id="…"
 // title="…"/> note, its own text block, then the other agent's words as
-// written, its user item marked FromChat. It is never steered, is
-// refused into a chat the user stopped, or where a message of theirs waits
+// written, its user item marked FromChat. It goes into a running turn as the
+// user's own does (steered_run.go), else it is a turn of its own, as a
+// schedule's is (scheduled.go). It is refused into a chat the user stopped, or where a message of theirs waits
 // in the held queue, until they write there, and goes behind those other
 // chats sent before it. A turn that failed, or that an agent stopped, keeps
 // it from nothing. Its run
@@ -26,7 +26,7 @@ import (
 // between chats ends at the hop limit and a fan-out at the budget, both
 // counted by the tools (internal/features/otherchats). A sender that
 // asked to be told (Notify) gets, once the chat settles after the turn,
-// a turn of its own: the note <nushi-chat-ended id="…" title="…"
+// a message in the same way: the note <nushi-chat-ended id="…" title="…"
 // end="done"/> alone, sent the same way, at the hop of the turn that
 // sent the message.
 
@@ -120,8 +120,8 @@ func fromTitle(t string) string {
 }
 
 // PromptFrom sends another chat's message (text; "" for an ended turn's
-// label, run.From.Ended set) to the chat as a turn of its own (see
-// above), and says whether its turn started now or it waits in the queue.
+// label, run.From.Ended set) to the chat (see above), and says whether its
+// turn started now or it waits in the queue for the agent's next chance.
 // It goes as text, never as one of the commands Nushi runs in the agent's
 // place, and wakes an asleep chat as any message does. Refused: while
 // the daemon rests (ErrRestarting), with the setting off
@@ -167,9 +167,9 @@ func (c *chat) refusesRunLocked(r *promptRun, how Send) error {
 }
 
 // userWaitsLocked says a message of the user's is in the queue, or out for
-// steering and back in it if the turn it was for has ended (steerQueue).
+// steering (not another chat's) and back in it if the turn it was for has ended (steerQueue).
 func (c *chat) userWaitsLocked() bool {
-	return c.steering || slices.ContainsFunc(c.queue, func(m model.Message) bool { return !c.isRunLocked(m.ID) })
+	return c.steering && c.steered.out == nil || slices.ContainsFunc(c.queue, func(m model.Message) bool { return !c.isRunLocked(m.ID) })
 }
 
 // letGoForLocked ends a failed or stopped turn's hold for another chat's

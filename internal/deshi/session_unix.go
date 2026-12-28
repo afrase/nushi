@@ -434,7 +434,7 @@ func (s *session) send(ctx context.Context, p harness.Prompt, was *answer) (wait
 	}
 	a = s.expect(p.ID, true)
 	return func(ctx context.Context) (ending, error) {
-		taken, err := s.chat.Steer(ctx, p)
+		taken, err := s.steer(ctx, p)
 		if err != nil {
 			s.forget(a)
 			return ending{}, unsentError{s.refused(err)}
@@ -448,6 +448,15 @@ func (s *session) send(ctx context.Context, p harness.Prompt, was *answer) (wait
 		}
 		return next(ctx)
 	}, nil
+}
+
+// steer puts p into the turn that runs. Another chat's message is no answer to a
+// question that is open there.
+func (s *session) steer(ctx context.Context, p harness.Prompt) (taken bool, err error) {
+	if fromAChat(p.Notes) {
+		p.Cause = causeChat
+	}
+	return s.chat.Steer(ctx, p)
 }
 
 func (a *answer) wait(ctx context.Context) (ending, error) {

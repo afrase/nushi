@@ -31,7 +31,7 @@ func (c *chat) deliverLocked() {
 		}
 	case c.held && !c.busyLocked() && c.firstScheduledLocked() >= 0 && c.mayDeliverHeldLocked():
 		c.sendQueuedLocked(c.firstScheduledLocked()) // a schedule's goes past a held queue
-	case c.mayDeliverLocked() && c.steer && !c.pendingAtTurnEndLocked() && !c.started.IsZero() && !c.stopped && !c.steerFailed && !c.ownPromptLocked(c.queue[0]):
+	case c.mayDeliverLocked() && c.steer && !c.pendingAtTurnEndLocked() && !c.started.IsZero() && !c.stopped && !c.steerFailed && c.steerableLocked() >= 0:
 		c.steering = true
 		go c.steerQueue(c.agent, acp.SessionID(c.sid))
 	}
@@ -58,11 +58,14 @@ func (c *chat) holdAfterTurnLocked(end model.TurnEnd, back, held bool, used *acp
 }
 
 // ownPromptLocked says m, of the queue, is never steered but starts a turn of
-// its own: a run's (a schedule's, another chat's), or one that makes the chat
-// shorter.
+// its own: a schedule's, or one of the user's that makes the chat shorter.
+// Another chat's goes as text, whatever it says.
 func (c *chat) ownPromptLocked(m model.Message) bool {
+	if r := c.runs[m.ID]; r != nil {
+		return r.scheduled()
+	}
 	_, compacts := c.compactsLocked(m)
-	return compacts || c.isRunLocked(m.ID)
+	return compacts
 }
 
 // mayStartLocked says the queue's next message may start a turn now: the
@@ -114,11 +117,26 @@ func (c *chat) unsteerLocked(id string) {
 func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	defer func() { c.steering = false }()
+	over := false // the hand-off is, and what goes next may have begun another
+	end := func() {
+		if !over {
+			c.steering, over = false, true
+		}
+	}
+	defer func() {
+		end()
+		c.tellEndedLocked() // a turn that ended while a message was out (from_chat.go)
+	}()
 	// The hand-off stops before what is never steered (ownPromptLocked).
-	for len(c.queue) > 0 && !c.ownPromptLocked(c.queue[0]) && c.agent == agent && !c.stopping && !c.halting && !c.stopped && !c.started.IsZero() {
-		m := c.imagesTakenLocked(c.queue[0])
-		c.queue = c.queue[1:]
+	for c.agent == agent && !c.stopping && !c.halting && !c.stopped && !c.started.IsZero() {
+		at := c.steerableLocked()
+		if at < 0 {
+			break
+		}
+		m := c.imagesTakenLocked(c.queue[at])
+		c.queue = slices.Delete(c.queue, at, at+1)
+		r := c.runs[m.ID] // another chat's (steered_run.go)
+		delete(c.runs, m.ID)
 		c.queueChangedLocked()
 		it := c.userItem(&m)
 		it.Steered = true
@@ -126,26 +144,29 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 		if c.turnFrom < len(c.items) {
 			first = c.items[c.turnFrom].ID
 		}
-		id := c.addLocked(it)
-		blocks, sent := c.blocks(m), c.sent
+		blocks := c.markRunLocked(&it, m, r)
+		id, sent, done := c.addLocked(it), c.sent, c.done
+		ctx, back := context.WithCancel(context.Background())
+		c.steered.out, c.steered.back = r, back
 		// The agent's updates may come before its answer: not under the lock.
 		c.mu.Unlock()
 		if c.kind.SteerAtOnce {
 			<-sent // the turn's own prompt goes first
 		}
-		taken, err := agent.Steer(context.Background(), sid, blocks)
+		taken, err := agent.Steer(ctx, sid, blocks)
+		asked := ctx.Err() != nil // for it back (callBackLocked)
+		back()
 		c.mu.Lock()
+		c.steered.out, c.steered.back = nil, nil
 		switch {
 		case taken:
-			// The user wrote into the turn: what its agent sends now is a
-			// round of the user's, as a turn of theirs is (from_chat.go).
-			c.chain, c.wish = chain{budget: &model.ChatBudget{}}, nil
+			c.steeredLocked(r, done)
 			continue
 		case c.indexLocked(id) < 0:
 			return // taken back (Stop) meanwhile: it is in the box
 		case err == nil && c.agent == agent && !c.stopped && c.mayStartLocked():
-			c.unsteerLocked(id)
-			c.startLocked(blocks) // the turn ended meanwhile: this starts the next
+			c.unsteerLocked(id) // the turn ended meanwhile: this starts the next
+			c.startRunLocked(blocks, r)
 			return
 		}
 		c.unsendLocked(id)
@@ -153,18 +174,19 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 		// the turn's end, and goes as the next prompt: no notice, since
 		// it isn't lost, and a prompt the agent can't take says why as its
 		// turn fails. The turn's later tool ends don't try again.
-		if err != nil {
+		if err != nil && !asked {
 			c.steerFailed = true
 			c.logLocked().Warn("steer failed: the message waits for the turn's end", "err", err)
 		}
-		at := 0
 		if len(c.queue) > 0 && c.queue[0].ID == first { // it is back too (requeueLocked), and was sent before m
-			at = 1
+			at++
 		}
-		c.queue = slices.Insert(c.queue, at, m)
-		c.queueChangedLocked()
-		if err != nil && !c.busyLocked() { // the turn ended meanwhile: the queue, a message sent since among it, goes as the next prompt
-			c.steering = false
+		if c.requeueRunLocked(m.ID, r) {
+			c.queue = slices.Insert(c.queue, min(at, len(c.queue)), m)
+			c.queueChangedLocked()
+		}
+		if asked || !c.busyLocked() { // the turn ended meanwhile: the queue, a message sent since among it, goes as the next prompt unless it is held
+			end()
 			c.deliverLocked()
 		}
 		return
@@ -173,7 +195,7 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 	// running and delivered nothing, so the rest goes as the next prompt.
 	// Not in the defer: the failed hand-off above puts its message back,
 	// and that waits for the next chance.
-	c.steering = false
+	end()
 	if !c.busyLocked() {
 		c.deliverLocked()
 	}

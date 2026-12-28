@@ -1,6 +1,6 @@
 # 0170. Agents start chats and message other chats
 
-Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat; `chat_rename`) and 2026-12-26 (a turn an agent ended). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
+Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat; `chat_rename`), 2026-12-26 (a turn an agent ended) and 2026-12-28 (into a running turn). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
 
 ## Context
 An agent can read the other chats (0158) but can't act on them: the user still copies a brief from the assistant into a project chat, or opens a chat by hand for work an agent split off. The request: let agents start chats and send messages to other chats, the assistant included, while keeping loops, fan-out and forged marks out.
@@ -72,3 +72,13 @@ Else the message goes in and ends the hold. What other chats sent before the fai
 - The trust card's check (0023) is of that folder, as when the user starts one. A folder that is no repository, or has no commit, is refused with why, and no chat starts.
 - A first message refused after the start takes the worktree and its branch away with the chat, unless something is in it by then.
 - Mode stays out.
+
+## Amendment (2026-12-28): into a running turn
+The decision never steered a message: it waited for the chat's turn to end, since the hand-over into a turn left the tag out. An agent that splits work over chats has long turns. It got what the others had finished one after another once its own work was done, and went on without them until then. A message of the user's that waited behind one was kept out of the turn too.
+
+- **A chat's message and the note of an ended turn go into the running turn as the user's do**: between tool calls, at once for Deshi, the tag first, the item marked both `Steered` and `FromChat`. An agent that takes none in a turn gets them after it, as before. A schedule's message is still a turn of its own.
+- **notify** follows the turn the message went into. A sender with several messages in one turn is told once.
+- **Hop and budget stay the turn's.** Taking the message's hop would stop an agent that directs others after five rounds in one turn, which the decision ruled out for ended turns. Loops stay bounded: each call counts against the budget of the turn that makes it, and turns that messages start still count hops.
+- **A question of Deshi's stays open.** A message ends its question at once, which is right for the user's words only. Another chat's waits, and the user's go past it. One on its way as the question opens comes back to the queue.
+- **A held queue stays held through a schedule's turn**, the user's own messages in it too, until the user writes.
+- A message on its way when the turn ends starts the next one, or, when the agent had it by then, ends as that turn did. One on its way when the user stops waits in the held queue.
