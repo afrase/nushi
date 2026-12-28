@@ -25,9 +25,9 @@ type Inspection struct {
 
 // ContextSection identifies one part by position in the snapshot.
 type ContextSection struct {
-	Kind, Source   string
-	Tokens, Record int64
-	HasContent     bool
+	Kind, Source, Title string
+	Tokens, Record      int64
+	HasContent          bool
 }
 
 // ContextChange is the record that replaced earlier context.
@@ -44,11 +44,11 @@ type SessionSpend struct {
 
 // TurnSpend includes all attempts, even after a rewind.
 type TurnSpend struct {
-	Turn, StartedMS, ElapsedMS    int64
-	Connection, Model, Cause, How string
-	Rewound                       bool
-	Total                         SessionSpend
-	Attempts                      []RequestSpend
+	Turn, StartedMS, ElapsedMS           int64
+	Connection, Model, Cause, How, Title string
+	Rewound                              bool
+	Total                                SessionSpend
+	Attempts                             []RequestSpend
 }
 
 // RequestSpend describes a single model request, including a failed one.

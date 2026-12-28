@@ -87,15 +87,12 @@ Nushi sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your shell sets it. Use `CLA
 
 **Context** includes a category breakdown for Claude and Deshi. **Compact** sends `/compact` when the agent supports it and is idle.
 
-In an open Deshi chat on the desktop, choose **Context › Inspect usage and context**. A side chat has its own inspector. **Refresh** takes a new snapshot without asking the model.
+In an open Deshi chat on the desktop, choose **Context › Usage of this chat**. It covers that chat only. A side chat has its own. **Refresh** takes a new snapshot without asking the model. **Settings › Usage › View spending** adds up all Deshi chats.
 
-- **Spending** breaks down each turn into requests, including retries, summaries and background turns. Input excludes cache reads and writes. Output includes reasoning. The cache hit rate is the share of all input read from cache. Model, Bash and MCP times measure how long Deshi waited. Rewinding keeps costs. A fork starts its own total.
-- **Reported** shows charges from the provider. **Estimated** covers other requests at the configured or cached catalog rates in effect at the time. Missing prices stay unknown. Flat rates can miss discounts or pricing tiers.
-- **Context** shows the window, the auto-compact threshold and the estimated sizes of retained items. Open a category to see sources. **View text** reads what Deshi kept, which may contain secrets. Under **Compactions**, choose **Before** or **After** to see what changed.
-- **Capabilities** shows built-in tools and estimated tokens for the skill list, loaded skills and MCP list. Compare the current inventory with what Deshi listed at the snapshot. Skills appear in search order. Open one to see its path and which file takes precedence. Open a server for its connection and sign-in state, tool descriptions and input schemas. A cached list can be stale. Inspection leaves disconnected servers alone.
-- **Activity** shows explicit `/name` loads and the estimated tokens sent with them. Reading a file with Bash counts only as Bash activity.
-  - Each server separates tool lists, explanations, calls and rejected attempts. Open a row for failures, identical repeat inputs in one session, clipped results, output size, wait and startup time. Startup counts toward wait. Older records can lack these details.
-  - List and result tokens estimate what Deshi supplied each time, including work later rewound. The bars compare each row with all result tokens. Use **Spending** for provider charges.
+- **Cost** shows the total and what each message cost, newest or most expensive first. Open a message for its tokens, time, model and retries. Compactions and turns Deshi started itself have their own rows. Rewinding keeps costs. A fork starts its own total.
+  - The provider's own charge is used when it reports one. Otherwise Deshi estimates from the prices you set, the prices the provider lists, or public prices, in that order. Missing prices stay unknown. Estimates can miss discounts or pricing tiers.
+- **Context** shows how full the window is, where Deshi compacts the chat and what fills it. Sizes are estimates. Open a row to see its largest parts first. **View** reads what Deshi kept, which may contain secrets. Under **Compacted**, **Show before** and **Show after** show what changed.
+- **Tools** shows the commands, MCP servers and skills this chat used, including work later rewound, then what is ready to use. Reading a skill's file with Bash counts only as Bash. Opening the tab leaves disconnected servers alone, so their list of tools can be old or missing.
 
 Claude's **Auto-compact at** sends `/autocompact` and saves the choice per model. Choose **Auto**, 1M, 500k, 400k or 300k. Environment overrides, disabled compaction or a smaller context window can prevent changes. A project override may keep a different size. Freehand usage comes from session files and depends on known model limits and prices.
 
