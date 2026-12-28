@@ -36,14 +36,14 @@ func TestChatNewTakesATitleAModelAndAnEffort(t *testing.T) {
 
 // The schema asks for a title and offers a model, an effort and a worktree,
 // never a mode. A Claude chat's model in chats_list isn't a name the
-// model takes, and the description says so.
+// model takes, and the description says where those are.
 func TestChatNewsSchema(t *testing.T) {
 	var schema struct {
 		Required   []string
 		Properties map[string]json.RawMessage
 	}
 	testcheck.NoErr(t, json.Unmarshal(newListed(nil).InputSchema, &schema))
-	if about := newListed(nil).Description; !strings.Contains(about, "(opus), not the full id") {
+	if about := newListed(nil).Description; !strings.Contains(about, "agents_list has the ids") {
 		t.Errorf("described as %s", about)
 	}
 	if strings.Join(schema.Required, " ") != "text title" {
@@ -116,6 +116,9 @@ func TestOfferedIsBounded(t *testing.T) {
 	var many []model.ConfigValue
 	for i := range maxOffered + 5 {
 		many = append(many, model.ConfigValue{Value: fmt.Sprintf("m%d-%s", i, strings.Repeat("x", 500))})
+	}
+	if said := (pickRefusedError{agent: "Deshi", PickError: &model.PickError{Offered: many}}).words(); !strings.HasSuffix(said, "; and 5 more. agents_list has them all.") {
+		t.Errorf("a cut list ends %q", said[len(said)-60:])
 	}
 	got := offered(many)
 	if !strings.HasSuffix(got, "; and 5 more") || len(got) > maxOffered*(maxOffer+2)+20 {
