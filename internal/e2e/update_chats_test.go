@@ -46,6 +46,9 @@ func TestAChatChangesAnother(t *testing.T) {
 	if sent := b.model(); !strings.Contains(sent, `"model":"oat-1"`) || !strings.Contains(sent, `"effort":"high"`) {
 		t.Errorf("the model got %s", sent)
 	}
+	if text, failed := callTool(t, b.d, key, "agents_list", map[string]any{"agent": "deshi"}); failed || text != `{"agent":"Deshi","models":[{"id":"oven/rye-1","name":"Rye"},{"id":"oven/oat-1","name":"Oat"}]}` {
+		t.Errorf("agents_list: %s, failed %v", text, failed)
+	}
 	if text, failed = change(map[string]any{"model": "bran"}); !failed || !strings.HasPrefix(text, "Nothing was changed. “Knead it”: Deshi doesn't offer that model. It offers: oven/") {
 		t.Errorf("a model it isn't offered: %s, failed %v", text, failed)
 	}

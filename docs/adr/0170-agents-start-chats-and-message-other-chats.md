@@ -82,3 +82,12 @@ The decision never steered a message: it waited for the chat's turn to end, sinc
 - **A question of Deshi's stays open.** A message ends its question at once, which is right for the user's words only. Another chat's waits, and the user's go past it. One on its way as the question opens comes back to the queue.
 - **A held queue stays held through a schedule's turn**, the user's own messages in it too, until the user writes.
 - A message on its way when the turn ends starts the next one, or, when the agent had it by then, ends as that turn did. One on its way when the user stops waits in the held queue.
+
+## Amendment (2026-12-28): the models are listed, not guessed
+An agent asked for "opus" passes that as the model. Most agents' ids are longer (a server, a vendor and a version), so the start was refused, and the refusal names 40 models at most. Nothing told an agent the ids beforehand.
+
+- **`agents_list {agent?}`** names the agents and whether each is ready. With one, it gives the models that agent offers in the caller's folder, by the ids `chat_new` and `chats_update` take, 500 at most.
+- **The list is an awake chat's in that folder**, else that of a session opened to ask and deleted again, as for a refused start. No message is sent. Deshi is always asked, as its list changes under an open chat.
+- An untrusted folder is refused as for `chat_new`. Every session has the tool but a hidden one.
+- Efforts aren't listed: they are the model's, and only a session on that model has them. A wrong one is still refused with those it takes.
+- Matching part of a name was considered and turned down: a new model could change what the same words start.

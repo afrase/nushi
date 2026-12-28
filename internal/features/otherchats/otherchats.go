@@ -39,7 +39,7 @@ type Chats interface {
 	Rename(id, name string) error // as the user's Rename (chat_rename)
 	Sender
 	Keeper  // chats_archive and chats_delete (several.go)
-	Changer // chats_update (update.go)
+	Changer // chats_update and agents_list (update.go, agents.go)
 }
 
 // Sender is what chat_send and chat_new need of the chats (send.go,
@@ -77,7 +77,8 @@ func (*Set) Instructions(tools.Grant) string { return "" }
 
 // Tools is chats_list and chat_read, chats_activity while the assistant
 // is on (activityOn), chat_rename (rename.go), chats_archive, chats_delete and
-// chats_update (archive.go, delete.go, update.go; ADR 0174), and chat_send and
+// chats_update (archive.go, delete.go, update.go; ADR 0174) with agents_list
+// (agents.go) for the models it takes, and chat_send and
 // chat_new while the setting lets agents message chats (messageChatsOn;
 // ADR 0170). The reads carry no annotations, as Nushi's other tools don't
 // (ADR 0068's reason): a readOnlyHint could let a harness run them unasked,
@@ -105,7 +106,7 @@ func (s *Set) Tools(g tools.Grant) []tools.Tool {
 		set = append(set, activityListed())
 	}
 	if !g.Hidden {
-		set = append(set, renameListed(), archiveListed(), deleteListed(), updateListed())
+		set = append(set, renameListed(), archiveListed(), deleteListed(), updateListed(), agentsListed())
 	}
 	if s.messageChatsOn() && !g.Hidden {
 		set = append(set, sendListed(), newListed(s.readyTitles()))
@@ -160,6 +161,10 @@ func (s *Set) Call(ctx context.Context, g tools.Grant, tool string, raw json.Raw
 	case updateTool:
 		if !g.Hidden {
 			return s.update(ctx, g, raw)
+		}
+	case agentsTool:
+		if !g.Hidden {
+			return s.agents(ctx, g, raw)
 		}
 	case sendTool:
 		if s.messageChatsOn() && !g.Hidden {

@@ -31,14 +31,14 @@ func newListed(ready []string) tools.Tool {
 		"project is a folder or project of an open chat from chats_list; by default this chat's own folder, its worktree included " +
 		"(required from the assistant's chat or a scratch chat). worktree true gives it a new worktree and branch from that folder's last commit. agent is an agent's name as chats_list shows it; by default this chat's own. " + now +
 		" model and effort are the new chat's alone; left out, that agent's remembered ones, and always its remembered mode. " +
-		"One the agent doesn't offer is refused with the list of those it does, and starts no chat. For Claude give the short model name (opus), not the full id chats_list shows. " +
+		"One the agent doesn't offer is refused with the list of those it does, and starts no chat. agents_list has the ids of the models each agent offers; the model chats_list shows can be another name. " +
 		"The other agent gets only the text, after a tag naming this chat, so write a complete request. " +
 		"notify works as chat_send's. Returns the chat's id, model and effort.",
 		InputSchema: tools.Schema(fmt.Sprintf(`"text":{"type":"string","minLength":1,"maxLength":%d,"description":"The first message."},`+
 			`"title":{"type":"string","minLength":1,"maxLength":%d,"description":"The new chat's title: a few words, what sets this chat apart first, as the sidebar cuts a long one short. Chats started for parts of one job each name their part."},`+
 			`"project":{"type":"string","maxLength":%d,"description":"A folder or project from chats_list; this chat's folder when left out."},`+
 			`"agent":{"type":"string","maxLength":%d,"description":"An agent's name as chats_list shows it; this chat's agent when left out."},`+
-			`"model":{"type":"string","maxLength":%d,"description":"A model that agent offers, by its id or its name in full as its own list has it; for Claude the short one, such as opus. Only when the user or the task asks for one; the agent's remembered model when left out."},`+
+			`"model":{"type":"string","maxLength":%d,"description":"A model that agent offers, by its exact id from agents_list. Only when the user or the task asks for one; the agent's remembered model when left out."},`+
 			`"effort":{"type":"string","maxLength":%d,"description":"A reasoning effort that model offers, such as low or high; the remembered one when left out."},`+
 			`"worktree":{"type":"boolean","description":"True starts it in a new worktree on a branch of its own."},`+
 			`"notify":{"type":"boolean","description":"True to be told once the new chat's turn has ended."}`, maxMessage, maxTitle, maxFolder, maxAgent, maxModel, maxEffort), "text", "title")}
@@ -132,8 +132,8 @@ func (s *Set) newChat(ctx context.Context, g tools.Grant, raw []byte) (string, e
 	if err != nil {
 		return "", err
 	}
-	if s.deps.Untrusted != nil && s.deps.Untrusted(agent.Name, folder) {
-		return "", fmt.Errorf("That folder runs its own code for %s and nobody trusted it. Ask the user to start a %[1]s chat there.", agent.Title) //nolint:revive // shown as it is
+	if s.untrusted(agent.Name, folder) {
+		return "", untrustedError(agent.Title)
 	}
 	start, cancel := context.WithTimeout(context.WithoutCancel(ctx), startWithin)
 	defer cancel()
@@ -162,6 +162,16 @@ func (s *Set) newChat(ctx context.Context, g tools.Grant, raw []byte) (string, e
 		out.State = "queued"
 	}
 	return marshal(out), nil
+}
+
+// untrusted says folder runs code of its own for agent that nobody trusted
+// (ADR 0023): no session of it opens there unasked.
+func (s *Set) untrusted(agent, folder string) bool {
+	return s.deps.Untrusted != nil && s.deps.Untrusted(agent, folder)
+}
+
+func untrustedError(title string) error {
+	return fmt.Errorf("That folder runs its own code for %s and nobody trusted it. Ask the user to start a %[1]s chat there.", title) //nolint:revive // shown as it is
 }
 
 // startWhy is why a start failed, without the "couldn't start <agent>:"

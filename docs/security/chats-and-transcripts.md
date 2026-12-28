@@ -104,6 +104,14 @@ Agents with Nushi's tools can pin, color and stop chats and change their model a
 - **Not covered:** `chats.agentsMessageChats` does not control it, and nothing counts calls. MCP annotations describe a nondestructive local action, so even prompting modes may skip approval. Freehand, OpenCode and Deshi never ask.
 - **See:** [ADR 0174](../adr/0174-an-agent-archives-and-deletes-chats.md), `internal/features/otherchats/update.go`, `internal/features/chats/update_by.go`.
 
+### Listing agents and models (`agents_list`)
+
+- **Sends:** The calling agent's provider gets the agents' names and the ids and names of the models one offers, which can name your own servers' connections.
+- **Runs:** Asked for an agent's models, Nushi starts that agent in the chat's folder when no awake chat of it is there, then deletes the session. No message is sent. A folder whose code nobody trusted is refused, as for `chat_new`.
+- **Limits:** 500 models at most. Hidden sessions lack the tool. Logs leave out what an agent offers and why it didn't start.
+- **Not covered:** `chats.agentsMessageChats` does not control it, and nothing counts calls.
+- **See:** [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md), `internal/features/otherchats/agents.go`, `internal/features/chats/offered.go`.
+
 ### Reading other chats (`chats_list`, `chat_read`)
 
 This beta feature lets Claude, Codex, Freehand, OpenCode and Deshi read chats across projects, archived ones too. The reading agent's provider receives the text, including unmasked secrets.

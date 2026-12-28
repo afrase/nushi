@@ -37,6 +37,7 @@ type Changer interface {
 	PinOne(id string, on bool) error
 	SetColor(id, color string) error
 	PickFor(ctx context.Context, id, modelName, effort string) (model.ChatPicks, error)
+	Offerer // the models it takes (agents.go)
 }
 
 // updateListed is chats_update as MCP lists it.

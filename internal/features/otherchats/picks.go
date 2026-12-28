@@ -60,7 +60,11 @@ func (e pickRefusedError) words() string {
 		}
 		said += "."
 	}
-	return fmt.Sprintf("%s It offers: %s.", said, offered(e.Offered))
+	said = fmt.Sprintf("%s It offers: %s.", said, offered(e.Offered))
+	if !e.Effort && len(e.Offered) > maxOffered {
+		said += " " + agentsTool + " has them all."
+	}
+	return said
 }
 
 // offered lists values by id, each with the name the agent shows it under

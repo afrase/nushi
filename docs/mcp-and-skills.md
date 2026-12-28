@@ -99,6 +99,7 @@ Nushi supplies its own MCP server to Claude, Codex, Freehand and OpenCode sessio
 | Open a preview | [`show`](adr/0068-an-agent-opens-a-preview.md) |
 | Read, comment on or move the linked issue | [Jira tools](jira.md#the-agents-tools) |
 | Find and read other chats | `chats_list`, `chat_read` |
+| List agents and their models | `agents_list` |
 | [Change chats](chats.md#what-agents-can-change-across-chats) | `chat_rename`, `chats_archive`, `chats_delete`, `chats_update` |
 | Message or start chats when you allow agents to message chats | `chat_send`, `chat_new` |
 | With the assistant on | `chats_activity` for a time range. Outside the assistant's own chat, `todo_add` adds one to-do item. |
