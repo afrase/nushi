@@ -89,11 +89,8 @@ func (s *session) history(ctx context.Context) error {
 	}
 	s.goOn(h)
 	s.tell(told)
-	switch {
-	case h.usage != nil:
+	if h.usage != nil {
 		s.tell(*h.usage)
-	case h.rewound: // to before the first reply: nothing is known again
-		s.tell(model.UsageTold{})
 	}
 	return nil
 }
@@ -131,6 +128,18 @@ func (s *session) read(ctx context.Context) (*collector, error) {
 		if v.end == e.N { // the last turn's, so far
 			h.end = len(h.items)
 		}
+	}
+	// History includes the parent's replies in a fork and omits rewound
+	// replies. Resume the meter at the same record as the transcript.
+	if from > 0 || h.rewound {
+		a, err := s.chat.AccountingAt(ctx, h.last)
+		if err != nil {
+			return nil, err
+		}
+		u := a.Total
+		v.cost, v.estimate, v.costed = u.Cost, u.Estimate, u.Requests > u.Unpriced+u.Estimated
+		v.before = v.cost
+		v.meter(v.used)
 	}
 	v.elsewhere(s.chat.Running())
 	if n, ok := endNotice(v); ok {

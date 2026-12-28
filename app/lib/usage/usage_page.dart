@@ -15,6 +15,7 @@ import 'package:nushi/sidebar/sidebar_groups.dart' show twinParents;
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/usage/session_inspector.dart';
 import 'package:nushi/usage/usage_chart.dart';
 import 'package:nushi/usage/usage_limits.dart';
 import 'package:nushi/usage/usage_parts.dart';
@@ -136,6 +137,13 @@ class _UsageSectionState extends State<UsageSection> {
             const SizedBox()
         else
           ..._report(context, got),
+        if (!daemon.remote && daemon.daemonApi >= inspectionApi)
+          ValueListenableBuilder(
+            valueListenable: agentList,
+            builder: (_, agents, _) => (agents['deshi']?.builtIn ?? false)
+                ? DeshiSpendingSettings(daemon: daemon)
+                : const SizedBox(),
+          ),
       ],
     );
   }

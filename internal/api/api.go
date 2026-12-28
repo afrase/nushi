@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the API version reported by Ping. Bump it when methods are added.
-const Version = 191
+const Version = 193
 
 // Release is the version a release build stamps in (make package's
 // VERSION, through -ldflags -X), "" in a build that isn't packaged
@@ -207,6 +207,9 @@ var macOnly = map[string]bool{
 	// The phone has no Usage page, and the page names project folders and
 	// chats' titles (ADR 0136).
 	nushiv1connect.NushiServiceGetUsageProcedure: true,
+	// Inspection can show the full retained text, including tool output.
+	nushiv1connect.NushiServiceInspectSessionProcedure:   true,
+	nushiv1connect.NushiServiceGetDeshiSpendingProcedure: true,
 	// The phone has no find in a chat.
 	nushiv1connect.NushiServiceFindInChatProcedure: true,
 	// The phone has no MCP settings, and a change writes an agent's

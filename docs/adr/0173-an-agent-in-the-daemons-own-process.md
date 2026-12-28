@@ -1,6 +1,6 @@
 # 0173. An agent runs in the daemon's own process
 
-Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers) and 2026-12-26 (skills).
+Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers), 2026-12-26 (skills) and 2026-12-28 (inspection).
 
 ## Context
 Every agent so far is a program of its own that speaks the Agent Client Protocol to the daemon, some through a bridge. deshi (`github.com/afrase/deshi`) is a Go library: one shell tool, a chat that is one file which only grows, and an API of numbered events. A bridge for it would be a second process that turns those events into ACP updates, which the daemon then turns back, and on the way loses what the library knows and ACP has no words for: that a turn is its own, how it ended, that a try of a request is void and when the next one starts, the end of a command in the background.
@@ -75,7 +75,7 @@ The library now starts the user's MCP servers and a project's. Settings › MCP 
 Turned down: refusing to start a chat in an untrusted folder, since the servers are all that needs the trust; `"enabled": false` in `.mcp.json`, which would turn a server off for everybody.
 
 ## Amended 2026-12-26: skills
-The library finds the skills in `.agents/skills` and `.claude/skills`, tells the model of them, and loads the one that a message names with `/name`. They get the same page, menu and rows as the other agents' skills.
+The library finds the skills in shared `.agents/skills` folders, tells the model of them, and loads the one that a message names with `/name`. They get the same page, menu and rows as the other agents' skills.
 
 - **`internal/deshiskills` works on the one harness of the `Host`**, as `deshimcp` does. Nushi reads no `SKILL.md` for Deshi: the page shows what the library says a chat gets, with its reason for a skill that isn't used. Settings has no second reading of the files that could differ.
 - **The library is told which words the user typed** (`Prompt.Slash`), since only Nushi knows. They come after the cards of a reply or a review comment. Nushi's own hidden messages have none, so a `/` there stays text.
@@ -85,3 +85,13 @@ The library finds the skills in `.agents/skills` and `.claude/skills`, tells the
 - **A skill that the model picks has no row of its own.** The command that reads the file is there. Guessing skills from commands was turned down.
 - **A project's skills need no trust card.** They are text, as its `AGENTS.md` is, and nothing in one runs by itself.
 - **The switch is by name, for all folders**, in the library's own `skills.json`. A skill is known by its name, so one line holds in every worktree and no skill's file changes.
+
+## Amended 2026-12-28 for session inspection (APIs 192 and 193)
+
+Deshi owns the request log. A transcript can omit a failed request or a rewound turn, and a fork copies context without taking on the parent's costs. The desktop therefore asks Deshi for a snapshot through an optional `chats.Inspector`. On resume the meter starts at the last record in the history, so it counts a reply arriving during the read only once.
+
+The Context card gets aggregate counts for an idle chat. The local desktop can request a report, then read text by snapshot, section and offset. Reading all saved sessions is a separate, explicit action. No inspector action changes a prompt, starts a turn or installs a tool.
+
+API 193 adds skill and tool activity from the same log. A separate request compares today's inventory with the catalogue retained at the chosen record. This keeps skill scans, cached tool definitions and saved sign-in state out of routine context updates. An unconnected server stays unconnected. Only explicit `/name` requests contribute to skill loads and their token estimates. Shell commands count as Bash activity.
+
+[Usage](0136-usage-in-the-daemons-sqlite-database.md) keeps the cost that the agent reported. Estimates have a separate field on the live meter. Deshi keeps the estimate and its source with the request, so changing a price never changes old totals.

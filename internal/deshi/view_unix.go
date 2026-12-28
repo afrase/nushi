@@ -47,15 +47,18 @@ type view struct {
 
 	api harness.API // over which the model is asked
 
-	turn    int    // the last that started
-	program string // the one that runs it
-	compact bool   // it is to make the chat shorter
-	over    bool   // and it has ended
-	how     string // how, and why it failed
-	why     *harness.Error
-	end     int64 // the event that says so
-	window  int64 // of the model that is asked; 0: unknown
-	cost    float64
+	turn           int    // the last that started
+	program        string // the one that runs it
+	compact        bool   // it is to make the chat shorter
+	over           bool   // and it has ended
+	how            string // how, and why it failed
+	why            *harness.Error
+	end            int64 // the event that says so
+	window         int64 // of the model that is asked; 0: unknown
+	used           int64
+	cost, estimate float64
+	costed         bool
+	before         float64 // reported cost before the current turn
 }
 
 func newView(tell func(model.AgentEvent)) *view {
@@ -96,6 +99,7 @@ func (v *view) take(e harness.Event) {
 			v.line(v.id("o", e.N), "This model doesn't take the effort "+effortName(b.Refused)+". It goes on with the server's default.")
 		}
 	case harness.TurnStarted:
+		v.before = v.cost
 		v.turn, v.program, v.compact, v.over = b.Turn, b.Program, b.Cause == causeCompact, false
 	case harness.Input:
 		v.sent(e.N, b)
@@ -178,6 +182,9 @@ func (v *view) void(b harness.RequestVoid) {
 	}
 	v.waiting = !b.Again.IsZero()
 	v.count(b.Usage)
+	if b.Usage != nil {
+		v.meter(v.used)
+	}
 	v.tell(lost)
 	v.text, v.thinking, v.summing = "", "", ""
 }
@@ -235,12 +242,16 @@ func (v *view) tellLines() {
 
 // meter tells how many tokens the chat has now.
 func (v *view) meter(used int64) {
-	v.tell(model.UsageTold{Used: used, Size: v.window, Costed: v.cost > 0, Cost: v.cost, Currency: "USD"})
+	v.used = used
+	before := v.before
+	v.tell(model.UsageTold{Used: used, Size: v.window, Costed: v.costed, Cost: v.cost, Estimate: v.estimate, Currency: "USD", Before: &before})
 }
 
 // count adds to what the chat has cost, for a server that says it.
 func (v *view) count(u *harness.Usage) {
 	if u != nil {
 		v.cost += u.Cost
+		v.estimate += u.Estimate
+		v.costed = v.costed || u.Cost > 0 || u.Free
 	}
 }

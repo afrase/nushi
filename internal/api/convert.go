@@ -174,7 +174,7 @@ func commandsProto(cmds []model.Command) []*nushiv1.Command {
 }
 
 func usageProto(u model.Usage) *nushiv1.Usage {
-	return &nushiv1.Usage{ContextUsed: u.Used, ContextSize: u.Size, Cost: u.Cost, Currency: u.Currency,
+	return &nushiv1.Usage{ContextUsed: u.Used, ContextSize: u.Size, Cost: u.Cost, EstimatedUsd: u.Estimate, Currency: u.Currency,
 		InputTokens: u.Input, OutputTokens: u.Output, CachedReadTokens: u.CachedRead, CachedWriteTokens: u.CachedWrite}
 }
 

@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `d442656df446` (2026-12-25, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `b1b773923f34` (2026-12-28, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -78,10 +78,10 @@ Read at commit `cfd5538`.
 - `TurnProjectMCPServer` never writes the project's file. The choice holds in all worktrees of the repository (read).
 
 ## Skills (read, seen)
-Read at commit `77610b8`.
-- A skill is a folder with a `SKILL.md`. The library looks in `.agents/skills`, then `.claude/skills`, in the chat's folder and in each one above it up to the repository's top, then in the same two in the home folder. In no repository only the chat's folder counts, and the home folder and those above it are no project (seen). It has no folder of its own for them.
-- For each of the two that the top of a worktree lacks, that of the main checkout counts (seen). While the main checkout can't be reached, the place has an error.
-- It reads no `~/.codex/skills`, no `.claude/commands`, no single `.md` file and no skill in a subfolder of a place. `CLAUDE_CONFIG_DIR` changes nothing.
+Read at commit `611895c`.
+- A skill is a folder with a `SKILL.md`. The library looks in `.agents/skills` in the chat's folder and in each one above it up to the repository's top, then in `~/.agents/skills`. In no repository only the chat's folder counts, and the home folder and those above it are no project (seen). It has no folder of its own for them.
+- If the worktree root lacks that folder, the main checkout's counts (seen). While the main checkout can't be reached, the place has an error.
+- It reads no harness-specific skill folders, no single `.md` file and no skill in a subfolder of a place. `CLAUDE_CONFIG_DIR` changes nothing.
 - Of two with one name the first counts, also when it is turned off, and the other one has it as `HiddenBy` (seen). A broken one hides none. Two ways to one file count once (seen).
 - A place or a skill's folder may be a link that leads anywhere, also in a project (seen). What it leads to has to be a plain file named `SKILL.md`, of 1 MB at most. A place with over 2,000 entries has an error.
 - Of the front matter it reads `name`, `description`, `when_to_use`, `argument-hint`, `disable-model-invocation` and `user-invocable`. The last two take only true or false, else the skill is broken. Without a description the first line of the text stands in (seen).
@@ -143,3 +143,9 @@ Read at commit `77610b8`.
 ## Open
 - Not seen on a real server: which of its refusals come as which kind, and whether each lists windows and efforts. Nushi holds either way: an unknown window shows no meter, unknown efforts no choice.
 - A server that takes an effort and ignores it can't be told from one that uses it. Nushi then shows an effort that does nothing.
+
+## Spending and retained context (seen)
+
+- `Session.Snapshot` gives the context and spending at one record. `Session.Inspect` can show the context immediately before and after a compaction. It uses the records that build the model request, including the versions of files and command results retained there.
+- The server's USD cost, including an explicit zero, takes priority. Otherwise Deshi can estimate a request at the configured model rates or the cached catalog rates. Input excludes cache reads and writes. Reasoning is a subset of output.
+- `AccountingAt` counts through an event number, including rewound attempts and excluding a fork's inherited prefix. `Harness.Spending` groups saved chats by working folder and connection. `Ask` runs outside the session log.

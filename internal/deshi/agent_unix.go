@@ -316,8 +316,25 @@ func (a *Agent) DeleteSession(ctx context.Context, req *acp.DeleteSessionRequest
 	return &acp.DeleteSessionResponse{}, nil
 }
 
-// Call takes stopCommand.
-func (a *Agent) Call(ctx context.Context, method string, params, _ any) error {
+// Call takes stopCommand and a request for context counts.
+func (a *Agent) Call(ctx context.Context, method string, params, result any) error {
+	if method == contextCounts {
+		id, ok := params.(string)
+		out, valid := result.(*model.ContextUsage)
+		if !ok || !valid || out == nil {
+			return errors.New("invalid context request")
+		}
+		s, err := a.session(acp.SessionID(id))
+		if err != nil {
+			return err
+		}
+		c, err := s.chat.Inspect(ctx, 0)
+		if err != nil {
+			return said(err)
+		}
+		*out = counts(c)
+		return nil
+	}
 	p, ok := params.(stopParams)
 	if method != stopCommand || !ok {
 		return fmt.Errorf("deshi has no %s", method)

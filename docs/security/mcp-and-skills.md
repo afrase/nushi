@@ -304,14 +304,8 @@ Third-party descriptions can contain hidden characters, links or instructions.
 
 Deshi's library finds skills inside the daemon and tells the model about them. A repository's skill can contain misleading instructions.
 
-- **Reads:** These folders from the chat's folder up to the repository root, then in your home. Outside a repository, only the chat's folder and your home count.
-
-  ```
-  .agents/skills
-  .claude/skills
-  ```
-
-  - If a worktree's root lacks one of them, the library reads the main checkout's.
+- **Reads:** Deshi checks `.agents/skills` from the chat's folder up to the repository root, then `~/.agents/skills`. Outside a repository, only the chat's folder and your home count.
+  - If a worktree's root lacks that folder, the library reads the main checkout's.
 - **Sends:** The model's server gets each skill's name, description and folder without a question. `/name` in a message sends the skill's text.
 - **Runs:** Nothing in a skill runs by itself. The model may run what it says, without a prompt.
 - **Limits:** The library reads up to 1 MB per `SKILL.md` and 2,000 entries per folder. The list takes at most 16 KB, a skill's text at most 32 KB.

@@ -2,12 +2,9 @@
 // and off, through the library that runs its chats in the daemon
 // (internal/deshi's Host; ADR 0173). The library says what there is, so the page
 // can't differ from what the model is told:
-//   - the project's, in the chat's folder and each one above it up to the top
-//     of its repository: .agents/skills ("shared") and .claude/skills
-//     ("project"). For a kind that the top of a worktree lacks, that of the main
-//     checkout counts;
-//   - yours: ~/.agents/skills ("shared", everywhere) and ~/.claude/skills
-//     ("user");
+//   - shared .agents/skills folders from the chat to the repository root,
+//     including the main checkout when a worktree has none at its root
+//   - the user's ~/.agents/skills in every chat
 //   - of two with one name the first counts, and the nearest folder comes first;
 //   - off by name, everywhere: skills.json in deshi's folder.
 //
@@ -20,5 +17,5 @@ import "github.com/afrase/nushi/internal/deshi"
 // Deshi reads and changes deshi's skills.
 type Deshi struct{ Host *deshi.Host }
 
-// Own are no places: the shared ones are everybody's, and the others Claude's.
+// Own is empty because Deshi reads only shared skills.
 func (Deshi) Own(string) (project, yours []string) { return nil, nil }
