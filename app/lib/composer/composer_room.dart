@@ -257,7 +257,10 @@ class _RenderScrollsOver extends RenderBox
 }
 
 /// [child], with no height while [folded], but there: what it holds (the
-/// agent's menus) still opens, from elsewhere, where it would be.
+/// agent's menus) still opens, from elsewhere, where it would be. One that is
+/// open stays so as this folds, with the keyboard its filter opened: nothing
+/// here may change what can take the focus, which has Flutter's menu rows
+/// close the menu they opened.
 class FoldedAway extends StatelessWidget {
   const new({required this.folded, required this.child, super.key});
 
@@ -265,14 +268,11 @@ class FoldedAway extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ExcludeFocusTraversal(
-    excluding: folded,
-    child: ClipRect(
-      child: Align(
-        alignment: Alignment.topLeft,
-        heightFactor: folded ? 0 : 1,
-        child: child,
-      ),
+  Widget build(BuildContext context) => ClipRect(
+    child: Align(
+      alignment: Alignment.topLeft,
+      heightFactor: folded ? 0 : 1,
+      child: child,
     ),
   );
 }

@@ -56,7 +56,7 @@ void main() {
     final field = tester.state(find.byType(EditableText));
     phone.platform.keyboard.value = 336;
     await tester.pump();
-    expect(bar, findsNothing);
+    expect(bar.hitTestable(), findsNothing);
     await tester.pumpAndSettle();
     expect(_under('fernery'), findsOne);
     expect(tester.state(find.byType(EditableText)), same(field));

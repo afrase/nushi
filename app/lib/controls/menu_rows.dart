@@ -5,7 +5,9 @@ part of 'menu.dart';
 
 /// A long list under a field that takes the focus and narrows it by name
 /// and description as you type, wherever the focus is by then. ↑ and ↓ move,
-/// Enter picks, Escape clears the field, then closes the menu.
+/// Enter picks, Escape clears the field, then closes the menu. On a phone the
+/// field waits for a tap, in which a browser opens the keyboard: focused
+/// before, it would have none, and iOS zooms in on its own way there.
 class _Filtered extends StatefulWidget {
   const new(this.entries, this.close, this.pick);
 
@@ -117,6 +119,24 @@ class _FilteredState extends State<_Filtered> {
         : result;
   }
 
+  /// The most of the list that shows. On a phone the field and the list fit
+  /// over the keyboard: Flutter gives a submenu the whole screen.
+  double _room(BuildContext context) {
+    if (!TouchTargets.of(context)) return _most;
+    final mq = MediaQuery.of(context);
+    final room =
+        mq.size.height -
+        mq.viewInsets.bottom -
+        mq.padding.vertical -
+        mq.textScaler.scale(_around);
+    return room.clamp(Menu._touchRow, _most);
+  }
+
+  static const _most = 360.0;
+
+  /// The field, its line and the menu's own edges and margins.
+  static const _around = 84.0;
+
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
@@ -132,7 +152,7 @@ class _FilteredState extends State<_Filtered> {
           child: TextField(
             controller: _text,
             focusNode: _field,
-            autofocus: true,
+            autofocus: !TouchTargets.of(context),
             // The next key goes after the one that took the focus here.
             selectAllOnFocus: false,
             style: theme.ui(t.text),
@@ -147,7 +167,7 @@ class _FilteredState extends State<_Filtered> {
         ),
         const Divider(height: 1),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 360),
+          constraints: BoxConstraints(maxHeight: _room(context)),
           child: SingleChildScrollView(
             primary: false,
             child: Column(

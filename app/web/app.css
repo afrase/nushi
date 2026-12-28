@@ -19,6 +19,13 @@ html, body {
   text-size-adjust: 100%;
 }
 
+/* iOS zooms the page in on a field under 16px, and leaves it so. Flutter's
+   own fields are transparent and draw their text on the canvas, at the size
+   the app gives it. */
+@supports (-webkit-touch-callout: none) {
+  #app input, #app textarea:not(.draft) { font-size: 16px !important; }
+}
+
 /* Only the message box is a visible textarea. Its card and focus ring
    come from Flutter. Override Flutter's transparent selection here too. */
 #app textarea.draft {

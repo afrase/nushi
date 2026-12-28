@@ -854,11 +854,11 @@ class _ComposerState extends State<Composer> {
                     ),
                   ),
                 // Hide the new chat's row with the keyboard, keeping its
-                // folder watch so dismissing the keyboard needs no reload.
+                // folder watch so dismissing the keyboard needs no reload,
+                // and a menu of its open.
                 if (widget.folder)
-                  Visibility(
-                    visible: !keyboardOpen,
-                    maintainState: true,
+                  FoldedAway(
+                    folded: keyboardOpen,
                     child: EaseSize(
                       alignment: AlignmentDirectional.bottomStart,
                       child: chat.likelyFresh && !chat.archived

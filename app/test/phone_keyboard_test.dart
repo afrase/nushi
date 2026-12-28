@@ -93,6 +93,34 @@ void main() {
     expect(inset(663, 0, 700), 0, reason: 'never negative');
   });
 
+  test('a page zoomed in has no keyboard for that', () {
+    double inset(double top, double height, {bool typing = true}) =>
+        keyboardInset(
+          appBottom: 763,
+          viewportTop: top,
+          viewportHeight: height / 1.25,
+          scale: 1.25,
+          typing: typing,
+        );
+    expect(inset(0, 763), 0);
+    expect(inset(100, 763), 0, reason: 'moved to its middle');
+    expect(inset(100, 463), 300, reason: 'the keyboard is up too');
+    expect(inset(0, 463, typing: false), 0);
+  });
+
+  test('with nothing to type in there is no keyboard, whatever the browser '
+      'still says', () {
+    expect(
+      keyboardInset(
+        appBottom: 763,
+        viewportTop: 0,
+        viewportHeight: 463,
+        typing: false,
+      ),
+      0,
+    );
+  });
+
   testWidgets('the composer sits on the keyboard, the transcript above it', (
     tester,
   ) async {
