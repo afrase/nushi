@@ -47,7 +47,7 @@ func (a *Agent) Inspect(ctx context.Context, id acp.SessionID, q model.Inspectio
 	}
 	out := model.Inspection{At: c.At, Tokens: c.Tokens, Window: c.Window, CompactAt: c.CompactAt}
 	for _, p := range c.Sections {
-		out.Sections = append(out.Sections, model.ContextSection{Kind: category(p.Kind), Source: p.Source, Tokens: p.Tokens, Record: p.Record, HasContent: p.Text != ""})
+		out.Sections = append(out.Sections, model.ContextSection{Kind: category(p.Kind), Source: p.Source, Title: p.Title, Tokens: p.Tokens, Record: p.Record, HasContent: p.Text != ""})
 	}
 	for _, v := range c.Compactions {
 		out.Compactions = append(out.Compactions, model.ContextChange{Record: v.Record, Before: v.Before, After: v.After})
@@ -85,7 +85,7 @@ func spending(out *model.Inspection, a harness.Account) {
 	out.Providers = groups(a.Providers)
 	for _, t := range a.Turns {
 		row := model.TurnSpend{Turn: int64(t.Turn), StartedMS: t.Started.UnixMilli(), ElapsedMS: t.ElapsedMS, Connection: t.Connection,
-			Model: t.Model, Cause: t.Cause, How: t.How, Rewound: t.Rewound, Total: totals(t.Total)}
+			Model: t.Model, Cause: t.Cause, How: t.How, Title: t.Title, Rewound: t.Rewound, Total: totals(t.Total)}
 		for _, r := range t.Attempts {
 			row.Attempts = append(row.Attempts, attempt(r))
 		}
