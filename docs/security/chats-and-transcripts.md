@@ -15,7 +15,8 @@
 This beta feature defaults to on. A message runs as instructions under the receiving agent's permissions. A sandboxed chat can send instructions to a chat in Bypass permissions, which can execute them without asking.
 
 - **Sends:** `chat_send` and `chat_new` deliver the original text to the receiving agent and provider after `<nushi-from-chat id="…" title="…"/>`. A leading `/` reaches the agent as text without invoking Nushi commands.
-  - With `notify`, the sender receives a turn containing only `<nushi-chat-ended id="…" title="…" end="done"/>` once the receiving turn ends and nothing else runs there.
+  - An agent that takes messages mid-turn receives it between tool calls of a running turn, including a turn you started. The tag goes with it, and the row shows the sender.
+  - With `notify`, the sender receives only `<nushi-chat-ended id="…" title="…" end="done"/>`, in the same way, once the receiving turn ends and nothing else runs there.
 - **Runs:** `chat_new` starts the CLI as New chat does. It uses the remembered mode, model and effort. The caller can override model and effort, never the mode. With `worktree` Nushi adds a git worktree and branch in the project's repository, as New chat does.
   - In a folder whose code nobody trusted it is refused. Deshi starts there without the project's MCP servers ([trust card](trust.md#deshi)).
   - The prompt and row identify the requested model, which may cost more. Nushi checks both choices against the open session before delivery. Invalid choices leave no chat. Overrides never become defaults.
@@ -25,7 +26,7 @@ This beta feature defaults to on. A message runs as instructions under the recei
 - **Limits:** The tools server key identifies the caller (ADR 0043). Side and focus sessions have separate keys but act for their parent chat. Neither can request `notify`.
   - Hidden sessions, including memory consolidation and commit message forks, get neither tool.
   - A chat cannot message itself, a side chat or an archived chat. A chat whose turn the user stopped, or where a message of theirs waits after a stop or a failure, requires a user message first. A chat whose turn failed, or that an agent stopped, goes on by the message.
-  - Messages wait behind active turns. Turning off `chats.agentsMessageChats` removes both tools, queued messages from chats and pending completion notices.
+  - A schedule's turn never starts inside another. Deshi's open questions stay open: a message from a chat waits until you answer. Turning off `chats.agentsMessageChats` removes both tools, queued messages from chats and pending completion notices.
   - New chats require a ready agent and a folder or repository with an open chat. Scratch, archived and assistant chats cannot supply the project.
   - The agent's folder check (ADR 0023) rejects untrusted code until the user decides.
   - Assistant instructions exclude chat messages as consent to change schedules or setup.
@@ -33,6 +34,7 @@ This beta feature defaults to on. A message runs as instructions under the recei
 #### Message and request limits
 
 - **Limits:** Each user or scheduled turn starts two in-memory counters. Nushi refuses the 10th consecutive message between chats and the 101st combined `chat_new` or `chat_send` call across all resulting turns.
+  - A message into a running turn changes neither counter of that turn. Two running turns can message each other until each has made its 100 calls.
   - Messages contain 1 to 20,000 characters of text. After leading whitespace, `<nushi-` and `[Nushi]` would impersonate replay markers, so Nushi rejects those prefixes.
   - Nushi rejects Claude tags such as `<system-reminder>` and `<command-name>` anywhere because replay hides them. New titles follow the 80-character rule below.
 - **Writes:** Logs record tool, caller and outcome (ADR 0038). The receiving chat logs the turn start. An undelivered completion notice logs both IDs. Neither titles nor messages enter logs.

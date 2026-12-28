@@ -28,7 +28,7 @@ func quietTurn(items []model.Item) bool {
 		switch {
 		case it.Parent != "":
 		case it.Kind == model.UserMessage:
-			return false // the user's, steered in: the answer is theirs
+			return false // the user's or another chat's, steered in: the answer is theirs
 		case it.Kind == model.AgentMessage:
 			last, said = it.Text, true
 		}

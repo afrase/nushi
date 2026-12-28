@@ -41,7 +41,7 @@ func newListed(ready []string) tools.Tool {
 			`"model":{"type":"string","maxLength":%d,"description":"A model that agent offers, by its id or its name in full as its own list has it; for Claude the short one, such as opus. Only when the user or the task asks for one; the agent's remembered model when left out."},`+
 			`"effort":{"type":"string","maxLength":%d,"description":"A reasoning effort that model offers, such as low or high; the remembered one when left out."},`+
 			`"worktree":{"type":"boolean","description":"True starts it in a new worktree on a branch of its own."},`+
-			`"notify":{"type":"boolean","description":"True to get a turn of this chat's own once the new chat's turn has ended."}`, maxMessage, maxTitle, maxFolder, maxAgent, maxModel, maxEffort), "text", "title")}
+			`"notify":{"type":"boolean","description":"True to be told once the new chat's turn has ended."}`, maxMessage, maxTitle, maxFolder, maxAgent, maxModel, maxEffort), "text", "title")}
 }
 
 // readyTitles are the titles of the agents a chat can start now.

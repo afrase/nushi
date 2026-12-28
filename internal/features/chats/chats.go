@@ -207,6 +207,7 @@ type chat struct {
 	ownFrom      string                          // a side chat's first own message, for an agent whose history has its chat's too (model.KeptSide.From)
 	compacting   bool                            // the running turn only makes the chat shorter: it has no message (compact.go)
 	steering     bool                            // a steering worker hands the queue to the running turn
+	steered      steeredRuns                     // other chats' messages that went into the running turn (steered_run.go)
 	steerFailed  bool                            // a steer failed in the running turn: the rest waits for the next (queue.go)
 	sendingNow   int                             // SendNow prompts waiting on the turn they stop: the queue waits too
 	ownTurn      bool                            // the agent works on its own, outside a turn of Nushi's

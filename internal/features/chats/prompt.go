@@ -74,8 +74,8 @@ func (s *Service) prompt(ctx context.Context, chatID string, m model.Message, ho
 }
 
 // promptAs is prompt for the user's message, or with sched a run's (a
-// schedule's, PromptScheduled; another chat's, PromptFrom): never
-// steered. A schedule's is never held and never ahead of the held queue;
+// schedule's, PromptScheduled; another chat's, PromptFrom). A schedule's is
+// never steered, never held and never ahead of the held queue;
 // another chat's is refused into one that is the user's to go on with
 // (refusesRunLocked). It says whether the message went to the agent at once.
 func (s *Service) promptAs(ctx context.Context, chatID string, m model.Message, how Send, sched *promptRun) (bool, error) {
@@ -172,7 +172,7 @@ func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *promptRu
 	case sched != nil && (queue || behind):
 		m.ID = rand.Text()
 		c.queueRunLocked(m, sched)
-		if behind {
+		if behind || c.kind.SteerAtOnce {
 			c.deliverLocked()
 		}
 	case sched != nil:

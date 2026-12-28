@@ -93,7 +93,7 @@ func (c *chat) owesLocked(id string) bool {
 	owed := func(r *promptRun) bool {
 		return r != nil && r.from != nil && r.from.Notify && r.from.From.Ended == "" && r.from.From.ID == id
 	}
-	if owed(c.turnRun) || slices.ContainsFunc(c.ended, func(e endedTurn) bool { return e.to == id }) {
+	if owed(c.turnRun) || owed(c.steered.out) || slices.ContainsFunc(c.steered.taken, owed) || slices.ContainsFunc(c.ended, func(e endedTurn) bool { return e.to == id }) {
 		return true
 	}
 	for _, r := range c.runs {

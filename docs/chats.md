@@ -585,12 +585,12 @@ Claude, Codex, Freehand, OpenCode and Deshi have two beta tools for other chats 
 
 Disable **Settings › General › Chats › Agents can message chats** to block `chat_send` and `chat_new`. This also drops pending messages from other chats. The other chat tools stay available ([security](security/chats-and-transcripts.md#messaging-other-chats-chat_send-chat_new), [ADR 0170](adr/0170-agents-start-chats-and-message-other-chats.md)).
 
-- `chat_send` gives another open chat its own turn. A busy chat queues it behind the current turn. It is refused after you stop a turn there, or while a message of yours waits there after a stop or failure, until you write in that chat. A chat that failed, or that another agent stopped, takes it and goes on.
+- `chat_send` sends a message to another open chat. A working chat gets it between tool calls, as it gets yours, or after the turn if its agent can't take messages mid-turn. An idle chat starts a turn. It is refused after you stop a turn there, or while a message of yours waits there after a stop or failure, until you write in that chat. A chat that failed, or that another agent stopped, takes it and goes on.
 - `chat_new` starts a chat in the sender's folder or another project with an open chat. It uses a ready agent and remembered settings. The sender can specify a supported model and effort without changing your defaults. It can also ask for a new worktree, on a branch from that folder's last commit. An unsupported choice or untrusted folder prevents startup.
 
-Click **From** to open the sender. A received message can't be rewound, recalled with ↑ or returned to your draft by **Stop**. With `notify`, the sender gets a new turn once the recipient finishes its work. It can read the answer with `chat_read`.
+Click **From** to open the sender. A received message can't be rewound, recalled with ↑ or returned to your draft by **Stop**. With `notify`, the sender is told once the recipient finishes its work, in its running turn or in a new one. It can read the answer with `chat_read`.
 
-Nushi limits consecutive exchanges to 10 until you send a message or a schedule runs. A single request allows at most 100 messages and new chats combined. Agent permission settings apply. Freehand, OpenCode and Deshi can act without asking.
+Nushi limits consecutive turns started by other chats to 10 until you send a message or a schedule runs. A single request allows at most 100 messages and new chats combined. Agent permission settings apply. Freehand, OpenCode and Deshi can act without asking.
 
 ### What agents can change across chats
 
