@@ -235,26 +235,34 @@ func (s *Service) stop(c *chat) {
 // seconds to end it; nothing from the queue goes to the agent meanwhile. A
 // turn in the daemon's own process isn't cancelled as the daemon stops: its
 // history then says it was cut off, not that the user stopped it, and it
-// can go on.
+// can go on. Such a turn, or one that didn't end in time, ends with its
+// agent, and is waited for then: its end saves the chat's record, which
+// nothing may do once Close has returned.
 func (s *Service) end(c *chat) []string {
 	c.mu.Lock()
 	c.stopping = true
 	done, running := c.done, !c.started.IsZero()
+	cutOff := c.kind.inProcess() && s.ending()
 	var err error
-	if c.kind.inProcess() && s.ending() {
-		running = false
-	} else {
+	if !cutOff {
 		err = c.cancelLocked()
 	}
 	c.mu.Unlock()
-	if err == nil && running {
-		select {
-		case <-done:
-		case <-time.After(s.timing.stopGrace()):
+	ended := func() {
+		if running {
+			select {
+			case <-done:
+			case <-time.After(s.timing.stopGrace()):
+			}
 		}
+	}
+	if err == nil && !cutOff {
+		ended()
 	}
 	sides := s.dropSides(c)
 	c.disconnect()
+	ended()
+	// The turn's end holds the lock from before done until it has saved.
 	c.mu.Lock()
 	c.dropRunsLocked("The chat closed before its turn.", false) // no agent takes it now
 	c.mu.Unlock()

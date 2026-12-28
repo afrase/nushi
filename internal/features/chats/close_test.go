@@ -1,10 +1,13 @@
 package chats
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/model"
 )
@@ -112,6 +115,36 @@ func TestAnAgentAdoptedAsCloseKillsItSaysNothing(t *testing.T) {
 		defer c.mu.Unlock()
 		if i := slices.IndexFunc(c.items, func(it model.Item) bool { return it.Kind == model.Notice }); i >= 0 {
 			t.Errorf("notice %q", c.items[i].Text)
+		}
+	})
+}
+
+// lateEnd is an agent in the daemon whose turns end a moment after it does.
+type lateEnd struct{ *inside }
+
+func (a lateEnd) StartPrompt(ctx context.Context, req *acp.PromptRequest) (func(context.Context) (*acp.PromptResponse, error), error) {
+	turn, err := a.inside.StartPrompt(ctx, req)
+	return func(ctx context.Context) (*acp.PromptResponse, error) {
+		resp, err := turn(ctx)
+		time.Sleep(10 * time.Millisecond)
+		return resp, err
+	}, err
+}
+
+// Close waits for the end of a turn in the daemon's own process, which it
+// doesn't cancel: that end saves the chat's record.
+func TestCloseWaitsForATurnItCutsOff(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc, a, c, _ := insideChatOf(t, func(a *inside) Agent { return lateEnd{a} })
+		a.bake(t, svc, c)
+		c.mu.Lock()
+		done := c.done
+		c.mu.Unlock()
+		svc.Close()
+		select {
+		case <-done:
+		default:
+			t.Error("Close returned before the turn's end")
 		}
 	})
 }
