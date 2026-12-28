@@ -70,16 +70,17 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// A row that opens. Its details are built only then.
+/// A row that opens. Its details are built only then. What is open stays so
+/// under its key while the dialog is, wherever the row goes.
 class _Fold extends StatefulWidget {
   const new({
     required this.title,
     required this.body,
+    required ValueKey<Object> super.key,
     this.value = '',
     this.note,
     this.share,
     this.color,
-    super.key,
   });
 
   final String title;
@@ -98,7 +99,14 @@ class _Fold extends StatefulWidget {
 }
 
 class _FoldState extends State<_Fold> {
-  bool _open = false;
+  late bool _open =
+      PageStorage.of(context).readState(context, identifier: widget.key) ==
+      true;
+
+  void _toggle() {
+    setState(() => _open = !_open);
+    PageStorage.of(context).writeState(context, _open, identifier: widget.key);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,59 +116,62 @@ class _FoldState extends State<_Fold> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Tap(
-          onTap: () => setState(() => _open = !_open),
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-          child: Row(
-            children: [
-              if (widget.color case final color?) ...[
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(NushiTheme.tag),
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      widget.title,
-                      style: theme.ui(t.text),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+        Semantics(
+          expanded: _open,
+          child: Tap(
+            onTap: _toggle,
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+            child: Row(
+              children: [
+                if (widget.color case final color?) ...[
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(NushiTheme.tag),
                     ),
-                    if (widget.note case final note?)
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
                       Text(
-                        note,
-                        style: theme.ui(t.textMuted, size: 12),
+                        widget.title,
+                        style: theme.ui(t.text),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                  ],
+                      if (widget.note case final note?)
+                        Text(
+                          note,
+                          style: theme.ui(t.textMuted, size: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              if (widget.share case final share? when wide) ...[
+                if (widget.share case final share? when wide) ...[
+                  const SizedBox(width: 16),
+                  SizedBox(width: 120, child: _Bar([(t.accent, share)])),
+                ],
                 const SizedBox(width: 16),
-                SizedBox(width: 120, child: _Bar([(t.accent, share)])),
-              ],
-              const SizedBox(width: 16),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 64),
-                child: Text(
-                  widget.value,
-                  textAlign: TextAlign.end,
-                  style: tabular(theme.ui(t.text, weight: FontWeight.w600)),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 64),
+                  child: Text(
+                    widget.value,
+                    textAlign: TextAlign.end,
+                    style: tabular(theme.ui(t.text, weight: FontWeight.w600)),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              TurnChevron(open: _open),
-            ],
+                const SizedBox(width: 10),
+                TurnChevron(open: _open),
+              ],
+            ),
           ),
         ),
         Disclosure(

@@ -41,8 +41,10 @@ class _Retained extends StatelessWidget {
         if (!identical(s, current))
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
+            child: Wrap(
               spacing: 12,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   before ? 'Before the compaction' : 'After the compaction',

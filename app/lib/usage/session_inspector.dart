@@ -105,7 +105,9 @@ class _InspectorState extends State<_Inspector> {
   InspectSessionResponse? _past;
   _Tab _tab = _Tab.cost;
   Future<InspectSessionResponse>? _inventory;
-  int _generation = 0;
+  _Order _order = _Order.newest;
+  int _refreshes = 0;
+  int _shows = 0; // which snapshot was asked for last
 
   void _select(_Tab tab) {
     setState(() {
@@ -116,19 +118,26 @@ class _InspectorState extends State<_Inspector> {
     });
   }
 
-  Future<void> _load([Int64? at]) async {
-    final generation = ++_generation;
-    final next = await widget.read(at: at);
-    if (!mounted || generation != _generation) return;
+  Future<void> _refresh() async {
+    final refresh = ++_refreshes;
+    final show = ++_shows;
+    final next = await widget.read();
+    if (!mounted || refresh != _refreshes) return;
     setState(() {
-      if (at == null) {
-        _current = next;
-        _inventory = _tab == _Tab.tools
-            ? widget.read(at: next.at, capabilities: true)
-            : null;
-      }
-      _past = at == null ? null : next;
+      _current = next;
+      _inventory = _tab == _Tab.tools
+          ? widget.read(at: next.at, capabilities: true)
+          : null;
+      // One that was asked for meanwhile stays.
+      if (show == _shows) _past = null;
     });
+  }
+
+  Future<void> _show(Int64 at) async {
+    final show = ++_shows;
+    final past = await widget.read(at: at);
+    if (!mounted || show != _shows) return;
+    setState(() => _past = past);
   }
 
   @override
@@ -161,21 +170,29 @@ class _InspectorState extends State<_Inspector> {
                 ),
               ),
             ),
-            Button(label: 'Refresh', kind: ButtonKind.quiet, onPressed: _load),
+            Button(
+              label: 'Refresh',
+              kind: ButtonKind.quiet,
+              onPressed: _refresh,
+            ),
           ],
         ),
         const SizedBox(height: 18),
         Expanded(
           child: switch (_tab) {
-            _Tab.cost => _Cost(_current, key: ValueKey(_current.at)),
+            _Tab.cost => _Cost(
+              _current,
+              order: _order,
+              onOrder: (v) => setState(() => _order = v),
+            ),
             _Tab.context => _Retained(
               key: ValueKey(shown.at),
               snapshot: shown,
               current: _current,
               read: widget.read,
-              load: _load,
+              load: _show,
               back: () => setState(() {
-                _generation++;
+                _shows++;
                 _past = null;
               }),
             ),

@@ -303,10 +303,10 @@ void main() {
       expect(find.text('Rye for the weekend'), findsOneWidget);
       expect(find.text(r'About $3.70'), findsOneWidget);
       expect(find.textContaining('from public prices'), findsOneWidget);
-      expect(find.textContaining('1 request had no known'), findsOneWidget);
+      expect(find.textContaining('1 request reported no'), findsOneWidget);
       expect(find.text('Compacted the chat'), findsOneWidget);
       expect(find.text('Went on by itself'), findsOneWidget);
-      expect(find.text('No price'), findsOneWidget);
+      expect(find.text('Unknown'), findsOneWidget);
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
       const plan = 'Write the week plan for the bakery, with a list';
       const flour = 'How much flour is left in the pantry?';
@@ -369,6 +369,75 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+  testWidgets('Rows stay open, and odd reports are told as they are', (
+    tester,
+  ) async {
+    viewport(tester, const Size(520, 700));
+    collapsedWidgets.value = {};
+    var report = _report(InspectSessionRequest());
+    report.turns.last.title = '';
+    report.activity.tools.removeWhere((t) => t.kind != 'call');
+    report.activity.tools.single.kind = 'rejected';
+    final fake = FakeDaemon([chat('c', 'deshi', 'Bread')])
+      ..on(
+        (q) => q is InspectSessionRequest
+            ? q.capabilities || q.at != 0
+                  ? _report(q)
+                  : report
+            : null,
+      );
+    final d = await fake.connect(tester);
+    final state = ChatState('c', '/bread')..agent = 'deshi';
+    await tester.pumpWidget(
+      themed(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(520, 700),
+            textScaler: TextScaler.linear(1.5),
+          ),
+          child: DetailsPanel(chat: state, daemon: d, onChanges: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> open(String name) async {
+      await tester.ensureVisible(find.text(name).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    await open('Usage of this chat');
+    expect(find.text('Turn 5'), findsOneWidget); // as an older daemon has it
+    await open('Bake a rye loaf for Saturday');
+    expect(find.text('New to the model'), findsOneWidget);
+    await open('Most expensive');
+    expect(find.text('New to the model'), findsOneWidget);
+    await open('Context');
+    await open('Show before');
+    await open('Back to now');
+    await open('Tools');
+    expect(find.text('Tried, not used'), findsOneWidget);
+    await open('pantry');
+    await open('Cost');
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(
+      top('How much flour is left in the pantry?'),
+      lessThan(top('Bake a rye loaf for Saturday')),
+    );
+    expect(find.text('New to the model'), findsOneWidget);
+
+    // A fork has the messages and none of their costs.
+    report = InspectSessionResponse(at: Int64(30), total: SessionSpend());
+    await open('Refresh');
+    expect(find.text('Nothing yet'), findsOneWidget);
+    expect(find.text('Cost unknown'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    await closeView(tester, d);
+  });
+
   testWidgets('Older daemons have no session inspector', (tester) async {
     final fake = FakeDaemon([])..api = inspectionApi - 1;
     final d = await fake.connect(tester);

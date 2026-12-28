@@ -3,23 +3,17 @@ part of 'session_inspector.dart';
 enum _Order { newest, dearest }
 
 /// What the chat cost, and which messages it went on.
-class _Cost extends StatefulWidget {
-  const new(this.report, {super.key});
+class _Cost extends StatelessWidget {
+  const new(this.report, {required this.order, required this.onOrder});
   final InspectSessionResponse report;
-
-  @override
-  State<_Cost> createState() => _CostState();
-}
-
-class _CostState extends State<_Cost> {
-  _Order _order = _Order.newest;
+  final _Order order;
+  final ValueChanged<_Order> onOrder;
 
   @override
   Widget build(BuildContext context) {
-    final report = widget.report;
     final turns = report.turns.reversed.toList();
     final most = turns.fold(0.0, (n, t) => max(n, _usd(t.total)));
-    if (_order == _Order.dearest) {
+    if (order == _Order.dearest) {
       final at = {for (final (i, t) in turns.indexed) t: i};
       turns.sort((a, b) {
         final by = _usd(b.total).compareTo(_usd(a.total));
@@ -27,6 +21,7 @@ class _CostState extends State<_Cost> {
       });
     }
     return ListView.builder(
+      key: const PageStorageKey('cost'),
       itemCount: turns.length + 1,
       itemBuilder: (_, i) => i == 0
           ? Column(
@@ -37,12 +32,12 @@ class _CostState extends State<_Cost> {
                   _Heading(
                     'Cost of each message',
                     end: Segmented<_Order>(
-                      value: _order,
+                      value: order,
                       segments: const [
                         (_Order.newest, 'Newest'),
                         (_Order.dearest, 'Most expensive'),
                       ],
-                      onChanged: (v) => setState(() => _order = v),
+                      onChanged: onOrder,
                     ),
                   ),
               ],
@@ -52,8 +47,12 @@ class _CostState extends State<_Cost> {
   }
 
   Widget _total(InspectSessionResponse report) {
-    if (report.turns.isEmpty) {
-      return const _Answer('Nothing yet', 'This chat has sent no messages.');
+    if (report.total.requests == 0) {
+      return const _Answer(
+        'Nothing yet',
+        'Nothing was sent from this chat. What was copied from another chat '
+            'counts there.',
+      );
     }
     final sources = {for (final t in report.turns) ..._sources(t)};
     final first = msTime(report.turns.first.startedMs.toInt());
@@ -80,7 +79,7 @@ class _CostState extends State<_Cost> {
           : turn.title.isNotEmpty
           ? plainName(turn.title)
           : turn.cause.isEmpty
-          ? 'Message without text'
+          ? 'Turn ${turn.turn}' // no words, or an older daemon's
           : 'Went on by itself',
       note: [
         if (at != null) fullTime(at),
@@ -102,7 +101,8 @@ class _CostState extends State<_Cost> {
         note: [
           ?_sourceWords(sources),
           ?_unpriced(t),
-          if (turn.rewound) 'You rewound this, but it was paid for.',
+          if (turn.rewound && _usd(t) > 0)
+            'You rewound this, but it was paid for.',
         ].join(' '),
       ),
     );
@@ -130,31 +130,47 @@ double _usd(SessionSpend s) => s.reported + s.estimated;
 
 bool _priced(SessionSpend s) => s.requests > s.unpriced;
 
+/// The requests without a price. Those that failed or still run are missing
+/// their tokens instead, and count as unpriced too.
+int _noPrice(SessionSpend s) => max(0, (s.unpriced - s.missing).toInt());
+
 /// What is missing from a sum; null if nothing is.
-String? _unpriced(SessionSpend s) => s.unpriced == 0
-    ? null
-    : _priced(s)
-    ? '${counted(s.unpriced.toInt(), 'request')} had no known price and '
-          "${s.unpriced == 1 ? "isn't" : "aren't"} counted."
-    : 'No price was known when it was sent.';
+String? _unpriced(SessionSpend s) {
+  if (s.unpriced == 0) return null;
+  final noPrice = _noPrice(s);
+  if (!_priced(s)) {
+    return noPrice > 0
+        ? 'No price was known when it was sent.'
+        : 'The provider reported no tokens.';
+  }
+  final missing = s.missing.toInt();
+  return [
+    if (noPrice > 0) '${counted(noPrice, 'request')} had no known price.',
+    if (missing > 0) '${counted(missing, 'request')} reported no tokens.',
+  ].join(' ');
+}
 
 String _short(SessionSpend s) => s.requests == 0
     ? ''
     : _priced(s)
     ? money(_usd(s), 'USD')
-    : 'No price';
+    : _noPrice(s) > 0
+    ? 'No price'
+    : 'Unknown';
 
 String _amount(SessionSpend s) => !_priced(s)
     ? 'Cost unknown'
     : _usd(s) > 0 && _usd(s) < 0.01
     ? r'Less than $0.01'
-    : s.estimated > 0 || s.unpriced > 0
+    : s.estimated > 0 || _noPrice(s) > 0
     ? 'About ${money(_usd(s), 'USD')}'
     : money(_usd(s), 'USD');
 
 /// The three things that are paid for. Input is without the cache, and
 /// output with the thinking.
-List<(String, String)> _figures(SessionSpend s) => s.requests == s.missing
+List<(String, String)> _figures(SessionSpend s) => s.requests == 0
+    ? const []
+    : s.requests == s.missing
     ? [('Tokens', 'Not reported')]
     : [
         ('Read again from the cache', _tokens(s.cacheRead)),

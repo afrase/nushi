@@ -40,19 +40,22 @@ class _Tools extends StatelessWidget {
       children: [
         if (c.skills.isEmpty && c.servers.isEmpty)
           const _Note('No MCP servers or skills found.'),
-        for (final s in c.servers)
+        // Two may have the same name.
+        for (final (i, s) in c.servers.indexed)
           _Fold(
+            key: ValueKey(('ready', i, s.name)),
             title: plainName(s.name),
             note: [
               _serverState(s.state),
               if (s.tools.isNotEmpty) counted(s.tools.length, 'tool'),
             ].join(', '),
             body: (_) => s.tools.isEmpty
-                ? const _Note('Its tools are known once Deshi connects to it.')
+                ? _Note(_noTools(s.state))
                 : _Lines(s.tools.length, (i) => _tool(context, s.tools[i])),
           ),
         if (c.skills.isNotEmpty)
           _Fold(
+            key: const ValueKey('skills'),
             title: counted(c.skills.length, 'skill'),
             note: off == 0 ? 'All ready' : '${c.skills.length - off} ready',
             body: (_) => _Lines(c.skills.length, (i) {
@@ -126,6 +129,15 @@ String _serverState(String state) => switch (state) {
   _ => 'Not available',
 };
 
+/// Why a server has no tools to show.
+String _noTools(String state) => switch (state) {
+  'host' || 'connected' => 'It has no tools.',
+  'cached' ||
+  'not checked' ||
+  'not allowed' => 'Its tools are known once Deshi connects to it.',
+  _ => "Its tools aren't known.",
+};
+
 String _skillState(String state) => switch (state) {
   'available' => 'Ready',
   'manual' => 'Only by /name',
@@ -176,6 +188,7 @@ List<Widget> _used(ActivityReport a, String heading) {
     _Heading(heading),
     for (final t in own)
       _Fold(
+        key: ValueKey(('used', t.kind, t.tool)),
         title: switch (t.kind) {
           'bash' => 'Bash',
           'rejected' => 'Calls that made no sense',
@@ -186,6 +199,7 @@ List<Widget> _used(ActivityReport a, String heading) {
       ),
     for (final name in servers.keys.toList()..sort())
       _Fold(
+        key: ValueKey(('used server', name)),
         title: plainName(name),
         note: _serverUses(servers[name]!),
         body: (_) => Column(
@@ -210,6 +224,7 @@ List<Widget> _used(ActivityReport a, String heading) {
       ),
     for (final s in skills)
       _Fold(
+        key: ValueKey(('used skill', s.name, s.file)),
         title: 'Skill ${plainName(s.name)}',
         note: _times(s.loads),
         body: (_) => _Facts([
@@ -224,7 +239,10 @@ String _serverUses(List<ToolActivity> tools) {
   final calls = tools
       .where((t) => t.kind == 'call')
       .fold(Int64.ZERO, (n, t) => n + t.calls);
-  return calls > 0 ? _times(calls) : 'Looked up, not used';
+  if (calls > 0) return _times(calls);
+  return tools.any((t) => t.kind != 'rejected')
+      ? 'Looked up, not used'
+      : 'Tried, not used';
 }
 
 List<(String, String)> _toolFacts(ToolActivity t) => [

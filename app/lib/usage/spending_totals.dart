@@ -74,6 +74,7 @@ class _AllSessions extends StatelessWidget {
       _Heading(heading),
       for (final MapEntry(key: name, value: s) in sorted)
         _Fold(
+          key: ValueKey((heading, name)),
           title: name.isEmpty ? 'Unknown' : plainName(name),
           share: most > 0 ? _usd(s) / most : null,
           value: _short(s),
