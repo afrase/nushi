@@ -146,15 +146,18 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 		}
 		blocks := c.markRunLocked(&it, m, r)
 		id, sent, done := c.addLocked(it), c.sent, c.done
-		c.steered.out = r
+		ctx, back := context.WithCancel(context.Background())
+		c.steered.out, c.steered.back = r, back
 		// The agent's updates may come before its answer: not under the lock.
 		c.mu.Unlock()
 		if c.kind.SteerAtOnce {
 			<-sent // the turn's own prompt goes first
 		}
-		taken, err := agent.Steer(context.Background(), sid, blocks)
+		taken, err := agent.Steer(ctx, sid, blocks)
+		asked := ctx.Err() != nil // for it back (callBackLocked)
+		back()
 		c.mu.Lock()
-		c.steered.out = nil
+		c.steered.out, c.steered.back = nil, nil
 		switch {
 		case taken:
 			c.steeredLocked(r, done)
@@ -171,7 +174,7 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 		// the turn's end, and goes as the next prompt: no notice, since
 		// it isn't lost, and a prompt the agent can't take says why as its
 		// turn fails. The turn's later tool ends don't try again.
-		if err != nil {
+		if err != nil && !asked {
 			c.steerFailed = true
 			c.logLocked().Warn("steer failed: the message waits for the turn's end", "err", err)
 		}
@@ -182,7 +185,7 @@ func (c *chat) steerQueue(agent Agent, sid acp.SessionID) {
 			c.queue = slices.Insert(c.queue, min(at, len(c.queue)), m)
 			c.queueChangedLocked()
 		}
-		if err != nil && !c.busyLocked() { // the turn ended meanwhile: the queue, a message sent since among it, goes as the next prompt
+		if asked || !c.busyLocked() { // the turn ended meanwhile: the queue, a message sent since among it, goes as the next prompt unless it is held
 			end()
 			c.deliverLocked()
 		}

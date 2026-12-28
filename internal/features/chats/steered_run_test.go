@@ -211,3 +211,158 @@ func TestAChatsMessageLeavesAQuestionOpen(t *testing.T) {
 	a.ends <- nil
 	idle(t, c)
 }
+
+// out has a message of the other chat's out for steering, not answered yet, and
+// gives its gate.
+func (p chatPair) out(t *testing.T, taken bool) chan struct{} {
+	t.Helper()
+	p.b.steerGate, p.b.refuseSteer = make(chan struct{}), !taken
+	p.tells(t, "Update the seed list.", true)
+	ranTool(p.cb, "t1")
+	eventually(t, p.cb, func() bool { return p.cb.steered.out != nil })
+	return p.b.steerGate
+}
+
+// Send now of a chat's queued message, while another is out, sends it: the
+// one out comes back behind it.
+func TestSendNowWhileAChatsMessageIsOut(t *testing.T) {
+	p := busyPair(t)
+	gate := p.out(t, false)
+	p.tells(t, "And the prices.", false)
+	q := p.cb.queueCopy()
+	sent := make(chan error, 1)
+	go func() { sent <- p.svc.SendQueuedNow(t.Context(), p.cb.id, q[0].ID) }()
+	testcheck.NoErr(t, <-sent)
+	if blocks := promptOf(t, p.b, 2); len(blocks) != 2 || blocks[1].Text.Text != "And the prices." {
+		t.Errorf("sent %+v", blocks)
+	}
+	close(gate)
+	eventually(t, p.cb, func() bool { return !p.cb.steering && len(p.cb.queue) == 1 })
+	p.b.release()
+	if blocks := promptOf(t, p.b, 3); len(blocks) != 2 || blocks[1].Text.Text != "Update the seed list." {
+		t.Errorf("then %+v", blocks)
+	}
+	p.b.release()
+	idle(t, p.cb)
+}
+
+// After an agent stopped the turn, a message that was out and one that came
+// since go on, in order.
+func TestAChatsMessageOutAsAnAgentStopsTheTurn(t *testing.T) {
+	p := busyPair(t)
+	gate := p.out(t, false)
+	testcheck.NoErr(t, p.svc.StopBy(t.Context(), p.cb.id, tidy(false).From))
+	idle(t, p.cb)
+	p.tells(t, "And the prices.", false)
+	close(gate)
+	if blocks := promptOf(t, p.b, 2); len(blocks) != 2 || blocks[1].Text.Text != "Update the seed list." {
+		t.Errorf("first %+v", blocks)
+	}
+	p.b.release()
+	if blocks := promptOf(t, p.b, 3); len(blocks) != 2 || blocks[1].Text.Text != "And the prices." {
+		t.Errorf("then %+v", blocks)
+	}
+	p.b.release()
+	idle(t, p.cb)
+}
+
+// A sender whose message was out as another agent stopped the turn, or archived
+// the chat, hears that it failed, and once, also with a second message in that
+// turn.
+func TestASenderHearsOfATurnAnAgentEnded(t *testing.T) {
+	for _, archives := range []bool{false, true} {
+		p := busyPair(t)
+		p.tells(t, "Weed the beds.", true)
+		ranTool(p.cb, "t0")
+		steeredIn(t, p.b, p.cb, 1)
+		gate := p.out(t, true)
+		if archives {
+			testcheck.NoErr(t, p.svc.ArchiveBy(p.cb.id, tidy(true)))
+		} else {
+			testcheck.NoErr(t, p.svc.StopBy(t.Context(), p.cb.id, tidy(false).From))
+			idle(t, p.cb)
+		}
+		close(gate)
+		eventually(t, p.cb, func() bool { return !p.cb.steering && p.cb.telling == 0 && len(p.cb.ended) == 0 })
+		eventually(t, p.ca, func() bool { return len(endedLabels(p.ca)) == 1 })
+		p.a.release()
+		idle(t, p.ca)
+		p.ca.mu.Lock()
+		if l := endedLabels(p.ca); len(l) != 1 || l[0].Ended != model.ChatEndedFailed || len(p.ca.queue) != 0 {
+			t.Errorf("archives %v: told %+v, queue %+v", archives, l, p.ca.queue)
+		}
+		p.ca.mu.Unlock()
+	}
+}
+
+// As that, with the message out the sender's only one.
+func TestASenderHearsOfTheOneMessageThatWasOut(t *testing.T) {
+	p := busyPair(t)
+	gate := p.out(t, true)
+	testcheck.NoErr(t, p.svc.StopBy(t.Context(), p.cb.id, tidy(false).From))
+	idle(t, p.cb)
+	close(gate)
+	eventually(t, p.ca, func() bool { return len(endedLabels(p.ca)) == 1 })
+	p.ca.mu.Lock()
+	if l := endedLabels(p.ca); l[0].Ended != model.ChatEndedFailed {
+		t.Errorf("told %+v", l)
+	}
+	p.ca.mu.Unlock()
+	p.a.release()
+	idle(t, p.ca)
+}
+
+// What the user's stop holds stays held through a schedule's turn, until they
+// write.
+func TestAHeldMessageStaysOutOfASchedulesTurn(t *testing.T) {
+	p := busyPair(t)
+	p.tells(t, "Update the seed list.", false)
+	_, err := p.svc.Stop(t.Context(), p.cb.id, false)
+	testcheck.NoErr(t, err)
+	idle(t, p.cb)
+	end, err := p.svc.PromptScheduled(t.Context(), p.cb.id, "Morning prep", "Look at the calendar.", due)
+	testcheck.NoErr(t, err)
+	promptOf(t, p.b, 2)
+	ranTool(p.cb, "t1")
+	p.cb.mu.Lock()
+	if p.cb.steering || len(p.cb.queue) != 1 {
+		t.Errorf("steering %v, queue %+v", p.cb.steering, p.cb.queue)
+	}
+	p.cb.mu.Unlock()
+	testcheck.NoErr(t, p.svc.Prompt(t.Context(), p.cb.id, model.Message{Text: "Go on"}, SendQueue))
+	ranTool(p.cb, "t2")
+	steeredIn(t, p.b, p.cb, 2)
+	p.b.release()
+	scheduledEnd(t, end)
+	idle(t, p.cb)
+}
+
+// A question that opens while another chat's message is out gets it back, so
+// what the user writes instead of an answer goes at once.
+func TestAQuestionCallsAChatsMessageBack(t *testing.T) {
+	svc, a, c, _ := insideChat(t)
+	a.steerable, c.steer = true, true
+	a.bake(t, svc, c)
+	a.steerGate = make(chan struct{})
+	_, err := svc.PromptFrom(t.Context(), c.id, model.ChatRun{From: model.FromChat{ID: "k", Title: "Garden"}, Hop: 1, Budget: &model.ChatBudget{}}, "The beds are dug.")
+	testcheck.NoErr(t, err)
+	eventually(t, c, func() bool { return c.steered.out != nil })
+	c.mu.Lock()
+	c.questions["q"] = make(chan []model.Field, 1)
+	c.callBackLocked()
+	c.mu.Unlock()
+	eventually(t, c, func() bool { return !c.steering && len(c.queue) == 1 })
+	close(a.steerGate)
+	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Rye"}, SendQueue))
+	eventually(t, c, func() bool {
+		_, steered := a.texts()
+		return slices.Equal(steered, []string{"Rye"}) && !c.steering && !c.steerFailed
+	})
+	c.mu.Lock()
+	delete(c.questions, "q")
+	c.deliverLocked()
+	c.mu.Unlock()
+	eventually(t, c, func() bool { _, steered := a.texts(); return len(steered) == 2 && !c.steering })
+	a.ends <- nil
+	idle(t, c)
+}

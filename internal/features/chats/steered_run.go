@@ -16,8 +16,14 @@ import (
 // beside the one that began it (turnRun).
 type steeredRuns struct {
 	out   *promptRun   // of the message that is out for steering now, if it is another chat's
+	back  func()       // asks the agent for that message back
 	taken []*promptRun // the agent has their messages
+
+	// How the last turn ended, for a message the agent took just then: who
+	// ended it (endedBy), and which chats were told of it.
 	last  model.ScheduledEnd
+	by    string
+	heard map[string]bool
 }
 
 // steerableLocked is the place of the queue's message that goes into the
@@ -25,7 +31,13 @@ type steeredRuns struct {
 // own (ownPromptLocked). While an agent that takes a message at once has a
 // question open, another chat's message is passed over: it would end the
 // question, which is the user's to answer.
+//
+// A schedule's turn leaves a held queue held (holdAfterTurnLocked), so none of
+// it goes into that turn.
 func (c *chat) steerableLocked() int {
+	if c.turnRun != nil && c.turnRun.held {
+		return -1
+	}
 	for i, m := range c.queue {
 		switch r := c.runs[m.ID]; {
 		case c.ownPromptLocked(m):
@@ -79,7 +91,7 @@ func (c *chat) steeredLocked(r *promptRun, done chan struct{}) {
 	case r == nil:
 		c.chain, c.wish = chain{budget: &model.ChatBudget{}}, nil
 	case c.started.IsZero() || c.done != done:
-		c.finishLocked(r, c.steered.last, false)
+		c.lateLocked(r)
 	default:
 		c.wish = nil
 		c.steered.taken = append(c.steered.taken, r)
@@ -94,6 +106,8 @@ func (c *chat) requeueRunLocked(id string, r *promptRun) bool {
 	switch {
 	case r == nil:
 		return true
+	case r.over: // the chat was archived meanwhile, if only for a moment
+		return false
 	case c.closedLocked() != nil:
 		c.finishLocked(r, model.ScheduledEnd{Failure: "The chat closed before its turn."}, false)
 		c.tellAllLocked()
@@ -112,21 +126,42 @@ func (c *chat) requeueRunLocked(id string, r *promptRun) bool {
 // with e and was began's. A sender that asked to be told hears of the turn
 // once, however many messages of its were in it.
 func (c *chat) steeredEndLocked(began *promptRun, e model.ScheduledEnd) {
-	told := map[string]bool{}
-	tells := func(r *promptRun) bool {
-		if r == nil || r.scheduled() || !r.from.Notify {
-			return false
-		}
-		was := told[r.from.From.ID]
-		told[r.from.From.ID] = true
-		return !was
-	}
-	tells(began)
 	runs := c.steered.taken
-	c.steered.taken, c.steered.last = nil, e
+	c.steered.taken, c.steered.last, c.steered.by, c.steered.heard = nil, e, c.endedBy, map[string]bool{}
+	c.hearsLocked(began)
 	for _, r := range runs {
-		if tells(r) {
+		if c.hearsLocked(r) {
 			c.finishLocked(r, e, false)
 		}
+	}
+}
+
+// hearsLocked says r's sender is to be told of the last turn, and wasn't yet.
+func (c *chat) hearsLocked(r *promptRun) bool {
+	if r == nil || r.scheduled() || !r.from.Notify || c.steered.heard[r.from.From.ID] {
+		return false
+	}
+	c.steered.heard[r.from.From.ID] = true
+	return true
+}
+
+// lateLocked ends the run of a message that the agent took as its turn ended
+// as that turn did.
+func (c *chat) lateLocked(r *promptRun) {
+	if !c.hearsLocked(r) {
+		return
+	}
+	by := c.endedBy
+	c.endedBy = c.steered.by
+	c.finishLocked(r, c.steered.last, false)
+	c.endedBy = by
+}
+
+// callBackLocked has the agent give back another chat's message that is out,
+// as a question to the user opens: it can't go before their answer, and what
+// they write instead must.
+func (c *chat) callBackLocked() {
+	if c.steered.out != nil && c.kind.SteerAtOnce {
+		c.steered.back()
 	}
 }

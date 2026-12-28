@@ -34,17 +34,23 @@ type promptRun struct {
 	held bool
 	end  chan model.ScheduledEnd // a schedule's: one value, then closed
 	from *model.ChatRun          // another chat's message
+	over bool                    // finished
 }
 
 // scheduled says the run is a schedule's.
 func (r *promptRun) scheduled() bool { return r.from == nil }
 
 // finishLocked says how the run ended. A run is finished once: whoever
-// takes it out of the chat (its turn's end, the queue's) finishes it. A
-// schedule's outcome goes on its channel; another chat's message that
+// takes it out of the chat (its turn's end, the queue's) finishes it. One out
+// for steering as an agent archives the chat ends there (tellLeftLocked), and
+// what comes of it after that is nothing. A schedule's outcome goes on its channel; another chat's message that
 // asked to be told (notify) waits in c for the chat to settle, when its
 // turn was done or failed, or its reopen failed (reopenFailed).
 func (c *chat) finishLocked(r *promptRun, e model.ScheduledEnd, reopenFailed bool) {
+	if r.over {
+		return
+	}
+	r.over = true
 	if r.scheduled() {
 		r.end <- e
 		close(r.end)
@@ -140,9 +146,9 @@ func (c *chat) sendRunLocked(m model.Message, r *promptRun) {
 
 // runEndLocked finishes the running turn's run, if a run's prompt began
 // it, and those steered into it (steered_run.go), as the turn ended, and
-// says whether the queue stays held: it was when a schedule's run began. Whether the turn made a tool call (Acted)
-// is the caller's to say: a failed run that did may have acted, so the
-// scheduler doesn't try it again. Every run that never got its turn ends
+// says whether the queue stays held: it was when a schedule's run began.
+// Whether the turn made a tool call (Acted) is the caller's to say: a failed
+// run that did may have acted, so the scheduler doesn't try it again. Every run that never got its turn ends
 // with Acted false.
 func (c *chat) runEndLocked(e model.ScheduledEnd) (held bool) {
 	r := c.turnRun

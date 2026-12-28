@@ -143,12 +143,7 @@ func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *promptRu
 	if err := c.toSubagentOfLocked(&m); err != nil {
 		return false, err
 	}
-	// A message out for steering as the turn ended starts the next turn
-	// (steerQueue): one sent meanwhile goes after it, however it's sent.
-	// Not when that turn was stopped or failed: the message out goes back to
-	// the held queue, and a new one goes ahead of it, as in any held chat.
-	queue := c.sessionOpLocked() || c.elsewhere || c.steering && !c.busyLocked() && !c.held || c.busyLocked() && how == SendQueue ||
-		sched != nil && c.steering
+	queue := c.queuesLocked(how, sched)
 	switch {
 	case sched != nil && !queue && c.agent == nil:
 		return false, errClosing // no reopen could begin
@@ -160,7 +155,7 @@ func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *promptRu
 		return false, errors.New("the agent is still working on the last prompt")
 	}
 	if sched == nil {
-		c.wish = nil // the user goes on with the chat (self_archive.go)
+		c.userGoesOnLocked()
 	}
 	// Taken: its uploads are saved now, under the lock, and nothing refuses
 	// it after them.
@@ -198,6 +193,29 @@ func (s *Service) takeLocked(c *chat, m model.Message, how Send, sched *promptRu
 		return true, nil
 	}
 	return false, nil
+}
+
+// queuesLocked says a message sent now waits in the queue.
+//
+// A message out for steering as the turn ended starts the next turn
+// (steerQueue): one sent meanwhile goes after it, however it's sent.
+// Not when that turn was stopped or failed: the message out goes back to
+// the held queue, and a new one goes ahead of it, as in any held chat. A
+// schedule's or another chat's goes after it even then, unless the user sends
+// it now.
+func (c *chat) queuesLocked(how Send, sched *promptRun) bool {
+	return c.sessionOpLocked() || c.elsewhere || c.steering && !c.busyLocked() && !c.held || c.busyLocked() && how == SendQueue ||
+		sched != nil && c.steering && how != SendNow
+}
+
+// userGoesOnLocked notes that the user wrote in the chat: its wish to be
+// archived is over (self_archive.go), and so is their hold on the queue when a
+// schedule's turn runs.
+func (c *chat) userGoesOnLocked() {
+	c.wish = nil
+	if c.turnRun != nil {
+		c.turnRun.held = false
+	}
 }
 
 // refusesLocked says why the chat takes no prompt now; nil when it does.

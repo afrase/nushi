@@ -143,6 +143,34 @@ func TestDeshisQuestionIsTakenBack(t *testing.T) {
 	}
 }
 
+// Another chat's message that comes before a question of deshi's leaves it to
+// the user: it goes in once they have answered.
+func TestAChatsMessageLeavesDeshisQuestion(t *testing.T) {
+	hold := make(chan struct{})
+	b := newBakery(t, fake.Reply{fake.Text("Hello.")}, append(fake.Reply{fake.Silence(hold)}, asksFlour()...),
+		fake.Reply{fake.Text("Rye it is.")}, fake.Reply{fake.Text("Good.")})
+	other := deshiChat(b.app, b.folder)
+	b.say(other, "Dig the beds")
+	b.send(b.id, "Bake")
+	until(t, "the request", func() bool { return len(modelRequests(b.server)) == 2 })
+	if text, failed := callTool(t, b.d, keyOf(b.d, other), "chat_send", map[string]any{"id": b.id, "text": "The beds are dug."}); failed {
+		t.Fatalf("chat_send: %s", text)
+	}
+	b.sees("The beds are dug.") // on its way
+	close(hold)
+	q := b.question()
+	until(t, "the message back in the queue", func() bool { return len(b.get(b.id).Queue.GetMessages()) == 1 })
+	b.answers(&nushiv1.AnswerQuestionRequest{Answers: []*nushiv1.FieldAnswer{{FieldId: q.Fields[0].Id, Values: []string{"Rye"}}}})
+	// It goes with the answer or, if the next request was out already, after it.
+	until(t, "the message at the model", func() bool { return !b.get(b.id).Status.Busy && strings.Contains(b.model(), "The beds are dug.") })
+	if got := transcript(b.get(b.id).Items); !strings.Contains(got, "TOOL_CALL:Which flour? The user picked: Rye:completed\nQUESTION:Which flour?:answered\n") {
+		t.Errorf("it shows\n%s", got)
+	}
+	if sent := b.model(); !strings.Contains(sent, "nushi-from-chat") || strings.Contains(sent, "not run") {
+		t.Errorf("the model got %s", sent)
+	}
+}
+
 // An effort picked while deshi works waits for the turn's end. A message
 // doesn't wait with it once deshi asks something: the turn waits for the user
 // then, so it would never end. One queued before the question is such a

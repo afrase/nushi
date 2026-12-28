@@ -193,7 +193,13 @@ func (s *Service) ArchiveBy(chatID string, by model.ByAgent) error {
 // turn that didn't heed the stop may not have ended here yet, though its agent
 // is gone: its run ends now, while who stopped it is known.
 func (c *chat) tellLeftLocked() {
-	c.runEndLocked(model.ScheduledEnd{End: model.TurnStopped, Acted: c.actedLocked()})
+	if !c.started.IsZero() || c.turnRun != nil {
+		c.runEndLocked(model.ScheduledEnd{End: model.TurnStopped, Acted: c.actedLocked()})
+	}
+	if r := c.steered.out; r != nil {
+		c.lateLocked(r)
+		r.over = true
+	}
 	c.tellAllLocked()
 	c.endedBy = ""
 }

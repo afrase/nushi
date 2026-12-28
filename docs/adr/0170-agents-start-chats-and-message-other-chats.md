@@ -79,5 +79,6 @@ The decision never steered a message: it waited for the chat's turn to end, sinc
 - **A chat's message and the note of an ended turn go into the running turn as the user's do**: between tool calls, at once for Deshi, the tag first, the item marked both `Steered` and `FromChat`. An agent that takes none in a turn gets them after it, as before. A schedule's message is still a turn of its own.
 - **notify** follows the turn the message went into. A sender with several messages in one turn is told once.
 - **Hop and budget stay the turn's.** Taking the message's hop would stop an agent that directs others after five rounds in one turn, which the decision ruled out for ended turns. Loops stay bounded: each call counts against the budget of the turn that makes it, and turns that messages start still count hops.
-- **A question of Deshi's stays open.** A message ends its question at once, which is right for the user's words only. Another chat's waits, and the user's go past it.
+- **A question of Deshi's stays open.** A message ends its question at once, which is right for the user's words only. Another chat's waits, and the user's go past it. One on its way as the question opens comes back to the queue.
+- **A held queue stays held through a schedule's turn**, the user's own messages in it too, until the user writes.
 - A message on its way when the turn ends starts the next one, or, when the agent had it by then, ends as that turn did. One on its way when the user stops waits in the held queue.
