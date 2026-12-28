@@ -262,7 +262,6 @@ func lastMessage(items []model.Item) int {
 // back: nothing waits now.
 func settleRetried(it *model.Item) {
 	if !it.Again.IsZero() {
-		it.RetriedWhy = waitedFor(it)
 		it.Text, it.Again = retriedWords(1), time.Time{}
 	}
 }

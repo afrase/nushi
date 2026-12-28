@@ -247,16 +247,6 @@ func TestAnAgentInTheDaemonRetries(t *testing.T) {
 	idle(t, c)
 }
 
-// A wait that a transcript was let go in is over when it is read back, and
-// the mark still says why.
-func TestARetrysWaitReadBack(t *testing.T) {
-	it := model.Item{Kind: model.Notice, Status: model.NoticeRetried, Text: "Overloaded, trying again", Again: time.Now()}
-	settleRetried(&it)
-	if it.Text != "Retried" || it.RetriedWhy != "Overloaded" || !it.Again.IsZero() {
-		t.Errorf("got %+v", it)
-	}
-}
-
 // A message sent while the agent waits to try again comes after the mark,
 // which still ends its wait and counts on from there.
 func TestAMessageDuringARetrysWait(t *testing.T) {

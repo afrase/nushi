@@ -20371,9 +20371,11 @@ class Item extends $pb.GeneratedMessage {
   @$pb.TagNumber(55)
   void clearOfMessage() => $_clearField(55);
 
-  /// For a "retried" notice that no longer waits: why the last try before it
-  /// failed ("Overloaded"). What streamed of that try is gone, so nothing
-  /// repeats. Empty when the agent doesn't say. API 194.
+  /// For a "retried" notice: why the request last went again ("Overloaded").
+  /// What streamed of the failed try is gone, so nothing repeats. While the
+  /// notice waits (again), text says why it waits, and this is still the
+  /// reason of the retry before, if any. Empty when the agent doesn't say.
+  /// API 194.
   @$pb.TagNumber(56)
   $core.String get retriedWhy => $_getSZ(52);
   @$pb.TagNumber(56)

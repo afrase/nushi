@@ -44,9 +44,11 @@ func (c *chat) requestLostLocked(e model.RequestLost) {
 	}
 	mark := cmp.Or(c.waitingMarkLocked(), c.retriedMarkLocked())
 	if mark == nil {
-		c.retries = 0
-		mark = c.itemLocked(c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeRetried}))
-	} else if mark.Again.IsZero() {
+		c.retries = 1
+		c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeRetried, Text: e.Why + tryingAgain, Again: e.Again})
+		return
+	}
+	if mark.Again.IsZero() {
 		c.retries = retriedCount(mark.Text)
 	}
 	c.retries++
@@ -62,7 +64,7 @@ func (c *chat) requestAgainLocked(sent bool) {
 		return
 	}
 	if sent {
-		mark.RetriedWhy = waitedFor(mark)
+		mark.RetriedWhy = strings.TrimSuffix(mark.Text, tryingAgain)
 	} else {
 		c.retries--
 	}
@@ -72,11 +74,7 @@ func (c *chat) requestAgainLocked(sent bool) {
 	}
 	mark.Text, mark.Again = retriedWords(c.retries), time.Time{}
 	c.publishLocked(*mark)
-}
-
-// waitedFor is why a waiting mark waits, from its text.
-func waitedFor(mark *model.Item) string {
-	return strings.TrimSuffix(mark.Text, tryingAgain)
+	c.copyLocked(false) // before another wait, which the copy doesn't get
 }
 
 // waitingMarkLocked is the retried mark that still waits, if any, wherever

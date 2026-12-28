@@ -15493,9 +15493,11 @@ type Item struct {
 	// what it loaded (a skill by /name), and it is there as soon as the message
 	// is. API 191.
 	OfMessage bool `protobuf:"varint,55,opt,name=of_message,json=ofMessage,proto3" json:"of_message,omitempty"`
-	// For a "retried" notice that no longer waits: why the last try before it
-	// failed ("Overloaded"). What streamed of that try is gone, so nothing
-	// repeats. Empty when the agent doesn't say. API 194.
+	// For a "retried" notice: why the request last went again ("Overloaded").
+	// What streamed of the failed try is gone, so nothing repeats. While the
+	// notice waits (again), text says why it waits, and this is still the
+	// reason of the retry before, if any. Empty when the agent doesn't say.
+	// API 194.
 	RetriedWhy    string `protobuf:"bytes,56,opt,name=retried_why,json=retriedWhy,proto3" json:"retried_why,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
