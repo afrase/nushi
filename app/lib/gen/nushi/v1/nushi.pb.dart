@@ -20375,7 +20375,7 @@ class Item extends $pb.GeneratedMessage {
   /// What streamed of the failed try is gone, so nothing repeats. While the
   /// notice waits (again), text says why it waits, and this is still the
   /// reason of the retry before, if any. Empty when the agent doesn't say.
-  /// API 194.
+  /// API 195.
   @$pb.TagNumber(56)
   $core.String get retriedWhy => $_getSZ(52);
   @$pb.TagNumber(56)

@@ -84,7 +84,7 @@ func TestItemProtoAgain(t *testing.T) {
 	}
 }
 
-// A retried mark says why the try before failed (API 194).
+// A retried mark says why the try before failed (API 195).
 func TestItemProtoRetriedWhy(t *testing.T) {
 	if got := itemProto(&model.Item{RetriedWhy: "Overloaded"}, false).RetriedWhy; got != "Overloaded" {
 		t.Errorf("got %q", got)
