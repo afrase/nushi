@@ -29,6 +29,8 @@ func shortly(kind harness.ErrorKind) string {
 		return "The connection broke"
 	case harness.KindUnreachable:
 		return "No connection to the server"
+	case harness.KindRefused:
+		return "The server refused the request"
 	default:
 		return "The request failed"
 	}

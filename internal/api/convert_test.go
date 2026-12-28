@@ -84,6 +84,13 @@ func TestItemProtoAgain(t *testing.T) {
 	}
 }
 
+// A retried mark says why the try before failed (API 194).
+func TestItemProtoRetriedWhy(t *testing.T) {
+	if got := itemProto(&model.Item{RetriedWhy: "Overloaded"}, false).RetriedWhy; got != "Overloaded" {
+		t.Errorf("got %q", got)
+	}
+}
+
 // A related worktree carries its workflow's run id; a subagent's has none.
 // One the chat's own agent's command made says so (API 169); the others
 // don't.

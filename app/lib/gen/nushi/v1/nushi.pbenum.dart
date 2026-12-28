@@ -135,7 +135,8 @@ class ItemKind extends $pb.ProtobufEnum {
   ///   with only its text and thinking between the retries, all on the
   ///   first one's mark; anything else between (a tool call, a user
   ///   message) starts a new mark.
-  ///   What streamed before it may repeat after it. API 177.
+  ///   What streamed before it may repeat after it, unless retried_why is
+  ///   set. API 177.
   static const ItemKind ITEM_KIND_NOTICE =
       ItemKind._(8, _omitEnumNames ? '' : 'ITEM_KIND_NOTICE');
 

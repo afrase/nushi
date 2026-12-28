@@ -227,17 +227,34 @@ func TestAnAgentInTheDaemonRetries(t *testing.T) {
 	}
 	a.tell(model.RequestAgain{Sent: true})
 	wantShown(t, c, "U Bake|N Retried")
-	a.tell(model.RequestLost{Why: "Overloaded", Again: again})
+	if why := c.items[1].RetriedWhy; why != "Overloaded" {
+		t.Errorf("retried because of %q", why)
+	}
+	a.tell(model.RequestLost{Why: "The server failed", Again: again})
 	a.tell(model.RequestAgain{Sent: true})
 	wantShown(t, c, "U Bake|N Retried 2 times")
 	a.tell(model.RequestLost{Why: "Overloaded", Again: again})
+	wantShown(t, c, "U Bake|N Overloaded, trying again")
 	a.tell(model.RequestAgain{}) // stopped before it went
 	wantShown(t, c, "U Bake|N Retried 2 times")
+	if why := c.items[1].RetriedWhy; why != "The server failed" {
+		t.Errorf("the last try that went was because of %q", why)
+	}
 	if !c.items[1].Again.IsZero() {
 		t.Error("the mark still waits")
 	}
 	a.ends <- nil
 	idle(t, c)
+}
+
+// A wait that a transcript was let go in is over when it is read back, and
+// the mark still says why.
+func TestARetrysWaitReadBack(t *testing.T) {
+	it := model.Item{Kind: model.Notice, Status: model.NoticeRetried, Text: "Overloaded, trying again", Again: time.Now()}
+	settleRetried(&it)
+	if it.Text != "Retried" || it.RetriedWhy != "Overloaded" || !it.Again.IsZero() {
+		t.Errorf("got %+v", it)
+	}
 }
 
 // A message sent while the agent waits to try again comes after the mark,

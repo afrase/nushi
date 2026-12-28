@@ -270,6 +270,9 @@ type Item struct {
 	// Again is, for a retried mark (NoticeRetried), when the agent tries its
 	// model request again, while it waits to; the text then says why.
 	Again time.Time `json:",omitzero"`
+	// RetriedWhy is, for a retried mark that no longer waits, why the last
+	// try before it failed ("Overloaded"); "" when the agent doesn't say.
+	RetriedWhy string `json:",omitempty"`
 	// Output is a command's output as the agent streams it in its _meta,
 	// from which the harness makes Text; only the daemon has it.
 	Output string `json:"-"`
