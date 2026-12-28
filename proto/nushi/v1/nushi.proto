@@ -3027,6 +3027,8 @@ message ConfigOption {
   // Both empty for none. API 190.
   string note = 9;
   string note_more = 10;
+  // A web page that goes with the note, of the kind "link". API 194.
+  Option note_page = 11;
 }
 
 message ConfigValue {
@@ -3067,7 +3069,7 @@ enum ItemKind {
   //   else Try again, which sends the last user message again) or "error"
   //   (anything else that went wrong). The one option of either,
   //   "connections" from API 187, leads to Settings › Model providers, where a
-  //   key or an address is mended.
+  //   key or an address is mended, or is of the kind "link" (API 194).
   // - A reopen that failed has one notice, which goes once the chat runs
   //   again: "not_ready" (its agent isn't installed, or is too old:
   //   Settings › Agents), "folder_gone" (MoveChat), "session_gone" (its agent no
@@ -3521,7 +3523,8 @@ message Option {
   string id = 1;
   string name = 2;
   // For a permission option, ACP's hint: allow_once, allow_always,
-  // reject_once or reject_always.
+  // reject_once or reject_always. "link" is Nushi's own: id is the address of a
+  // web page to open, and name what its button says.
   string kind = 3;
   string description = 4;
   // For a question's option: Markdown that shows what it means, such as

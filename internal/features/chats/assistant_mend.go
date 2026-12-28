@@ -66,7 +66,7 @@ func (s *Service) mendTurnLocked(c *chat, err error, failed string) {
 	if !s.mendableLocked(c) || authRequired(err) || c.kind.ready() != nil || c.actedLocked() || c.turnFrom >= len(c.items) {
 		return
 	}
-	if _, ok := errors.AsType[AtConnection](err); ok || c.noModelLocked() {
+	if _, ok := errors.AsType[Mendable](err); ok || c.noModelLocked() {
 		return
 	}
 	if _, ok := errors.AsType[AtMessage](err); ok {

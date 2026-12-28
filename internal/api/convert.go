@@ -218,6 +218,9 @@ func configProto(opts []model.ConfigOption) []*nushiv1.ConfigOption {
 	for _, o := range opts {
 		co := &nushiv1.ConfigOption{Id: o.ID, Name: o.Name, Description: o.Description,
 			Category: o.Category, Type: o.Type, Current: o.Current, Pending: o.Pending, Note: o.Note.Text, NoteMore: o.Note.More}
+		if o.Note.Page != (model.Option{}) {
+			co.NotePage = optionsProto([]model.Option{o.Note.Page})[0]
+		}
 		for _, v := range o.Values {
 			co.Values = append(co.Values, &nushiv1.ConfigValue{Value: v.Value, Name: v.Name, Description: v.Description, Group: v.Group, IsDefault: v.Default})
 		}

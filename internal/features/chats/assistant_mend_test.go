@@ -277,7 +277,7 @@ func TestAFailedPromptStaysWhenItMayHaveActed(t *testing.T) {
 // keyRefusedError says a turn failed over the agent's connection.
 type keyRefusedError struct{ error }
 
-func (keyRefusedError) AtConnection() {}
+func (keyRefusedError) MendedAt() []model.Option { return model.ToConnections() }
 
 // An agent in the daemon's process that has no model picked takes no message
 // in a fresh session either.

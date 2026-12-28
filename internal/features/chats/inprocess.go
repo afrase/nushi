@@ -59,12 +59,20 @@ type Unsent interface {
 	Unsent()
 }
 
-// AtConnection is the error of a turn that failed over the agent's
-// connection to its model server, a key or an address, by shape: its notice
-// leads to where that is mended (model.ToConnections).
-type AtConnection interface {
+// Mendable is the error, by shape, of a turn that failed over something that the
+// user can mend, as a key or an address: its notice leads there (model.ToConnections,
+// model.ToPage). Another session would fail over it too.
+type Mendable interface {
 	error
-	AtConnection()
+	MendedAt() []model.Option
+}
+
+// mendedAt leads to where err is mended, if anywhere.
+func mendedAt(err error) []model.Option {
+	if e, ok := errors.AsType[Mendable](err); ok {
+		return e.MendedAt()
+	}
+	return nil
 }
 
 // AtMessage is the error, by shape, of a message that the agent refuses for what is
@@ -75,22 +83,14 @@ type AtMessage interface {
 }
 
 // failedTurn is the notice of a turn that failed.
-func failedTurn(why string, tooLong, atConnection bool) model.Item {
-	it := model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + why, TooLong: tooLong}
-	if atConnection {
-		it.Options = model.ToConnections()
-	}
-	return it
+func failedTurn(why string, tooLong bool, mendedAt []model.Option) model.Item {
+	return model.Item{Kind: model.Notice, Status: model.NoticeTurnFailed, Text: "The turn failed: " + why, TooLong: tooLong, Options: mendedAt}
 }
 
 // notCompacted is the notice of a /compact that never began: there is no
 // turn to go on after, as it is just sent again.
 func notCompacted(err error) model.Item {
-	it := model.Item{Kind: model.Notice, Status: model.NoticeError, Text: "Couldn't compact the chat: " + ErrorWords(err)}
-	if _, ok := errors.AsType[AtConnection](err); ok {
-		it.Options = model.ToConnections()
-	}
-	return it
+	return model.Item{Kind: model.Notice, Status: model.NoticeError, Text: "Couldn't compact the chat: " + ErrorWords(err), Options: mendedAt(err)}
 }
 
 // launch is Open as a Launch: the client that is a chat is told.

@@ -19347,6 +19347,7 @@ class ConfigOption extends $pb.GeneratedMessage {
     $core.String? pending,
     $core.String? note,
     $core.String? noteMore,
+    Option? notePage,
   }) {
     final result = ConfigOption._();
     if (id != null) result.id = id;
@@ -19359,6 +19360,7 @@ class ConfigOption extends $pb.GeneratedMessage {
     if (pending != null) result.pending = pending;
     if (note != null) result.note = note;
     if (noteMore != null) result.noteMore = noteMore;
+    if (notePage != null) result.notePage = notePage;
     return result;
   }
 
@@ -19386,6 +19388,8 @@ class ConfigOption extends $pb.GeneratedMessage {
     ..aOS(8, _omitFieldNames ? '' : 'pending')
     ..aOS(9, _omitFieldNames ? '' : 'note')
     ..aOS(10, _omitFieldNames ? '' : 'noteMore')
+    ..aOM<Option>(11, _omitFieldNames ? '' : 'notePage',
+        subBuilder: Option.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19503,6 +19507,18 @@ class ConfigOption extends $pb.GeneratedMessage {
   $core.bool hasNoteMore() => $_has(9);
   @$pb.TagNumber(10)
   void clearNoteMore() => $_clearField(10);
+
+  /// A web page that goes with the note, of the kind "link". API 194.
+  @$pb.TagNumber(11)
+  Option get notePage => $_getN(10);
+  @$pb.TagNumber(11)
+  set notePage(Option value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasNotePage() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearNotePage() => $_clearField(11);
+  @$pb.TagNumber(11)
+  Option ensureNotePage() => $_ensure(10);
 }
 
 class ConfigValue extends $pb.GeneratedMessage {
@@ -22130,7 +22146,8 @@ class Option extends $pb.GeneratedMessage {
   void clearName() => $_clearField(2);
 
   /// For a permission option, ACP's hint: allow_once, allow_always,
-  /// reject_once or reject_always.
+  /// reject_once or reject_always. "link" is Nushi's own: id is the address of a
+  /// web page to open, and name what its button says.
   @$pb.TagNumber(3)
   $core.String get kind => $_getSZ(2);
   @$pb.TagNumber(3)

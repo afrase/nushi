@@ -70,7 +70,7 @@ func (c *chat) ownTurnEndedLocked(e model.TurnEnded) {
 	if w := e.Went; w != nil {
 		c.turnUsageLocked(w.Input, w.Output, w.CacheRead, w.CacheWrite)
 		if w.Notice == model.NoticeTurnFailed {
-			c.addLocked(failedTurn(w.Failure, w.TooLong, w.AtConnection))
+			c.addLocked(failedTurn(w.Failure, w.TooLong, w.MendedAt))
 		} else {
 			c.stopNoticeLocked(w.Notice)
 		}
