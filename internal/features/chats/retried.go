@@ -29,6 +29,9 @@ func (c *chat) retriedLocked() {
 	c.noticeLocked(model.NoticeRetried, retriedWords(1))
 }
 
+// tryingAgain ends a waiting mark's text, after why it waits.
+const tryingAgain = ", trying again"
+
 // requestLostLocked takes back what streamed of a request that gave no
 // reply. While the agent waits to send it again, the retried mark says why
 // and when, for the app to count down ("Overloaded, trying again").
@@ -41,13 +44,15 @@ func (c *chat) requestLostLocked(e model.RequestLost) {
 	}
 	mark := cmp.Or(c.waitingMarkLocked(), c.retriedMarkLocked())
 	if mark == nil {
-		c.retries = 0
-		mark = c.itemLocked(c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeRetried}))
-	} else if mark.Again.IsZero() {
+		c.retries = 1
+		c.addLocked(model.Item{Kind: model.Notice, Status: model.NoticeRetried, Text: e.Why + tryingAgain, Again: e.Again})
+		return
+	}
+	if mark.Again.IsZero() {
 		c.retries = retriedCount(mark.Text)
 	}
 	c.retries++
-	mark.Text, mark.Again = e.Why+", trying again", e.Again
+	mark.Text, mark.Again = e.Why+tryingAgain, e.Again
 	c.publishLocked(*mark)
 }
 
@@ -58,7 +63,9 @@ func (c *chat) requestAgainLocked(sent bool) {
 	if mark == nil {
 		return
 	}
-	if !sent {
+	if sent {
+		mark.RetriedWhy = strings.TrimSuffix(mark.Text, tryingAgain)
+	} else {
 		c.retries--
 	}
 	if c.retries == 0 {
@@ -67,6 +74,7 @@ func (c *chat) requestAgainLocked(sent bool) {
 	}
 	mark.Text, mark.Again = retriedWords(c.retries), time.Time{}
 	c.publishLocked(*mark)
+	c.copyLocked(false) // before another wait, which the copy doesn't get
 }
 
 // waitingMarkLocked is the retried mark that still waits, if any, wherever

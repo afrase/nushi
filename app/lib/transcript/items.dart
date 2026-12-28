@@ -175,7 +175,11 @@ class ItemView extends StatelessWidget {
       // The agent sent its model request again: a small grey chip, not
       // its words.
       case ItemKind.ITEM_KIND_NOTICE when item.status == 'retried':
-        return RetriedMark(item.text, again: RetriedMark.againOf(item));
+        return RetriedMark(
+          item.text,
+          again: RetriedMark.againOf(item),
+          why: item.retriedWhy,
+        );
       // A schedule's run that was missed, offered (ADR 0168): its chip
       // and Run now.
       case ItemKind.ITEM_KIND_NOTICE when item.status == 'missed_run':

@@ -19668,6 +19668,7 @@ class Item extends $pb.GeneratedMessage {
     $core.bool? unfinished,
     $core.String? questionCall,
     $core.bool? ofMessage,
+    $core.String? retriedWhy,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19722,6 +19723,7 @@ class Item extends $pb.GeneratedMessage {
     if (unfinished != null) result.unfinished = unfinished;
     if (questionCall != null) result.questionCall = questionCall;
     if (ofMessage != null) result.ofMessage = ofMessage;
+    if (retriedWhy != null) result.retriedWhy = retriedWhy;
     return result;
   }
 
@@ -19802,6 +19804,7 @@ class Item extends $pb.GeneratedMessage {
     ..aOB(53, _omitFieldNames ? '' : 'unfinished')
     ..aOS(54, _omitFieldNames ? '' : 'questionCall')
     ..aOB(55, _omitFieldNames ? '' : 'ofMessage')
+    ..aOS(56, _omitFieldNames ? '' : 'retriedWhy')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -20367,6 +20370,20 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasOfMessage() => $_has(51);
   @$pb.TagNumber(55)
   void clearOfMessage() => $_clearField(55);
+
+  /// For a "retried" notice: why the request last went again ("Overloaded").
+  /// What streamed of the failed try is gone, so nothing repeats. While the
+  /// notice waits (again), text says why it waits, and this is still the
+  /// reason of the retry before, if any. Empty when the agent doesn't say.
+  /// API 195.
+  @$pb.TagNumber(56)
+  $core.String get retriedWhy => $_getSZ(52);
+  @$pb.TagNumber(56)
+  set retriedWhy($core.String value) => $_setString(52, value);
+  @$pb.TagNumber(56)
+  $core.bool hasRetriedWhy() => $_has(52);
+  @$pb.TagNumber(56)
+  void clearRetriedWhy() => $_clearField(56);
 }
 
 /// The chat a message came from (ADR 0170). API 180.

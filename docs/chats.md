@@ -296,7 +296,7 @@ Stopping a turn or reaching an error holds the queue. Your recovery action or ne
 
 If an agent accepted a message mid-turn, earlier work still counts toward **Continue**. If it refused the message, Nushi keeps it for the next turn and sends nothing else into the current one.
 
-An agent may retry its own model request. Deshi shows a countdown and replaces partial output. Freehand's **Retried** marker counts attempts. Repeated text can remain. The marker survives a restart only in Nushi's transcript copy.
+An agent may retry its own model request. A **Retried** marker counts the retries. Deshi shows a countdown, replaces partial output and keeps the last reason in the marker's tooltip. Freehand gives no reason, and repeated text can remain. The marker survives a restart only in Nushi's transcript copy.
 
 ## Writing a message
 

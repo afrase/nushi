@@ -192,6 +192,17 @@ void main() {
     expect(find.byTooltip(RetriedMark.tip), findsOneWidget);
   });
 
+  testWidgets('a mark that knows why the try failed says so', (tester) async {
+    await tester.pumpWidget(
+      themed(const RetriedMark('Retried', why: 'Overloaded')),
+    );
+    expect(find.text('Retried'), findsOneWidget);
+    expect(
+      find.byTooltip('Overloaded. The agent sent its model request again.'),
+      findsOneWidget,
+    );
+  });
+
   test('a notice says when its wait ends', () {
     expect(RetriedMark.againOf(Item()), isNull);
     expect(
