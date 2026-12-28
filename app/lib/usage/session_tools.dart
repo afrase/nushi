@@ -1,0 +1,236 @@
+part of 'session_inspector.dart';
+
+/// What the chat used, and what it could use now.
+class _Tools extends StatelessWidget {
+  const new(this.session, this.inventory);
+  final InspectSessionResponse session;
+  final Future<InspectSessionResponse> inventory;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = session.activity;
+    final (answer, words) = _usedWords(a);
+    return ListView(
+      children: [
+        _Answer(answer, words),
+        ..._used(a, 'Used in this chat'),
+        const _Heading('Ready to use'),
+        FutureBuilder(
+          future: inventory,
+          builder: (context, got) {
+            if (got.connectionState != ConnectionState.done) {
+              return const _Waiting();
+            }
+            final data = got.data;
+            return data == null ||
+                    data.at != session.at ||
+                    !data.hasCapabilities()
+                ? const _Note("Couldn't read them. Refresh tries again.")
+                : _ready(context, data.capabilities);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _ready(BuildContext context, SessionCapabilities c) {
+    final off = c.skills.where((s) => s.state != 'available').length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (c.skills.isEmpty && c.servers.isEmpty)
+          const _Note('No MCP servers or skills found.'),
+        for (final s in c.servers)
+          _Fold(
+            title: plainName(s.name),
+            note: [
+              _serverState(s.state),
+              if (s.tools.isNotEmpty) counted(s.tools.length, 'tool'),
+            ].join(', '),
+            body: (_) => s.tools.isEmpty
+                ? const _Note('Its tools are known once Deshi connects to it.')
+                : _Lines(s.tools.length, (i) => _tool(context, s.tools[i])),
+          ),
+        if (c.skills.isNotEmpty)
+          _Fold(
+            title: counted(c.skills.length, 'skill'),
+            note: off == 0 ? 'All ready' : '${c.skills.length - off} ready',
+            body: (_) => _Lines(c.skills.length, (i) {
+              final s = c.skills[i];
+              return _Line(
+                plainName(s.name),
+                note: plainName(s.description.isEmpty ? s.file : s.description),
+                value: _skillState(s.state),
+              );
+            }),
+          ),
+        if (c.incomplete)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: _Note("Some files couldn't be read, so more may be there."),
+          ),
+      ],
+    );
+  }
+
+  Widget _tool(BuildContext context, CapabilityTool t) => _Line(
+    plainName(t.name),
+    note: t.description.isEmpty ? null : plainName(t.description),
+    onView: t.inputSchema.isEmpty
+        ? null
+        : () => showDialog<void>(
+            context: context,
+            builder: (_) => _Content(
+              title: plainName(t.name),
+              note: t.clipped ? 'The end is cut off.' : '',
+              text: '${t.description}\n\n${t.inputSchema}',
+            ),
+          ),
+  );
+}
+
+/// The rows' shapes while the folders and servers are read.
+class _Waiting extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => Shimmer(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final width in [0.2, 0.3, 0.25])
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 2,
+              children: [
+                Skeleton.line(widthFactor: width),
+                const Skeleton.line(widthFactor: 0.4, size: 12),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+String _serverState(String state) => switch (state) {
+  'host' => 'Built in',
+  'connected' => 'Connected',
+  'cached' || 'not checked' => 'Not connected yet',
+  'not allowed' => 'Needs trust',
+  'absent' => 'No longer found',
+  'off' => 'Off',
+  'shadowed' => 'Replaced by another of its name',
+  _ => 'Not available',
+};
+
+String _skillState(String state) => switch (state) {
+  'available' => 'Ready',
+  'manual' => 'Only by /name',
+  'model' => 'Only by the model',
+  'off' => 'Off',
+  'shadowed' => 'Replaced by another',
+  'absent' => 'No longer found',
+  _ => 'Not available',
+};
+
+/// How often tools were used, and what is to be said of it.
+(String, String) _usedWords(ActivityReport a) {
+  var bash = 0;
+  var calls = 0;
+  var failed = 0;
+  for (final t in a.tools) {
+    if (t.kind == 'bash') bash += t.calls.toInt();
+    if (t.kind == 'call') calls += t.calls.toInt();
+    if (t.kind == 'bash' || t.kind == 'call') failed += t.failed.toInt();
+  }
+  if (bash + calls == 0) return ('Nothing used', 'No command or tool ran.');
+  final what = calls == 0
+      ? 'All of them commands.'
+      : bash == 0
+      ? 'All of them tools of MCP servers.'
+      : '${counted(bash, 'command')} and '
+            '${counted(calls, 'call')} to MCP servers.';
+  return (
+    counted(bash + calls, 'use'),
+    '$what ${failed == 0 ? 'None failed.' : '$failed failed.'}',
+  );
+}
+
+/// A row for Bash, each server and each skill. Work that was rewound counts.
+List<Widget> _used(ActivityReport a, String heading) {
+  final servers = <String, List<ToolActivity>>{};
+  final own = <ToolActivity>[];
+  for (final t in a.tools) {
+    if (t.server.isEmpty) {
+      own.add(t);
+    } else {
+      (servers[t.server] ??= []).add(t);
+    }
+  }
+  final skills = a.skills.where((s) => s.loads > 0).toList();
+  if (own.isEmpty && servers.isEmpty && skills.isEmpty) return const [];
+  return [
+    _Heading(heading),
+    for (final t in own)
+      _Fold(
+        title: switch (t.kind) {
+          'bash' => 'Bash',
+          'rejected' => 'Calls that made no sense',
+          _ => 'Looking up MCP tools',
+        },
+        note: _times(t.calls),
+        body: (_) => _Facts(_toolFacts(t)),
+      ),
+    for (final name in servers.keys.toList()..sort())
+      _Fold(
+        title: plainName(name),
+        note: _serverUses(servers[name]!),
+        body: (_) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            for (final t in servers[name]!)
+              _Facts([
+                (
+                  switch (t.kind) {
+                    'list' => 'Listed its tools',
+                    'explain' => 'Read about ${plainName(t.tool)}',
+                    'rejected' => '${plainName(t.tool)}, refused',
+                    _ => plainName(t.tool),
+                  },
+                  _times(t.calls),
+                ),
+                ..._toolFacts(t),
+              ]),
+          ],
+        ),
+      ),
+    for (final s in skills)
+      _Fold(
+        title: 'Skill ${plainName(s.name)}',
+        note: _times(s.loads),
+        body: (_) => _Facts([
+          ('Added to the context', _tokens(s.tokens)),
+          ('File', plainName(s.file)),
+        ]),
+      ),
+  ];
+}
+
+String _serverUses(List<ToolActivity> tools) {
+  final calls = tools
+      .where((t) => t.kind == 'call')
+      .fold(Int64.ZERO, (n, t) => n + t.calls);
+  return calls > 0 ? _times(calls) : 'Looked up, not used';
+}
+
+List<(String, String)> _toolFacts(ToolActivity t) => [
+  if (t.failed > 0) ('Failed', '${t.failed}'),
+  if (t.repeated > 0) ('Same input again', _times(t.repeated)),
+  if (t.truncated > 0) ('Result cut short', _times(t.truncated)),
+  if (t.waitMs > 0) ('Time waited', _time(t.waitMs)),
+  ('Results', _tokens(t.resultTokens)),
+];

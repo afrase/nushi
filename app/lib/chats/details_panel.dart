@@ -679,7 +679,14 @@ class _ChatDetailsState extends State<_ChatDetails> {
                   ),
                 ),
               if (inspect)
-                (null, SessionInspectorButton(daemon: daemon, chatId: chat.id)),
+                (
+                  null,
+                  SessionInspectorButton(
+                    daemon: daemon,
+                    chatId: chat.id,
+                    name: chat.shownTitle,
+                  ),
+                ),
               if (side != null) _sideRow(side),
               if (inspect && side != null && side.agent == 'deshi')
                 (
@@ -687,6 +694,7 @@ class _ChatDetailsState extends State<_ChatDetails> {
                   SessionInspectorButton(
                     daemon: daemon,
                     chatId: side.id,
+                    name: side.shownTitle,
                     side: true,
                   ),
                 ),

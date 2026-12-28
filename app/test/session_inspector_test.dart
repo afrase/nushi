@@ -137,7 +137,9 @@ InspectSessionResponse _report(InspectSessionRequest q) {
     modelMs: Int64(6500),
   );
   final total = spend.deepCopy()
-    ..requests = Int64(2)
+    ..requests = Int64(6)
+    ..estimated = 3.704
+    ..estimatedRequests = Int64(5)
     ..missing = Int64(1)
     ..unpriced = Int64(1)
     ..shellMs = Int64(810)
@@ -161,11 +163,13 @@ InspectSessionResponse _report(InspectSessionRequest q) {
         kind: 'Tool results',
         record: Int64(23),
         source: 'c3',
+        title: 'cat recipes/rye.md',
         tokens: Int64(before ? 104400 : 5600),
         hasContent: true,
       ),
       for (final (kind, count) in [
-        ('Project instructions', 1860),
+        ('User messages', 500),
+        ('Project instructions', 1360),
         ('Skill descriptions', 340),
         ('Summary', 1800),
         ('MCP descriptions', 900),
@@ -177,34 +181,43 @@ InspectSessionResponse _report(InspectSessionRequest q) {
     total: total,
     providers: [MapEntry('Bakery', total)],
     turns: [
-      TurnSpend(
-        turn: Int64(2),
-        connection: 'Bakery',
-        model: 'rye-large',
-        total: total,
-        how: 'done',
-        elapsedMs: Int64(8510),
-        attempts: [
-          RequestSpend(
-            request: Int64(16),
-            status: 'void',
-            total: SessionSpend(
-              requests: Int64(1),
-              missing: Int64(1),
-              unpriced: Int64(1),
+      for (final (i, (title, cause, usd)) in const [
+        ('Bake a rye loaf for Saturday', '', 0.4),
+        ('How much flour is left in the pantry?', '', 1.2),
+        ('', 'compact', 0.0),
+        ('', 'command ended', 0.004),
+        ('Write the week plan for the bakery, with a list', '', 2.1),
+      ].indexed)
+        TurnSpend(
+          turn: Int64(i + 1),
+          title: title,
+          cause: cause,
+          connection: 'Bakery',
+          model: 'rye-large',
+          startedMs: Int64(
+            DateTime(2026, 11, 3, 9, 10 * i).millisecondsSinceEpoch,
+          ),
+          how: i == 1 ? 'stopped' : 'done',
+          rewound: i == 1,
+          elapsedMs: Int64(8510),
+          total: usd == 0
+              ? SessionSpend(
+                  requests: Int64(1),
+                  missing: Int64(1),
+                  unpriced: Int64(1),
+                )
+              : (spend.deepCopy()
+                  ..estimated = usd
+                  ..requests = Int64(i == 4 ? 2 : 1)),
+          attempts: [
+            RequestSpend(
+              request: Int64(18),
+              retry: i == 4,
+              priceSource: usd == 0 ? '' : 'catalog',
+              total: spend,
             ),
-          ),
-          RequestSpend(
-            request: Int64(18),
-            status: 'compact',
-            purpose: 'compact',
-            retry: true,
-            priceSource: 'catalog',
-            total: spend,
-            bytes: Int64(6320),
-          ),
-        ],
-      ),
+          ],
+        ),
     ],
   );
 }
@@ -239,14 +252,12 @@ void main() {
     await tester.tap(find.text('View spending'));
     await tester.pumpAndSettle();
     expect(calls.length, 1);
+    expect(find.text(r'About $3.70'), findsOneWidget);
     expect(find.text('Bakery'), findsOneWidget);
     expect(find.text('/bread'), findsOneWidget);
+    expect(find.text('Bash'), findsOneWidget);
     await render(tester, find.byType(MaterialApp), 'deshi-totals');
-    await tester.tap(find.text('Skill and tool activity'));
-    await tester.pumpAndSettle();
-    expect(find.text('MCP lookups'), findsOneWidget);
-    expect(find.text('1 explicit load'), findsOneWidget);
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     await closeView(tester, d);
   });
@@ -260,6 +271,7 @@ void main() {
       addTearDown(d.dispose);
       final state = ChatState('c', '/bread')
         ..agent = 'deshi'
+        ..title = 'Rye for the weekend'
         ..usage = Usage(cost: 0.8, currency: 'USD', estimatedUsd: 0.24);
       await tester.pumpWidget(
         themed(
@@ -286,66 +298,73 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await open('Inspect usage and context');
+      await open('Usage of this chat');
       expect(requests.single.chatId, 'c');
-      expect(find.text('80%'), findsOneWidget);
-      expect(find.text('220'), findsOneWidget);
-      expect(find.text(r'$0.0210'), findsOneWidget);
-      await render(tester, find.byType(MaterialApp), 'spending-$width');
-      await open('Turn 2');
-      await open('Request 18, retry, compaction');
-      expect(find.text('Estimated from catalog rates'), findsOneWidget);
+      expect(find.text('Rye for the weekend'), findsOneWidget);
+      expect(find.text(r'About $3.70'), findsOneWidget);
+      expect(find.textContaining('from public prices'), findsOneWidget);
+      expect(find.textContaining('1 request had no known'), findsOneWidget);
+      expect(find.text('Compacted the chat'), findsOneWidget);
+      expect(find.text('Went on by itself'), findsOneWidget);
+      expect(find.text('No price'), findsOneWidget);
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      const plan = 'Write the week plan for the bakery, with a list';
+      const flour = 'How much flour is left in the pantry?';
+      expect(top('Went on by itself'), lessThan(top(flour)));
+      await render(tester, find.byType(MaterialApp), 'cost-$width');
+      await open('Most expensive');
+      expect(top(flour), lessThan(top('Went on by itself')));
+      await open(plan);
+      expect(find.text('2, 1 tried again'), findsOneWidget);
+      expect(find.text('Bakery/rye-large'), findsOneWidget);
+      await render(tester, find.byType(MaterialApp), 'cost-open-$width');
+
       await open('Context');
-      expect(find.text('11,400 of 128,000 tokens'), findsOneWidget);
-      await open('Tool results');
-      expect(requests.length, 1);
+      expect(find.text('9% full'), findsOneWidget);
+      expect(find.textContaining('compacts the chat at'), findsOneWidget);
       await render(tester, find.byType(MaterialApp), 'context-$width');
-      await open('View text');
+      await open('Results of commands and tools');
+      expect(find.text('cat recipes/rye.md'), findsOneWidget);
+      expect(find.text('c3'), findsNothing);
+      expect(requests.length, 1);
+      await render(tester, find.byType(MaterialApp), 'context-open-$width');
+      await open('View');
       expect(find.text('Measure the flour.'), findsOneWidget);
       await open('Load more');
       expect(find.text('Knead the dough.'), findsOneWidget);
       await open('Done');
-      await open('Compactions');
-      await open('Before');
-      expect(find.text('110,200 of 128,000 tokens'), findsOneWidget);
-      await open('Current context');
+      await open('Show before');
+      expect(find.text('86% full'), findsOneWidget);
+      expect(find.text('Before the compaction'), findsOneWidget);
+      await render(tester, find.byType(MaterialApp), 'context-before-$width');
+      await open('Back to now');
+      expect(find.text('9% full'), findsOneWidget);
       await open('Refresh');
       expect(requests.last.at, Int64.ZERO);
+
       final inventory = requests.where((q) => q.capabilities);
       expect(inventory, isEmpty);
-      await open('Capabilities');
+      await open('Tools');
       expect(inventory.length, 1);
-      expect(find.text('Full description'), findsOneWidget);
-      expect(find.text('Project, 1 explicit load'), findsOneWidget);
-      expect(find.text('Shadowed'), findsOneWidget);
+      expect(find.text('8 uses'), findsOneWidget);
+      expect(find.textContaining('1 failed'), findsOneWidget);
       expect(find.text('Needs trust'), findsOneWidget);
-      await render(tester, find.byType(MaterialApp), 'capabilities-$width');
-      await open('proof');
-      expect(find.text(_proofFile), findsOneWidget);
-      await open('proof');
+      await render(tester, find.byType(MaterialApp), 'tools-$width');
       await open('pantry');
-      expect(find.textContaining('Sign-in saved'), findsOneWidget);
-      await open('weigh');
-      expect(find.text('{"type":"object"}'), findsOneWidget);
-      await open('Activity');
-      expect(find.text('1 explicit load'), findsOneWidget);
-      expect(find.text('600 tokens'), findsOneWidget);
-      expect(
-        find.textContaining('3 calls, 1 lookup, 4,190 tokens'),
-        findsOneWidget,
-      );
-      await render(tester, find.byType(MaterialApp), 'activity-$width');
-      await open('weigh');
-      expect(find.text('67ms'), findsOneWidget);
-      expect(find.text('18,200'), findsOneWidget);
-      await tester.ensureVisible(find.text('18,200'));
-      await tester.pumpAndSettle();
-      await render(tester, find.byType(MaterialApp), 'tool-activity-$width');
-      await open('Capabilities');
+      await open('View');
+      expect(find.textContaining('{"type":"object"}'), findsOneWidget);
+      await open('Done');
+      await open('3 skills');
+      expect(find.text('Replaced by another'), findsOneWidget);
+      await render(tester, find.byType(MaterialApp), 'tools-open-$width');
+      await open('Cost');
+      await open('Tools');
       expect(inventory.length, 1);
       await open('Refresh');
       expect(inventory.length, 2);
-      await open('Done');
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('8 uses'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -358,7 +377,7 @@ void main() {
       themed(DetailsPanel(chat: state, daemon: d, onChanges: () {})),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Inspect usage and context'), findsNothing);
+    expect(find.text('Usage of this chat'), findsNothing);
     await closeView(tester, d);
   });
 }

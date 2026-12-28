@@ -215,7 +215,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Suggestions** (settings.json) | Unused keys or possible values at the cursor. ⌃Space (⌘I on Mac) opens the list. | `JsonCompletions`, `settingChoices` | 0166 |
 | **Start at login** | A system login item that starts the daemon. The preference is `startup.startAtLogin`. | `login_item.dart`, `login_item_sync.dart` | 0036, 0104, 0180 |
 | **Logs** | `nushid.log` and `app.log` in Settings › Logs & advanced. | `internal/logs` | 0038 |
-| **Session inspector** | Deshi’s retained context and spending by turn and request. | `InspectSession` | 0173 |
+| **Session inspector** | The “Usage of this chat” dialog: a Deshi chat’s cost by message, its context and its tools. | `InspectSession` | 0173 |
 | **Usage** | Turns, tokens, spend and account limits since the first retained turn. Subscription spend estimates API cost. | `features/usage`, `GetUsage` | 0136 |
 | **Shell environment** | Login shell variables that agents inherit at startup. Settings › Agents can refresh them. | `internal/shellenv`, `ShellEnv` | 0048 |
 | **MCP server** | A server that supplies agent tools. [Scope and switches](mcp-and-skills.md#choose-an-agent-and-scope) vary by agent. | `McpServer`, `McpShape`, `features/mcp` | 0021, 0050, 0058 |
