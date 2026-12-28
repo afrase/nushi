@@ -421,25 +421,29 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
 
 ### Deshi's connections
 
-Settings › Model providers pairs each server address with a key. A wrong address can expose both the key and chats. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` require the local socket (macOnly).
+Settings › Model providers pairs each server address with a key. A wrong address can expose both the key and chats. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` require the local socket (macOnly). So do `SignInChatGPT` and `SignOutChatGPT`, for a provider that uses your ChatGPT plan in place of a key.
 
 - **Reads:** Through Deshi, `connections.json` and `models.json`. Opening the page refreshes login environment data older than a minute.
   - Checks for providers with variables or headers reread it. Page checks can reuse a reading less than a minute old.
 - **Writes:** Both files and the public list cache `catalog-<hash>.json`. Pasted keys go under `deshi` in the Mac login keychain or Linux Secret Service. Deshi writes no key file.
+  - The tokens of a ChatGPT sign-in go to the same place. `chatgpt.json` holds the account's email address and IDs and a random ID of this installation, but no token. Without a key store the sign-in stays in memory and ends with the daemon.
 - **Runs:** Mac `/usr/bin/security` stores and removes keys.
+  - **Continue with ChatGPT** opens OpenAI's sign-in page in your browser (`open` or `xdg-open`). Until it is done, for up to 5 minutes, Deshi listens on a random port of `127.0.0.1` for the browser to come back.
 - **Sends:** Opening the page requests each provider's models once (`<address>/v1/models` or `<address>/models`) with its key and headers. Add, Save and Check again repeat that provider's request. Only pending checks continue after closing.
   - The key goes to the chat destination as `Authorization: Bearer` or `X-Api-Key`. After rejection, Deshi retries once with the other header at the same scheme, host and port. Custom headers replace matching names.
   - Each chat request includes `X-Session-Id` so gateways can group records. For missing context windows or effort levels, Deshi sends the key to `/v1/model/info` and `/model_group/info` at the same origin.
+  - A ChatGPT sign-in goes to `auth.openai.com` under Deshi's own name, as do its renewals and the sign-out. Its token goes only to `https://api.openai.com/v1`, with the chat.
   - Unless `deshi.modelsDev` is off, opening a chat, checking a provider or enabling the setting can request `https://models.dev/api.json` once daily.
   - The request includes User-Agent `deshi` and the cached etag. models.dev sees the computer's address but receives no key, cookie, provider, model or name.
 - **Limits:** The public list supplies only efforts, sizes and API preference. It cannot choose destinations or key storage.
   - A wrong entry can cause a refused request. Deshi requires HTTPS including redirects, short plain effort names, at most 32 MiB and 50,000 models.
   - Responses reveal only whether a key exists. Deshi strips it from server messages and omits rejected input because any field could contain a key.
+  - No ChatGPT token reaches Nushi's own code, the app or a log. The app gets the email address, over the local socket only. Nushi never reads the sign-in of Codex or of any other program.
   - Changing scheme, host or port removes the stored key and headers. Addresses require `http` or `https` without credentials, `?` or `#`. Deshi rejects cross-host redirects.
   - Names allow 64 characters, addresses and variables 2 KiB each, keys 16 KiB. Each connection allows 200 manually entered models with IDs up to 256 bytes. Checks stop after 30 s.
 - **Not covered:** The page warns that plain `http` exposes keys and that programs running as you can read stored keys ([Deshi in the daemon](#deshi-in-the-daemon)).
-  - They can also change `connections.json`. Removing a connection leaves the vendor key valid.
-- **See:** `internal/api/connections.go`, `internal/deshi/connections_unix.go`, `app/lib/connections/`.
+  - They can also change `connections.json`. Removing a connection leaves the vendor key valid. A ChatGPT sign-in is revoked at OpenAI when you sign out or delete the provider. If OpenAI can't be reached, a sign-out says so, and a deletion only logs it.
+- **See:** `internal/api/connections.go`, `internal/deshi/connections_unix.go`, `internal/deshi/chatgpt_unix.go`, `app/lib/connections/`.
 
 ## Sign-in and stopping
 

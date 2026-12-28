@@ -415,7 +415,7 @@ func (s *session) unconnected(err error) error {
 	if listErr != nil || slices.ContainsFunc(all, func(c harness.Connection) bool { return c.Name == name }) {
 		return err
 	}
-	return connectionError{fmt.Errorf("the connection %q is gone. Pick another model, or add it again", name)}
+	return mendableError{fmt.Errorf("the connection %q is gone. Pick another model, or add it again", name), model.ToConnections()}
 }
 
 // errStopped is why a message didn't get into a turn.

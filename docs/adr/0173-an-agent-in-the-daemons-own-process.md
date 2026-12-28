@@ -1,6 +1,6 @@
 # 0173. An agent runs in the daemon's own process
 
-Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers), 2026-12-26 (skills) and 2026-12-28 (inspection).
+Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers), 2026-12-26 (skills) and 2026-12-28 (inspection, a ChatGPT plan).
 
 ## Context
 Every agent so far is a program of its own that speaks the Agent Client Protocol to the daemon, some through a bridge. deshi (`github.com/afrase/deshi`) is a Go library: one shell tool, a chat that is one file which only grows, and an API of numbered events. A bridge for it would be a second process that turns those events into ACP updates, which the daemon then turns back, and on the way loses what the library knows and ACP has no words for: that a turn is its own, how it ended, that a try of a request is void and when the next one starts, the end of a command in the background.
@@ -97,3 +97,14 @@ API 193 adds skill and tool activity from the same log. A separate request compa
 [Usage](0136-usage-in-the-daemons-sqlite-database.md) keeps the cost that the agent reported. Estimates have a separate field on the live meter. Deshi keeps the estimate and its source with the request, so changing a price never changes old totals.
 
 API 194 names each turn and each retained item by the first 100 characters of its message or command, so the report can say what a cost was for instead of giving record numbers. The desktop shows it as "Usage of this chat" with three tabs, **Cost**, **Context** and **Tools**. Each starts with one answer and keeps the figures behind it in rows that open. Per-request rows and the cache hit rate are gone from the dialog. The API still has both.
+
+## Amended 2026-12-28 for a ChatGPT plan (API 196)
+
+A connection can use the user's ChatGPT plan in place of a key. The library signs in, keeps the tokens and renews them, under Deshi's own name.
+
+- **What is OpenAI's is in one file on each side**, `internal/deshi/chatgpt_unix.go` and `app/lib/connections/chatgpt.dart`. The rest knows two general things: a failed turn and an option's note can lead to a web page (`model.ToPage`).
+- **It is a model provider like the others**, so chats, the model menu and the checks need no second path. Only its row differs: a sign-in has nothing to fill in, so there is no form.
+- **The sign-in is one call that waits for the browser**, as an MCP server's is. Closing the page doesn't end it, Cancel does.
+- **It works only on the computer that runs the daemon**, as OpenAI sends the browser back to `127.0.0.1`. The phone doesn't offer it.
+
+Turned down: the sign-in of Codex, which is another program's; a general way for accounts of other vendors, as there is no second one.

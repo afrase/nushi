@@ -756,6 +756,13 @@ service NushiService {
   // Asks a connection's server for its models, which chats then offer. API
   // 187.
   rpc TestConnection(TestConnectionRequest) returns (TestConnectionResponse);
+  // Opens the user's browser on this computer to sign in to ChatGPT, for a
+  // connection that uses their plan in place of a key. One is made if there is
+  // none of that name. It answers once the browser is done, or 5 minutes later
+  // with an error. A call that is cancelled ends the sign-in. API 196.
+  rpc SignInChatGPT(SignInChatGPTRequest) returns (SignInChatGPTResponse);
+  // Ends that sign-in, at OpenAI too. The connection stays. API 196.
+  rpc SignOutChatGPT(SignOutChatGPTRequest) returns (SignOutChatGPTResponse);
   // Streams every change to every chat from now on. The first message is
   // empty: it says the subscription is live.
   rpc Events(EventsRequest) returns (stream EventsResponse);
@@ -3027,6 +3034,8 @@ message ConfigOption {
   // Both empty for none. API 190.
   string note = 9;
   string note_more = 10;
+  // A web page that goes with the note, of the kind "link". API 196.
+  Option note_page = 11;
 }
 
 message ConfigValue {
@@ -3067,7 +3076,7 @@ enum ItemKind {
   //   else Try again, which sends the last user message again) or "error"
   //   (anything else that went wrong). The one option of either,
   //   "connections" from API 187, leads to Settings › Model providers, where a
-  //   key or an address is mended.
+  //   key or an address is mended, or is of the kind "link" (API 196).
   // - A reopen that failed has one notice, which goes once the chat runs
   //   again: "not_ready" (its agent isn't installed, or is too old:
   //   Settings › Agents), "folder_gone" (MoveChat), "session_gone" (its agent no
@@ -3528,7 +3537,8 @@ message Option {
   string id = 1;
   string name = 2;
   // For a permission option, ACP's hint: allow_once, allow_always,
-  // reject_once or reject_always.
+  // reject_once or reject_always. "link" is Nushi's own: id is the address of a
+  // web page to open, and name what its button says.
   string kind = 3;
   string description = 4;
   // For a question's option: Markdown that shows what it means, such as
@@ -5884,7 +5894,37 @@ message Connection {
   int32 models = 9;
   // The models that its server listed when it was last asked. API 190.
   repeated ListedModel listed = 10;
+  // Set for one that uses the user's ChatGPT plan in place of a key. API 196.
+  ChatGPT chat_gpt = 11;
 }
+
+// Who is signed in to ChatGPT for a connection.
+message ChatGPT {
+  // Only OpenAI knows if the sign-in still holds: TestConnection asks.
+  bool signed_in = 1;
+  // Of the account, also after a sign-out. Empty if it isn't known.
+  string email = 2;
+  // The user signed in last without allowing the use of the plan.
+  bool no_plan = 3;
+  // Where the user sees and limits what is taken of the plan.
+  string usage_page = 4;
+}
+
+message SignInChatGPTRequest {
+  string name = 1;
+}
+
+message SignInChatGPTResponse {
+  Connection connection = 1;
+  // What is wrong all the same, in words; empty for nothing.
+  string problem = 2;
+}
+
+message SignOutChatGPTRequest {
+  string name = 1;
+}
+
+message SignOutChatGPTResponse {}
 
 message ListedModel {
   string id = 1;

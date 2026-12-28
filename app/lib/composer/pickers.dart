@@ -4,8 +4,10 @@ import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/markdown/markdown.dart' show webLink;
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/web/web_page.dart' show openLinkOrSay;
 
 /// The agent's config options in the prompt box's row (ADR 0111), without
 /// labels, as in Claude Code, each a quiet pill with a ▾: the mode's value
@@ -29,7 +31,7 @@ import 'package:nushi/theme/theme.dart';
 /// whose models come from connections has the way there while it has none
 /// ([onConnections]). A model of the same name as another provider's has its
 /// provider after it. What an option's menu has to say of its values
-/// ([ConfigOption.note]) is at its foot.
+/// ([ConfigOption.note]) is at its foot, with the page that goes with it.
 class Pickers extends StatelessWidget {
   const new({
     required this.options,
@@ -64,6 +66,16 @@ class Pickers extends StatelessWidget {
         options.where((o) => o.category == category).firstOrNull;
     final (:mode, :model, :effort, :rest) = ConfigMenus.pills(options);
     final ultracode = of('ultracode');
+
+    List<MenuEntry> note(ConfigOption o) => [
+      if (o.note.isNotEmpty) MenuEntry.note(o.note, detail: o.noteMore),
+      if (webLink(o.notePage.id) case final page?)
+        MenuEntry(
+          o.notePage.name,
+          onPick: () => openLinkOrSay(context, page),
+          running: '', // the browser shows it
+        ),
+    ];
 
     /// [values] of [o] (all of them by default) under their groups' names,
     /// each description on its row, or with [tips] as its tooltip. A list with
@@ -110,7 +122,8 @@ class Pickers extends StatelessWidget {
             running: '',
           ),
         ],
-        if (o.note.isNotEmpty) MenuEntry.note(o.note, detail: o.noteMore),
+        // Part of the values goes without: the note is about all of them.
+        if (values == null) ...note(o),
       ];
     }
 
@@ -194,6 +207,10 @@ class Pickers extends StatelessWidget {
                 if (effort != null) submenu('Effort', effort),
                 if (model != null && more.isNotEmpty)
                   submenu('More models', model, more),
+                if (model != null && model.note.isNotEmpty) ...[
+                  MenuEntry.divider,
+                  ...note(model),
+                ],
               ],
               label: Text.rich(
                 TextSpan(

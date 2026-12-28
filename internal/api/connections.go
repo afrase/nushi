@@ -22,6 +22,8 @@ type Connections interface {
 	SaveConnection(c model.Connection, key []byte, add bool) (model.Connection, error)
 	DeleteConnection(name string) error
 	TestConnection(ctx context.Context, name string) (model.ConnectionTest, error)
+	SignInChatGPT(ctx context.Context, name string) (c model.Connection, problem string, err error)
+	SignOutChatGPT(ctx context.Context, name string) error
 	// Prompts are the agent's own system prompt, with places to fill in, and
 	// what Nushi adds to it in every new chat.
 	Prompts() (deshis, nushis string)
@@ -114,9 +116,30 @@ func (s *server) TestConnection(ctx context.Context, req *connect.Request[nushiv
 		Failure: string(t.Failure)}), nil
 }
 
+func (s *server) SignInChatGPT(ctx context.Context, req *connect.Request[nushiv1.SignInChatGPTRequest]) (*connect.Response[nushiv1.SignInChatGPTResponse], error) {
+	if s.Connections == nil {
+		return nil, errNoConnections
+	}
+	c, problem, err := s.Connections.SignInChatGPT(ctx, req.Msg.Name)
+	if err != nil {
+		return nil, waitErr(ctx, err)
+	}
+	return connect.NewResponse(&nushiv1.SignInChatGPTResponse{Connection: connectionProto(c), Problem: problem}), nil
+}
+
+func (s *server) SignOutChatGPT(ctx context.Context, req *connect.Request[nushiv1.SignOutChatGPTRequest]) (*connect.Response[nushiv1.SignOutChatGPTResponse], error) {
+	if s.Connections == nil {
+		return nil, errNoConnections
+	}
+	return done[nushiv1.SignOutChatGPTResponse](s.Connections.SignOutChatGPT(ctx, req.Msg.Name), refused)
+}
+
 func connectionProto(c model.Connection) *nushiv1.Connection {
 	out := &nushiv1.Connection{Name: c.Name, Api: c.API, BaseUrl: c.BaseURL, KeyEnv: c.KeyEnv, HasKey: c.HasKey, Headers: c.Headers,
 		ModelsUrl: c.ModelsURL, Models: int32(c.Models)}
+	if on := c.ChatGPT; on != nil {
+		out.ChatGpt = &nushiv1.ChatGPT{SignedIn: on.SignedIn, Email: on.Email, NoPlan: on.NoPlan, UsagePage: on.UsagePage}
+	}
 	for _, m := range c.Typed {
 		out.Typed = append(out.Typed, &nushiv1.TypedModel{Id: m.ID, Window: m.Window, Output: m.Output, Api: m.API})
 	}

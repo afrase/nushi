@@ -447,11 +447,11 @@ func TestAGatewayWithItsOwnHeaderForTheKey(t *testing.T) {
 // connection is gone, says that it is over the connection.
 func TestAFailureOverTheConnection(t *testing.T) {
 	over := func(err error) bool {
-		_, ok := errors.AsType[interface {
+		e, ok := errors.AsType[interface {
 			error
-			AtConnection()
+			MendedAt() []model.Option
 		}](err)
-		return ok
+		return ok && slices.Equal(e.MendedAt(), model.ToConnections())
 	}
 	refusal := fake.HTTPError{Status: http.StatusUnauthorized, Body: `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`}
 	g := newGarden(t, refusal, refusal, // the key goes in the other header too

@@ -204,10 +204,7 @@ func answered(wait func(context.Context) (ending, error)) func(context.Context) 
 		case "interrupted": // the chat was closed; its history says so when it is next open
 			return nil, acp.ErrClosed
 		case "failed":
-			err := failed(failure(e.why), e.used)
-			if atConnection(e.why) {
-				err = connectionError{err}
-			}
+			err := mendable(failed(failure(e.why), e.used), e.why)
 			if e.long { // both, when a summary failed over the key
 				err = tooLongError{err}
 			}

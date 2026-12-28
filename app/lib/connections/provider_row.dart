@@ -96,7 +96,8 @@ class ProviderMark extends StatelessWidget {
 
 /// A model provider: its mark and name, where it is and how many models it
 /// has, how it is, and a ⋯ of [more]. Under one that isn't well, the
-/// server's own words and what to do, which stay while it is asked again.
+/// server's own words and what to do, which stay while it is asked again, and
+/// [help].
 class ProviderRow extends StatelessWidget {
   const new(
     this.provider, {
@@ -104,12 +105,16 @@ class ProviderRow extends StatelessWidget {
     required this.checking,
     required this.more,
     super.key,
+    this.help,
   });
 
   final Connection provider;
   final Found? found;
   final bool checking;
   final List<MenuEntry> more;
+
+  /// What helps, under the words that say what is wrong.
+  final Widget? help;
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +168,7 @@ class ProviderRow extends StatelessWidget {
             ),
           ),
           EaseSize(
-            child: words.isEmpty && advice.isEmpty
+            child: words.isEmpty && advice.isEmpty && help == null
                 ? const SizedBox(width: double.infinity)
                 : Padding(
                     padding: const EdgeInsets.only(
@@ -180,6 +185,11 @@ class ProviderRow extends StatelessWidget {
                             style: theme.ui(t.textSecondary, size: 12),
                           ),
                         if (advice.isNotEmpty) Text(advice, style: muted),
+                        if (help case final help?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: help,
+                          ),
                       ],
                     ),
                   ),
@@ -205,7 +215,7 @@ class _Status extends StatelessWidget {
     final (dot, ink) = switch (state) {
       .connected => (t.done, t.textSecondary),
       .keyRefused || .cantConnect || .notWorking => (t.crashed, t.crashed),
-      .noKey || .noModels || .busy => (t.needs, t.needs),
+      .noKey || .signInNeeded || .noModels || .busy => (t.needs, t.needs),
       .notChecked || null => (t.idle, t.textMuted),
     };
     final known = state != null && state != .notChecked;

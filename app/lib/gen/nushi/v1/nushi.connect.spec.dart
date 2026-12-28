@@ -1948,6 +1948,25 @@ abstract final class NushiService {
     nushiv1nushi.TestConnectionResponse.new,
   );
 
+  /// Opens the user's browser on this computer to sign in to ChatGPT, for a
+  /// connection that uses their plan in place of a key. One is made if there is
+  /// none of that name. It answers once the browser is done, or 5 minutes later
+  /// with an error. A call that is cancelled ends the sign-in. API 196.
+  static const signInChatGPT = connect.Spec(
+    '/$name/SignInChatGPT',
+    connect.StreamType.unary,
+    nushiv1nushi.SignInChatGPTRequest.new,
+    nushiv1nushi.SignInChatGPTResponse.new,
+  );
+
+  /// Ends that sign-in, at OpenAI too. The connection stays. API 196.
+  static const signOutChatGPT = connect.Spec(
+    '/$name/SignOutChatGPT',
+    connect.StreamType.unary,
+    nushiv1nushi.SignOutChatGPTRequest.new,
+    nushiv1nushi.SignOutChatGPTResponse.new,
+  );
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   static const events = connect.Spec(

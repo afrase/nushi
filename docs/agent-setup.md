@@ -158,6 +158,19 @@ Under **More options › Models**, **Choose a model** sets the API, context and 
 
 **Look up models on models.dev** fills in effort levels and sizes that a provider doesn't list. It downloads a public list and sends nothing about you or your models. Turn it off under the list of providers.
 
+#### Use a ChatGPT plan
+
+With a ChatGPT Plus or Pro plan you can sign in instead of pasting a key. OpenAI offers this as a preview.
+
+1. Under **Settings › Model providers**, choose **Add**, then **Continue with ChatGPT**.
+2. Sign in and allow the use of your plan in the browser that opens on the computer that runs Nushi. You have 5 minutes.
+
+Deshi's chats on these models count toward your plan's limits. **Manage usage**, in the provider's **⋯** and in the chat's model menu, opens the page where you see how much and set a limit. When a limit is reached, the turn fails and offers the same page.
+
+Every chat shares the sign-in, and it survives a restart. OpenAI ends one that goes unused for 30 days. If it ends or you take it back in ChatGPT's settings, the provider shows **Sign-in needed**. Choose **Continue with ChatGPT** there to go on. For a second account, add a second provider. **Sign out** in **⋯** ends the sign-in at OpenAI too and keeps the provider.
+
+You can't sign in from the phone. Chats on the plan work there.
+
 #### Gateway headers
 
 Deshi sends the key as `Authorization: Bearer` or `X-Api-Key`, whichever the gateway takes.

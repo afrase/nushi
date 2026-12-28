@@ -202,10 +202,12 @@ type ConfigOption struct {
 }
 
 // OptionNote is a line for an option's menu on the values it has now, as that
-// nobody has confirmed them, and More about it. Empty for none.
+// nobody has confirmed them, and More about it. Empty for none. Page is one that goes
+// with it (ToPage), if any.
 type OptionNote struct {
 	Text string `json:"text"`
 	More string `json:"more,omitempty"`
+	Page Option `json:"page,omitzero"`
 }
 
 // ConfigValue is one value of a select option; Group names its group, if any.

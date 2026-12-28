@@ -18,6 +18,9 @@ enum ProviderState {
   notWorking('Not working'),
   busy('Busy'),
   noKey('No key'),
+
+  /// It has a sign-in in place of a key, and none that holds.
+  signInNeeded('Sign-in needed'),
   noModels('No models listed'),
 
   /// Nushi's daemon gave no answer about it, so nothing is known of it.
@@ -43,6 +46,9 @@ class Found {
     TestConnectionResponse(problem: '', :final models) =>
       models > 0 ? .connected : .noModels,
     TestConnectionResponse(noList: true) => .noModels,
+    TestConnectionResponse(failure: 'no_key' || 'key_refused')
+        when c.hasChatGpt() =>
+      .signInNeeded,
     TestConnectionResponse(failure: 'no_key') => .noKey,
     TestConnectionResponse(failure: 'key_refused') =>
       c.hasKey || c.keyEnv.isNotEmpty || c.headers ? .keyRefused : .noKey,
@@ -57,6 +63,10 @@ class Found {
   /// What to do about it; empty when [c] is well.
   String adviceFor(Connection c) => switch (stateOf(c)) {
     .connected => '',
+    .signInNeeded when c.chatGpt.signedIn && said?.failure == 'no_key' =>
+      'If your ${conventions.keyring} is locked, unlock it, then choose '
+          'Check again.',
+    .signInNeeded => '',
     .keyRefused when c.keyEnv.isNotEmpty =>
       'Check the key in ${c.keyEnv}, or choose Change… to paste one.',
     .keyRefused when !c.hasKey => 'Check its headers in connections.json.',
@@ -78,6 +88,7 @@ class Found {
     .cantConnect =>
       'Check that the server runs and that its address is right, then '
           'choose Check again.',
+    .noModels when c.hasChatGpt() => 'Choose Check again later.',
     .noModels when c.typed.isNotEmpty =>
       'You can still pick the models you added.',
     .noModels =>

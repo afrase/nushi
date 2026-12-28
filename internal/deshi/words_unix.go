@@ -12,6 +12,7 @@ import (
 	acp "github.com/afrase/acp-go/unstable"
 	harness "github.com/afrase/deshi"
 
+	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/plaintext"
 )
 
@@ -114,13 +115,34 @@ func aboutAPI(message string) (said, hint string) {
 	return said, "Tried " + all + ". If you know which API the server has for this model, choose it under Model providers."
 }
 
-// connectionError is such a failure as a chat reads one
-// (chats.AtConnection).
-type connectionError struct{ error }
+// mendedAt leads to where the user mends a failure, if anywhere.
+func mendedAt(e *harness.Error) []model.Option {
+	switch {
+	case atPlanLimit(e):
+		return []model.Option{manageUsage()}
+	case atConnection(e):
+		return model.ToConnections()
+	}
+	return nil
+}
 
-func (connectionError) AtConnection() {}
+// mendableError is such a failure as a chat reads one (chats.Mendable).
+type mendableError struct {
+	error
+	at []model.Option
+}
 
-func (e connectionError) Unwrap() error { return e.error }
+func (e mendableError) MendedAt() []model.Option { return e.at }
+
+func (e mendableError) Unwrap() error { return e.error }
+
+// mendable is err, which says e, with where e is mended.
+func mendable(err error, e *harness.Error) error {
+	if at := mendedAt(e); at != nil {
+		return mendableError{err, at}
+	}
+	return err
+}
 
 // messageError is why a message is refused for what is in it (chats.AtMessage).
 type messageError struct{ error }
@@ -137,6 +159,9 @@ const maxWords = 500
 func failure(e *harness.Error) string {
 	if e == nil {
 		return "Deshi gave no reason"
+	}
+	if words := planWords(e); words != "" {
+		return words
 	}
 	words := cmp.Or(failures[e.Kind], string(e.Kind))
 	if e.Kind == harness.KindNoKey { // the library's own words, which name the connection or the variable
@@ -221,9 +246,7 @@ func said(err error) error {
 		return &InUseError{b}
 	}
 	if e, ok := errors.AsType[*harness.Error](err); ok {
-		if err = errors.New(failure(e)); atConnection(e) {
-			err = connectionError{err}
-		}
+		err = mendable(errors.New(failure(e)), e)
 	}
 	return err
 }

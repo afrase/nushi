@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/afrase/nushi/internal/features/agents"
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
@@ -48,6 +49,22 @@ func (f *fakeConnections) DeleteConnection(string) error { return f.err }
 
 func (f *fakeConnections) TestConnection(context.Context, string) (model.ConnectionTest, error) {
 	return model.ConnectionTest{Models: 3, Problem: "The server refused the key", NoList: true, Failure: model.FailedKeyRefused}, f.err
+}
+
+func (f *fakeConnections) SignInChatGPT(ctx context.Context, name string) (c model.Connection, problem string, err error) {
+	if name == "slow" {
+		<-ctx.Done()
+		return model.Connection{}, "", ctx.Err()
+	}
+	f.saved = model.Connection{Name: name, ChatGPT: &model.ChatGPT{SignedIn: true, Email: "rye@bakery.example", UsagePage: "https://usage.example"}}
+	return f.saved, "only for now", f.err
+}
+
+func (f *fakeConnections) SignOutChatGPT(context.Context, string) error {
+	if f.err == nil {
+		f.saved.ChatGPT.SignedIn = false
+	}
+	return f.err
 }
 
 // A pasted key goes to the key store's side alone: no answer has it, and
@@ -158,9 +175,42 @@ func TestNoConnections(t *testing.T) {
 	_, save := c.SaveConnection(t.Context(), connect.NewRequest(&nushiv1.SaveConnectionRequest{}))
 	_, del := c.DeleteConnection(t.Context(), connect.NewRequest(&nushiv1.DeleteConnectionRequest{}))
 	_, test := c.TestConnection(t.Context(), connect.NewRequest(&nushiv1.TestConnectionRequest{}))
-	for _, err := range []error{list, save, del, test} {
+	_, in := c.SignInChatGPT(t.Context(), connect.NewRequest(&nushiv1.SignInChatGPTRequest{}))
+	_, out := c.SignOutChatGPT(t.Context(), connect.NewRequest(&nushiv1.SignOutChatGPTRequest{}))
+	for _, err := range []error{list, save, del, test, in, out} {
 		if connect.CodeOf(err) != connect.CodeUnimplemented {
 			t.Errorf("got %v", err)
 		}
+	}
+}
+
+// A sign-in to ChatGPT says who is signed in, a failed one why, and one that the user
+// gives up ends.
+func TestSignInToChatGPT(t *testing.T) {
+	f := &fakeConnections{}
+	c := client(t, New(Services{Connections: f}))
+	in, err := c.SignInChatGPT(t.Context(), connect.NewRequest(&nushiv1.SignInChatGPTRequest{Name: "plan"}))
+	testcheck.NoErr(t, err)
+	want := &nushiv1.ChatGPT{SignedIn: true, Email: "rye@bakery.example", UsagePage: "https://usage.example"}
+	if got := in.Msg; got.Connection.GetName() != "plan" || !proto.Equal(got.Connection.GetChatGpt(), want) || got.Problem != "only for now" {
+		t.Errorf("signed in: %v", got)
+	}
+	_, err = c.SignOutChatGPT(t.Context(), connect.NewRequest(&nushiv1.SignOutChatGPTRequest{Name: "plan"}))
+	testcheck.NoErr(t, err)
+	list, err := c.ListConnections(t.Context(), connect.NewRequest(&nushiv1.ListConnectionsRequest{}))
+	testcheck.NoErr(t, err)
+	if on := list.Msg.Connections[0].GetChatGpt(); on == nil || on.SignedIn || on.Email == "" {
+		t.Errorf("signed out: %v", on)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if _, err = c.SignInChatGPT(ctx, connect.NewRequest(&nushiv1.SignInChatGPTRequest{Name: "slow"})); connect.CodeOf(err) != connect.CodeDeadlineExceeded {
+		t.Errorf("given up: %v", err)
+	}
+	f.err = errors.New("The sign-in was declined in the browser")
+	_, err = c.SignInChatGPT(t.Context(), connect.NewRequest(&nushiv1.SignInChatGPTRequest{Name: "plan"}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "declined") {
+		t.Errorf("declined: %v", err)
 	}
 }

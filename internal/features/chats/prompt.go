@@ -542,8 +542,7 @@ func (c *chat) run(ctx context.Context, agent Agent, req *acp.PromptRequest, sta
 		c.addLocked(notCompacted(err))
 	case err != nil && !quit:
 		_, long := errors.AsType[TooLong](err)
-		_, atConnection := errors.AsType[AtConnection](err)
-		failed = c.addLocked(failedTurn(ErrorWords(err), long, atConnection))
+		failed = c.addLocked(failedTurn(ErrorWords(err), long, mendedAt(err)))
 	case err == nil:
 		c.stopNoticeLocked(string(resp.StopReason))
 	}

@@ -322,7 +322,7 @@ func TestAnAgentInTheDaemonsOwnTurn(t *testing.T) {
 	if !ownTurnOf(c) {
 		t.Fatal("no turn runs")
 	}
-	a.tell(model.TurnEnded{Went: &model.TurnWent{End: model.TurnFailed, Failure: "the oven is off", Notice: model.NoticeTurnFailed, AtConnection: true, Input: 7, Output: 3}})
+	a.tell(model.TurnEnded{Went: &model.TurnWent{End: model.TurnFailed, Failure: "the oven is off", Notice: model.NoticeTurnFailed, MendedAt: model.ToConnections(), Input: 7, Output: 3}})
 	wantShown(t, c, "U Bake|N On its own|N The turn failed: the oven is off")
 	if got := f.ends(c.id, n); ownTurnOf(c) || !slices.Equal(got, []model.TurnEnd{model.TurnFailed}) {
 		t.Errorf("it ended %v", got)

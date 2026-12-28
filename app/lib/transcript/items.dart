@@ -283,6 +283,8 @@ class ItemView extends StatelessWidget {
             ),
           // It failed over a key or an address (API 187), which the phone
           // can't change.
+          for (final o in item.options)
+            if (o.kind == 'link') PageButton(o),
           if (item.options.any((o) => o.id == 'connections') && !daemon.remote)
             Button(
               label: 'Model providers…',

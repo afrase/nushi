@@ -392,6 +392,10 @@ type Option struct {
 // Settings › Model providers, where that is mended.
 func ToConnections() []Option { return []Option{{ID: "connections", Name: "Model providers"}} }
 
+// ToPage is an option of such a notice, or of an OptionNote, that opens a web page
+// in the user's browser: name is what its button says.
+func ToPage(name, address string) Option { return Option{ID: address, Name: name, Kind: "link"} }
+
 // FieldType is how a question's field is answered.
 type FieldType int
 

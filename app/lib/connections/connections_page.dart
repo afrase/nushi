@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/connections/chatgpt.dart';
 import 'package:nushi/connections/connection_form.dart';
 import 'package:nushi/connections/deshi_instructions.dart';
 import 'package:nushi/connections/page_parts.dart';
@@ -34,7 +35,8 @@ const providersAbout =
 /// Nushi, gets its models from, and how each is. Every one is asked for its
 /// models once as the page opens, side by side, so how they are is true
 /// without a press. Add asks what to add ([ProviderKind]), and with none yet
-/// the choices show at once. The daemon keeps them, as connections
+/// the choices show at once. One uses the user's ChatGPT plan and has a sign-in
+/// in place of a form (chatgpt.dart). The daemon keeps them, as connections
 /// (docs/facts/deshi.md); no key ever comes back here. Under them are whether
 /// models are looked up in a public list, and the system prompt that every new
 /// chat with Deshi begins with. A daemon from before any of it
@@ -68,6 +70,7 @@ class _Providers extends StatefulWidget {
 
 class _ProvidersState extends State<_Providers> {
   late final _checks = ProviderChecks.of(widget.daemon);
+  late final _plan = ChatGptSignIn.of(widget.daemon);
 
   /// As last listed, by an earlier visit until this one has its own; null
   /// before any.
@@ -103,6 +106,7 @@ class _ProvidersState extends State<_Providers> {
   void initState() {
     super.initState();
     _checks.addListener(_heard);
+    _plan.addListener(_heard);
     widget.daemon.addListener(_restarted);
     unawaited(_load(refresh: true));
   }
@@ -110,6 +114,7 @@ class _ProvidersState extends State<_Providers> {
   @override
   void dispose() {
     _checks.removeListener(_heard);
+    _plan.removeListener(_heard);
     widget.daemon.removeListener(_restarted);
     _again.cancel();
     super.dispose();
@@ -128,6 +133,11 @@ class _ProvidersState extends State<_Providers> {
   static bool _knowsApis(int api) => api == 0 || api >= deshiApisApi;
 
   bool get _apis => _knowsApis(widget.daemon.daemonApi);
+
+  bool get _plans => switch (widget.daemon.daemonApi) {
+    0 => true,
+    final api => api >= chatGptApi,
+  };
 
   void _open({bool choosing = false, ProviderKind? adding, String? changing}) {
     setState(() {
@@ -204,7 +214,9 @@ class _ProvidersState extends State<_Providers> {
     if (mounted) await _load();
   }
 
-  Future<void> _saved(Connection c) async {
+  /// After [c] was added or changed, by the form that stands open unless
+  /// [close] is false.
+  Future<void> _saved(Connection c, {bool close = true}) async {
     final all = _all ?? const <Connection>[];
     _checks.listed = [
       for (final o in all)
@@ -213,7 +225,7 @@ class _ProvidersState extends State<_Providers> {
     ];
     _checks.forget(c.name);
     if (mounted) {
-      _open(); // nothing
+      if (close) _open(); // nothing
       unawaited(_check(c));
     }
     await _changed();
@@ -226,8 +238,35 @@ class _ProvidersState extends State<_Providers> {
     if (mounted) await _load();
   }
 
+  /// Signs in to ChatGPT for the provider [name], a new one if there is none.
+  Future<void> _signIn(String name) async {
+    final first = (_all ?? const <Connection>[]).every((c) => c.name != name);
+    final window = Navigator.of(context, rootNavigator: true);
+    final c = await _plan.start(name);
+    if (c == null) return;
+    unawaited(_saved(c, close: _choosing));
+    // Said wherever the user is by then: the browser may have taken a while.
+    if (first && c.chatGpt.signedIn && window.mounted) {
+      await sayOnPlan(window.context, c);
+    }
+  }
+
+  Future<void> _signOut(Connection c) => tryOrShow(context, () async {
+    _checks.changing(c.name);
+    try {
+      await widget.daemon.client.signOutChatGPT(
+        SignOutChatGPTRequest(name: c.name),
+      );
+    } finally {
+      _checks.forget(c.name);
+      unawaited(_refused(c.name)); // asked anew: it says that nobody is
+    }
+  });
+
   Future<void> _delete(Connection c) async {
-    final key = c.hasKey
+    final key = c.hasChatGpt()
+        ? ' You are signed out of ChatGPT too.'
+        : c.hasKey
         ? ' Its key is deleted from your ${conventions.keyring} too.'
         : '';
     if (!await confirm(
@@ -329,7 +368,17 @@ class _ProvidersState extends State<_Providers> {
             children: [
               if (adding != null)
                 _form(adding)
-              else
+              else ...[
+                if (_plans)
+                  if (planName({
+                        for (final c in all ?? const <Connection>[]) c.name,
+                      })
+                      case final name)
+                    ChatGptChoice(
+                      _plan,
+                      name,
+                      onContinue: () => unawaited(_signIn(name)),
+                    ),
                 for (final k in ProviderKind.values)
                   if (_apis || k != .openai)
                     ProviderChoice(
@@ -337,6 +386,7 @@ class _ProvidersState extends State<_Providers> {
                       apis: _apis,
                       onPick: () => _open(adding: k),
                     ),
+              ],
             ],
           ),
         SettingsGroup(
@@ -392,6 +442,13 @@ class _ProvidersState extends State<_Providers> {
     found: _checks.found(c),
     // Before this visit's list is here none is asked yet, but all will be.
     checking: !_listed || _checks.checking(c),
+    help: chatGptHelp(
+      context,
+      _plan,
+      c,
+      state: _checks.found(c)?.stateOf(c),
+      onContinue: () => unawaited(_signIn(c.name)),
+    ),
     more: [
       MenuEntry(
         'Check again',
@@ -399,15 +456,18 @@ class _ProvidersState extends State<_Providers> {
         // design: the row itself says Checking
         onPick: () => unawaited(_check(c, pressed: true)),
       ),
-      MenuEntry(
-        'Change…',
-        icon: Icons.edit_outlined,
-        onPick: () {
-          _open(changing: c.name);
-          // design: the form shows at once, its models with the answer
-          unawaited(_load());
-        },
-      ),
+      if (c.hasChatGpt())
+        ...chatGptMenu(context, c, onSignOut: () => _signOut(c))
+      else
+        MenuEntry(
+          'Change…',
+          icon: Icons.edit_outlined,
+          onPick: () {
+            _open(changing: c.name);
+            // design: the form shows at once, its models with the answer
+            unawaited(_load());
+          },
+        ),
       MenuEntry(
         'Delete…',
         icon: Icons.delete_outline,

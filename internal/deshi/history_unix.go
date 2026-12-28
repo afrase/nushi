@@ -63,7 +63,7 @@ func went(e ending) *model.TurnWent {
 	case "interrupted":
 		w.End, w.Failure, w.Notice = model.TurnFailed, interrupted, model.NoticeTurnFailed
 	case "failed":
-		w.End, w.Failure, w.Notice, w.AtConnection = model.TurnFailed, failure(e.why), model.NoticeTurnFailed, atConnection(e.why)
+		w.End, w.Failure, w.Notice, w.MendedAt = model.TurnFailed, failure(e.why), model.NoticeTurnFailed, mendedAt(e.why)
 	}
 	return w
 }
@@ -86,10 +86,7 @@ func endNotice(v *view) (it model.Item, ok bool) {
 	case w.Notice != model.NoticeTurnFailed:
 		text = "" // the chat has its own words for it
 	}
-	it = model.Item{ID: v.id("e", v.end), Kind: model.Notice, Status: w.Notice, Text: text, TooLong: w.TooLong}
-	if w.AtConnection {
-		it.Options = model.ToConnections()
-	}
+	it = model.Item{ID: v.id("e", v.end), Kind: model.Notice, Status: w.Notice, Text: text, TooLong: w.TooLong, Options: w.MendedAt}
 	return it, w.Notice != ""
 }
 

@@ -43,6 +43,8 @@ type Host struct {
 	// taken before mu.
 	changing sync.Mutex
 
+	openPage func(context.Context, string) error // in place of the user's browser, for tests
+
 	// project is held by ChangeProject from the change to the trust of it, and by
 	// projectServers. It is taken before mu.
 	project sync.RWMutex

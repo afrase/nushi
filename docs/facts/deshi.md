@@ -135,6 +135,14 @@ Read at commit `611895c`.
 - An error of `Connections` names the broken entries, and the good ones are there beside it. Saving a broken one anew mends it.
 - Errors quote the connection's name and a typed model's id, never the address, the variable or the key. Nushi checks those two itself first, since a key may be pasted there.
 
+## A ChatGPT plan (read, seen)
+- `Connection.Account` is `chatgpt` for a connection that uses the user's plan in place of a key. Its address and API are fixed, `SetKey` refuses it, and `SaveConnection` never turns one kind into the other.
+- `SignInChatGPT` blocks until the browser comes back to a port of `127.0.0.1`, for at most 5 minutes, and makes the connection only once that worked. So the browser has to run where the daemon does. With `ErrChatGPTNoPlan` and `ErrNotKept` there is a connection all the same. A second sign-in for the same name is refused while one waits (seen: a declined and a cancelled one leave nothing).
+- `ChatGPT` says who is signed in from `chatgpt.json`, without a request. Only a request tells that OpenAI ended the sign-in: then the error is `KindKeyRefused`, or `KindNoKey` when nobody is signed in, and nothing is sent.
+- A reached limit is `KindNoMoney` with `ChatGPTUsage` in its message. An `Error` has no other field for it, so Nushi looks for that. OpenAI gives no time when the limit resets.
+- The words of these errors are the library's own. They name the connection in ` of the connection "…"` or ` for the connection "…"`, which Nushi takes out. A test fails if the words for a missing sign-in change (seen).
+- Requests on a plan have no price, so there is no cost to show.
+
 ## Its CLI (read)
 - `deshi connect add NAME --url ADDRESS [--key-env VARIABLE] [--api API]` asks for the key and stores it. Settings › Model providers does the same on the same file.
 - `deshi skills` lists the skills for the current folder. `deshi skills off NAME` and `deshi skills on NAME` change the file that Settings › Skills does.

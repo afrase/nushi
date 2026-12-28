@@ -1,5 +1,27 @@
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/markdown/markdown.dart' show webLink;
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/web/web_page.dart' show openLinkOrSay;
+
+/// The button of a notice's option that opens a web page (the kind "link"),
+/// first among those that help: what went wrong is seen to there.
+class PageButton extends StatelessWidget {
+  const new(this.option, {super.key});
+
+  final Option option;
+
+  @override
+  Widget build(BuildContext context) => switch (webLink(option.id)) {
+    final page? => Button(
+      label: option.name,
+      kind: ButtonKind.primary,
+      onPressed: () => openLinkOrSay(context, page),
+    ),
+    null => const SizedBox.shrink(),
+  };
+}
 
 /// A notice in the transcript: [text] after its [icon], with the buttons
 /// that help at its end. Two of them go under the text where they would
