@@ -39,8 +39,10 @@ void watchKeyboard(ValueNotifier<double> inset) {
   web.window
     ..addEventListener('resize', listener)
     ..addEventListener('scroll', listener);
-  // A keyboard gone with no word of it would leave its room empty. Another
-  // field may be taking the focus, which keeps the keyboard.
+  // A keyboard gone with no word of it would leave its room empty, and one
+  // back as high would be over the field. Another field may be taking the
+  // focus, which keeps the keyboard.
+  web.document.addEventListener('focusin', listener);
   web.document.addEventListener(
     'focusout',
     ((web.Event _) {

@@ -21,38 +21,41 @@ void _removed(web.Element e) => addTearDown(() {
 });
 
 void main() {
-  test('room is left for the keyboard only while something is typed in', () {
-    // An app 200 taller than what shows, as under a keyboard.
-    final app = web.HTMLDivElement()..id = 'app';
-    app.style
-      ..position = 'fixed'
-      ..top = '0'
-      ..height = '${web.window.innerHeight + 200}px';
-    final field = web.HTMLInputElement();
-    final other = web.HTMLTextAreaElement();
-    app
-      ..append(field)
-      ..append(other);
-    web.document.body!.append(app);
-    _removed(app);
-    final inset = ValueNotifier<double>(0);
-    addTearDown(inset.dispose);
-    void moved() => web.window.dispatchEvent(web.Event('resize'));
+  test(
+    'room is left for the keyboard only while something is typed in',
+    () async {
+      // An app 200 taller than what shows, as under a keyboard.
+      final app = web.HTMLDivElement()..id = 'app';
+      app.style
+        ..position = 'fixed'
+        ..top = '0'
+        ..height = '${web.window.innerHeight + 200}px';
+      final field = web.HTMLInputElement();
+      final other = web.HTMLTextAreaElement();
+      app
+        ..append(field)
+        ..append(other);
+      web.document.body!.append(app);
+      _removed(app);
+      // Not disposed: what listens to the page outlives the test.
+      final inset = ValueNotifier<double>(0);
+      void moved() => web.window.dispatchEvent(web.Event('resize'));
 
-    watchKeyboard(inset);
-    expect(inset.value, 0);
-    field.focus();
-    moved();
-    expect(inset.value, 200);
-    other.focus();
-    moved();
-    expect(inset.value, 200, reason: 'the next field keeps it');
-    other.blur();
-    return Future<void>.delayed(
-      const Duration(milliseconds: 400),
-      () => expect(inset.value, 0, reason: 'gone with no word of it'),
-    );
-  });
+      watchKeyboard(inset);
+      expect(inset.value, 0);
+      field.focus();
+      moved();
+      expect(inset.value, 200);
+      other.focus();
+      moved();
+      expect(inset.value, 200, reason: 'the next field keeps it');
+      other.blur();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(inset.value, 0, reason: 'gone with no word of it');
+      field.focus();
+      expect(inset.value, 200, reason: 'back with none either');
+    },
+  );
 
   test('no field of Flutter’s is so small that iOS zooms in on it', () async {
     final css = await spawnHybridCode(_css).stream.first as String;
