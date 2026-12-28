@@ -6067,6 +6067,8 @@ message ContextSection {
   int64 tokens = 3;
   int64 record = 4;
   bool has_content = 5;
+  // The start of a message, or the command or tool a result came from.
+  string title = 6;
 }
 
 message ContextChange {
@@ -6104,6 +6106,8 @@ message TurnSpend {
   SessionSpend total = 8;
   repeated RequestSpend attempts = 9;
   int64 started_ms = 10;
+  // The start of the turn's first message.
+  string title = 11;
 }
 
 message RequestSpend {

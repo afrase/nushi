@@ -35323,12 +35323,14 @@ func (x *ToolActivity) GetStartupMs() int64 {
 }
 
 type ContextSection struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
-	Source        string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
-	Tokens        int64                  `protobuf:"varint,3,opt,name=tokens,proto3" json:"tokens,omitempty"`
-	Record        int64                  `protobuf:"varint,4,opt,name=record,proto3" json:"record,omitempty"`
-	HasContent    bool                   `protobuf:"varint,5,opt,name=has_content,json=hasContent,proto3" json:"has_content,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Kind       string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Source     string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Tokens     int64                  `protobuf:"varint,3,opt,name=tokens,proto3" json:"tokens,omitempty"`
+	Record     int64                  `protobuf:"varint,4,opt,name=record,proto3" json:"record,omitempty"`
+	HasContent bool                   `protobuf:"varint,5,opt,name=has_content,json=hasContent,proto3" json:"has_content,omitempty"`
+	// The start of a message, or the command or tool a result came from.
+	Title         string `protobuf:"bytes,6,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -35396,6 +35398,13 @@ func (x *ContextSection) GetHasContent() bool {
 		return x.HasContent
 	}
 	return false
+}
+
+func (x *ContextSection) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
 }
 
 type ContextChange struct {
@@ -35608,17 +35617,19 @@ func (x *SessionSpend) GetEstimatedRequests() int64 {
 }
 
 type TurnSpend struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Turn          int64                  `protobuf:"varint,1,opt,name=turn,proto3" json:"turn,omitempty"`
-	Connection    string                 `protobuf:"bytes,2,opt,name=connection,proto3" json:"connection,omitempty"`
-	Model         string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
-	Cause         string                 `protobuf:"bytes,4,opt,name=cause,proto3" json:"cause,omitempty"`
-	ElapsedMs     int64                  `protobuf:"varint,5,opt,name=elapsed_ms,json=elapsedMs,proto3" json:"elapsed_ms,omitempty"`
-	How           string                 `protobuf:"bytes,6,opt,name=how,proto3" json:"how,omitempty"`
-	Rewound       bool                   `protobuf:"varint,7,opt,name=rewound,proto3" json:"rewound,omitempty"`
-	Total         *SessionSpend          `protobuf:"bytes,8,opt,name=total,proto3" json:"total,omitempty"`
-	Attempts      []*RequestSpend        `protobuf:"bytes,9,rep,name=attempts,proto3" json:"attempts,omitempty"`
-	StartedMs     int64                  `protobuf:"varint,10,opt,name=started_ms,json=startedMs,proto3" json:"started_ms,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Turn       int64                  `protobuf:"varint,1,opt,name=turn,proto3" json:"turn,omitempty"`
+	Connection string                 `protobuf:"bytes,2,opt,name=connection,proto3" json:"connection,omitempty"`
+	Model      string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	Cause      string                 `protobuf:"bytes,4,opt,name=cause,proto3" json:"cause,omitempty"`
+	ElapsedMs  int64                  `protobuf:"varint,5,opt,name=elapsed_ms,json=elapsedMs,proto3" json:"elapsed_ms,omitempty"`
+	How        string                 `protobuf:"bytes,6,opt,name=how,proto3" json:"how,omitempty"`
+	Rewound    bool                   `protobuf:"varint,7,opt,name=rewound,proto3" json:"rewound,omitempty"`
+	Total      *SessionSpend          `protobuf:"bytes,8,opt,name=total,proto3" json:"total,omitempty"`
+	Attempts   []*RequestSpend        `protobuf:"bytes,9,rep,name=attempts,proto3" json:"attempts,omitempty"`
+	StartedMs  int64                  `protobuf:"varint,10,opt,name=started_ms,json=startedMs,proto3" json:"started_ms,omitempty"`
+	// The start of the turn's first message.
+	Title         string `protobuf:"bytes,11,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -35721,6 +35732,13 @@ func (x *TurnSpend) GetStartedMs() int64 {
 		return x.StartedMs
 	}
 	return 0
+}
+
+func (x *TurnSpend) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
 }
 
 type RequestSpend struct {
@@ -38532,14 +38550,15 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	" \x01(\x03R\x06waitMs\x12\x16\n" +
 	"\x06starts\x18\v \x01(\x03R\x06starts\x12\x1d\n" +
 	"\n" +
-	"startup_ms\x18\f \x01(\x03R\tstartupMs\"\x8d\x01\n" +
+	"startup_ms\x18\f \x01(\x03R\tstartupMs\"\xa3\x01\n" +
 	"\x0eContextSection\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x16\n" +
 	"\x06tokens\x18\x03 \x01(\x03R\x06tokens\x12\x16\n" +
 	"\x06record\x18\x04 \x01(\x03R\x06record\x12\x1f\n" +
 	"\vhas_content\x18\x05 \x01(\bR\n" +
-	"hasContent\"U\n" +
+	"hasContent\x12\x14\n" +
+	"\x05title\x18\x06 \x01(\tR\x05title\"U\n" +
 	"\rContextChange\x12\x16\n" +
 	"\x06record\x18\x01 \x01(\x03R\x06record\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\x03R\x06before\x12\x14\n" +
@@ -38561,7 +38580,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\bmodel_ms\x18\v \x01(\x03R\amodelMs\x12\x19\n" +
 	"\bshell_ms\x18\f \x01(\x03R\ashellMs\x12\x15\n" +
 	"\x06mcp_ms\x18\r \x01(\x03R\x05mcpMs\x12-\n" +
-	"\x12estimated_requests\x18\x0e \x01(\x03R\x11estimatedRequests\"\xb7\x02\n" +
+	"\x12estimated_requests\x18\x0e \x01(\x03R\x11estimatedRequests\"\xcd\x02\n" +
 	"\tTurnSpend\x12\x12\n" +
 	"\x04turn\x18\x01 \x01(\x03R\x04turn\x12\x1e\n" +
 	"\n" +
@@ -38577,7 +38596,8 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\battempts\x18\t \x03(\v2\x16.nushi.v1.RequestSpendR\battempts\x12\x1d\n" +
 	"\n" +
 	"started_ms\x18\n" +
-	" \x01(\x03R\tstartedMs\"\xf1\x01\n" +
+	" \x01(\x03R\tstartedMs\x12\x14\n" +
+	"\x05title\x18\v \x01(\tR\x05title\"\xf1\x01\n" +
 	"\fRequestSpend\x12\x18\n" +
 	"\arequest\x18\x01 \x01(\x03R\arequest\x12\x18\n" +
 	"\apurpose\x18\x02 \x01(\tR\apurpose\x12\x16\n" +

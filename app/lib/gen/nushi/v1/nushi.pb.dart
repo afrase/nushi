@@ -46104,6 +46104,7 @@ class ContextSection extends $pb.GeneratedMessage {
     $fixnum.Int64? tokens,
     $fixnum.Int64? record,
     $core.bool? hasContent,
+    $core.String? title,
   }) {
     final result = ContextSection._();
     if (kind != null) result.kind = kind;
@@ -46111,6 +46112,7 @@ class ContextSection extends $pb.GeneratedMessage {
     if (tokens != null) result.tokens = tokens;
     if (record != null) result.record = record;
     if (hasContent != null) result.hasContent = hasContent;
+    if (title != null) result.title = title;
     return result;
   }
 
@@ -46132,6 +46134,7 @@ class ContextSection extends $pb.GeneratedMessage {
     ..aInt64(3, _omitFieldNames ? '' : 'tokens')
     ..aInt64(4, _omitFieldNames ? '' : 'record')
     ..aOB(5, _omitFieldNames ? '' : 'hasContent')
+    ..aOS(6, _omitFieldNames ? '' : 'title')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -46200,6 +46203,16 @@ class ContextSection extends $pb.GeneratedMessage {
   $core.bool hasHasContent() => $_has(4);
   @$pb.TagNumber(5)
   void clearHasContent() => $_clearField(5);
+
+  /// The start of a message, or the command or tool a result came from.
+  @$pb.TagNumber(6)
+  $core.String get title => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set title($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasTitle() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearTitle() => $_clearField(6);
 }
 
 class ContextChange extends $pb.GeneratedMessage {
@@ -46509,6 +46522,7 @@ class TurnSpend extends $pb.GeneratedMessage {
     SessionSpend? total,
     $core.Iterable<RequestSpend>? attempts,
     $fixnum.Int64? startedMs,
+    $core.String? title,
   }) {
     final result = TurnSpend._();
     if (turn != null) result.turn = turn;
@@ -46521,6 +46535,7 @@ class TurnSpend extends $pb.GeneratedMessage {
     if (total != null) result.total = total;
     if (attempts != null) result.attempts.addAll(attempts);
     if (startedMs != null) result.startedMs = startedMs;
+    if (title != null) result.title = title;
     return result;
   }
 
@@ -46549,6 +46564,7 @@ class TurnSpend extends $pb.GeneratedMessage {
     ..pPM<RequestSpend>(9, _omitFieldNames ? '' : 'attempts',
         subBuilder: RequestSpend.$_createMessage)
     ..aInt64(10, _omitFieldNames ? '' : 'startedMs')
+    ..aOS(11, _omitFieldNames ? '' : 'title')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -46656,6 +46672,16 @@ class TurnSpend extends $pb.GeneratedMessage {
   $core.bool hasStartedMs() => $_has(9);
   @$pb.TagNumber(10)
   void clearStartedMs() => $_clearField(10);
+
+  /// The start of the turn's first message.
+  @$pb.TagNumber(11)
+  $core.String get title => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set title($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasTitle() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearTitle() => $_clearField(11);
 }
 
 class RequestSpend extends $pb.GeneratedMessage {
