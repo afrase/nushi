@@ -10,6 +10,8 @@ The sidebar's spend counts turns completed since midnight. Click it for **Settin
 
 **Usage** shows the amounts agents report. **Not reported** means the agent supplied no spend figure. A reported zero stays separate from a missing amount, and positive spend under one cent appears as `<$0.01` for USD. If the period has no positive spend, the page leads with tokens.
 
+**Settings › Usage › Deshi › View spending** groups all saved Deshi sessions by model provider and working folder, including command-line sessions. Each worktree has its own folder. This report covers all dates and excludes deleted sessions. The regular Usage totals above it follow the selected date range and include only reported costs.
+
 A restart restores tabs, panes, reading positions and navigation history. Find bars close.
 
 ### Settings
