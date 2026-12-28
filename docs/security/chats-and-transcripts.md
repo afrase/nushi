@@ -26,7 +26,7 @@ This beta feature defaults to on. A message runs as instructions under the recei
 - **Limits:** The tools server key identifies the caller (ADR 0043). Side and focus sessions have separate keys but act for their parent chat. Neither can request `notify`.
   - Hidden sessions, including memory consolidation and commit message forks, get neither tool.
   - A chat cannot message itself, a side chat or an archived chat. A chat whose turn the user stopped, or where a message of theirs waits after a stop or a failure, requires a user message first. A chat whose turn failed, or that an agent stopped, goes on by the message.
-  - A schedule's turn never starts inside another. Deshi's open questions stay open: a message from a chat waits until you answer. Turning off `chats.agentsMessageChats` removes both tools, queued messages from chats and pending completion notices.
+  - A schedule's turn never starts inside another. Deshi's open questions stay open, in a turn it began by itself too: a message from a chat waits until you answer. Turning off `chats.agentsMessageChats` removes both tools, queued messages from chats and pending completion notices.
   - New chats require a ready agent and a folder or repository with an open chat. Scratch, archived and assistant chats cannot supply the project.
   - The agent's folder check (ADR 0023) rejects untrusted code until the user decides.
   - Assistant instructions exclude chat messages as consent to change schedules or setup.
