@@ -85,7 +85,13 @@ Nushi sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your shell sets it. Use `CLA
 
 **Show details** needs [804 points of chat width](adr/0092-the-details-panel-is-claude-codes-rail.md). [Side panes](adr/0123-side-panes-right-of-the-rail.md) can temporarily hide it. Widen the window to restore it.
 
-**Context** includes a category breakdown for Claude. **Compact** sends `/compact` when the agent supports it and is idle.
+**Context** includes a category breakdown for Claude and Deshi. **Compact** sends `/compact` when the agent supports it and is idle.
+
+In an open Deshi chat on the desktop, choose **Context › Inspect usage and context**. A side chat has its own inspector. **Refresh** takes a new snapshot without asking the model.
+
+- **Spending** breaks down each turn into requests, including retries, summaries and background turns. Input excludes cache reads and writes. Output includes reasoning. The cache hit rate is the share of all input read from cache. Model, Bash and MCP times measure how long Deshi waited. Rewinding keeps costs. A fork starts its own total.
+- **Reported** shows charges from the provider. **Estimated** covers other requests at the configured or cached catalog rates in effect at the time. Missing prices stay unknown. Flat rates can miss discounts or pricing tiers.
+- **Context** shows the window, the auto-compact threshold and the estimated sizes of retained items. Open a category to see sources. **View text** reads what Deshi kept, which may contain secrets. Under **Compactions**, choose **Before** or **After** to see what changed.
 
 Claude's **Auto-compact at** sends `/autocompact` and saves the choice per model. Choose **Auto**, 1M, 500k, 400k or 300k. Environment overrides, disabled compaction or a smaller context window can prevent changes. A project override may keep a different size. Freehand usage comes from session files and depends on known model limits and prices.
 

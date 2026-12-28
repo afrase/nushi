@@ -1,9 +1,13 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/chats/chat.dart';
+import 'package:nushi/chats/details_panel.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/settings/settings.dart';
+import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -134,6 +138,83 @@ void main() {
     await render(tester, find.byType(MaterialApp), 'deshi-totals');
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
+    await closeView(tester, d);
+  });
+  for (final width in [1700, 720]) {
+    testWidgets('Inspect retained text and spending at $width', (tester) async {
+      viewport(tester, Size(width.toDouble(), 860));
+      collapsedWidgets.value = {};
+      final fake = FakeDaemon([chat('c', 'deshi', 'Bread')])
+        ..on((q) => q is InspectSessionRequest ? _report(q) : null);
+      final d = await fake.connect(tester);
+      addTearDown(d.dispose);
+      final state = ChatState('c', '/bread')
+        ..agent = 'deshi'
+        ..usage = Usage(cost: 0.8, currency: 'USD', estimatedUsd: 0.24);
+      await tester.pumpWidget(
+        themed(
+          Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: DetailsPanel.width,
+              child: DetailsPanel(chat: state, daemon: d, onChanges: () {}),
+            ),
+          ),
+          tokens: width == 720 ? Tokens.light : Tokens.dark,
+          banner: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final requests = fake.calls.whereType<InspectSessionRequest>();
+      expect(requests, isEmpty);
+      expect(find.text('Estimated cost'), findsOneWidget);
+      Future<void> open(String name) async {
+        final target = find.text(name).last;
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await open('Inspect usage and context');
+      expect(requests.single.chatId, 'c');
+      expect(find.text('80%'), findsOneWidget);
+      expect(find.text('220'), findsOneWidget);
+      expect(find.text(r'$0.0210'), findsOneWidget);
+      await render(tester, find.byType(MaterialApp), 'spending-$width');
+      await open('Turn 2');
+      await open('Request 18, retry, compaction');
+      expect(find.text('Estimated from catalog rates'), findsOneWidget);
+      await open('Context');
+      expect(find.text('11,400 of 128,000 tokens'), findsOneWidget);
+      await open('Tool results');
+      expect(requests.length, 1);
+      await render(tester, find.byType(MaterialApp), 'context-$width');
+      await open('View text');
+      expect(find.text('Measure the flour.'), findsOneWidget);
+      await open('Load more');
+      expect(find.text('Knead the dough.'), findsOneWidget);
+      await open('Done');
+      await open('Compactions');
+      await open('Before');
+      expect(find.text('110,200 of 128,000 tokens'), findsOneWidget);
+      await open('Current context');
+      await open('Refresh');
+      expect(requests.last.at, Int64.ZERO);
+      await open('Done');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+  testWidgets('Older daemons have no session inspector', (tester) async {
+    final fake = FakeDaemon([])..api = inspectionApi - 1;
+    final d = await fake.connect(tester);
+    final state = ChatState('c', '/bread')..agent = 'deshi';
+    await tester.pumpWidget(
+      themed(DetailsPanel(chat: state, daemon: d, onChanges: () {})),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Inspect usage and context'), findsNothing);
     await closeView(tester, d);
   });
 }

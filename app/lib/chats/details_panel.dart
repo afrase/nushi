@@ -25,6 +25,7 @@ import 'package:nushi/tasks/background_tasks_widget.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/text/line_counts.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/usage/session_inspector.dart';
 import 'package:nushi/usage/usage.dart';
 import 'package:nushi/worktrees/related_worktrees.dart';
 import 'package:nushi/worktrees/worktree.dart';
@@ -383,7 +384,7 @@ class _ChatDetailsState extends State<_ChatDetails> {
   /// Asks on its own whenever the chat is idle, the Context widget open or
   /// not (so it's there when opened): a moment after a turn ends or the
   /// chat becomes askable (woken, its commands listed), at most once a
-  /// minute; [after] when said.
+  /// minute except for Deshi (a local read), or [after] when said.
   void _schedule({Duration? after}) {
     _timer?.cancel();
     bool ready() => mounted && _canAsk;
@@ -394,7 +395,7 @@ class _ChatDetailsState extends State<_ChatDetails> {
       wait = after;
     } else if (askingSoon(chat.id) != null) {
       wait = Duration.zero; // what it holds just changed
-    } else if (last != null) {
+    } else if (last != null && chat.agent != 'deshi') {
       final next = last.add(const Duration(minutes: 1)).difference(clock());
       if (next > wait) wait = next;
     }
@@ -412,7 +413,8 @@ class _ChatDetailsState extends State<_ChatDetails> {
       askSoon(chat.id, stale: true);
       _soonEnding();
       _schedule();
-    } else if (can && !_couldAsk) {
+    } else if (can &&
+        (!_couldAsk || (chat.agent == 'deshi' && model != _model))) {
       _schedule();
     }
     _model = model;
@@ -538,6 +540,12 @@ class _ChatDetailsState extends State<_ChatDetails> {
     final error = _changes.error;
     final muted = theme.ui(t.textMuted, size: 12);
     final commits = scope == Scope.commits;
+    final inspect =
+        !daemon.remote &&
+        daemon.daemonApi >= inspectionApi &&
+        chat.agent == 'deshi' &&
+        !chat.archived &&
+        !chat.asleep;
     final unread = switch (_context) {
       final c? => c.categories.isEmpty && c.markdown.isNotEmpty,
       null => false,
@@ -595,7 +603,8 @@ class _ChatDetailsState extends State<_ChatDetails> {
             title: 'Context',
             // Nothing to show yet: one line.
             note:
-                side == null &&
+                !inspect &&
+                    side == null &&
                     u.contextSize == 0 &&
                     cost(u).isEmpty &&
                     lastTurn(u).isEmpty &&
@@ -605,7 +614,10 @@ class _ChatDetailsState extends State<_ChatDetails> {
                 : null,
             summary: ContextMeter(u, breakdown: _context),
             rows: [
-              if (u.contextSize == 0 && cost(u).isEmpty && _context == null)
+              if (u.contextSize == 0 &&
+                  cost(u).isEmpty &&
+                  u.estimatedUsd == 0 &&
+                  _context == null)
                 if (side == null)
                   (null, 'Not reported yet')
                 else
@@ -654,8 +666,30 @@ class _ChatDetailsState extends State<_ChatDetails> {
                   ),
                 ),
               if (cost(u).isNotEmpty)
-                ('Cost', Text(cost(u), style: theme.ui(t.text, size: 12))),
+                (
+                  inspect ? 'Reported cost' : 'Cost',
+                  Text(cost(u), style: theme.ui(t.text, size: 12)),
+                ),
+              if (u.estimatedUsd > 0)
+                (
+                  'Estimated cost',
+                  Text(
+                    money(u.estimatedUsd, 'USD'),
+                    style: theme.ui(t.text, size: 12),
+                  ),
+                ),
+              if (inspect)
+                (null, SessionInspectorButton(daemon: daemon, chatId: chat.id)),
               if (side != null) _sideRow(side),
+              if (inspect && side != null && side.agent == 'deshi')
+                (
+                  null,
+                  SessionInspectorButton(
+                    daemon: daemon,
+                    chatId: side.id,
+                    side: true,
+                  ),
+                ),
             ],
           ),
         PanelWidget(

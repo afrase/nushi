@@ -1,4 +1,5 @@
 import 'package:fixnum/fixnum.dart';
+import 'package:nushi/controls/plain_tabs.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -9,8 +10,140 @@ import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/usage/usage_rows.dart';
 
+part 'retained_context.dart';
 part 'session_spend.dart';
 part 'spending_totals.dart';
+
+/// The desktop's Context card. Only an explicit press asks for a report.
+/// Private text stays out of the report until its own section is opened.
+class SessionInspectorButton extends StatelessWidget {
+  const new({
+    required this.daemon,
+    required this.chatId,
+    this.side = false,
+    super.key,
+  });
+
+  final Daemon daemon;
+  final String chatId;
+  final bool side;
+
+  Future<void> _open(BuildContext context) async {
+    Future<InspectSessionResponse> read({
+      Int64? at,
+      int? section,
+      Int64? offset,
+    }) => daemon.client.inspectSession(
+      InspectSessionRequest(
+        chatId: chatId,
+        at: at,
+        section: section,
+        offset: offset,
+      ),
+    );
+    final snapshot = await read();
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _Inspector(initial: snapshot, read: read, side: side),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Button(
+    label: side ? 'Inspect side chat' : 'Inspect usage and context',
+    whole: true,
+    onPressed: () => _open(context),
+  );
+}
+
+typedef _Read = Future<InspectSessionResponse> Function({
+  Int64? at,
+  int? section,
+  Int64? offset,
+});
+
+class _Inspector extends StatefulWidget {
+  const new({required this.initial, required this.read, required this.side});
+
+  final InspectSessionResponse initial;
+  final _Read read;
+  final bool side;
+
+  @override
+  State<_Inspector> createState() => _InspectorState();
+}
+
+class _InspectorState extends State<_Inspector> {
+  late InspectSessionResponse _current = widget.initial;
+  InspectSessionResponse? _past;
+  bool _context = false;
+  int _generation = 0;
+
+  Future<void> _load([Int64? at]) async {
+    final generation = ++_generation;
+    final next = await widget.read(at: at);
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      if (at == null) _current = next;
+      _past = at == null ? null : next;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    void close() => Navigator.pop(context);
+    final shown = _past ?? _current;
+    final theme = NushiTheme.of(context);
+    return nushiDialog(
+      widget.side ? 'Side chat inspector' : 'Session inspector',
+      SizedBox(
+        height: 540,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                PlainTabs<bool>(
+                  value: _context,
+                  tabs: const [(false, 'Spending'), (true, 'Context')],
+                  onChanged: (v) => setState(() => _context = v),
+                ),
+                const Spacer(),
+                Text(
+                  'Record ${(_context ? shown : _current).at}',
+                  style: theme.ui(theme.t.textMuted, size: 12),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Expanded(
+              child: _context
+                  ? _Retained(
+                      key: ValueKey(shown.at),
+                      snapshot: shown,
+                      current: _current,
+                      read: widget.read,
+                      load: _load,
+                      back: () => setState(() {
+                        _generation++;
+                        _past = null;
+                      }),
+                    )
+                  : _Spending(_current, key: ValueKey(_current.at)),
+            ),
+          ],
+        ),
+      ),
+      [
+        Button(label: 'Refresh', onPressed: _load),
+        Button(label: 'Done', kind: ButtonKind.primary, onPressed: close),
+      ],
+      width: 680,
+      onClose: close,
+    );
+  }
+}
 
 /// One expandable row. The detail is built only when the row is open.
 class _Fold extends StatefulWidget {
