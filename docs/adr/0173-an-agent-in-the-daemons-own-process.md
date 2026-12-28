@@ -98,7 +98,7 @@ API 193 adds skill and tool activity from the same log. A separate request compa
 
 API 194 names each turn and each retained item by the first 100 characters of its message or command, so the report can say what a cost was for instead of giving record numbers. The desktop shows it as "Usage of this chat" with three tabs, **Cost**, **Context** and **Tools**. Each starts with one answer and keeps the figures behind it in rows that open. Per-request rows and the cache hit rate are gone from the dialog. The API still has both.
 
-## Amended 2026-12-28 for a ChatGPT plan (API 195)
+## Amended 2026-12-28 for a ChatGPT plan (API 196)
 
 A connection can use the user's ChatGPT plan in place of a key. The library signs in, keeps the tokens and renews them, under Deshi's own name.
 

@@ -1343,9 +1343,9 @@ type NushiServiceClient interface {
 	// Opens the user's browser on this computer to sign in to ChatGPT, for a
 	// connection that uses their plan in place of a key. One is made if there is
 	// none of that name. It answers once the browser is done, or 5 minutes later
-	// with an error. A call that is cancelled ends the sign-in. API 195.
+	// with an error. A call that is cancelled ends the sign-in. API 196.
 	SignInChatGPT(context.Context, *connect.Request[v1.SignInChatGPTRequest]) (*connect.Response[v1.SignInChatGPTResponse], error)
-	// Ends that sign-in, at OpenAI too. The connection stays. API 195.
+	// Ends that sign-in, at OpenAI too. The connection stays. API 196.
 	SignOutChatGPT(context.Context, *connect.Request[v1.SignOutChatGPTRequest]) (*connect.Response[v1.SignOutChatGPTResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
@@ -4536,9 +4536,9 @@ type NushiServiceHandler interface {
 	// Opens the user's browser on this computer to sign in to ChatGPT, for a
 	// connection that uses their plan in place of a key. One is made if there is
 	// none of that name. It answers once the browser is done, or 5 minutes later
-	// with an error. A call that is cancelled ends the sign-in. API 195.
+	// with an error. A call that is cancelled ends the sign-in. API 196.
 	SignInChatGPT(context.Context, *connect.Request[v1.SignInChatGPTRequest]) (*connect.Response[v1.SignInChatGPTResponse], error)
-	// Ends that sign-in, at OpenAI too. The connection stays. API 195.
+	// Ends that sign-in, at OpenAI too. The connection stays. API 196.
 	SignOutChatGPT(context.Context, *connect.Request[v1.SignOutChatGPTRequest]) (*connect.Response[v1.SignOutChatGPTResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.

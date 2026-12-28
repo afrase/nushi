@@ -83,7 +83,7 @@ class ItemKind extends $pb.ProtobufEnum {
   ///   else Try again, which sends the last user message again) or "error"
   ///   (anything else that went wrong). The one option of either,
   ///   "connections" from API 187, leads to Settings › Model providers, where a
-  ///   key or an address is mended, or is of the kind "link" (API 195).
+  ///   key or an address is mended, or is of the kind "link" (API 196).
   /// - A reopen that failed has one notice, which goes once the chat runs
   ///   again: "not_ready" (its agent isn't installed, or is too old:
   ///   Settings › Agents), "folder_gone" (MoveChat), "session_gone" (its agent no
@@ -135,7 +135,8 @@ class ItemKind extends $pb.ProtobufEnum {
   ///   with only its text and thinking between the retries, all on the
   ///   first one's mark; anything else between (a tool call, a user
   ///   message) starts a new mark.
-  ///   What streamed before it may repeat after it. API 177.
+  ///   What streamed before it may repeat after it, unless retried_why is
+  ///   set. API 177.
   static const ItemKind ITEM_KIND_NOTICE =
       ItemKind._(8, _omitEnumNames ? '' : 'ITEM_KIND_NOTICE');
 

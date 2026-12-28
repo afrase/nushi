@@ -464,13 +464,57 @@ func TestShownOnlyNotices(t *testing.T) {
 	}
 }
 
+// The copy has the retries that went and why, not a wait that may end with
+// none: a daemon that dies during one says nothing of it later.
+func TestTheCopyHasNoRetrysWait(t *testing.T) {
+	_, _, c, store, _ := newCopyingChat(t) //nolint:dogsled // the chat and its copy alone
+	mark := func() string {
+		t.Helper()
+		items, err := store.Read(c.id)
+		testcheck.NoErr(t, err)
+		for _, it := range items {
+			if it.Status == model.NoticeRetried {
+				ended(&it) // as it is read back
+				return it.Text + ": " + it.RetriedWhy
+			}
+		}
+		return ""
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, step := range []struct {
+		do   func()
+		want string
+	}{
+		{func() { c.requestLostLocked(model.RequestLost{Why: "Overloaded", Again: time.Now().Add(time.Minute)}) }, ""},
+		{func() { c.addLocked(model.Item{Kind: model.UserMessage, Text: "And seeds"}) }, ""}, // writes what has settled
+		{func() { c.requestAgainLocked(true) }, "Retried: Overloaded"},
+		{func() { c.items = c.items[:len(c.items)-1] }, "Retried: Overloaded"}, // the next retry is the same mark's
+		{func() {
+			c.requestLostLocked(model.RequestLost{Why: "The server failed", Again: time.Now().Add(time.Minute)})
+		}, "Retried: Overloaded"},
+		{func() { c.requestAgainLocked(true) }, "Retried 2 times: The server failed"},
+		{func() {
+			c.requestLostLocked(model.RequestLost{Why: "Overloaded", Again: time.Now().Add(time.Minute)})
+			c.addLocked(model.Item{Kind: model.UserMessage, Text: "And salt"})
+		}, "Retried 2 times: The server failed"},
+	} {
+		step.do()
+		if got := mark(); got != step.want {
+			t.Errorf("after step %d the copy has %q, want %q", i+1, got, step.want)
+		}
+	}
+}
+
 // An item that changed after the copy had it, and then goes, goes from the
 // copy too: the mark of a wait for the next try, which a Stop ends.
 func TestAChangedItemLeavesTheCopy(t *testing.T) {
 	_, _, c, store, _ := newCopyingChat(t) //nolint:dogsled // the chat and its copy alone
 	c.mu.Lock()
 	c.noticeLocked(model.NoticeAgent, "Look here")
-	c.requestLostLocked(model.RequestLost{Why: "Overloaded", Again: time.Now().Add(time.Minute)}) // adds it, then changes it
+	c.requestLostLocked(model.RequestLost{Why: "Overloaded", Again: time.Now().Add(time.Minute)})
+	c.copyLocked(true)
+	c.publishLocked(c.items[len(c.items)-1])
 	c.requestAgainLocked(false)
 	shows := describe(c.items)
 	c.mu.Unlock()

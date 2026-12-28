@@ -227,12 +227,19 @@ func TestAnAgentInTheDaemonRetries(t *testing.T) {
 	}
 	a.tell(model.RequestAgain{Sent: true})
 	wantShown(t, c, "U Bake|N Retried")
-	a.tell(model.RequestLost{Why: "Overloaded", Again: again})
+	if why := c.items[1].RetriedWhy; why != "Overloaded" {
+		t.Errorf("retried because of %q", why)
+	}
+	a.tell(model.RequestLost{Why: "The server failed", Again: again})
 	a.tell(model.RequestAgain{Sent: true})
 	wantShown(t, c, "U Bake|N Retried 2 times")
 	a.tell(model.RequestLost{Why: "Overloaded", Again: again})
+	wantShown(t, c, "U Bake|N Overloaded, trying again")
 	a.tell(model.RequestAgain{}) // stopped before it went
 	wantShown(t, c, "U Bake|N Retried 2 times")
+	if why := c.items[1].RetriedWhy; why != "The server failed" {
+		t.Errorf("the last try that went was because of %q", why)
+	}
 	if !c.items[1].Again.IsZero() {
 		t.Error("the mark still waits")
 	}

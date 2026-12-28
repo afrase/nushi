@@ -759,9 +759,9 @@ service NushiService {
   // Opens the user's browser on this computer to sign in to ChatGPT, for a
   // connection that uses their plan in place of a key. One is made if there is
   // none of that name. It answers once the browser is done, or 5 minutes later
-  // with an error. A call that is cancelled ends the sign-in. API 195.
+  // with an error. A call that is cancelled ends the sign-in. API 196.
   rpc SignInChatGPT(SignInChatGPTRequest) returns (SignInChatGPTResponse);
-  // Ends that sign-in, at OpenAI too. The connection stays. API 195.
+  // Ends that sign-in, at OpenAI too. The connection stays. API 196.
   rpc SignOutChatGPT(SignOutChatGPTRequest) returns (SignOutChatGPTResponse);
   // Streams every change to every chat from now on. The first message is
   // empty: it says the subscription is live.
@@ -3034,7 +3034,7 @@ message ConfigOption {
   // Both empty for none. API 190.
   string note = 9;
   string note_more = 10;
-  // A web page that goes with the note, of the kind "link". API 195.
+  // A web page that goes with the note, of the kind "link". API 196.
   Option note_page = 11;
 }
 
@@ -3076,7 +3076,7 @@ enum ItemKind {
   //   else Try again, which sends the last user message again) or "error"
   //   (anything else that went wrong). The one option of either,
   //   "connections" from API 187, leads to Settings › Model providers, where a
-  //   key or an address is mended, or is of the kind "link" (API 195).
+  //   key or an address is mended, or is of the kind "link" (API 196).
   // - A reopen that failed has one notice, which goes once the chat runs
   //   again: "not_ready" (its agent isn't installed, or is too old:
   //   Settings › Agents), "folder_gone" (MoveChat), "session_gone" (its agent no
@@ -3128,7 +3128,8 @@ enum ItemKind {
   //   with only its text and thinking between the retries, all on the
   //   first one's mark; anything else between (a tool call, a user
   //   message) starts a new mark.
-  //   What streamed before it may repeat after it. API 177.
+  //   What streamed before it may repeat after it, unless retried_why is
+  //   set. API 177.
   ITEM_KIND_NOTICE = 8;
 }
 
@@ -3303,6 +3304,12 @@ message Item {
   // what it loaded (a skill by /name), and it is there as soon as the message
   // is. API 191.
   bool of_message = 55;
+  // For a "retried" notice: why the request last went again ("Overloaded").
+  // What streamed of the failed try is gone, so nothing repeats. While the
+  // notice waits (again), text says why it waits, and this is still the
+  // reason of the retry before, if any. Empty when the agent doesn't say.
+  // API 195.
+  string retried_why = 56;
 }
 
 // The chat a message came from (ADR 0170). API 180.
@@ -5887,7 +5894,7 @@ message Connection {
   int32 models = 9;
   // The models that its server listed when it was last asked. API 190.
   repeated ListedModel listed = 10;
-  // Set for one that uses the user's ChatGPT plan in place of a key. API 195.
+  // Set for one that uses the user's ChatGPT plan in place of a key. API 196.
   ChatGPT chat_gpt = 11;
 }
 

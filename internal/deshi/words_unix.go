@@ -30,6 +30,14 @@ func shortly(kind harness.ErrorKind) string {
 		return "The connection broke"
 	case harness.KindUnreachable:
 		return "No connection to the server"
+	case harness.KindRefused:
+		return "The server refused the request"
+	case harness.KindNotFound:
+		return "The server has no such model or address"
+	case harness.KindTooBig:
+		return "The chat was too long for the model"
+	case harness.KindNoSummary:
+		return "The model wrote no summary"
 	default:
 		return "The request failed"
 	}

@@ -66,8 +66,8 @@ func shownOnly(it model.Item) bool {
 
 // settled says an item is as it will stay, as far as the transcript can
 // tell: a message once another item follows it (last says none does), a
-// tool call once it ended, a prompt or question once answered; a plan
-// changes until the turn ends.
+// tool call once it ended, a prompt or question once answered, a retried
+// mark once its wait is over; a plan changes until the turn ends.
 func settled(it *model.Item, last bool) bool {
 	switch it.Kind {
 	case model.AgentMessage, model.Thought:
@@ -78,6 +78,8 @@ func settled(it *model.Item, last bool) bool {
 		return it.Status != "pending"
 	case model.Plan:
 		return false
+	case model.Notice:
+		return it.Again.IsZero() // a wait to try again may end with no try (retried.go)
 	default:
 		return true
 	}
