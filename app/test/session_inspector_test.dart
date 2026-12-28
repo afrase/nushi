@@ -23,8 +23,7 @@ ActivityReport _activity() => ActivityReport(
       name: 'proof',
       file: _proofFile,
       loads: Int64(1),
-      reads: Int64(2),
-      tokens: Int64(1800),
+      tokens: Int64(600),
     ),
   ],
   tools: [
@@ -246,6 +245,7 @@ void main() {
     await tester.tap(find.text('Skill and tool activity'));
     await tester.pumpAndSettle();
     expect(find.text('MCP lookups'), findsOneWidget);
+    expect(find.text('1 explicit load'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     await closeView(tester, d);
@@ -316,6 +316,7 @@ void main() {
       await open('Capabilities');
       expect(inventory.length, 1);
       expect(find.text('Full description'), findsOneWidget);
+      expect(find.text('Project, 1 explicit load'), findsOneWidget);
       expect(find.text('Shadowed'), findsOneWidget);
       expect(find.text('Needs trust'), findsOneWidget);
       await render(tester, find.byType(MaterialApp), 'capabilities-$width');
@@ -327,7 +328,8 @@ void main() {
       await open('weigh');
       expect(find.text('{"type":"object"}'), findsOneWidget);
       await open('Activity');
-      expect(find.text('1 load, 2 verified reads'), findsOneWidget);
+      expect(find.text('1 explicit load'), findsOneWidget);
+      expect(find.text('600 tokens'), findsOneWidget);
       expect(
         find.textContaining('3 calls, 1 lookup, 4,190 tokens'),
         findsOneWidget,

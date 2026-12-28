@@ -92,6 +92,6 @@ Deshi owns the request log. A transcript can omit a failed request or a rewound 
 
 The Context card gets aggregate counts for an idle chat. The local desktop can request a report, then read text by snapshot, section and offset. Reading all saved sessions is a separate, explicit action. No inspector action changes a prompt, starts a turn or installs a tool.
 
-API 193 adds skill and tool activity from the same log. A separate request compares today's inventory with the catalogue retained at the chosen record. This keeps skill scans, cached tool definitions and saved sign-in state out of routine context updates. An unconnected server stays unconnected. Only direct reads Deshi can verify against a discovered file count as reads. Explicit loads are counted separately.
+API 193 adds skill and tool activity from the same log. A separate request compares today's inventory with the catalogue retained at the chosen record. This keeps skill scans, cached tool definitions and saved sign-in state out of routine context updates. An unconnected server stays unconnected. Only explicit `/name` requests contribute to skill loads and their token estimates. Shell commands count as Bash activity.
 
 [Usage](0136-usage-in-the-daemons-sqlite-database.md) keeps the cost that the agent reported. Estimates have a separate field on the live meter. Deshi keeps the estimate and its source with the request, so changing a price never changes old totals.

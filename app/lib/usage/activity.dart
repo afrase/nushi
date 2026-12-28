@@ -15,17 +15,15 @@ class _Activity extends StatelessWidget {
   }
 }
 
-String _skillCounts(SkillActivity s) => [
-  counted(s.loads.toInt(), 'load'),
-  counted(s.reads.toInt(), 'verified read'),
-].join(', ');
+String _skillLoads(SkillActivity s) =>
+    counted(s.loads.toInt(), 'explicit load');
 
 List<Widget> _activityRows(ActivityReport a) {
   final groups = <String, List<ToolActivity>>{};
   for (final t in a.tools) {
     groups.putIfAbsent(t.server, () => []).add(t);
   }
-  final skills = a.skills.toList()
+  final skills = a.skills.where((s) => s.loads > 0).toList()
     ..sort((a, b) => b.tokens.compareTo(a.tokens));
   Int64 sum(String kind) => a.tools
       .where((t) => t.kind == kind)
@@ -50,20 +48,16 @@ List<Widget> _activityRows(ActivityReport a) {
       for (final s in skills)
         _Fold(
           title: plainName(s.name),
-          note: _skillCounts(s),
+          note: _skillLoads(s),
           trailing: '${_number(s.tokens)} tokens',
           body: (_) => _Summary([
             _Path(s.file),
-            const _Note(
-              'Loads come from /name. A verified read is a direct cat '
-              'command whose output matched the skill. Reads also count '
-              'in Bash results.',
-            ),
+            const _Note('Tokens estimate the skill text sent with /name.'),
           ]),
         ),
       const SizedBox(height: 12),
     ] else
-      const _Note('No skill loads or verified reads recorded.'),
+      const _Note('No explicit skill loads recorded.'),
     if (groups.isEmpty) const _Note('No tool results recorded.'),
     for (final server in groups.keys.toList()..sort()) ...[
       if (server.isNotEmpty) _Note(_serverTotals(server, groups[server]!)),
@@ -71,7 +65,7 @@ List<Widget> _activityRows(ActivityReport a) {
       const SizedBox(height: 12),
     ],
     if (groups.isNotEmpty)
-      const _Note('Older sessions may lack read, clipping and startup counts.'),
+      const _Note('Older sessions may lack clipping and startup counts.'),
   ];
 }
 

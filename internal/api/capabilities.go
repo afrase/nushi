@@ -8,7 +8,7 @@ import (
 func activityProto(a model.Activity) *nushiv1.ActivityReport {
 	out := &nushiv1.ActivityReport{SkillTokens: a.SkillTokens, McpTokens: a.MCPTokens}
 	for _, s := range a.Skills {
-		out.Skills = append(out.Skills, &nushiv1.SkillActivity{Name: s.Name, File: s.File, Loads: s.Loads, Reads: s.Reads, Tokens: s.Tokens})
+		out.Skills = append(out.Skills, &nushiv1.SkillActivity{Name: s.Name, File: s.File, Loads: s.Loads, Tokens: s.Tokens})
 	}
 	for _, t := range a.Tools {
 		out.Tools = append(out.Tools, &nushiv1.ToolActivity{Kind: t.Kind, Server: t.Server, Tool: t.Tool, Calls: t.Calls, Failed: t.Failed,

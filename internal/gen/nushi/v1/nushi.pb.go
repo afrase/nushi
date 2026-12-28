@@ -35113,7 +35113,6 @@ type SkillActivity struct {
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	File          string                 `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
 	Loads         int64                  `protobuf:"varint,3,opt,name=loads,proto3" json:"loads,omitempty"`
-	Reads         int64                  `protobuf:"varint,4,opt,name=reads,proto3" json:"reads,omitempty"`
 	Tokens        int64                  `protobuf:"varint,5,opt,name=tokens,proto3" json:"tokens,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -35166,13 +35165,6 @@ func (x *SkillActivity) GetFile() string {
 func (x *SkillActivity) GetLoads() int64 {
 	if x != nil {
 		return x.Loads
-	}
-	return 0
-}
-
-func (x *SkillActivity) GetReads() int64 {
-	if x != nil {
-		return x.Reads
 	}
 	return 0
 }
@@ -38504,13 +38496,12 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\n" +
 	"mcp_tokens\x18\x02 \x01(\x03R\tmcpTokens\x12/\n" +
 	"\x06skills\x18\x03 \x03(\v2\x17.nushi.v1.SkillActivityR\x06skills\x12,\n" +
-	"\x05tools\x18\x04 \x03(\v2\x16.nushi.v1.ToolActivityR\x05tools\"{\n" +
+	"\x05tools\x18\x04 \x03(\v2\x16.nushi.v1.ToolActivityR\x05tools\"r\n" +
 	"\rSkillActivity\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\x12\x14\n" +
-	"\x05loads\x18\x03 \x01(\x03R\x05loads\x12\x14\n" +
-	"\x05reads\x18\x04 \x01(\x03R\x05reads\x12\x16\n" +
-	"\x06tokens\x18\x05 \x01(\x03R\x06tokens\"\xc1\x02\n" +
+	"\x05loads\x18\x03 \x01(\x03R\x05loads\x12\x16\n" +
+	"\x06tokens\x18\x05 \x01(\x03R\x06tokensJ\x04\b\x04\x10\x05R\x05reads\"\xc1\x02\n" +
 	"\fToolActivity\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x16\n" +
 	"\x06server\x18\x02 \x01(\tR\x06server\x12\x12\n" +

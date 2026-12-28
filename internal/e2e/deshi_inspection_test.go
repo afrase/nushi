@@ -14,23 +14,27 @@ import (
 )
 
 func TestDeshiInspection(t *testing.T) {
-	b := newBakery(t, fake.Reply{fake.Command{Command: "echo sesame"}}, fake.Reply{fake.Text("Bread is ready.")}, fake.Reply{fake.Text("Kept summary.")})
+	b := newBakery(t, fake.Reply{fake.Command{Command: "cat .agents/skills/topping/SKILL.md"}}, fake.Reply{fake.Text("Bread is ready.")}, fake.Reply{fake.Text("Kept summary.")})
 	saysOfOven(t, func(c *deshi.Connection) {
 		c.Models = map[string]deshi.Said{"rye-1": {Prices: &deshi.Prices{Input: new(2.0), Output: new(4.0), CacheRead: new(0.2), CacheWrite: new(3.0)}}}
 	})
 	b.skill(b.folder, "proof", proof("Check the dough.", "Keep covered."))
+	b.skill(b.folder, "topping", "Use sesame seeds.")
 	b.say(b.id, "/proof Which topping?")
 	view := func(at int64, section int32) *nushiv1.InspectSessionResponse {
 		t.Helper()
 		return must(b.c.InspectSession(t.Context(), connect.NewRequest(&nushiv1.InspectSessionRequest{ChatId: b.id, At: at, Section: section})))
 	}
 	r := view(0, 0)
-	if r.Capabilities != nil || len(r.Activity.GetTools()) != 1 || r.Activity.Tools[0].Kind != "bash" || len(r.Activity.Skills) != 1 || r.Activity.Skills[0].Loads != 1 || r.Activity.SkillTokens <= 0 {
+	if r.Capabilities != nil || len(r.Activity.GetTools()) != 1 || r.Activity.Tools[0].Kind != "bash" || r.Activity.Tools[0].ResultTokens <= 0 {
 		t.Fatal("missing session activity or unsolicited inventory")
+	}
+	if len(r.Activity.Skills) != 1 || r.Activity.Skills[0].Name != "proof" || r.Activity.Skills[0].Loads != 1 || r.Activity.Skills[0].Tokens <= 0 || r.Activity.SkillTokens <= 0 {
+		t.Fatal("only /proof should count as a skill load")
 	}
 	inventory := must(b.c.InspectSession(t.Context(), connect.NewRequest(&nushiv1.InspectSessionRequest{ChatId: b.id, At: r.At, Capabilities: true})))
 	c := inventory.Capabilities
-	if inventory.At != r.At || inventory.Activity != nil || len(c.GetSkills()) != 1 || c.Skills[0].Display != "whole" || c.Skills[0].Name != "proof" || len(c.NativeTools) < 2 {
+	if inventory.At != r.At || inventory.Activity != nil || len(c.GetSkills()) != 2 || c.Skills[0].Display != "whole" || c.Skills[0].Name != "proof" || len(c.NativeTools) < 2 {
 		t.Fatal("wrong skills or native tools")
 	}
 	if len(c.Servers) == 0 || c.Servers[0].Scope != "host" || len(c.Servers[0].Tools) == 0 || c.Servers[0].Tools[0].InputSchema == "" {
@@ -67,7 +71,7 @@ func TestDeshiInspection(t *testing.T) {
 		t.Fatal("missing summary cost")
 	}
 	all := must(b.c.GetDeshiSpending(t.Context(), connect.NewRequest(&nushiv1.GetDeshiSpendingRequest{})))
-	if len(all.Activity.GetSkills()) != 1 || all.Activity.Skills[0].Loads != 1 || len(all.Activity.Tools) != 1 {
+	if len(all.Activity.GetSkills()) != 1 || all.Activity.Skills[0].Loads != 1 || all.Activity.Skills[0].Tokens != r.Activity.Skills[0].Tokens || len(all.Activity.Tools) != 1 {
 		t.Error("missing aggregated activity")
 	}
 	if all.Total.Requests != 3 || all.Providers["oven"].Estimated != now.Total.Estimated || len(all.Folders) != 1 {

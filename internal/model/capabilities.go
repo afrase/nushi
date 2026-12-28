@@ -32,10 +32,10 @@ type Activity struct {
 	Tools                  []ToolActivity
 }
 
-// SkillActivity distinguishes explicit loads and verified file reads.
+// SkillActivity counts explicit /name loads and their tokens.
 type SkillActivity struct {
-	Name, File           string
-	Loads, Reads, Tokens int64
+	Name, File    string
+	Loads, Tokens int64
 }
 
 // ToolActivity groups Bash, discovery and MCP calls separately.

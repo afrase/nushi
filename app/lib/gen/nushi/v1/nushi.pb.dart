@@ -45803,14 +45803,12 @@ class SkillActivity extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? file,
     $fixnum.Int64? loads,
-    $fixnum.Int64? reads,
     $fixnum.Int64? tokens,
   }) {
     final result = SkillActivity._();
     if (name != null) result.name = name;
     if (file != null) result.file = file;
     if (loads != null) result.loads = loads;
-    if (reads != null) result.reads = reads;
     if (tokens != null) result.tokens = tokens;
     return result;
   }
@@ -45831,7 +45829,6 @@ class SkillActivity extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'name')
     ..aOS(2, _omitFieldNames ? '' : 'file')
     ..aInt64(3, _omitFieldNames ? '' : 'loads')
-    ..aInt64(4, _omitFieldNames ? '' : 'reads')
     ..aInt64(5, _omitFieldNames ? '' : 'tokens')
     ..hasRequiredFields = false;
 
@@ -45884,21 +45881,12 @@ class SkillActivity extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearLoads() => $_clearField(3);
 
-  @$pb.TagNumber(4)
-  $fixnum.Int64 get reads => $_getI64(3);
-  @$pb.TagNumber(4)
-  set reads($fixnum.Int64 value) => $_setInt64(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasReads() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearReads() => $_clearField(4);
-
   @$pb.TagNumber(5)
-  $fixnum.Int64 get tokens => $_getI64(4);
+  $fixnum.Int64 get tokens => $_getI64(3);
   @$pb.TagNumber(5)
-  set tokens($fixnum.Int64 value) => $_setInt64(4, value);
+  set tokens($fixnum.Int64 value) => $_setInt64(3, value);
   @$pb.TagNumber(5)
-  $core.bool hasTokens() => $_has(4);
+  $core.bool hasTokens() => $_has(3);
   @$pb.TagNumber(5)
   void clearTokens() => $_clearField(5);
 }

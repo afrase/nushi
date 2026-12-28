@@ -28,7 +28,10 @@ class _Capabilities extends StatelessWidget {
     Int64 retained(String kind) => session.sections
         .where((s) => s.kind == kind)
         .fold(Int64.ZERO, (sum, s) => sum + s.tokens);
-    final usage = {for (final s in session.activity.skills) s.file: s};
+    final usage = {
+      for (final s in session.activity.skills)
+        if (s.loads > 0) s.file: s,
+    };
     final tools = c.servers.fold(0, (sum, s) => sum + s.tools.length);
     final rows = <Widget>[
       _Summary([
@@ -81,7 +84,7 @@ class _Capabilities extends StatelessWidget {
       note: [
         if (s.scope.isNotEmpty) source,
         if (s.state != 'available') _display(s.display),
-        if (used != null) _skillCounts(used),
+        if (used != null) _skillLoads(used),
       ].join(', '),
       body: (context) => _Summary([
         if (s.state == 'absent')
@@ -97,7 +100,7 @@ class _Capabilities extends StatelessWidget {
             'This skill would exceed the space available for the list.',
           ),
         if (used == null && s.file.isNotEmpty)
-          const _Note('No loads or verified reads recorded.'),
+          const _Note('No explicit loads recorded.'),
       ]),
     );
   }
