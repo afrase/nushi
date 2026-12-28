@@ -123,24 +123,30 @@ func TestFailuresOverAPlan(t *testing.T) {
 // A sign-in opens the browser, and says why it came to nothing. No connection is left.
 func TestASignInThatFails(t *testing.T) {
 	g := newGarden(t)
+	closed := make(chan struct{})
 	g.host.openPage = func(ctx context.Context, page string) error { // the user says no
+		defer close(closed)
 		at, err := url.Parse(page)
-		testcheck.NoErr(t, err)
-		if at.Scheme != "https" || at.Host != "auth.openai.com" {
-			t.Errorf("it opened %s", at.Host)
+		if err != nil || at.Scheme != "https" || at.Host != "auth.openai.com" {
+			return errors.New("that is not OpenAI's page")
 		}
 		back := at.Query().Get("redirect_uri") + "?" + url.Values{
 			"error": {"access_denied"}, "state": {at.Query().Get("state")}, "iss": {"https://auth.openai.com"},
 		}.Encode()
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, back, http.NoBody)
-		testcheck.NoErr(t, err)
+		if err != nil {
+			return err
+		}
 		resp, err := http.DefaultClient.Do(req)
-		testcheck.NoErr(t, err)
+		if err != nil {
+			return err
+		}
 		return resp.Body.Close()
 	}
 	if _, _, err := g.host.SignInChatGPT(t.Context(), "plan"); err == nil || err.Error() != "The sign-in was declined in the browser" {
 		t.Errorf("declined: %v", err)
 	}
+	<-closed // the sign-in is over before the browser has its answer
 	ctx, cancel := context.WithCancel(t.Context())
 	g.host.openPage = func(context.Context, string) error { cancel(); return nil }
 	if _, _, err := g.host.SignInChatGPT(ctx, "plan"); !errors.Is(err, context.Canceled) {
