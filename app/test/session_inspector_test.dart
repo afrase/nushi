@@ -13,7 +13,111 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 import 'settings_harness.dart';
 
+const _proofFile = '/bread/.agents/skills/proof/SKILL.md';
+
+ActivityReport _activity() => ActivityReport(
+  skillTokens: Int64(340),
+  mcpTokens: Int64(900),
+  skills: [
+    SkillActivity(
+      name: 'proof',
+      file: _proofFile,
+      loads: Int64(1),
+      reads: Int64(2),
+      tokens: Int64(1800),
+    ),
+  ],
+  tools: [
+    ToolActivity(
+      kind: 'bash',
+      calls: Int64(5),
+      resultTokens: Int64(2400),
+      waitMs: Int64(810),
+    ),
+    ToolActivity(
+      kind: 'list',
+      server: 'pantry',
+      calls: Int64(1),
+      resultTokens: Int64(290),
+      waitMs: Int64(5),
+    ),
+    ToolActivity(
+      kind: 'call',
+      server: 'pantry',
+      tool: 'weigh',
+      calls: Int64(3),
+      resultTokens: Int64(3900),
+      waitMs: Int64(198),
+      repeated: Int64(1),
+      failed: Int64(1),
+      truncated: Int64(1),
+      starts: Int64(1),
+      startupMs: Int64(67),
+      bytes: Int64(18200),
+    ),
+  ],
+);
+
 InspectSessionResponse _report(InspectSessionRequest q) {
+  if (q.capabilities) {
+    expect(q.at, Int64(24));
+    return InspectSessionResponse(
+      at: q.at,
+      capabilities: SessionCapabilities(
+        nativeTools: ['bash', 'mcp'],
+        skills: [
+          SkillCapability(
+            name: 'proof',
+            description: 'Check the dough before baking.',
+            file: _proofFile,
+            scope: 'project',
+            state: 'available',
+            display: 'whole',
+          ),
+          SkillCapability(
+            name: 'glaze',
+            description: 'Finish a loaf.',
+            file: '/bread/.agents/skills/glaze/SKILL.md',
+            scope: 'project',
+            state: 'manual',
+            display: 'unlisted',
+          ),
+          SkillCapability(
+            name: 'proof',
+            file: '/home/baker/.agents/skills/proof/SKILL.md',
+            scope: 'user',
+            state: 'shadowed',
+            display: 'unlisted',
+            hiddenBy: _proofFile,
+          ),
+        ],
+        servers: [
+          ServerCapability(
+            name: 'pantry',
+            transport: 'http',
+            scope: 'user',
+            state: 'connected',
+            auth: 'saved sign-in',
+            display: 'signatures',
+            tools: [
+              CapabilityTool(
+                name: 'weigh',
+                description: 'Measure ingredients in grams.',
+                inputSchema: '{"type":"object"}',
+              ),
+            ],
+          ),
+          ServerCapability(
+            name: 'recipes',
+            transport: 'stdio',
+            scope: 'project',
+            state: 'not allowed',
+            display: 'unlisted',
+          ),
+        ],
+      ),
+    );
+  }
   if (q.section != 0) {
     expect(q.at, Int64(24));
     expect(q.section, 1);
@@ -42,6 +146,7 @@ InspectSessionResponse _report(InspectSessionRequest q) {
   final before = q.at == 19;
   return InspectSessionResponse(
     at: q.at == 0 ? Int64(24) : q.at,
+    activity: _activity(),
     window: Int64(128000),
     tokens: Int64(before ? 110200 : 11400),
     compactAt: Int64(108800),
@@ -61,7 +166,8 @@ InspectSessionResponse _report(InspectSessionRequest q) {
         hasContent: true,
       ),
       for (final (kind, count) in [
-        ('Project instructions', 2200),
+        ('Project instructions', 1860),
+        ('Skill descriptions', 340),
         ('Summary', 1800),
         ('MCP descriptions', 900),
         ('Loaded skills', 600),
@@ -117,6 +223,7 @@ void main() {
       ..on(
         (q) => q is GetDeshiSpendingRequest
             ? GetDeshiSpendingResponse(
+                activity: _activity(),
                 total: sum,
                 providers: [MapEntry('Bakery', sum)],
                 folders: [MapEntry('/bread', sum)],
@@ -136,6 +243,9 @@ void main() {
     expect(find.text('Bakery'), findsOneWidget);
     expect(find.text('/bread'), findsOneWidget);
     await render(tester, find.byType(MaterialApp), 'deshi-totals');
+    await tester.tap(find.text('Skill and tool activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('MCP lookups'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     await closeView(tester, d);
@@ -201,6 +311,38 @@ void main() {
       await open('Current context');
       await open('Refresh');
       expect(requests.last.at, Int64.ZERO);
+      final inventory = requests.where((q) => q.capabilities);
+      expect(inventory, isEmpty);
+      await open('Capabilities');
+      expect(inventory.length, 1);
+      expect(find.text('Full description'), findsOneWidget);
+      expect(find.text('Shadowed'), findsOneWidget);
+      expect(find.text('Needs trust'), findsOneWidget);
+      await render(tester, find.byType(MaterialApp), 'capabilities-$width');
+      await open('proof');
+      expect(find.text(_proofFile), findsOneWidget);
+      await open('proof');
+      await open('pantry');
+      expect(find.textContaining('Sign-in saved'), findsOneWidget);
+      await open('weigh');
+      expect(find.text('{"type":"object"}'), findsOneWidget);
+      await open('Activity');
+      expect(find.text('1 load, 2 verified reads'), findsOneWidget);
+      expect(
+        find.textContaining('3 calls, 1 lookup, 4,190 tokens'),
+        findsOneWidget,
+      );
+      await render(tester, find.byType(MaterialApp), 'activity-$width');
+      await open('weigh');
+      expect(find.text('67ms'), findsOneWidget);
+      expect(find.text('18,200'), findsOneWidget);
+      await tester.ensureVisible(find.text('18,200'));
+      await tester.pumpAndSettle();
+      await render(tester, find.byType(MaterialApp), 'tool-activity-$width');
+      await open('Capabilities');
+      expect(inventory.length, 1);
+      await open('Refresh');
+      expect(inventory.length, 2);
       await open('Done');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

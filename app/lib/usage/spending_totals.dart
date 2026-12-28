@@ -52,6 +52,15 @@ class _AllSessions extends StatelessWidget {
     final total = sums.total;
     final theme = NushiTheme.of(context);
     final groups = [
+      if (sums.hasActivity())
+        _Fold(
+          title: 'Skill and tool activity',
+          trailing: 'All sessions',
+          body: (_) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _activityRows(sums.activity),
+          ),
+        ),
       for (final (label, rows) in [
         ('Model providers', sums.providers),
         ('Working folders', sums.folders),

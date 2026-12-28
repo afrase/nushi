@@ -10,6 +10,8 @@ import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/usage/usage_rows.dart';
 
+part 'activity.dart';
+part 'capabilities.dart';
 part 'retained_context.dart';
 part 'session_spend.dart';
 part 'spending_totals.dart';
@@ -30,12 +32,14 @@ class SessionInspectorButton extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     Future<InspectSessionResponse> read({
+      bool? capabilities,
       Int64? at,
       int? section,
       Int64? offset,
     }) => daemon.client.inspectSession(
       InspectSessionRequest(
         chatId: chatId,
+        capabilities: capabilities,
         at: at,
         section: section,
         offset: offset,
@@ -57,7 +61,10 @@ class SessionInspectorButton extends StatelessWidget {
   );
 }
 
+enum _Tab { spending, context, capabilities, activity }
+
 typedef _Read = Future<InspectSessionResponse> Function({
+  bool? capabilities,
   Int64? at,
   int? section,
   Int64? offset,
@@ -77,7 +84,18 @@ class _Inspector extends StatefulWidget {
 class _InspectorState extends State<_Inspector> {
   late InspectSessionResponse _current = widget.initial;
   InspectSessionResponse? _past;
-  bool _context = false;
+  _Tab _tab = _Tab.spending;
+  Future<InspectSessionResponse>? _inventory;
+
+  void _select(_Tab tab) {
+    setState(() {
+      _tab = tab;
+      if (tab == _Tab.capabilities) {
+        _inventory ??= widget.read(at: _current.at, capabilities: true);
+      }
+    });
+  }
+
   int _generation = 0;
 
   Future<void> _load([Int64? at]) async {
@@ -85,7 +103,12 @@ class _InspectorState extends State<_Inspector> {
     final next = await widget.read(at: at);
     if (!mounted || generation != _generation) return;
     setState(() {
-      if (at == null) _current = next;
+      if (at == null) {
+        _current = next;
+        _inventory = _tab == _Tab.capabilities
+            ? widget.read(at: next.at, capabilities: true)
+            : null;
+      }
       _past = at == null ? null : next;
     });
   }
@@ -102,35 +125,55 @@ class _InspectorState extends State<_Inspector> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                PlainTabs<bool>(
-                  value: _context,
-                  tabs: const [(false, 'Spending'), (true, 'Context')],
-                  onChanged: (v) => setState(() => _context = v),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: PlainTabs<_Tab>(
+                    value: _tab,
+                    tabs: [
+                      (_Tab.spending, 'Spending'),
+                      (_Tab.context, 'Context'),
+                      if (_current.hasActivity()) ...[
+                        (_Tab.capabilities, 'Capabilities'),
+                        (_Tab.activity, 'Activity'),
+                      ],
+                    ],
+                    onChanged: _select,
+                  ),
                 ),
-                const Spacer(),
                 Text(
-                  'Record ${(_context ? shown : _current).at}',
+                  'Record ${(_tab == _Tab.context ? shown : _current).at}',
                   style: theme.ui(theme.t.textMuted, size: 12),
                 ),
               ],
             ),
             const SizedBox(height: 14),
             Expanded(
-              child: _context
-                  ? _Retained(
-                      key: ValueKey(shown.at),
-                      snapshot: shown,
-                      current: _current,
-                      read: widget.read,
-                      load: _load,
-                      back: () => setState(() {
-                        _generation++;
-                        _past = null;
-                      }),
-                    )
-                  : _Spending(_current, key: ValueKey(_current.at)),
+              child: switch (_tab) {
+                _Tab.context => _Retained(
+                  key: ValueKey(shown.at),
+                  snapshot: shown,
+                  current: _current,
+                  read: widget.read,
+                  load: _load,
+                  back: () => setState(() {
+                    _generation++;
+                    _past = null;
+                  }),
+                ),
+                _Tab.spending => _Spending(
+                  _current,
+                  key: ValueKey(_current.at),
+                ),
+                _Tab.capabilities => _Capabilities(_current, _inventory!),
+                _Tab.activity => _Activity(
+                  _current.activity,
+                  key: ValueKey(_current.at),
+                ),
+              },
             ),
           ],
         ),

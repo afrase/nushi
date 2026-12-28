@@ -159,8 +159,6 @@ class _Figures extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = total;
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
     final hit = cachedShare(
       UsageTotals(
         inputTokens: s.input,
@@ -194,35 +192,7 @@ class _Figures extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 10,
       children: [
-        LayoutBuilder(
-          builder: (context, box) {
-            final across = box.maxWidth >= 460 ? 4 : 2;
-            return Wrap(
-              runSpacing: 12,
-              children: [
-                for (final (name, value) in cells)
-                  SizedBox(
-                    width: box.maxWidth / across,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        Text(name, style: theme.ui(t.textMuted, size: 12)),
-                        Text(
-                          value,
-                          style: theme.ui(
-                            t.text,
-                            size: 14,
-                            weight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
+        _Metrics(cells),
         const _Note(
           'Input excludes cache reads and writes. Output includes reasoning.',
         ),
@@ -231,6 +201,46 @@ class _Figures extends StatelessWidget {
         if (s.unpriced > 0 && s.unpriced < s.requests)
           _Note('${counted(s.unpriced.toInt(), "request")} without a price.'),
       ],
+    );
+  }
+}
+
+class _Metrics extends StatelessWidget {
+  const new(this.cells);
+  final List<(String, String)> cells;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final across = box.maxWidth >= 460 ? 4 : 2;
+        return Wrap(
+          runSpacing: 12,
+          children: [
+            for (final (name, value) in cells)
+              SizedBox(
+                width: box.maxWidth / across,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(name, style: theme.ui(t.textMuted, size: 12)),
+                    Text(
+                      value,
+                      style: theme.ui(
+                        t.text,
+                        size: 14,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
