@@ -500,7 +500,13 @@ func TestAnotherProgram(t *testing.T) {
 	testcheck.NoErr(t, err)
 	theirs, err := other.Open(t.Context(), string(sid))
 	testcheck.NoErr(t, err)
-	testcheck.NoErr(t, theirs.Send(t.Context(), harness.Prompt{Text: "Go on"}))
+	// Nushi hears that its turn is over just before the chat is let go of.
+	testcheck.Wait(t, "Nushi to let go of the chat", func() bool {
+		err = theirs.Send(t.Context(), harness.Prompt{Text: "Go on"})
+		_, busy := errors.AsType[*harness.BusyError](err)
+		return !busy
+	})
+	testcheck.NoErr(t, err)
 	_, err = g.StartPrompt(t.Context(), &acp.PromptRequest{SessionID: sid, Prompt: words("m-2", "And then?")})
 	busy, ok := errors.AsType[*InUseError](err)
 	if !ok {
