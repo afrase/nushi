@@ -147,7 +147,7 @@ A project's `.mcp.json` can name programs to run and servers to contact. Deshi u
   - The card shows each command line or address exactly, even a token typed there. Hiding part of a command could hide what it does.
   - For environment values and headers it shows only names, and the names of variables taken from your environment. If an entry names its own sign-in address, the card shows that too. Unusable entries don't appear.
   - From the repository root through the chat folder, Deshi sends each `AGENTS.md` or fallback `CLAUDE.md` to the model without asking.
-  - Deshi also tells the model the name and description of each skill in the project's `.agents/skills` and `.claude/skills` without asking. The model reads a skill's text when it uses it. The card doesn't show skills.
+  - Deshi also tells the model the name and description of each skill in the project's `.agents/skills` without asking. The model reads a skill's text when it uses it. The card doesn't show skills.
   - Nothing in a skill runs by itself, but the model may do what it says ([Deshi's skills](mcp-and-skills.md#deshis-skills)).
 - **Writes:** "Start with them" stores a hash of every entry in the data folder's list of trusted folders. Any changed, added or removed server asks again. Your own on/off switch doesn't. "Start without them" stores nothing.
   - Trust covers subfolders and the repository's worktrees where the file has the same entries.

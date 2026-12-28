@@ -25,7 +25,7 @@ func (d Deshi) List(_ context.Context, folder string) (model.Skills, error) {
 		return model.Skills{NoSkills: err.Error(), NoSwitch: err.Error()}, nil //nolint:nilerr // said in the list
 	}
 	places, gone := lib.SkillPlaces(folder)
-	out := model.Skills{ReadsShared: true, About: about(folder, roots(folder, places))}
+	out := model.Skills{ReadsShared: true, About: about(folder, places)}
 	if gone != nil {
 		out.About["project"] = "Can’t read this folder: " + sentence(gone)
 		folder = "" // yours are there all the same
@@ -45,8 +45,8 @@ func row(s harness.Skill) model.Skill {
 	name, description := skillfile.Clean(s.Name), skillfile.Clean(s.Description)
 	dir := filepath.Dir(s.File)
 	linked, _ := os.Readlink(dir) // an error is a folder of its own
-	r := model.Skill{Name: name, Description: description, Source: source(s.Place), Path: dir, Linked: linked,
-		Everywhere: s.Place.Shared && !s.Place.Project, Tokens: skillfile.Tokens(name + description)}
+	r := model.Skill{Name: name, Description: description, Source: "shared", Path: dir, Linked: linked,
+		Everywhere: !s.Place.Project, Tokens: skillfile.Tokens(name + description)}
 	r.State, r.Problem = state(s)
 	return r
 }
@@ -103,7 +103,7 @@ func (d Deshi) SetSkillOn(_ context.Context, folder, from, name string, on bool)
 	}
 	var refused error
 	for _, s := range all {
-		if skillfile.Clean(s.Name) != name || source(s.Place) != from {
+		if skillfile.Clean(s.Name) != name || from != "shared" {
 			continue
 		}
 		if state, problem := state(s); state == model.SkillUnusable {

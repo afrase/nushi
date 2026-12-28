@@ -138,23 +138,23 @@ Claude needs a relative link. Choose **⋯ › Link for Claude…** to create `.
 
 ### Skills in Deshi
 
-**A project's skills load without asking.** Deshi looks in these places, nearest first:
+**Deshi automatically lists project skills.** It checks shared folders in this order, nearest first.
 
-1. `.agents/skills`, then `.claude/skills`, in the chat's folder and each folder above it up to the repository root. Outside a repository, only the chat's folder counts.
-2. `~/.agents/skills`, then `~/.claude/skills`.
+1. `.agents/skills` in the chat's folder and each folder above it up to the repository root. Outside a repository, only the chat's folder counts.
+2. `~/.agents/skills` for all chats.
 
-If a worktree's root lacks one of the two folders, Deshi uses the main checkout's. Of two skills with one name, the first counts. The page says why Deshi can't use a skill, such as a broken file.
+If a worktree's root lacks `.agents/skills`, Deshi uses the main checkout's. Of two skills with one name, the first counts. The page says why Deshi can't use a skill, such as a broken file.
 
 - **Load a skill yourself.** Start a message with `/name`, for example `/proof the rye page`. Quotes and review comments can come first. The chat shows **Load skill: proof** below your message. If the skill is off or broken, Nushi sends nothing to the model and says why.
-- **Let the model choose.** Deshi gets each skill's name and description and reads the file when a task calls for it. A very long list is shortened, your own skills first. The page marks skills that chats know only by name or not at all. `/name` still loads them.
+- **Let the model choose.** A short note lists names and descriptions. The model can read the file with Bash when useful. A very long list is shortened, your own skills first. The page marks skills that chats know only by name or not at all. `/name` still loads them.
 - **Change a skill.** Open chats pick up changes with the next message, without a reload. A skill written during a turn joins the `/` menu when the turn ends. One added outside the chat works at once if you type its name.
 - **Turn a skill off.** The switch covers every skill of that name in all folders. Deshi keeps it in `~/.deshi/skills.json` or `$DESHI_HOME`, and `deshi skills` shares it. Skill files stay unchanged.
 
 `disable-model-invocation: true` in `SKILL.md` leaves a skill to you (**Only by /name**). `user-invocable: false` leaves it to the model (**Not by /name**).
 
-Deshi doesn't read `~/.codex/skills`, `.claude/commands`, plugins, single files or groups of skills. It ignores `CLAUDE_CONFIG_DIR`. To use a skill from elsewhere, link its folder into `~/.agents/skills`.
+Deshi skips agent-specific folders, plugins, single files and groups of skills. Existing files stay where they are. To use a skill from elsewhere, link its folder into `~/.agents/skills`.
 
-Deshi's page deletes only shared skills. Use Claude's page for those in `.claude/skills`. Delete a skill that a worktree has from the main checkout there. If a project's skills folder is a link, delete its skills by hand.
+Delete a skill that a worktree has from the main checkout there. If a project's skills folder is a link, delete its skills by hand.
 
 ### Create, inspect or delete a skill
 

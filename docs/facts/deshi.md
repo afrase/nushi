@@ -78,10 +78,10 @@ Read at commit `cfd5538`.
 - `TurnProjectMCPServer` never writes the project's file. The choice holds in all worktrees of the repository (read).
 
 ## Skills (read, seen)
-Read at commit `77610b8`.
-- A skill is a folder with a `SKILL.md`. The library looks in `.agents/skills`, then `.claude/skills`, in the chat's folder and in each one above it up to the repository's top, then in the same two in the home folder. In no repository only the chat's folder counts, and the home folder and those above it are no project (seen). It has no folder of its own for them.
-- For each of the two that the top of a worktree lacks, that of the main checkout counts (seen). While the main checkout can't be reached, the place has an error.
-- It reads no `~/.codex/skills`, no `.claude/commands`, no single `.md` file and no skill in a subfolder of a place. `CLAUDE_CONFIG_DIR` changes nothing.
+Read at commit `611895c`.
+- A skill is a folder with a `SKILL.md`. The library looks in `.agents/skills` in the chat's folder and in each one above it up to the repository's top, then in `~/.agents/skills`. In no repository only the chat's folder counts, and the home folder and those above it are no project (seen). It has no folder of its own for them.
+- If the worktree root lacks that folder, the main checkout's counts (seen). While the main checkout can't be reached, the place has an error.
+- It reads no harness-specific skill folders, no single `.md` file and no skill in a subfolder of a place. `CLAUDE_CONFIG_DIR` changes nothing.
 - Of two with one name the first counts, also when it is turned off, and the other one has it as `HiddenBy` (seen). A broken one hides none. Two ways to one file count once (seen).
 - A place or a skill's folder may be a link that leads anywhere, also in a project (seen). What it leads to has to be a plain file named `SKILL.md`, of 1 MB at most. A place with over 2,000 entries has an error.
 - Of the front matter it reads `name`, `description`, `when_to_use`, `argument-hint`, `disable-model-invocation` and `user-invocable`. The last two take only true or false, else the skill is broken. Without a description the first line of the text stands in (seen).

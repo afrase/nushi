@@ -75,7 +75,7 @@ The library now starts the user's MCP servers and a project's. Settings › MCP 
 Turned down: refusing to start a chat in an untrusted folder, since the servers are all that needs the trust; `"enabled": false` in `.mcp.json`, which would turn a server off for everybody.
 
 ## Amended 2026-12-26: skills
-The library finds the skills in `.agents/skills` and `.claude/skills`, tells the model of them, and loads the one that a message names with `/name`. They get the same page, menu and rows as the other agents' skills.
+The library finds the skills in shared `.agents/skills` folders, tells the model of them, and loads the one that a message names with `/name`. They get the same page, menu and rows as the other agents' skills.
 
 - **`internal/deshiskills` works on the one harness of the `Host`**, as `deshimcp` does. Nushi reads no `SKILL.md` for Deshi: the page shows what the library says a chat gets, with its reason for a skill that isn't used. Settings has no second reading of the files that could differ.
 - **The library is told which words the user typed** (`Prompt.Slash`), since only Nushi knows. They come after the cards of a reply or a review comment. Nushi's own hidden messages have none, so a `/` there stays text.
