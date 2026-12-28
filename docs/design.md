@@ -366,6 +366,8 @@ Use `ProviderRow` for model providers. Show the mark, name, address and model co
 
 Start Add with `ProviderChoice` rows under the group title. Replace Add with Cancel. Ask only for required fields. Expand More options when an optional field has a value. Under Models, let the user pick a listed model and type only the id of an unlisted one. `ModelRow` (`model_settings.dart`) goes from one line to two and three as the room shrinks.
 
+The ChatGPT plan has a sign-in in place of a form (`chatgpt.dart`), so its button is in the choice's row. OpenAI sets its words: **Continue with ChatGPT**, **Using ChatGPT plan** at the models and **Manage usage**, which is the primary action when the limit is reached. Put a button that mends a provider under its words (`ProviderRow.help`).
+
 Use `PromptBox` (`prompt_box.dart`) for text that agents read. Keep the box in place between Show and Edit so that the text doesn't move.
 
 #### Keyboard shortcuts

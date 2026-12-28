@@ -1,3 +1,4 @@
+import 'package:nushi/connections/chatgpt.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 
 /// What a model provider can be. The first two are a vendor's own server, whose
@@ -57,6 +58,7 @@ String serverOf(Connection c) =>
 
 /// Where [c]'s server is, in short: its vendor's name, or its host.
 String placeOf(Connection c) => switch (ProviderKind.of(c)) {
+  _ when c.hasChatGpt() => planPlace(c),
   .gateway => switch (Uri.tryParse(c.baseUrl)?.authority) {
     final host? when host.isNotEmpty => host,
     _ => c.baseUrl,
