@@ -17,7 +17,7 @@ import 'package:nushi/web/web_page.dart' show openLinkOrSay;
 
 /// The daemon's API with SignInChatGPT and SignOutChatGPT: below it the plan
 /// isn't offered.
-const chatGptApi = 194;
+const chatGptApi = 195;
 
 const _continue = 'Continue with ChatGPT';
 

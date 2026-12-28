@@ -86,7 +86,7 @@ The library finds the skills in shared `.agents/skills` folders, tells the model
 - **A project's skills need no trust card.** They are text, as its `AGENTS.md` is, and nothing in one runs by itself.
 - **The switch is by name, for all folders**, in the library's own `skills.json`. A skill is known by its name, so one line holds in every worktree and no skill's file changes.
 
-## Amended 2026-12-28 for session inspection (APIs 192 and 193)
+## Amended 2026-12-28 for session inspection (APIs 192 to 194)
 
 Deshi owns the request log. A transcript can omit a failed request or a rewound turn, and a fork copies context without taking on the parent's costs. The desktop therefore asks Deshi for a snapshot through an optional `chats.Inspector`. On resume the meter starts at the last record in the history, so it counts a reply arriving during the read only once.
 
@@ -96,7 +96,9 @@ API 193 adds skill and tool activity from the same log. A separate request compa
 
 [Usage](0136-usage-in-the-daemons-sqlite-database.md) keeps the cost that the agent reported. Estimates have a separate field on the live meter. Deshi keeps the estimate and its source with the request, so changing a price never changes old totals.
 
-## Amended 2026-12-28 for a ChatGPT plan (API 194)
+API 194 names each turn and each retained item by the first 100 characters of its message or command, so the report can say what a cost was for instead of giving record numbers. The desktop shows it as "Usage of this chat" with three tabs, **Cost**, **Context** and **Tools**. Each starts with one answer and keeps the figures behind it in rows that open. Per-request rows and the cache hit rate are gone from the dialog. The API still has both.
+
+## Amended 2026-12-28 for a ChatGPT plan (API 195)
 
 A connection can use the user's ChatGPT plan in place of a key. The library signs in, keeps the tokens and renews them, under Deshi's own name.
 

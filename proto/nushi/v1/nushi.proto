@@ -759,9 +759,9 @@ service NushiService {
   // Opens the user's browser on this computer to sign in to ChatGPT, for a
   // connection that uses their plan in place of a key. One is made if there is
   // none of that name. It answers once the browser is done, or 5 minutes later
-  // with an error. A call that is cancelled ends the sign-in. API 194.
+  // with an error. A call that is cancelled ends the sign-in. API 195.
   rpc SignInChatGPT(SignInChatGPTRequest) returns (SignInChatGPTResponse);
-  // Ends that sign-in, at OpenAI too. The connection stays. API 194.
+  // Ends that sign-in, at OpenAI too. The connection stays. API 195.
   rpc SignOutChatGPT(SignOutChatGPTRequest) returns (SignOutChatGPTResponse);
   // Streams every change to every chat from now on. The first message is
   // empty: it says the subscription is live.
@@ -3034,7 +3034,7 @@ message ConfigOption {
   // Both empty for none. API 190.
   string note = 9;
   string note_more = 10;
-  // A web page that goes with the note, of the kind "link". API 194.
+  // A web page that goes with the note, of the kind "link". API 195.
   Option note_page = 11;
 }
 
@@ -3076,7 +3076,7 @@ enum ItemKind {
   //   else Try again, which sends the last user message again) or "error"
   //   (anything else that went wrong). The one option of either,
   //   "connections" from API 187, leads to Settings › Model providers, where a
-  //   key or an address is mended, or is of the kind "link" (API 194).
+  //   key or an address is mended, or is of the kind "link" (API 195).
   // - A reopen that failed has one notice, which goes once the chat runs
   //   again: "not_ready" (its agent isn't installed, or is too old:
   //   Settings › Agents), "folder_gone" (MoveChat), "session_gone" (its agent no
@@ -5887,7 +5887,7 @@ message Connection {
   int32 models = 9;
   // The models that its server listed when it was last asked. API 190.
   repeated ListedModel listed = 10;
-  // Set for one that uses the user's ChatGPT plan in place of a key. API 194.
+  // Set for one that uses the user's ChatGPT plan in place of a key. API 195.
   ChatGPT chat_gpt = 11;
 }
 
@@ -6100,6 +6100,8 @@ message ContextSection {
   int64 tokens = 3;
   int64 record = 4;
   bool has_content = 5;
+  // The start of a message, or the command or tool a result came from.
+  string title = 6;
 }
 
 message ContextChange {
@@ -6137,6 +6139,8 @@ message TurnSpend {
   SessionSpend total = 8;
   repeated RequestSpend attempts = 9;
   int64 started_ms = 10;
+  // The start of the turn's first message.
+  string title = 11;
 }
 
 message RequestSpend {

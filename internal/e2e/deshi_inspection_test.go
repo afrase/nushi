@@ -49,8 +49,14 @@ func TestDeshiInspection(t *testing.T) {
 	if r.Window != 200000 || r.CompactAt != 170000 || r.Tokens == 0 {
 		t.Fatal("wrong context limits")
 	}
+	if r.Turns[0].Title != "/proof Which topping?" {
+		t.Errorf("the turn is named %q", r.Turns[0].Title)
+	}
 	var seen bool
 	for i, s := range r.Sections {
+		if s.Kind == "Tool results" && s.Title != "cat .agents/skills/topping/SKILL.md" {
+			t.Errorf("the result is named %q", s.Title)
+		}
 		if s.Kind == "Tool results" && s.HasContent {
 			seen = strings.Contains(view(r.At, int32(i+1)).Text, "sesame")
 		}
