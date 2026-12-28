@@ -1,3 +1,4 @@
+import 'dart:async' show Timer;
 import 'dart:js_interop';
 
 import 'package:flutter/foundation.dart';
@@ -19,13 +20,15 @@ void watchKeyboard(ValueNotifier<double> inset) {
     final w = web.window;
     // Not while pinch-zoomed: then the page moves on purpose.
     if ((w.scrollX != 0 || w.scrollY != 0 || vv.offsetTop > 0) &&
-        (vv.scale - 1).abs() < 0.01) {
+        unzoomed(vv.scale)) {
       w.scrollTo(0.toJS, 0);
     }
     inset.value = keyboardInset(
       appBottom: app.getBoundingClientRect().bottom,
       viewportTop: vv.offsetTop,
       viewportHeight: vv.height,
+      scale: vv.scale,
+      typing: _typing(),
     );
   }
 
@@ -36,7 +39,29 @@ void watchKeyboard(ValueNotifier<double> inset) {
   web.window
     ..addEventListener('resize', listener)
     ..addEventListener('scroll', listener);
+  // A keyboard gone with no word of it would leave its room empty. Another
+  // field may be taking the focus, which keeps the keyboard.
+  web.document.addEventListener(
+    'focusout',
+    ((web.Event _) {
+      Timer(_settles, update);
+    }).toJS,
+  );
   update();
+}
+
+/// Longer than the focus takes from one field to the next.
+// design: the browser's pace, no motion or wait of the app's
+const _settles = Duration(milliseconds: 300);
+
+/// Whether what has the browser's focus can be typed in. A page shown in a
+/// frame has fields of its own.
+bool _typing() {
+  final e = web.document.activeElement;
+  return e != null &&
+      (e.isA<web.HTMLInputElement>() ||
+          e.isA<web.HTMLTextAreaElement>() ||
+          e.isA<web.HTMLIFrameElement>());
 }
 
 /// Flutter turns spelling off on the host. Restore it for multiline prose

@@ -9,15 +9,27 @@ import 'package:flutter/widgets.dart';
 /// the app's box stays the layout viewport's, its bottom under the
 /// keyboard. [appBottom] is the box's bottom and [viewportTop] the visual
 /// viewport's top, both from the layout viewport's top.
+///
+/// Zoomed in, the visual viewport shrinks by [scale] too, and its top is
+/// where the page was moved to: that is no keyboard. Nor is there one
+/// while nothing is [typing], whatever the browser still says.
 double keyboardInset({
   required double appBottom,
   required double viewportTop,
   required double viewportHeight,
+  double scale = 1,
+  bool typing = true,
 }) {
-  final covered = appBottom - (viewportTop + viewportHeight);
+  if (!typing) return 0;
+  final covered = unzoomed(scale)
+      ? appBottom - (viewportTop + viewportHeight)
+      : appBottom - viewportHeight * scale;
   // Less than a pixel is rounding, not a keyboard.
   return covered < 1 ? 0 : covered.roundToDouble();
 }
+
+/// Whether the page is at its own size, but for rounding.
+bool unzoomed(double scale) => (scale - 1).abs() < 0.01;
 
 /// Gives what's below it the keyboard's height as the bottom view inset,
 /// as a native app gets it: a Scaffold's body shrinks above it, a dialog
