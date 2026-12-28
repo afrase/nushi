@@ -17,6 +17,16 @@ type Connection struct {
 	ModelsURL string
 	Models    int
 	Listed    []ListedModel
+	ChatGPT   *ChatGPT // it uses the user's ChatGPT plan in place of a key; read only
+}
+
+// ChatGPT is who is signed in for a connection that uses a ChatGPT plan.
+type ChatGPT struct {
+	SignedIn bool
+	Email    string // of the account, also after a sign-out; "" if it isn't known
+	NoPlan   bool   // the user signed in last without allowing the use of the plan
+	// UsagePage is where the user sees and limits what is taken of the plan.
+	UsagePage string
 }
 
 // ListedModel is a model that a connection's server listed, by its name there.

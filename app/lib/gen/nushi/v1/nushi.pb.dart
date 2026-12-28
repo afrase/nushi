@@ -44074,6 +44074,7 @@ class Connection extends $pb.GeneratedMessage {
     $core.String? modelsUrl,
     $core.int? models,
     $core.Iterable<ListedModel>? listed,
+    ChatGPT? chatGpt,
   }) {
     final result = Connection._();
     if (name != null) result.name = name;
@@ -44086,6 +44087,7 @@ class Connection extends $pb.GeneratedMessage {
     if (modelsUrl != null) result.modelsUrl = modelsUrl;
     if (models != null) result.models = models;
     if (listed != null) result.listed.addAll(listed);
+    if (chatGpt != null) result.chatGpt = chatGpt;
     return result;
   }
 
@@ -44114,6 +44116,8 @@ class Connection extends $pb.GeneratedMessage {
     ..aI(9, _omitFieldNames ? '' : 'models')
     ..pPM<ListedModel>(10, _omitFieldNames ? '' : 'listed',
         subBuilder: ListedModel.$_createMessage)
+    ..aOM<ChatGPT>(11, _omitFieldNames ? '' : 'chatGpt',
+        subBuilder: ChatGPT.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -44228,6 +44232,349 @@ class Connection extends $pb.GeneratedMessage {
   /// The models that its server listed when it was last asked. API 190.
   @$pb.TagNumber(10)
   $pb.PbList<ListedModel> get listed => $_getList(9);
+
+  /// Set for one that uses the user's ChatGPT plan in place of a key. API 194.
+  @$pb.TagNumber(11)
+  ChatGPT get chatGpt => $_getN(10);
+  @$pb.TagNumber(11)
+  set chatGpt(ChatGPT value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasChatGpt() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearChatGpt() => $_clearField(11);
+  @$pb.TagNumber(11)
+  ChatGPT ensureChatGpt() => $_ensure(10);
+}
+
+/// Who is signed in to ChatGPT for a connection.
+class ChatGPT extends $pb.GeneratedMessage {
+  factory ChatGPT({
+    $core.bool? signedIn,
+    $core.String? email,
+    $core.bool? noPlan,
+    $core.String? usagePage,
+  }) {
+    final result = ChatGPT._();
+    if (signedIn != null) result.signedIn = signedIn;
+    if (email != null) result.email = email;
+    if (noPlan != null) result.noPlan = noPlan;
+    if (usagePage != null) result.usagePage = usagePage;
+    return result;
+  }
+
+  ChatGPT._();
+
+  factory ChatGPT.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChatGPT()..mergeFromBuffer(data, registry);
+  factory ChatGPT.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChatGPT()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ChatGPT',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: ChatGPT.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'signedIn')
+    ..aOS(2, _omitFieldNames ? '' : 'email')
+    ..aOB(3, _omitFieldNames ? '' : 'noPlan')
+    ..aOS(4, _omitFieldNames ? '' : 'usagePage')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChatGPT clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChatGPT copyWith(void Function(ChatGPT) updates) =>
+      super.copyWith((message) => updates(message as ChatGPT)) as ChatGPT;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChatGPT() / ChatGPT.new instead')
+  static ChatGPT create() => ChatGPT._();
+  static $pb.GeneratedMessage $_createMessage() => ChatGPT._();
+  @$core.override
+  ChatGPT createEmptyInstance() => ChatGPT._();
+  @$core.pragma('dart2js:noInline')
+  static ChatGPT getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChatGPT>(ChatGPT.$_createMessage);
+  static ChatGPT? _defaultInstance;
+
+  /// Only OpenAI knows if the sign-in still holds: TestConnection asks.
+  @$pb.TagNumber(1)
+  $core.bool get signedIn => $_getBF(0);
+  @$pb.TagNumber(1)
+  set signedIn($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSignedIn() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSignedIn() => $_clearField(1);
+
+  /// Of the account, also after a sign-out. Empty if it isn't known.
+  @$pb.TagNumber(2)
+  $core.String get email => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set email($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEmail() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEmail() => $_clearField(2);
+
+  /// The user signed in last without allowing the use of the plan.
+  @$pb.TagNumber(3)
+  $core.bool get noPlan => $_getBF(2);
+  @$pb.TagNumber(3)
+  set noPlan($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNoPlan() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNoPlan() => $_clearField(3);
+
+  /// Where the user sees and limits what is taken of the plan.
+  @$pb.TagNumber(4)
+  $core.String get usagePage => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set usagePage($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasUsagePage() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearUsagePage() => $_clearField(4);
+}
+
+class SignInChatGPTRequest extends $pb.GeneratedMessage {
+  factory SignInChatGPTRequest({
+    $core.String? name,
+  }) {
+    final result = SignInChatGPTRequest._();
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  SignInChatGPTRequest._();
+
+  factory SignInChatGPTRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInChatGPTRequest()..mergeFromBuffer(data, registry);
+  factory SignInChatGPTRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInChatGPTRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignInChatGPTRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SignInChatGPTRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInChatGPTRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInChatGPTRequest copyWith(void Function(SignInChatGPTRequest) updates) =>
+      super.copyWith((message) => updates(message as SignInChatGPTRequest))
+          as SignInChatGPTRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SignInChatGPTRequest() / SignInChatGPTRequest.new instead')
+  static SignInChatGPTRequest create() => SignInChatGPTRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SignInChatGPTRequest._();
+  @$core.override
+  SignInChatGPTRequest createEmptyInstance() => SignInChatGPTRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SignInChatGPTRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignInChatGPTRequest>(
+          SignInChatGPTRequest.$_createMessage);
+  static SignInChatGPTRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+}
+
+class SignInChatGPTResponse extends $pb.GeneratedMessage {
+  factory SignInChatGPTResponse({
+    Connection? connection,
+    $core.String? problem,
+  }) {
+    final result = SignInChatGPTResponse._();
+    if (connection != null) result.connection = connection;
+    if (problem != null) result.problem = problem;
+    return result;
+  }
+
+  SignInChatGPTResponse._();
+
+  factory SignInChatGPTResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInChatGPTResponse()..mergeFromBuffer(data, registry);
+  factory SignInChatGPTResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInChatGPTResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignInChatGPTResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SignInChatGPTResponse.$_createMessage)
+    ..aOM<Connection>(1, _omitFieldNames ? '' : 'connection',
+        subBuilder: Connection.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'problem')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInChatGPTResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInChatGPTResponse copyWith(
+          void Function(SignInChatGPTResponse) updates) =>
+      super.copyWith((message) => updates(message as SignInChatGPTResponse))
+          as SignInChatGPTResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SignInChatGPTResponse() / SignInChatGPTResponse.new instead')
+  static SignInChatGPTResponse create() => SignInChatGPTResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SignInChatGPTResponse._();
+  @$core.override
+  SignInChatGPTResponse createEmptyInstance() => SignInChatGPTResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SignInChatGPTResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignInChatGPTResponse>(
+          SignInChatGPTResponse.$_createMessage);
+  static SignInChatGPTResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Connection get connection => $_getN(0);
+  @$pb.TagNumber(1)
+  set connection(Connection value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasConnection() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearConnection() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Connection ensureConnection() => $_ensure(0);
+
+  /// What is wrong all the same, in words; empty for nothing.
+  @$pb.TagNumber(2)
+  $core.String get problem => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set problem($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasProblem() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearProblem() => $_clearField(2);
+}
+
+class SignOutChatGPTRequest extends $pb.GeneratedMessage {
+  factory SignOutChatGPTRequest({
+    $core.String? name,
+  }) {
+    final result = SignOutChatGPTRequest._();
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  SignOutChatGPTRequest._();
+
+  factory SignOutChatGPTRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignOutChatGPTRequest()..mergeFromBuffer(data, registry);
+  factory SignOutChatGPTRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignOutChatGPTRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignOutChatGPTRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SignOutChatGPTRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignOutChatGPTRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignOutChatGPTRequest copyWith(
+          void Function(SignOutChatGPTRequest) updates) =>
+      super.copyWith((message) => updates(message as SignOutChatGPTRequest))
+          as SignOutChatGPTRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SignOutChatGPTRequest() / SignOutChatGPTRequest.new instead')
+  static SignOutChatGPTRequest create() => SignOutChatGPTRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SignOutChatGPTRequest._();
+  @$core.override
+  SignOutChatGPTRequest createEmptyInstance() => SignOutChatGPTRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SignOutChatGPTRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignOutChatGPTRequest>(
+          SignOutChatGPTRequest.$_createMessage);
+  static SignOutChatGPTRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+}
+
+class SignOutChatGPTResponse extends $pb.GeneratedMessage {
+  factory SignOutChatGPTResponse() => SignOutChatGPTResponse._();
+
+  SignOutChatGPTResponse._();
+
+  factory SignOutChatGPTResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignOutChatGPTResponse()..mergeFromBuffer(data, registry);
+  factory SignOutChatGPTResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignOutChatGPTResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignOutChatGPTResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: SignOutChatGPTResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignOutChatGPTResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignOutChatGPTResponse copyWith(
+          void Function(SignOutChatGPTResponse) updates) =>
+      super.copyWith((message) => updates(message as SignOutChatGPTResponse))
+          as SignOutChatGPTResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SignOutChatGPTResponse() / SignOutChatGPTResponse.new instead')
+  static SignOutChatGPTResponse create() => SignOutChatGPTResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SignOutChatGPTResponse._();
+  @$core.override
+  SignOutChatGPTResponse createEmptyInstance() => SignOutChatGPTResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SignOutChatGPTResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignOutChatGPTResponse>(
+          SignOutChatGPTResponse.$_createMessage);
+  static SignOutChatGPTResponse? _defaultInstance;
 }
 
 class ListedModel extends $pb.GeneratedMessage {
@@ -48469,6 +48816,21 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, TestConnectionRequest request) =>
       _client.invoke<TestConnectionResponse>(ctx, 'NushiService',
           'TestConnection', request, TestConnectionResponse());
+
+  /// Opens the user's browser on this computer to sign in to ChatGPT, for a
+  /// connection that uses their plan in place of a key. One is made if there is
+  /// none of that name. It answers once the browser is done, or 5 minutes later
+  /// with an error. A call that is cancelled ends the sign-in. API 194.
+  $async.Future<SignInChatGPTResponse> signInChatGPT(
+          $pb.ClientContext? ctx, SignInChatGPTRequest request) =>
+      _client.invoke<SignInChatGPTResponse>(ctx, 'NushiService',
+          'SignInChatGPT', request, SignInChatGPTResponse());
+
+  /// Ends that sign-in, at OpenAI too. The connection stays. API 194.
+  $async.Future<SignOutChatGPTResponse> signOutChatGPT(
+          $pb.ClientContext? ctx, SignOutChatGPTRequest request) =>
+      _client.invoke<SignOutChatGPTResponse>(ctx, 'NushiService',
+          'SignOutChatGPT', request, SignOutChatGPTResponse());
 
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.

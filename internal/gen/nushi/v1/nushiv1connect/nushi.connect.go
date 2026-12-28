@@ -579,6 +579,12 @@ const (
 	// NushiServiceTestConnectionProcedure is the fully-qualified name of the NushiService's
 	// TestConnection RPC.
 	NushiServiceTestConnectionProcedure = "/nushi.v1.NushiService/TestConnection"
+	// NushiServiceSignInChatGPTProcedure is the fully-qualified name of the NushiService's
+	// SignInChatGPT RPC.
+	NushiServiceSignInChatGPTProcedure = "/nushi.v1.NushiService/SignInChatGPT"
+	// NushiServiceSignOutChatGPTProcedure is the fully-qualified name of the NushiService's
+	// SignOutChatGPT RPC.
+	NushiServiceSignOutChatGPTProcedure = "/nushi.v1.NushiService/SignOutChatGPT"
 	// NushiServiceEventsProcedure is the fully-qualified name of the NushiService's Events RPC.
 	NushiServiceEventsProcedure = "/nushi.v1.NushiService/Events"
 )
@@ -1334,6 +1340,13 @@ type NushiServiceClient interface {
 	// Asks a connection's server for its models, which chats then offer. API
 	// 187.
 	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
+	// Opens the user's browser on this computer to sign in to ChatGPT, for a
+	// connection that uses their plan in place of a key. One is made if there is
+	// none of that name. It answers once the browser is done, or 5 minutes later
+	// with an error. A call that is cancelled ends the sign-in. API 194.
+	SignInChatGPT(context.Context, *connect.Request[v1.SignInChatGPTRequest]) (*connect.Response[v1.SignInChatGPTResponse], error)
+	// Ends that sign-in, at OpenAI too. The connection stays. API 194.
+	SignOutChatGPT(context.Context, *connect.Request[v1.SignOutChatGPTRequest]) (*connect.Response[v1.SignOutChatGPTResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error)
@@ -2538,6 +2551,18 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("TestConnection")),
 			connect.WithClientOptions(opts...),
 		),
+		signInChatGPT: connect.NewClient[v1.SignInChatGPTRequest, v1.SignInChatGPTResponse](
+			httpClient,
+			baseURL+NushiServiceSignInChatGPTProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("SignInChatGPT")),
+			connect.WithClientOptions(opts...),
+		),
+		signOutChatGPT: connect.NewClient[v1.SignOutChatGPTRequest, v1.SignOutChatGPTResponse](
+			httpClient,
+			baseURL+NushiServiceSignOutChatGPTProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("SignOutChatGPT")),
+			connect.WithClientOptions(opts...),
+		),
 		events: connect.NewClient[v1.EventsRequest, v1.EventsResponse](
 			httpClient,
 			baseURL+NushiServiceEventsProcedure,
@@ -2747,6 +2772,8 @@ type nushiServiceClient struct {
 	saveConnection          *connect.Client[v1.SaveConnectionRequest, v1.SaveConnectionResponse]
 	deleteConnection        *connect.Client[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse]
 	testConnection          *connect.Client[v1.TestConnectionRequest, v1.TestConnectionResponse]
+	signInChatGPT           *connect.Client[v1.SignInChatGPTRequest, v1.SignInChatGPTResponse]
+	signOutChatGPT          *connect.Client[v1.SignOutChatGPTRequest, v1.SignOutChatGPTResponse]
 	events                  *connect.Client[v1.EventsRequest, v1.EventsResponse]
 }
 
@@ -3740,6 +3767,16 @@ func (c *nushiServiceClient) TestConnection(ctx context.Context, req *connect.Re
 	return c.testConnection.CallUnary(ctx, req)
 }
 
+// SignInChatGPT calls nushi.v1.NushiService.SignInChatGPT.
+func (c *nushiServiceClient) SignInChatGPT(ctx context.Context, req *connect.Request[v1.SignInChatGPTRequest]) (*connect.Response[v1.SignInChatGPTResponse], error) {
+	return c.signInChatGPT.CallUnary(ctx, req)
+}
+
+// SignOutChatGPT calls nushi.v1.NushiService.SignOutChatGPT.
+func (c *nushiServiceClient) SignOutChatGPT(ctx context.Context, req *connect.Request[v1.SignOutChatGPTRequest]) (*connect.Response[v1.SignOutChatGPTResponse], error) {
+	return c.signOutChatGPT.CallUnary(ctx, req)
+}
+
 // Events calls nushi.v1.NushiService.Events.
 func (c *nushiServiceClient) Events(ctx context.Context, req *connect.Request[v1.EventsRequest]) (*connect.ServerStreamForClient[v1.EventsResponse], error) {
 	return c.events.CallServerStream(ctx, req)
@@ -4496,6 +4533,13 @@ type NushiServiceHandler interface {
 	// Asks a connection's server for its models, which chats then offer. API
 	// 187.
 	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
+	// Opens the user's browser on this computer to sign in to ChatGPT, for a
+	// connection that uses their plan in place of a key. One is made if there is
+	// none of that name. It answers once the browser is done, or 5 minutes later
+	// with an error. A call that is cancelled ends the sign-in. API 194.
+	SignInChatGPT(context.Context, *connect.Request[v1.SignInChatGPTRequest]) (*connect.Response[v1.SignInChatGPTResponse], error)
+	// Ends that sign-in, at OpenAI too. The connection stays. API 194.
+	SignOutChatGPT(context.Context, *connect.Request[v1.SignOutChatGPTRequest]) (*connect.Response[v1.SignOutChatGPTResponse], error)
 	// Streams every change to every chat from now on. The first message is
 	// empty: it says the subscription is live.
 	Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error
@@ -5696,6 +5740,18 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("TestConnection")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServiceSignInChatGPTHandler := connect.NewUnaryHandler(
+		NushiServiceSignInChatGPTProcedure,
+		svc.SignInChatGPT,
+		connect.WithSchema(nushiServiceMethods.ByName("SignInChatGPT")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceSignOutChatGPTHandler := connect.NewUnaryHandler(
+		NushiServiceSignOutChatGPTProcedure,
+		svc.SignOutChatGPT,
+		connect.WithSchema(nushiServiceMethods.ByName("SignOutChatGPT")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceEventsHandler := connect.NewServerStreamHandler(
 		NushiServiceEventsProcedure,
 		svc.Events,
@@ -6100,6 +6156,10 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceDeleteConnectionHandler.ServeHTTP(w, r)
 		case NushiServiceTestConnectionProcedure:
 			nushiServiceTestConnectionHandler.ServeHTTP(w, r)
+		case NushiServiceSignInChatGPTProcedure:
+			nushiServiceSignInChatGPTHandler.ServeHTTP(w, r)
+		case NushiServiceSignOutChatGPTProcedure:
+			nushiServiceSignOutChatGPTHandler.ServeHTTP(w, r)
 		case NushiServiceEventsProcedure:
 			nushiServiceEventsHandler.ServeHTTP(w, r)
 		default:
@@ -6901,6 +6961,14 @@ func (UnimplementedNushiServiceHandler) DeleteConnection(context.Context, *conne
 
 func (UnimplementedNushiServiceHandler) TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.TestConnection is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) SignInChatGPT(context.Context, *connect.Request[v1.SignInChatGPTRequest]) (*connect.Response[v1.SignInChatGPTResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.SignInChatGPT is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) SignOutChatGPT(context.Context, *connect.Request[v1.SignOutChatGPTRequest]) (*connect.Response[v1.SignOutChatGPTResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.SignOutChatGPT is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) Events(context.Context, *connect.Request[v1.EventsRequest], *connect.ServerStream[v1.EventsResponse]) error {

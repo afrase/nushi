@@ -227,6 +227,9 @@ var macOnly = map[string]bool{
 	nushiv1connect.NushiServiceSaveConnectionProcedure:   true,
 	nushiv1connect.NushiServiceDeleteConnectionProcedure: true,
 	nushiv1connect.NushiServiceTestConnectionProcedure:   true,
+	// The browser comes back to this computer.
+	nushiv1connect.NushiServiceSignInChatGPTProcedure:  true,
+	nushiv1connect.NushiServiceSignOutChatGPTProcedure: true,
 	// The settings file is this computer's: the phone has no rows of
 	// them, and settings never cross the relay (ADR 0166).
 	nushiv1connect.NushiServiceWatchSettingsProcedure:    true,

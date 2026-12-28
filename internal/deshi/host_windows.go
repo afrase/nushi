@@ -48,6 +48,12 @@ func (h *Host) SaveConnection(model.Connection, []byte, bool) (model.Connection,
 
 func (h *Host) DeleteConnection(string) error { return h.Ready() }
 
+func (h *Host) SignInChatGPT(context.Context, string) (model.Connection, string, error) {
+	return model.Connection{}, "", h.Ready()
+}
+
+func (h *Host) SignOutChatGPT(context.Context, string) error { return h.Ready() }
+
 func (h *Host) TestConnection(context.Context, string) (model.ConnectionTest, error) {
 	return model.ConnectionTest{}, h.Ready()
 }

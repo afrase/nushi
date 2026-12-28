@@ -3926,6 +3926,45 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Opens the user's browser on this computer to sign in to ChatGPT, for a
+  /// connection that uses their plan in place of a key. One is made if there is
+  /// none of that name. It answers once the browser is done, or 5 minutes later
+  /// with an error. A call that is cancelled ends the sign-in. API 194.
+  Future<nushiv1nushi.SignInChatGPTResponse> signInChatGPT(
+    nushiv1nushi.SignInChatGPTRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.signInChatGPT,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Ends that sign-in, at OpenAI too. The connection stays. API 194.
+  Future<nushiv1nushi.SignOutChatGPTResponse> signOutChatGPT(
+    nushiv1nushi.SignOutChatGPTRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.signOutChatGPT,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Streams every change to every chat from now on. The first message is
   /// empty: it says the subscription is live.
   Stream<nushiv1nushi.EventsResponse> events(

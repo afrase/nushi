@@ -42,6 +42,9 @@ func (s *session) options() []model.ConfigOption {
 	var efforts []string
 	var from harness.Source
 	for _, c := range connections {
+		if c.Name == now.Connection {
+			models.Note = planNote(c)
+		}
 		listed, err := s.lib.Models(c.Name)
 		if err != nil {
 			s.log.Warn("deshi's models can't be read", "connection", c.Name, "err", err)

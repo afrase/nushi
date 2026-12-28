@@ -42,7 +42,7 @@ func (h *Host) Connections() ([]model.Connection, error) {
 func shown(lib *harness.Harness, c harness.Connection) model.Connection {
 	models, _ := lib.Models(c.Name) // a list that can't be read is none, until the next test
 	out := model.Connection{Name: c.Name, API: string(c.API), BaseURL: c.BaseURL, KeyEnv: c.KeyEnv, HasKey: c.HasKey,
-		Headers: len(c.Headers) > 0, Models: len(models), ModelsURL: modelsURL(c.Address()), Listed: listed(c, models)}
+		Headers: len(c.Headers) > 0, Models: len(models), ModelsURL: modelsURL(c.Address()), Listed: listed(c, models), ChatGPT: onPlan(lib, c)}
 	out.Typed = typed(c, out.Listed)
 	return out
 }
@@ -272,10 +272,17 @@ func (h *Host) TestConnection(ctx context.Context, name string) (model.Connectio
 		return model.ConnectionTest{}, err
 	}
 	kept, _ := lib.Models(name)
-	words := failure(e)
-	first, n := utf8.DecodeRuneInString(words)
-	return model.ConnectionTest{Models: len(kept), Problem: string(unicode.ToUpper(first)) + words[n:], NoList: e.Kind == harness.KindNotFound,
+	return model.ConnectionTest{Models: len(kept), Problem: sentence(failure(e)), NoList: e.Kind == harness.KindNotFound,
 		Failure: kindOf(e)}, nil
+}
+
+// sentence is words with a capital first letter, for a line of their own.
+func sentence(words string) string {
+	first, n := utf8.DecodeRuneInString(words)
+	if n == 0 {
+		return ""
+	}
+	return string(unicode.ToUpper(first)) + words[n:]
 }
 
 // kindOf is the kind of a test's failure, as the app marks it.

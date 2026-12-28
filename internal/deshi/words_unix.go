@@ -109,7 +109,10 @@ func aboutAPI(message string) (said, hint string) {
 
 // mendedAt leads to where the user mends a failure, if anywhere.
 func mendedAt(e *harness.Error) []model.Option {
-	if atConnection(e) {
+	switch {
+	case atPlanLimit(e):
+		return []model.Option{manageUsage()}
+	case atConnection(e):
 		return model.ToConnections()
 	}
 	return nil
@@ -148,6 +151,9 @@ const maxWords = 500
 func failure(e *harness.Error) string {
 	if e == nil {
 		return "Deshi gave no reason"
+	}
+	if words := planWords(e); words != "" {
+		return words
 	}
 	words := cmp.Or(failures[e.Kind], string(e.Kind))
 	if e.Kind == harness.KindNoKey { // the library's own words, which name the connection or the variable
