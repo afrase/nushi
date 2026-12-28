@@ -25,7 +25,6 @@ func TestAboutNamesTheRoots(t *testing.T) {
 		if about["project"] != want {
 			t.Errorf("%s: the project's line is %q", folder, about["project"])
 		}
-
 	}
 }
 
