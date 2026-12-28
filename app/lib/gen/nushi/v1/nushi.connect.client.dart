@@ -3452,6 +3452,42 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Desktop only. Text from the chat log is read on explicit request.
+  Future<nushiv1nushi.InspectSessionResponse> inspectSession(
+    nushiv1nushi.InspectSessionRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.inspectSession,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Read totals across stored Deshi logs only when explicitly requested.
+  Future<nushiv1nushi.GetDeshiSpendingResponse> getDeshiSpending(
+    nushiv1nushi.GetDeshiSpendingRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.getDeshiSpending,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// The assistant as it stands (ADR 0168): on or off, its chat, agent and
   /// home, and Nushi's own instructions for it. Open to a device, whose
   /// app shows its chat only while it is on. API 170.

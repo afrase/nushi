@@ -1,0 +1,67 @@
+//go:build unix
+
+package deshi
+
+import (
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	harness "github.com/afrase/deshi"
+
+	"github.com/afrase/nushi/internal/model"
+)
+
+func TestInspectionTextPages(t *testing.T) {
+	text := strings.Repeat("x", (32<<10)-1) + "🍞"
+	c := harness.ContextReport{At: 6, Sections: []harness.ContextSection{{Text: text}}}
+	q := model.InspectionQuery{At: 6, Section: 1}
+	a, err := sectionText(c, q)
+	if err != nil || !utf8.ValidString(a.Text) || a.NextOffset != int64(len(a.Text)) {
+		t.Fatal("wrong first page")
+	}
+	q.Offset = a.NextOffset
+	b, err := sectionText(c, q)
+	if err != nil || b.NextOffset != 0 || a.Text+b.Text != text || b.At != q.At {
+		t.Fatal("wrong last page")
+	}
+	q.Offset++
+	if _, err := sectionText(c, q); err == nil {
+		t.Fatal("split a character")
+	}
+	for _, bad := range []model.InspectionQuery{{At: 6, Section: 2}, {Section: 1}, {At: 6, Section: 1, Offset: -1}} {
+		if _, err := sectionText(c, bad); err == nil {
+			t.Fatal("accepted invalid page")
+		}
+	}
+}
+
+func TestInspectionCountsFailedRequests(t *testing.T) {
+	var last model.UsageTold
+	v := newView(func(e model.AgentEvent) {
+		if m, ok := e.(model.UsageTold); ok {
+			last = m
+		}
+	})
+	v.take(harness.Event{Body: harness.TurnStarted{Turn: 1}})
+	v.take(harness.Event{Body: harness.Reply{Usage: &harness.Usage{Input: 7, Cost: 0.5}}})
+	v.take(harness.Event{Body: harness.TurnStarted{Turn: 2}})
+	v.take(harness.Event{Body: harness.RequestVoid{Usage: &harness.Usage{Estimate: 1.25, PriceSource: "user"}}})
+	if last.Used != 7 || !last.Costed || last.Cost != 0.5 || last.Estimate != 1.25 || last.Before == nil || *last.Before != 0.5 {
+		t.Fatalf("bad meter %+v", last)
+	}
+}
+
+func TestPricesSurviveEditingAListedModel(t *testing.T) {
+	prices := &harness.Prices{Output: new(3.0)}
+	c := harness.Connection{Models: map[string]harness.Said{"fern": {Prices: prices}}}
+	listed := []model.ListedModel{{ID: "fern"}}
+	setTyped(&c, []model.TypedModel{{ID: "fern", Window: 32000}}, listed)
+	if c.Models["fern"].Prices != prices {
+		t.Fatal("editing the window lost prices")
+	}
+	setTyped(&c, nil, listed)
+	if c.Models["fern"].Prices != prices {
+		t.Fatal("clearing the window lost prices")
+	}
+}

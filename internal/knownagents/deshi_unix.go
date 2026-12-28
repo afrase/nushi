@@ -27,6 +27,7 @@ func openDeshi(host *deshi.Host) func(env func() []string) chats.Open {
 // What a deshi Agent can do beyond a plain one (capabilities.go).
 var (
 	_ chats.Continuer = (*deshi.Agent)(nil)
+	_ chats.Inspector = (*deshi.Agent)(nil)
 	_ chats.Freer     = (*deshi.Agent)(nil)
 	_ chats.Compacter = (*deshi.Agent)(nil)
 	_ chats.Rewinder  = (*deshi.Agent)(nil)

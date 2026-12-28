@@ -1714,6 +1714,22 @@ abstract final class NushiService {
     nushiv1nushi.GetUsageResponse.new,
   );
 
+  /// Desktop only. Text from the chat log is read on explicit request.
+  static const inspectSession = connect.Spec(
+    '/$name/InspectSession',
+    connect.StreamType.unary,
+    nushiv1nushi.InspectSessionRequest.new,
+    nushiv1nushi.InspectSessionResponse.new,
+  );
+
+  /// Read totals across stored Deshi logs only when explicitly requested.
+  static const getDeshiSpending = connect.Spec(
+    '/$name/GetDeshiSpending',
+    connect.StreamType.unary,
+    nushiv1nushi.GetDeshiSpendingRequest.new,
+    nushiv1nushi.GetDeshiSpendingResponse.new,
+  );
+
   /// The assistant as it stands (ADR 0168): on or off, its chat, agent and
   /// home, and Nushi's own instructions for it. Open to a device, whose
   /// app shows its chat only while it is on. API 170.

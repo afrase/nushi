@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `d442656df446` (2026-12-25, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `b1b773923f34` (2026-12-28, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -143,3 +143,9 @@ Read at commit `77610b8`.
 ## Open
 - Not seen on a real server: which of its refusals come as which kind, and whether each lists windows and efforts. Nushi holds either way: an unknown window shows no meter, unknown efforts no choice.
 - A server that takes an effort and ignores it can't be told from one that uses it. Nushi then shows an effort that does nothing.
+
+## Spending and retained context (seen)
+
+- `Session.Snapshot` gives the context and spending at one record. `Session.Inspect` can show the context immediately before and after a compaction. It uses the records that build the model request, including the versions of files and command results retained there.
+- The server's USD cost, including an explicit zero, takes priority. Otherwise Deshi can estimate a request at the configured model rates or the cached catalog rates. Input excludes cache reads and writes. Reasoning is a subset of output.
+- `AccountingAt` counts through an event number, including rewound attempts and excluding a fork's inherited prefix. `Harness.Spending` groups saved chats by working folder and connection. `Ask` runs outside the session log.

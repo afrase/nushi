@@ -512,6 +512,12 @@ const (
 	NushiServiceLinkChatPullProcedure = "/nushi.v1.NushiService/LinkChatPull"
 	// NushiServiceGetUsageProcedure is the fully-qualified name of the NushiService's GetUsage RPC.
 	NushiServiceGetUsageProcedure = "/nushi.v1.NushiService/GetUsage"
+	// NushiServiceInspectSessionProcedure is the fully-qualified name of the NushiService's
+	// InspectSession RPC.
+	NushiServiceInspectSessionProcedure = "/nushi.v1.NushiService/InspectSession"
+	// NushiServiceGetDeshiSpendingProcedure is the fully-qualified name of the NushiService's
+	// GetDeshiSpending RPC.
+	NushiServiceGetDeshiSpendingProcedure = "/nushi.v1.NushiService/GetDeshiSpending"
 	// NushiServiceGetAssistantProcedure is the fully-qualified name of the NushiService's GetAssistant
 	// RPC.
 	NushiServiceGetAssistantProcedure = "/nushi.v1.NushiService/GetAssistant"
@@ -1238,6 +1244,10 @@ type NushiServiceClient interface {
 	// limits agents reported. The Mac's only: it names project folders and
 	// chats' titles, which the phone has no page for. API 126.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// Desktop only. Text from the chat log is read on explicit request.
+	InspectSession(context.Context, *connect.Request[v1.InspectSessionRequest]) (*connect.Response[v1.InspectSessionResponse], error)
+	// Read totals across stored Deshi logs only when explicitly requested.
+	GetDeshiSpending(context.Context, *connect.Request[v1.GetDeshiSpendingRequest]) (*connect.Response[v1.GetDeshiSpendingResponse], error)
 	// The assistant as it stands (ADR 0168): on or off, its chat, agent and
 	// home, and Nushi's own instructions for it. Open to a device, whose
 	// app shows its chat only while it is on. API 170.
@@ -2384,6 +2394,18 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("GetUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		inspectSession: connect.NewClient[v1.InspectSessionRequest, v1.InspectSessionResponse](
+			httpClient,
+			baseURL+NushiServiceInspectSessionProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("InspectSession")),
+			connect.WithClientOptions(opts...),
+		),
+		getDeshiSpending: connect.NewClient[v1.GetDeshiSpendingRequest, v1.GetDeshiSpendingResponse](
+			httpClient,
+			baseURL+NushiServiceGetDeshiSpendingProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("GetDeshiSpending")),
+			connect.WithClientOptions(opts...),
+		),
 		getAssistant: connect.NewClient[v1.GetAssistantRequest, v1.GetAssistantResponse](
 			httpClient,
 			baseURL+NushiServiceGetAssistantProcedure,
@@ -2701,6 +2723,8 @@ type nushiServiceClient struct {
 	findChatPull            *connect.Client[v1.FindChatPullRequest, v1.FindChatPullResponse]
 	linkChatPull            *connect.Client[v1.LinkChatPullRequest, v1.LinkChatPullResponse]
 	getUsage                *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	inspectSession          *connect.Client[v1.InspectSessionRequest, v1.InspectSessionResponse]
+	getDeshiSpending        *connect.Client[v1.GetDeshiSpendingRequest, v1.GetDeshiSpendingResponse]
 	getAssistant            *connect.Client[v1.GetAssistantRequest, v1.GetAssistantResponse]
 	setAssistant            *connect.Client[v1.SetAssistantRequest, v1.SetAssistantResponse]
 	listSchedules           *connect.Client[v1.ListSchedulesRequest, v1.ListSchedulesResponse]
@@ -3596,6 +3620,16 @@ func (c *nushiServiceClient) GetUsage(ctx context.Context, req *connect.Request[
 	return c.getUsage.CallUnary(ctx, req)
 }
 
+// InspectSession calls nushi.v1.NushiService.InspectSession.
+func (c *nushiServiceClient) InspectSession(ctx context.Context, req *connect.Request[v1.InspectSessionRequest]) (*connect.Response[v1.InspectSessionResponse], error) {
+	return c.inspectSession.CallUnary(ctx, req)
+}
+
+// GetDeshiSpending calls nushi.v1.NushiService.GetDeshiSpending.
+func (c *nushiServiceClient) GetDeshiSpending(ctx context.Context, req *connect.Request[v1.GetDeshiSpendingRequest]) (*connect.Response[v1.GetDeshiSpendingResponse], error) {
+	return c.getDeshiSpending.CallUnary(ctx, req)
+}
+
 // GetAssistant calls nushi.v1.NushiService.GetAssistant.
 func (c *nushiServiceClient) GetAssistant(ctx context.Context, req *connect.Request[v1.GetAssistantRequest]) (*connect.Response[v1.GetAssistantResponse], error) {
 	return c.getAssistant.CallUnary(ctx, req)
@@ -4372,6 +4406,10 @@ type NushiServiceHandler interface {
 	// limits agents reported. The Mac's only: it names project folders and
 	// chats' titles, which the phone has no page for. API 126.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// Desktop only. Text from the chat log is read on explicit request.
+	InspectSession(context.Context, *connect.Request[v1.InspectSessionRequest]) (*connect.Response[v1.InspectSessionResponse], error)
+	// Read totals across stored Deshi logs only when explicitly requested.
+	GetDeshiSpending(context.Context, *connect.Request[v1.GetDeshiSpendingRequest]) (*connect.Response[v1.GetDeshiSpendingResponse], error)
 	// The assistant as it stands (ADR 0168): on or off, its chat, agent and
 	// home, and Nushi's own instructions for it. Open to a device, whose
 	// app shows its chat only while it is on. API 170.
@@ -5514,6 +5552,18 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("GetUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServiceInspectSessionHandler := connect.NewUnaryHandler(
+		NushiServiceInspectSessionProcedure,
+		svc.InspectSession,
+		connect.WithSchema(nushiServiceMethods.ByName("InspectSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceGetDeshiSpendingHandler := connect.NewUnaryHandler(
+		NushiServiceGetDeshiSpendingProcedure,
+		svc.GetDeshiSpending,
+		connect.WithSchema(nushiServiceMethods.ByName("GetDeshiSpending")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceGetAssistantHandler := connect.NewUnaryHandler(
 		NushiServiceGetAssistantProcedure,
 		svc.GetAssistant,
@@ -6002,6 +6052,10 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceLinkChatPullHandler.ServeHTTP(w, r)
 		case NushiServiceGetUsageProcedure:
 			nushiServiceGetUsageHandler.ServeHTTP(w, r)
+		case NushiServiceInspectSessionProcedure:
+			nushiServiceInspectSessionHandler.ServeHTTP(w, r)
+		case NushiServiceGetDeshiSpendingProcedure:
+			nushiServiceGetDeshiSpendingHandler.ServeHTTP(w, r)
 		case NushiServiceGetAssistantProcedure:
 			nushiServiceGetAssistantHandler.ServeHTTP(w, r)
 		case NushiServiceSetAssistantProcedure:
@@ -6751,6 +6805,14 @@ func (UnimplementedNushiServiceHandler) LinkChatPull(context.Context, *connect.R
 
 func (UnimplementedNushiServiceHandler) GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.GetUsage is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) InspectSession(context.Context, *connect.Request[v1.InspectSessionRequest]) (*connect.Response[v1.InspectSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.InspectSession is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) GetDeshiSpending(context.Context, *connect.Request[v1.GetDeshiSpendingRequest]) (*connect.Response[v1.GetDeshiSpendingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.GetDeshiSpending is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) GetAssistant(context.Context, *connect.Request[v1.GetAssistantRequest]) (*connect.Response[v1.GetAssistantResponse], error) {

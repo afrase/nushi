@@ -95,9 +95,10 @@ var (
 	_ chats.GoneReader   = freehand.Harness{}
 	_ chats.NoticeReader = freehand.Harness{}
 
-	_ chats.Forker      = deshi.Harness{}
-	_ chats.TaskStopper = deshi.Harness{}
-	_ chats.GoneReader  = deshi.Harness{}
+	_ chats.Forker       = deshi.Harness{}
+	_ chats.TaskStopper  = deshi.Harness{}
+	_ chats.ContextAsker = deshi.Harness{}
+	_ chats.GoneReader   = deshi.Harness{}
 
 	// The app shows these by what the daemon says, not by the agent's name.
 	_ skills.BuiltIn = claudeskills.Claude{}

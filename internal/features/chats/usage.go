@@ -41,7 +41,7 @@ func (c *chat) usageToldLocked(e model.UsageTold) {
 	// Between turns the agent's items have settled. During one of
 	// Nushi's, which ends with the prompt's answer, a model call's.
 	c.copyLocked(c.started.IsZero())
-	c.usage.Used, c.usage.Size = e.Used, e.Size
+	c.usage.Used, c.usage.Size, c.usage.Estimate = e.Used, e.Size, e.Estimate
 	if e.Costed {
 		c.usage.Cost, c.usage.Currency, c.costed = e.Cost, e.Currency, true
 	}
