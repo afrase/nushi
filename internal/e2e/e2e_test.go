@@ -218,7 +218,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	anteStore := anteStores(dataDir)
 	// hosts kill the fake Ante hosts started, under mu.
 	var hosts []func()
-	anteHosts := func(string) (agentproc.Program, error) { //nolint:unparam // an ante.Spawn, which can fail
+	anteHosts := func(string) (agentproc.Program, error) {
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
 		go func() { anteStore.Serve(inR, outW); _ = outW.Close() }()

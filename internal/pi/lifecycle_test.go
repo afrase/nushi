@@ -20,7 +20,7 @@ func TestBridgeLifecycle(t *testing.T) {
 				store := &pitest.Store{Sessions: t.TempDir(), Waiting: make(chan string)}
 				var mu sync.Mutex
 				var kills []func()
-				spawn := func(cwd string, args ...string) (agentproc.Program, error) { //nolint:unparam // a Spawn, which can fail
+				spawn := func(cwd string, args ...string) (agentproc.Program, error) {
 					inR, inW := io.Pipe()
 					outR, outW := io.Pipe()
 					go func() { store.Serve(inR, outW, cwd, args); _ = outW.Close() }()
