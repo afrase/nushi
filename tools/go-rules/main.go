@@ -17,7 +17,7 @@
 //     one place decides how the process ends and what it reads.
 //
 // Test files, the test helper packages (helpers), testdata, generated
-// code and the app are left out. Types are checked for each of systems,
+// code and the app are left out. Types are checked for each buildable target,
 // so a file built for one only is checked too. It prints each use where
 // it may not be, and each entry of open-maps.txt that no longer names
 // one, and exits 1. make lint-go runs it from the repository's root.
@@ -35,6 +35,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -110,7 +111,7 @@ func check(root string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, goos := range systems {
+	for _, goos := range systems(runtime.GOOS) {
 		typed, err := typedUses(root, goos, types)
 		if err != nil {
 			return nil, err

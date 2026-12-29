@@ -96,3 +96,15 @@ func TestReadAllowedRefusesALineWithoutWhy(t *testing.T) {
 		}
 	}
 }
+
+// Linux checks the portable targets. The Mac run must still check all three.
+func TestSystems(t *testing.T) {
+	for host, want := range map[string][]string{
+		"linux":  {"linux", "windows"},
+		"darwin": {"darwin", "linux", "windows"},
+	} {
+		if got := systems(host); !slices.Equal(got, want) {
+			t.Errorf("systems(%q) = %v, want %v", host, got, want)
+		}
+	}
+}

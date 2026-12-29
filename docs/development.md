@@ -64,7 +64,7 @@ Use focused checks locally or let GitHub Actions run them. Agents run `make chec
 
 `make lint` builds golangci-lint and govulncheck from `tools/lint/go.mod` into `bin/`. `.golangci.yml` explains each disabled linter. Format with `bin/golangci-lint fmt ./...`.
 
-`make lint-go` starts with `tools/go-rules`. It checks handwritten code on all three platforms, including aliases, named types and generic instances. It skips tests, listed `helpers`, `testdata`, generated files and the app.
+`make lint-go` starts with `make lint-portable` (`tools/go-rules` and govulncheck). The rules check the syntax of all handwritten Go and check types, including aliases, named types and generic instances, for Linux and Windows. A Mac also checks Darwin types, which need cgo and the Mac SDK. `go-rules` skips tests, listed `helpers`, `testdata`, generated files and the app.
 
 - Document maps from strings to `any` in `tools/go-rules/open-maps.txt` by declaration or `*` for a file. Give the reason. Remove stale entries. Other code can pass an approved type through. Only listed declarations can use literals, `make`, conversions, indexing, ranges, `delete` or `clear` on it.
 - Keep `Main`, `os.Exit`, `os.Args`, `os.Stdin` and `log.Fatal` in package `main`. See [Go conventions](agents/conventions.md).
@@ -132,7 +132,7 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 ### Platform jobs
 
 - macOS runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate.
-- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
+- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-portable`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
 - Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
 - Windows builds the daemon and runs selected tests. Go and app changes also build the installer with `tools/release.sh 0.0.0-ci windows`, which compiles the C++ runner with the pinned WebView2 SDK (ADR 0125). `tools/windows-installer-smoke.ps1` then installs it for the runner's account, upgrades it and uninstalls it with a daemon running, without launching the app (ADR 0177). The job keeps the installer as the `windows-installer` artifact. The job also runs the registry and browser tab tests (ADRs 0180 and 0176).
 

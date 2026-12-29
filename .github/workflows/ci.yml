@@ -160,7 +160,7 @@ jobs:
       # golangci-lint and govulncheck as built: they change with their module and Go.
       - id: lint-tools
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: &mac-tools
+        with: &lint-tools
           path: |
             bin/golangci-lint
             bin/govulncheck
@@ -210,7 +210,7 @@ jobs:
           if-no-files-found: warn
       - if: env.WRITE_CACHE == 'true' && steps.lint-tools.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: *mac-tools
+        with: *lint-tools
       - if: ${{ !cancelled() && env.WRITE_CACHE == 'true' && steps.lint-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -515,7 +515,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -525,14 +525,12 @@ jobs:
       - *go-platform
       - *restore-go-lint
       - *cache-go-lint
-      # golangci-lint as built, as in the macOS job (make lint-linux runs it for Linux).
+      # Cache the same pinned tools as on macOS, built for this host.
       - id: lint-tools
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: &linux-tools
-          path: bin/golangci-lint
-          key: lint-tools-${{ runner.os }}-${{ runner.arch }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles('tools/lint/go.mod', 'tools/lint/go.sum') }}
+        with: *lint-tools
       - if: steps.lint-tools.outputs.cache-hit == 'true'
-        run: touch bin/golangci-lint
+        run: touch bin/golangci-lint bin/govulncheck
       # Its results as on the Mac: one entry a week, saved by main's pushes.
       - id: week
         run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
@@ -547,9 +545,18 @@ jobs:
       # Everything type-checks, vets and lints for Windows, tests included: what macOS and Linux share stays in _unix.go files (ADR 0124).
       - if: ${{ !cancelled() }}
         run: make lint-windows
+      # A release rebuilt from an older tag still runs these checks on Mac.
+      - name: Go rules and vulnerability checks
+        if: ${{ !cancelled() }}
+        env:
+          RELEASE_REF: ${{ inputs.ref }}
+        run: |
+          if [ -z "$RELEASE_REF" ] || grep -q '^lint-portable:' Makefile; then
+            make lint-portable
+          fi
       - if: env.WRITE_CACHE == 'true' && steps.lint-tools.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: *linux-tools
+        with: *lint-tools
       - if: ${{ !cancelled() && env.WRITE_CACHE == 'true' && steps.lint-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
