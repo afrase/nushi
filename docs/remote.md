@@ -49,10 +49,11 @@ Swipe left on a chat to reveal **Pin** or **Unpin** and **Archive**. Tap a butto
 
 The chat bar names the project and branch under the title. In a chat you can answer prompts and stop a turn with ■. When **Stop and send** appears, use **+ › Stop and keep draft** to stop without sending.
 
-The message box uses your browser’s text selection and spelling controls. It shows Markdown as plain text while you type.
+All text fields use your phone’s selection controls. The message box, quoted replies and answers to questions show Markdown as plain text while you type. Your browser checks spelling in messages and quoted replies.
 
 Press Return to start a new line. Tap **Send** to send your message. While the agent works, what you write can wait its turn (**Queue**) or interrupt it (**Stop and send**). Tap a queued message to edit it, **Send now** to interrupt with it or × to remove it.
 
+- Select text in the chat and tap **Reply** to quote it. Return adds the reply to your draft. Tap its card to edit it, then tap **Save** or press Return. Neither action sends the message.
 - Tap **+ › Paste** to insert copied text at the cursor, replace a selection or attach a screenshot. Your browser may ask you to confirm. You can also touch and hold the message box for the phone’s own Paste menu.
 - Before the first message, dismiss the keyboard to see the folder and worktree choices below the box.
 - While the keyboard is open, tap **+** to change the model, access or other agent options. They also move there when space is tight.

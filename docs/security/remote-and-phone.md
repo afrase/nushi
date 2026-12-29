@@ -126,7 +126,7 @@ Archiving a chat stops its agent and closes its terminals. Swiping left in the c
 
 ### Checking spelling on the phone
 
-- **Reads:** The browser edits the message draft in a plain text area with spelling enabled. Single-line fields, including answers to questions, have spelling off. The pairing link has autocorrection and spelling turned off.
+- **Reads:** The browser edits the message draft and quoted replies in plain text areas with spelling enabled. Single-line fields, including answers to questions, have spelling off. The pairing link has autocorrection and spelling turned off.
 - **Limits:** The browser and keyboard control how they process the draft. Check their settings if you want to avoid online spelling services. Nushi makes no spelling request to the daemon or a dictionary service.
 - **See:** `app/lib/controls/browser_field_web.dart`, `app/lib/phone/keyboard_web.dart`, [ADR 0083](../adr/0083-spell-check-is-the-macs-own.md).
 
@@ -140,8 +140,9 @@ Archiving a chat stops its agent and closes its terminals. Swiping left in the c
 
 Return starts a new line in the composer. This prevents an accidental key press from sending an unfinished draft or interrupting a turn.
 
+- **Writes:** Return in a quoted reply adds it to the draft or saves an edit to its card. Neither action sends a message.
 - **Sends:** The composer submits a draft with `SendPrompt` only when you press **Send**, **Queue**, **Send instead** or **Stop and send**. Both ■ and **+ › Stop and keep draft** request `CancelTurn` without submitting the draft.
-- **See:** [ADR 0147](../adr/0147-enter-starts-a-new-line.md), `app/lib/composer/composer.dart`.
+- **See:** [ADR 0147](../adr/0147-enter-starts-a-new-line.md), `app/lib/composer/composer.dart`, `app/lib/composer/replies.dart`.
 
 ### Where a chat was read on the phone
 

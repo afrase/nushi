@@ -96,3 +96,11 @@ Widget browserEditor(
           ),
   ),
 );
+
+/// Safari can finish composition before delivering the candidate's Enter
+/// with keyCode 229. Leave that key to the input method too.
+bool browserReturn(web.KeyboardEvent event, {required bool composing}) =>
+    event.key == 'Enter' &&
+    !composing &&
+    !event.isComposing &&
+    event.keyCode != 229;

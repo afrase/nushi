@@ -1,6 +1,7 @@
 import 'dart:js_interop';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:nushi/controls/browser_editing_web.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/phone_input.dart';
@@ -108,6 +109,11 @@ class BrowserFieldState extends State<BrowserField> {
       _read();
     });
     listen(area, 'input', _read);
+    if (widget.field?.onSubmitted != null) {
+      area
+        ..enterKeyHint = 'done'
+        ..addEventListener('keydown', _key.toJS, options);
+    }
     listen(area, 'select', _selection);
     listen(area, 'selectionchange', _selection);
     // Older WebKit reports caret moves on the document.
@@ -123,6 +129,26 @@ class BrowserFieldState extends State<BrowserField> {
         if (_node.hasFocus) _focus(true);
       }).toJS,
     )..observe(area);
+  }
+
+  /// Return adds a quoted reply or saves its edit. Leave line breaks to
+  /// the browser, including every Return in the main message box.
+  void _key(web.KeyboardEvent event) {
+    if (!browserReturn(event, composing: _composing) ||
+        event.shiftKey ||
+        event.altKey ||
+        event.ctrlKey) {
+      return;
+    }
+    event.preventDefault();
+    if (event.repeat ||
+        widget.locked ||
+        openMenus.value != 0 ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    _read();
+    widget.field?.onSubmitted?.call(widget.text.text);
   }
 
   void _focus(bool focused) => focusBrowserEditor(_area, focused);
@@ -219,7 +245,19 @@ class BrowserFieldState extends State<BrowserField> {
         ? 1
         : math.max(1, ((area.scrollHeight - _around) / _line).round());
     if (shrink) area.style.height = '100%';
-    if (_rows != count) setState(() => _rows = count);
+    if (_rows == count) return;
+    final growing = count > _rows && _rows < widget.lines;
+    setState(() => _rows = count);
+    // A pasted link can grow under an already-open keyboard. Reveal the
+    // new lines once Flutter has laid them out. The draft is pinned above
+    // the keyboard and scrolls its own text.
+    if (growing && widget.field != null && _node.hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _node.hasFocus) {
+          context.findRenderObject()?.showOnScreen();
+        }
+      });
+    }
   }
 
   @override
@@ -276,9 +314,17 @@ class BrowserFieldState extends State<BrowserField> {
       focus: _node,
       field: widget.field,
       onFocusChange: _focus,
-      onKeyEvent: (_, _) => _composing || widget.locked
-          ? KeyEventResult.skipRemainingHandlers
-          : KeyEventResult.ignored,
+      onKeyEvent: (_, e) {
+        if (_composing || widget.locked) {
+          return KeyEventResult.skipRemainingHandlers;
+        }
+        if (widget.field != null &&
+            e.logicalKey != LogicalKeyboardKey.escape &&
+            e.logicalKey != LogicalKeyboardKey.tab) {
+          return KeyEventResult.skipRemainingHandlers;
+        }
+        return KeyEventResult.ignored;
+      },
       child: SizedBox(
         height: _around + math.min(_rows, widget.lines) * _line,
         child: HtmlElementView.fromTagName(

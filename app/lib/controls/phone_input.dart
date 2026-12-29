@@ -2,7 +2,7 @@ import 'package:nushi/controls/browser_field_stub.dart'
     if (dart.library.js_interop) 'package:nushi/controls/browser_field_web.dart';
 import 'package:nushi/controls/browser_line_stub.dart'
     if (dart.library.js_interop) 'package:nushi/controls/browser_line_web.dart';
-import 'package:nushi/controls/controls.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -43,4 +43,38 @@ abstract final class PhoneArea {
   }
 
   static const _pad = 6.0;
+}
+
+/// Keep the same scrollable layout as the phone rotates, so the browser
+/// keeps its selection. Use the keyboard's reported height directly:
+/// animating from the old height can squeeze a dialog to nothing.
+Widget textDialog(
+  BuildContext context,
+  String title,
+  Widget content,
+  List<Widget> actions,
+) {
+  final phone = TouchTargets.of(context);
+  final dialog = nushiDialog(title, content, actions, tight: phone);
+  if (!phone) return dialog;
+  return Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: MediaQuery.removeViewInsets(
+      context: context,
+      removeBottom: true,
+      child: NotificationListener<ScrollMetricsNotification>(
+        // The keyboard can get shorter on rotation even as the dialog
+        // loses room. Reveal the editor when its viewport shrinks or the
+        // reply grows, not on a scroll the user made.
+        onNotification: (n) {
+          if (n.depth == 0 && n.metrics.extentAfter > 0) {
+            final focus = FocusScope.of(context).focusedChild;
+            focus?.context?.findRenderObject()?.showOnScreen();
+          }
+          return false;
+        },
+        child: dialog,
+      ),
+    ),
+  );
 }

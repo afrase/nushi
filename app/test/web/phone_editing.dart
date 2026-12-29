@@ -5,6 +5,7 @@ import 'package:nushi/controls/browser_field_web.dart';
 import 'package:nushi/controls/browser_line_web.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/phone/keyboard.dart';
 import 'package:nushi/phone/touch_outside.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:web/web.dart' as web;
@@ -36,7 +37,11 @@ Future<void> loadPhoneStyles() async {
   expect(faces.toDart.single.status, 'loaded');
 }
 
-Future<void> showPhonePage(WidgetTester tester, Widget page) async {
+Future<void> showPhonePage(
+  WidgetTester tester,
+  Widget page, {
+  ValueNotifier<double>? keyboard,
+}) async {
   tester.view
     ..devicePixelRatio = 1
     ..physicalSize = const Size(390, 844);
@@ -52,7 +57,9 @@ Future<void> showPhonePage(WidgetTester tester, Widget page) async {
         child: TouchTargets(
           child: MediaQuery.withClampedTextScaling(
             minScaleFactor: 1.15,
-            child: child!,
+            child: keyboard == null
+                ? child!
+                : KeyboardInset(keyboard, child: child!),
           ),
         ),
       ),
@@ -104,11 +111,16 @@ Future<void> focusEditor(WidgetTester tester, web.HTMLElement field) async {
   await tester.pumpAndSettle();
 }
 
-void enterIn(web.HTMLElement input, {int code = 13}) {
-  input.dispatchEvent(
-    web.KeyboardEvent(
-      'keydown',
-      web.KeyboardEventInit(key: 'Enter', keyCode: code),
-    ),
-  );
-}
+/// True if the app took Return rather than leaving it to the browser.
+bool enterIn(web.HTMLElement input, {int code = 13, bool shift = false}) =>
+    !input.dispatchEvent(
+      web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(
+          key: 'Enter',
+          keyCode: code,
+          cancelable: true,
+          shiftKey: shift,
+        ),
+      ),
+    );

@@ -27,3 +27,5 @@ Use the same visible input for chat search, long menus and **Another folder**. K
 Use the single-line input for the device name and the draft’s growing text area for the pairing link. The link still shows at most three lines and takes updates from the scanner. Unlike the draft, it must stay out of spelling and autocorrection. Ask the browser not to save or suggest form values.
 
 Questions use a single line for an answer or a note on a choice. Give each question its own field so Undo cannot restore another question’s answer. Keep Return with the input method during composition, including a final candidate key that WebKit reports after composition ends.
+
+Use the growing text area both to write a quoted reply and to edit its card. Return adds or saves a reply in the draft. It never sends the draft. Keep the focused editor visible when its content grows or the dialog loses room on rotation, even if the keyboard gets shorter.

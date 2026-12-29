@@ -132,14 +132,7 @@ class BrowserLineState extends State<BrowserLine> {
   }
 
   void _key(web.KeyboardEvent event) {
-    // Safari can end composition before delivering the candidate's Enter
-    // with keyCode 229. Leave that key to the input method too.
-    if (event.key != 'Enter' ||
-        _composing ||
-        event.isComposing ||
-        event.keyCode == 229) {
-      return;
-    }
+    if (!browserReturn(event, composing: _composing)) return;
     event.preventDefault();
     if (event.repeat || !_available || _field.readOnly) return;
     if (ModalRoute.isCurrentOf(context) == false) return;

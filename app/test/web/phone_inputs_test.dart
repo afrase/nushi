@@ -148,7 +148,9 @@ void main() {
     'pairing uses the edited name and keeps the link out of spelling',
     (tester) async {
       final phone = Phone(PhonePlatform());
-      await showPhonePage(tester, PairScreen(phone));
+      final keyboard = ValueNotifier(0.0);
+      addTearDown(keyboard.dispose);
+      await showPhonePage(tester, PairScreen(phone), keyboard: keyboard);
       final name = mountLine(tester);
       final link = mountArea(tester);
       expect(name.value, 'Web browser');
@@ -170,6 +172,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<PhoneButton>(pair).onTap, isNotNull);
       expect(name.value, 'Potting shed');
+      keyboard.value = 475;
+      await tester.pumpAndSettle();
       final height = tester.getSize(find.byType(HtmlElementView).last).height;
       // From the QR link handler, not an edit in the field.
       phone.platform.onPairLink!('a\nb\nc\nd');
@@ -178,6 +182,10 @@ void main() {
       expect(
         tester.getSize(find.byType(HtmlElementView).last).height,
         closeTo(height + 2 * 16.1 * 1.4, .01),
+      );
+      expect(
+        tester.getRect(find.byType(HtmlElementView).last).bottom,
+        lessThanOrEqualTo(844 - keyboard.value),
       );
       link
         ..value = ''

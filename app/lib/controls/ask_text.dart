@@ -158,8 +158,8 @@ class _AskTextState extends State<_AskText> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final phone = TouchTargets.of(context);
-    final dialog = nushiDialog(
+    final dialog = textDialog(
+      context,
       widget.title,
       Column(
         mainAxisSize: MainAxisSize.min,
@@ -188,28 +188,9 @@ class _AskTextState extends State<_AskText> {
           onPressed: _can ? _submit : null,
         ),
       ],
-      // Keep the same scrollable layout when the phone rotates so the
-      // browser keeps its input, focus and selection.
-      tight: phone,
     );
     // Esc and a click outside wait for the check too: closed meanwhile,
     // the dialog would say nothing happened while the daemon did it.
-    return PopScope(
-      canPop: !_checking,
-      // The browser already reports the keyboard as it moves. Animating
-      // from its old height on rotation can squeeze the dialog to nothing.
-      child: phone
-          ? Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: MediaQuery.removeViewInsets(
-                context: context,
-                removeBottom: true,
-                child: dialog,
-              ),
-            )
-          : dialog,
-    );
+    return PopScope(canPop: !_checking, child: dialog);
   }
 }
