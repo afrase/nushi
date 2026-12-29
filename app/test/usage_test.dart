@@ -64,11 +64,17 @@ void main() {
     });
   }
 
-  test('a cost shows as the agent reports it, and 0 shows nothing', () {
+  test('a currency identifies a reported chat cost, including zero', () {
     expect(cost(Usage(cost: 0.19, currency: 'USD')), r'$0.19');
     expect(cost(Usage(cost: 1.5, currency: 'EUR')), '1.50 EUR');
-    expect(cost(Usage(cost: 0, currency: 'USD')), '');
+    expect(cost(Usage(cost: 0, currency: 'USD')), r'$0.00');
     expect(cost(Usage(cost: 0.19)), '');
+  });
+
+  test('a zero API estimate survives a chat update', () {
+    final u = Usage.fromBuffer(Usage(estimatedUsd: 0).writeToBuffer());
+    expect(spendOf(chatCosts(u)), r'≈$0.00');
+    expect(spendOf(chatCosts(Usage())), '');
   });
 
   test('usage totals distinguish missing, zero and sub-cent spend', () {

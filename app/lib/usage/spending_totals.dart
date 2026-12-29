@@ -27,10 +27,7 @@ class DeshiSpendingSettings extends StatelessWidget {
         'All saved sessions',
         description:
             'Includes command-line sessions and estimates, across all dates.',
-        control: Button(
-          label: 'View spending',
-          onPressed: () => _open(context),
-        ),
+        control: Button(label: 'View costs', onPressed: () => _open(context)),
       ),
     ],
   );
@@ -50,7 +47,7 @@ class _AllSessions extends StatelessWidget {
     final rows = [
       _Answer(
         total.requests == 0 ? 'Nothing yet' : _amount(total),
-        [_whose, ?_unpriced(total)].join(' '),
+        [?_costNote(total), _whose].join(' '),
       ),
       ..._groups('By folder', sums.folders),
       ..._groups('By provider', sums.providers),
@@ -81,7 +78,7 @@ class _AllSessions extends StatelessWidget {
           body: (_) => _Facts([
             ..._figures(s),
             ('Requests to the model', '${s.requests}'),
-          ], note: _unpriced(s)),
+          ], note: _costNote(s)),
         ),
     ];
   }

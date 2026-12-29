@@ -208,6 +208,7 @@ InspectSessionResponse _report(InspectSessionRequest q) {
                 )
               : (spend.deepCopy()
                   ..estimated = usd
+                  ..estimatedRequests = Int64(i == 4 ? 2 : 1)
                   ..requests = Int64(i == 4 ? 2 : 1)),
           attempts: [
             RequestSpend(
@@ -229,7 +230,16 @@ void main() {
     tester,
   ) async {
     viewport(tester, const Size(1000, 760));
-    final sum = _report(InspectSessionRequest()).total;
+    final estimated = _report(InspectSessionRequest()).total;
+    final reported = SessionSpend(requests: Int64.ONE, reported: 1);
+    final free = SessionSpend(
+      requests: Int64.ONE,
+      estimatedRequests: Int64.ONE,
+    );
+    final sum = estimated.deepCopy()
+      ..requests += reported.requests + free.requests
+      ..estimatedRequests += free.estimatedRequests
+      ..reported = reported.reported;
     final fake = settingsFake()
       ..usage = GetUsageResponse()
       ..on(
@@ -237,7 +247,11 @@ void main() {
             ? GetDeshiSpendingResponse(
                 activity: _activity(),
                 total: sum,
-                providers: [MapEntry('Bakery', sum)],
+                providers: [
+                  MapEntry('Bakery', estimated),
+                  MapEntry('Mill', reported),
+                  MapEntry('Pantry', free),
+                ],
                 folders: [MapEntry('/bread', sum)],
               )
             : null,
@@ -249,10 +263,17 @@ void main() {
     final calls = fake.calls.whereType<GetDeshiSpendingRequest>();
     expect(calls, isEmpty);
     await render(tester, find.byType(MaterialApp), 'deshi-usage');
-    await tester.tap(find.text('View spending'));
+    await tester.tap(find.text('View costs'));
     await tester.pumpAndSettle();
     expect(calls.length, 1);
-    expect(find.text(r'About $3.70'), findsOneWidget);
+    expect(find.text(r'≈$4.70'), findsNWidgets(2));
+    expect(
+      find.textContaining(r'Reported cost: $1.00. Estimated API cost: $3.70'),
+      findsOneWidget,
+    );
+    expect(find.text(r'≈$3.70'), findsOneWidget);
+    expect(find.text(r'$1.00'), findsOneWidget);
+    expect(find.text(r'≈$0.00'), findsOneWidget);
     expect(find.text('Bakery'), findsOneWidget);
     expect(find.text('/bread'), findsOneWidget);
     expect(find.text('Bash'), findsOneWidget);
@@ -270,6 +291,7 @@ void main() {
       final d = await fake.connect(tester);
       addTearDown(d.dispose);
       final state = ChatState('c', '/bread')
+        ..loaded = true
         ..agent = 'deshi'
         ..title = 'Rye for the weekend'
         ..usage = Usage(cost: 0.8, currency: 'USD', estimatedUsd: 0.24);
@@ -289,7 +311,16 @@ void main() {
       await tester.pumpAndSettle();
       final requests = fake.calls.whereType<InspectSessionRequest>();
       expect(requests, isEmpty);
-      expect(find.text('Estimated cost'), findsOneWidget);
+      expect(find.text('Reported cost'), findsOneWidget);
+      expect(find.text(r'$0.80'), findsOneWidget);
+      expect(find.text('Estimated API cost'), findsOneWidget);
+      expect(find.text(r'$0.24'), findsOneWidget);
+      await render(
+        tester,
+        find.byType(MaterialApp),
+        'deshi-costs-$width',
+        crop: tester.getRect(find.byType(DetailsPanel)),
+      );
       Future<void> open(String name) async {
         final target = find.text(name).last;
         await tester.ensureVisible(target);
@@ -301,8 +332,13 @@ void main() {
       await open('Usage of this chat');
       expect(requests.single.chatId, 'c');
       expect(find.text('Rye for the weekend'), findsOneWidget);
-      expect(find.text(r'About $3.70'), findsOneWidget);
-      expect(find.textContaining('from public prices'), findsOneWidget);
+      expect(find.text(r'≈$3.70'), findsOneWidget);
+      expect(find.text(r'≈$2.10'), findsOneWidget);
+      expect(find.text(r'≈<$0.01'), findsOneWidget);
+      expect(
+        find.textContaining('Estimated API cost from public prices'),
+        findsOneWidget,
+      );
       expect(find.textContaining('1 request reported no'), findsOneWidget);
       expect(find.text('Compacted the chat'), findsOneWidget);
       expect(find.text('Went on by itself'), findsOneWidget);
@@ -318,6 +354,11 @@ void main() {
       expect(find.text('2, 1 tried again'), findsOneWidget);
       expect(find.text('Bakery/rye-large'), findsOneWidget);
       await render(tester, find.byType(MaterialApp), 'cost-open-$width');
+      await open(flour);
+      expect(
+        find.textContaining('still counts after a rewind'),
+        findsOneWidget,
+      );
 
       await open('Context');
       expect(find.text('9% full'), findsOneWidget);

@@ -14,11 +14,16 @@ String tokens(int n) => switch (n) {
 String _short(double v) =>
     v >= 100 || v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 
-/// The session's cost so far, as the agent reports it ("$0.19"), or ''.
-/// Nothing for a cost of 0: a login that isn't paid by the token (a
-/// subscription) reports 0, and some agents (oh-my-pi) send nothing then.
-String cost(Usage u) =>
-    u.currency.isEmpty || u.cost == 0 ? '' : money(u.cost, u.currency);
+/// The agent supplies a currency with a reported cost, including zero.
+String cost(Usage u) => u.currency.isEmpty ? '' : money(u.cost, u.currency);
+
+/// In the side chat's one line, combine costs as Settings › Usage does.
+UsageTotals chatCosts(Usage u) => UsageTotals(
+  cost: [
+    if (u.currency.isNotEmpty) UsageCost(currency: u.currency, amount: u.cost),
+  ],
+  estimatedUsd: u.hasEstimatedUsd() ? u.estimatedUsd : null,
+);
 
 /// A cost at API prices, not a subscription charge.
 const estimatedApiCost = 'Estimated API cost';

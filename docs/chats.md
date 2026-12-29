@@ -8,11 +8,11 @@ Before your first chat, recent folders come from Claude sessions. Hover at the l
 
 The sidebar shows the cost of turns completed since midnight. Click it for **Settings › Usage** or select memory to compare awake chats. **⌘J** opens Jira even before setup.
 
-**Usage** uses the amount an agent reports, even if it’s zero. When an agent such as Codex reports tokens without a price, Nushi can use the [models.dev list](agent-setup.md) to estimate what those tokens would cost through the API. On a subscription this isn’t a bill.
+**Usage** uses the amount an agent reports, even if it’s zero. When an agent such as Codex reports tokens without a price, Nushi can use the [models.dev list](agent-setup.md#deshi) to estimate what those tokens would cost through the API. On a subscription this isn’t a bill.
 
 **≈** marks any amount that includes an estimate. The totals show **Reported cost** and **Estimated API cost** separately when both contribute. Hover over a marked amount in a row or the sidebar for the breakdown. **Unknown** means neither amount is available. Positive amounts under one cent appear as `<$0.01` for USD. If the period has no positive cost, the chart shows tokens.
 
-**Settings › Usage › Deshi › View spending** groups all saved Deshi sessions by model provider and working folder, including command-line sessions. Each worktree has its own folder. Open **Skill and tool activity** for totals across those sessions. This report covers all dates and excludes deleted sessions. The regular Usage totals above it count turns observed by Nushi in the selected date range. Old turns don’t acquire estimates when prices become available.
+**Settings › Usage › Deshi › View costs** groups all saved Deshi sessions by model provider and working folder, including command-line sessions. Each worktree has its own folder. Open **Skill and tool activity** for totals across those sessions. This report covers all dates and excludes deleted sessions. The regular Usage totals above it count turns observed by Nushi in the selected date range. Old turns don’t acquire estimates when prices become available.
 
 A restart restores tabs, panes, reading positions and navigation history. Find bars close.
 
@@ -87,12 +87,12 @@ Nushi sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your shell sets it. Use `CLA
 
 **Show details** needs [804 points of chat width](adr/0092-the-details-panel-is-claude-codes-rail.md). [Side panes](adr/0123-side-panes-right-of-the-rail.md) can temporarily hide it. Widen the window to restore it.
 
-**Context** includes a category breakdown for Claude and Deshi. **Compact** sends `/compact` when the agent supports it and is idle.
+**Context** shows the chat’s reported cost and estimated API cost separately when both are available. For Claude and Deshi it also includes a breakdown of the context window. **Compact** sends `/compact` when the agent supports it and is idle.
 
-In an open Deshi chat on the desktop, choose **Context › Usage of this chat**. It covers that chat only. A side chat has its own. **Refresh** takes a new snapshot without asking the model. **Settings › Usage › View spending** adds up all Deshi chats.
+In an open Deshi chat on the desktop, choose **Context › Usage of this chat**. It covers that chat only. A side chat has its own. **Refresh** takes a new snapshot without asking the model. **Settings › Usage › View costs** adds up all Deshi chats.
 
 - **Cost** shows the total and what each message cost, newest or most expensive first. Open a message for its tokens, time, model and retries. Compactions and turns Deshi started itself have their own rows. Rewinding keeps costs. A fork starts its own total.
-  - The provider's own charge is used when it reports one. Otherwise Deshi estimates from the prices you set, the prices the provider lists, or public prices, in that order. Missing prices stay unknown. Estimates can miss discounts or pricing tiers.
+  - A price reported by the provider takes priority, even on a subscription. Otherwise Deshi estimates from the prices you set, the prices the provider lists, or public prices, in that order. Missing prices stay unknown. Estimates can miss discounts or pricing tiers.
 - **Context** shows how full the window is, where Deshi compacts the chat and what fills it. Sizes are estimates. Open a row to see its largest parts first. **View** reads what Deshi kept, which may contain secrets. Under **Compacted**, **Show before** and **Show after** show what changed.
 - **Tools** shows the commands, MCP servers and skills this chat used, including work later rewound, then what is ready to use. Reading a skill's file with Bash counts only as Bash. Opening the tab leaves disconnected servers alone, so their list of tools can be old or missing.
 
