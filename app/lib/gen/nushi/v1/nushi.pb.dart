@@ -8049,12 +8049,14 @@ class GetMemoryResponse extends $pb.GeneratedMessage {
     $fixnum.Int64? app,
     $fixnum.Int64? other,
     $core.Iterable<$core.MapEntry<$core.String, $fixnum.Int64>>? chats,
+    $core.Iterable<$core.MapEntry<$core.String, $fixnum.Int64>>? transcripts,
   }) {
     final result = GetMemoryResponse._();
     if (daemon != null) result.daemon = daemon;
     if (app != null) result.app = app;
     if (other != null) result.other = other;
     if (chats != null) result.chats.addEntries(chats);
+    if (transcripts != null) result.transcripts.addEntries(transcripts);
     return result;
   }
 
@@ -8076,6 +8078,11 @@ class GetMemoryResponse extends $pb.GeneratedMessage {
     ..aInt64(3, _omitFieldNames ? '' : 'other')
     ..m<$core.String, $fixnum.Int64>(4, _omitFieldNames ? '' : 'chats',
         entryClassName: 'GetMemoryResponse.ChatsEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.O6,
+        packageName: const $pb.PackageName('nushi.v1'))
+    ..m<$core.String, $fixnum.Int64>(5, _omitFieldNames ? '' : 'transcripts',
+        entryClassName: 'GetMemoryResponse.TranscriptsEntry',
         keyFieldType: $pb.PbFieldType.OS,
         valueFieldType: $pb.PbFieldType.O6,
         packageName: const $pb.PackageName('nushi.v1'))
@@ -8134,9 +8141,16 @@ class GetMemoryResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearOther() => $_clearField(3);
 
-  /// Each chat's running agent, with what it started, by chat id.
+  /// Each agent's processes, including their children, by chat id. For an
+  /// in-process agent these are its running command trees only. (API 200)
   @$pb.TagNumber(4)
   $pb.PbMap<$core.String, $fixnum.Int64> get chats => $_getMap(3);
+
+  /// In-process agents only: the size of the transcript held in memory,
+  /// by awake chat id. A side chat counts with its parent. Not a process
+  /// footprint: never add these numbers to the total. (API 200)
+  @$pb.TagNumber(5)
+  $pb.PbMap<$core.String, $fixnum.Int64> get transcripts => $_getMap(4);
 }
 
 class GetSettingsRequest extends $pb.GeneratedMessage {
@@ -22820,7 +22834,7 @@ class ChatStatus extends $pb.GeneratedMessage {
 
   /// The current model option for the chat list, not a pending pick. Only
   /// the value, display name and provider group. A sleeping chat may have
-  /// only a saved value. Unset when unknown. API 200.
+  /// only a saved value. Unset when unknown. API 202.
   @$pb.TagNumber(27)
   ConfigValue get currentModel => $_getN(22);
   @$pb.TagNumber(27)
@@ -48012,13 +48026,14 @@ class NushiServiceApi {
       _client.invoke<WakeChatResponse>(
           ctx, 'NushiService', 'WakeChat', request, WakeChatResponse());
 
-  /// The daemon's settings, and changing them.
-  /// Says how much memory Nushi takes, as footprint (Activity Monitor's
-  /// Memory), in bytes: a few milliseconds' work.
+  /// Process footprints in bytes, and sizes of transcripts for agents that
+  /// share the daemon process (already included in the daemon footprint).
   $async.Future<GetMemoryResponse> getMemory(
           $pb.ClientContext? ctx, GetMemoryRequest request) =>
       _client.invoke<GetMemoryResponse>(
           ctx, 'NushiService', 'GetMemory', request, GetMemoryResponse());
+
+  /// The daemon's settings, and changing them.
   $async.Future<GetSettingsResponse> getSettings(
           $pb.ClientContext? ctx, GetSettingsRequest request) =>
       _client.invoke<GetSettingsResponse>(

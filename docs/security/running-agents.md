@@ -409,6 +409,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - On Mac the library reads a connection key through `/usr/bin/security` unless the connection specifies an environment variable.
   - Deshi can open pages, start development servers, message chats and comment on Jira issues without asking.
   - It starts your MCP servers, and a trusted project's, when the model first calls them. They get the same environment and end with the chat ([Deshi's MCP servers](mcp-and-skills.md#deshis-mcp-servers)).
+  - Sleep closes that chat's sessions and stops their commands and MCP servers. Automatic sleep waits for background work. Wake reopens the saved session without sending a message to a model.
   - It calls Nushi tools directly in Go with the chat's key ([ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)). No separate tools process or environment variable carries that key.
 - **Reads:** Connections, models and chats under `$DESHI_HOME` or `~/.deshi`. History images must be regular files within the chat folder's `os.Root`, up to 8 MiB each and 32 per message.
   - Skills in the project and your home folder ([Deshi's skills](mcp-and-skills.md#deshis-skills)).
@@ -422,7 +423,8 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - MCP servers' names, instructions, tools and results go to the model's server too.
   - So do the names, descriptions and folders of skills, and the text of one that a message names with `/name`.
   - Tool results can include other transcripts, server output and issue text. Nushi decodes and shrinks tool images like attachments or omits them.
-  - Compaction and commit drafting resend the whole chat. Draft with the agent also sends the diff you see.
+  - With **Let Deshi trim old tool results** (`deshi.pruneContext`, off by default), the model can request a list of eligible outputs, including command titles, sizes and call IDs. Deshi can send file references instead of the selected text and images in later requests. This doesn’t retract data already sent.
+  - Compaction and commit drafting resend the current context. Draft with the agent also sends the diff you see.
   - Local and network servers can use plain `http`. That sends both key and chat without encryption.
 - **Limits:** The library reads the key itself and removes it from server errors before Nushi strips hidden characters and limits text to 500 bytes.
   - Nushi's own code, files, errors, logs and events never receive that connection key through this lookup.
@@ -431,6 +433,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Hidden sessions lack `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete`, `chats_update` and `ask`. Only open chats and side chats receive questions. The model supplies question text and previews. Only that chat gets the answer.
   - Live output shows the last 64 KiB. The library retains up to 1 GiB. Stop ends the turn and command. Background commands have separate Stop controls. Delete stops commands before removing the chat folder.
   - Rewind, compact, fork and move require a known chat or point. Rewind leaves files unchanged.
+  - The model can select up to 20 completed outputs per turn, not user messages or answers to questions. Deshi records the selection in the chat log and keeps the files. The model can read them again. Turning the switch off prevents new selections.
   - The log retains earlier content through rewind and compaction until Delete. Until then Nushi also keeps paths and senders for the last 100 rewound messages for Undo.
 - **Not covered:** Any process running as you, including agent commands, can read stored keys without asking. Every command inherits keys from environment variables.
   - Only use templates you trust. The output limit does not bound memory used by intermediate expressions in the daemon.

@@ -46,12 +46,13 @@ type session struct {
 	// a Stop never ends a turn that began after it was asked for.
 	turns sync.Mutex
 
-	mu      sync.Mutex
-	running int           // the turn that runs; 0: none
-	own     bool          // it is one that deshi began by itself
-	used    harness.Usage // of its requests
-	answers []*answer     // that wait for the end of a turn
-	over    bool          // no event comes any more
+	mu        sync.Mutex
+	running   int                      // the turn that runs; 0: none
+	own       bool                     // it is one that deshi began by itself
+	used      harness.Usage            // of its requests
+	processes map[string]model.Process // live commands of this session, by call
+	answers   []*answer                // that wait for the end of a turn
+	over      bool                     // no event comes any more
 }
 
 // answer is a message of Nushi's, or a Continue, that waits for the end of
@@ -280,6 +281,20 @@ func (s *session) began(e harness.Event) (began, foreign bool) {
 				a.turn = s.running
 			}
 		}
+	case harness.CommandStarted:
+		// Only live events of our own turn, never PIDs from a replay.
+		if s.running != 0 && b.PID > 0 && !b.Started.IsZero() {
+			if s.processes == nil {
+				s.processes = map[string]model.Process{}
+			}
+			s.processes[b.Call] = model.Process{Pid: b.PID, Started: b.Started}
+		}
+	case harness.CommandResult:
+		if b.How != "running" {
+			delete(s.processes, b.Call)
+		}
+	case harness.CommandEnded:
+		delete(s.processes, b.Call)
 	case harness.Reply:
 		s.used = add(s.used, b.Usage)
 	case harness.RequestVoid:

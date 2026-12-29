@@ -19,7 +19,9 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
-import 'package:nushi/settings/settings_file.dart' show deshiApisApi;
+import 'package:nushi/settings/settings_file.dart'
+    show deshiApisApi, deshiPruningApi;
+import 'package:nushi/settings/settings_rows.dart';
 
 import 'connections_fixture.dart';
 import 'fake_daemon.dart';
@@ -396,6 +398,50 @@ void main() {
     expect(saved.choosesApis, isFalse);
     d.dispose();
   });
+
+  testWidgets('Deshi pruning is opt-in and follows the settings file', (
+    tester,
+  ) async {
+    const id = 'deshi.pruneContext';
+    final fake = settingsFake();
+    fake.answer = FakeConnections(bakeryAndGarden()).over(fake.answer);
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    Finder toggle(String name) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is SettingsRow && w.setting == name),
+      matching: find.byType(SettingsSwitch),
+    );
+    bool on(String name) => tester.widget<SettingsSwitch>(toggle(name)).value;
+    expect(on('deshi.modelsDev'), isTrue);
+    expect(on(id), isFalse);
+    expect(find.text('Let Deshi trim old tool results'), findsOne);
+    expect(find.textContaining('cache miss'), findsOne);
+    await tapInSight(tester, toggle(id));
+    expect(fake.settingsValues[id], 'true');
+    expect(on(id), isTrue);
+    expect(find.byKey(const ValueKey('setting-changed $id')), findsOne);
+    expect(on('deshi.modelsDev'), isTrue);
+    fake.settingsValues.remove(id);
+    fake.settingsChanged();
+    await tester.pumpAndSettle();
+    expect(on(id), isFalse);
+    await closeView(tester, d);
+  }, variant: macAndLinux);
+
+  testWidgets('an older daemon cannot change the pruning setting', (
+    tester,
+  ) async {
+    final fake = FakeDaemon([])
+      ..answer = FakeConnections(bakeryAndGarden()).answer
+      ..api = deshiPruningApi - 1;
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    expect(d.settingsFile.knows('deshi.pruneContext'), isFalse);
+    expect(find.text('Let Deshi trim old tool results'), findsNothing);
+    expect(find.textContaining('to let Deshi trim old tool results'), findsOne);
+    expect(find.text('Look up models on models.dev'), findsOne);
+    await closeView(tester, d);
+  }, variant: macAndLinux);
 
   testWidgets('a daemon restarted into a newer one is asked anew, and what it '
       'says of a provider reaches the form that is open', (tester) async {

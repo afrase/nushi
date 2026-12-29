@@ -94,7 +94,7 @@ func (s *Service) dormant(sess model.ChatRecord, k *kind, copied bool) bool {
 	if after := s.SleepAfter(); after > 0 {
 		window = min(window, after)
 	}
-	return !sess.Archived && !k.inProcess() && !k.noLoad.Load() && sess.Updated.Before(s.begun.Add(-window)) && copied
+	return !sess.Archived && !k.noLoad.Load() && sess.Updated.Before(s.begun.Add(-window)) && copied
 }
 
 // openChats is the chats open now, side chats among them.

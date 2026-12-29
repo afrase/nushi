@@ -604,4 +604,12 @@ const settingsList = <SettingInfo>[
     row: 'Model providers › Look up models on models.dev',
     program: 'daemon',
   ),
+  SettingInfo(
+    id: 'deshi.pruneContext',
+    type: 'boolean',
+    defaultJson: 'false',
+    description: 'The model can omit large outputs without changing your transcript. A cache miss can cost more.',
+    row: 'Model providers › Let Deshi trim old tool results',
+    program: 'daemon',
+  ),
 ];

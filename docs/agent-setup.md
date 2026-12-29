@@ -160,6 +160,14 @@ Under **More options › Models**, **Choose a model** sets the API, context and 
 
 **Look up models on models.dev** fills in effort levels and sizes that a provider doesn't list. Nushi also uses the list to estimate API costs for any agent, including Codex on a subscription. It downloads the whole list without sending model names or usage. Turn it off under **Settings › Model providers** to stop downloads and lookups in the cached list.
 
+#### Let Deshi trim old tool results
+
+In **Settings › Model providers**, turn on **Let Deshi trim old tool results** to let the model make room in long chats. It’s off by default. The setting applies to open Deshi chats too.
+
+The model can replace large command outputs and tool images with file references in later requests. Deshi shows a notice and keeps the original results in your transcript. A shorter request can still cost more if the provider can’t reuse cached input.
+
+Turning the switch off prevents further trimming by the model. It doesn’t restore earlier results to the model’s context. [Rewind](chats.md#rewind) to before the change to restore them. Automatic compaction works either way.
+
 #### Use a ChatGPT plan
 
 With a ChatGPT Plus or Pro plan you can sign in instead of pasting a key. OpenAI offers this as a preview.

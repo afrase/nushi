@@ -10,7 +10,8 @@ import (
 // A chat sleeps when its agent was stopped to free its memory: it stays
 // where it is, its transcript too, and whatever needs the agent wakes it,
 // through session/load as after a daemon restart. Only an agent that can
-// reopen sessions sleeps, and only one with a process of its own.
+// reopen sessions sleeps. A built-in agent closes the chat's sessions
+// and leaves the shared harness running (ADR 0173).
 
 // Sleep stops a chat's agent as Archive does (a running turn is stopped,
 // side chats end), keeping the chat as it is.
@@ -49,8 +50,6 @@ func (c *chat) canSleepLocked() error {
 	switch {
 	case c.agent == nil:
 		return errors.New("the chat's agent isn't running")
-	case c.kind.inProcess():
-		return errors.New("the agent runs in Nushi itself, so there is no process to stop")
 	case !c.canLoad:
 		return errors.New("the agent can't reopen its sessions, so it can't sleep")
 	case c.sessionOpLocked():
@@ -94,27 +93,23 @@ func (s *Service) doze(c *chat, after time.Duration) {
 }
 
 // retire waits for old, the agent that last left the chat (nil: none), to
-// have ended before another agent opens its session: two processes writing
-// one session corrupt the agent's own history, the source of truth (ADR
-// 0047). Its Stop gives it StopGrace and then kills it; one that outlives
-// the reopen (ctx) keeps the chat from reopening, saying so, and is waited
-// for again by the next reopen. A message sent meanwhile waits in the
-// queue.
+// have ended before another agent opens its session. Two writers can
+// corrupt the agent's history (ADR 0047), and a library session can only
+// be open once. An agent still stopping when the reopen times out (ctx)
+// is waited for again by the next reopen. Messages wait in the queue.
 func (c *chat) retire(ctx context.Context, old Agent) error {
 	if old == nil {
 		return nil
 	}
 	select {
 	case <-old.Done():
+		return nil
 	case <-ctx.Done():
+		if c.kind.inProcess() {
+			return errors.New("the previous session is still closing. Try again once it closes")
+		}
 		return fmt.Errorf("the previous agent process (%d) is still running. Try again when it exits", old.Pid())
 	}
-	c.mu.Lock()
-	if c.retiring == old {
-		c.retiring = nil
-	}
-	c.mu.Unlock()
-	return nil
 }
 
 // idleLocked says the chat has been idle for after and that stopping its
@@ -232,19 +227,4 @@ func (s *Service) awakeChat(ctx context.Context, id string) (*chat, error) {
 		return nil, err
 	}
 	return c, nil
-}
-
-// AgentPids returns the process of each chat's running agent, by chat id
-// (side chats share their chat's).
-func (s *Service) AgentPids() map[string]int {
-	open := s.openChats()
-	pids := map[string]int{}
-	for _, c := range open {
-		c.mu.Lock()
-		if c.agent != nil && c.parent == nil && c.agent.Pid() > 0 {
-			pids[c.id] = c.agent.Pid()
-		}
-		c.mu.Unlock()
-	}
-	return pids
 }

@@ -27,6 +27,11 @@ void main() {
         '($name)', (tester) async {
       final d = await _openMenu(tester, tokens);
       expect(find.text('Wire the parcel', findRichText: true), findsOne);
+      expect(find.text('Transcripts included in Nushi daemon'), findsOne);
+      expect(find.text('Check the index', findRichText: true), findsOne);
+      expect(find.text('275 KB'), findsOne);
+      expect(find.text('Command processes', findRichText: true), findsOne);
+      expect(find.text('18 MB'), findsOne);
       expect(find.text('Nushi app', findRichText: true), findsOne);
       expect(find.text('410 MB'), findsOne);
       expect(find.text('Nushi daemon', findRichText: true), findsOne);
@@ -46,14 +51,22 @@ void main() {
         if ((b.widget as Button).label case 'Sleep' || 'Restart')
           tester.getRect(find.byWidget(b.widget)),
     ];
-    expect(buttons, hasLength(3));
+    expect(buttons, hasLength(4));
     for (final b in buttons) {
       expect(b.size, buttons.first.size);
       expect(b.left, buttons.first.left);
     }
     // Each row's number, right-aligned in its own column, 8 or more
     // left of the buttons' column.
-    const numbers = ['230 MB', '96 MB', '410 MB', '24 MB', '1.2 GB'];
+    const numbers = [
+      '230 MB',
+      '96 MB',
+      '275 KB',
+      '18 MB',
+      '410 MB',
+      '24 MB',
+      '1.2 GB',
+    ];
     final rights = {
       for (final n in numbers) tester.getRect(find.text(n)).right,
     };
@@ -107,6 +120,63 @@ void main() {
     expect(asked, 1);
     held.complete(SleepChatResponse());
     await tester.pumpAndSettle();
+    await closeView(tester, d);
+  });
+
+  testWidgets('only commands raise the total for Deshi, and Sleep removes '
+      'the chat', (tester) async {
+    fakeInstall.daemon = null;
+    var size = 8 << 20;
+    var commands = 0;
+    final fake =
+        FakeDaemon([
+            chat(
+              'd',
+              'deshi',
+              'Check the index',
+              status: ChatStatus(canSleep: true),
+            ),
+          ])
+          ..answer = (input) {
+            if (input is SleepChatRequest) {
+              size = -1;
+              commands = 0;
+              return SleepChatResponse();
+            }
+            if (input is GetMemoryRequest) {
+              return GetMemoryResponse(
+                daemon: Int64(40 << 20),
+                app: Int64(120 << 20),
+                chats: {if (commands > 0) 'd': Int64(commands)}.entries,
+                transcripts: {if (size >= 0) 'd': Int64(size)}.entries,
+              );
+            }
+            return null;
+          };
+    final d = await _openMenu(tester, Tokens.dark, fake: fake);
+    expect(find.text('160 MB'), findsOne);
+    expect(find.text('40 MB'), findsOne);
+    expect(find.text('8.0 MB'), findsOne);
+    size = 9 << 20;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('9.0 MB'), findsOne);
+    expect(find.text('160 MB'), findsOne);
+    commands = 18 << 20;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('178 MB'), findsOne);
+    expect(find.text('18 MB'), findsOne);
+    expect(find.text('9.0 MB'), findsOne);
+    expect(find.text('Check the index', findRichText: true), findsOne);
+    await tester.tap(buttonLabeled('Sleep'));
+    await tester.pumpAndSettle();
+    expect(fake.calls.whereType<SleepChatRequest>().single.chatId, 'd');
+    expect(find.text('Check the index', findRichText: true), findsNothing);
+    expect(find.text('Transcripts included in Nushi daemon'), findsNothing);
+    expect(find.text('18 MB'), findsNothing);
+    expect(find.text('160 MB'), findsOne);
+    expect(find.text('40 MB'), findsOne);
     await closeView(tester, d);
   });
 
@@ -262,7 +332,7 @@ void main() {
   });
 }
 
-/// Two awake chats (each with Sleep; `c` is the one the app opens on),
+/// Three awake chats (each with Sleep; `c` is the one the app opens on),
 /// two asleep, and memory for them, the app, the daemon and terminals.
 FakeDaemon _fake() {
   fakeInstall.daemon = '/opt/nushi/lib/nushid';
@@ -271,6 +341,7 @@ FakeDaemon _fake() {
   return FakeDaemon([
       chat('c', 'claude', 'Wire the parcel', status: awake),
       chat('b', 'codex', 'Tidy the parser', status: awake),
+      chat('d', 'deshi', 'Check the index', status: awake),
       chat('x', 'claude', 'Old notes', status: ChatStatus(asleep: true)),
       chat('y', 'pi', 'Spare idea', status: ChatStatus(asleep: true)),
     ])
@@ -279,7 +350,12 @@ FakeDaemon _fake() {
         daemon: Int64(24 * mb),
         app: Int64(410 * mb),
         other: Int64(1230 * mb),
-        chats: {'c': Int64(230 * mb), 'b': Int64(96 * mb)}.entries,
+        chats: {
+          'c': Int64(230 * mb),
+          'b': Int64(96 * mb),
+          'd': Int64(18 * mb),
+        }.entries,
+        transcripts: {'d': Int64(275 << 10)}.entries,
       ),
       _ => null,
     };

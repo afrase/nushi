@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `41489aa27184` (2026-12-29, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `bb8c7857a896` (2026-12-29, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -101,6 +101,7 @@ Read at commit `611895c`.
 ## Compact, rewind, fork, ask (read, seen)
 - `Compact` runs as a turn of its own, with the cause `compact` and no message. The model writes a summary, or, asked for a plain one, nobody does: the library lists the user's messages. The note that stands for the chat ends with a sentence of the library's own, that says where the whole log is, and a plain one begins with one too. Nushi shows neither (seen).
 - The library also compacts by itself, in the middle of a turn. A 413 on a compaction makes it take the plain way by itself. A 400 doesn't, as it may mean anything: the chat stays as it was and the user decides.
+- `PruneContextTool()` adds `prune_context` to a host’s tool list. Deshi runs it in the calling session. It lists eligible outputs and can replace text that saves at least 4 KiB and tool images with file references. It keeps the calls and their status. `Shrunk.Why == ShrinkByModel` marks the change in live events and history. With thinking on the Messages API the selection waits until the turn succeeds (seen).
 - `Rewind` takes the number of a message of the user's, of a step's event or of a rewind. It goes to before the message, to after the whole step (all its calls), or to before that rewind. No file is changed back.
 - The log only grows. A rewind is an event, and `History` leaves out what it took away. After an undo the history is the old one again: the undone `Rewound` isn't in it, only the one that undid it, which can be undone in turn.
 - A command that runs on when its call was rewound stays in the history, after the `Rewound`, with its end.

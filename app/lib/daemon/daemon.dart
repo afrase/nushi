@@ -89,7 +89,7 @@ int dataDirOnWeb = 0;
 String? get appFiles => kIsWeb ? null : dataDir;
 
 /// The API version this app was built with (`internal/api.Version`).
-const apiVersion = 200;
+const apiVersion = 202;
 
 /// The oldest daemon API this app works with (ADR 0004): below it the Mac
 /// shows only its Restart screen (`OutdatedScreen`) until the daemon has
@@ -102,8 +102,7 @@ const apiVersion = 200;
 const apiFloor = 183;
 
 // The gates above the floor (ADR 0004) go here, oldest first; the
-// settings file's are `deshiPromptApi` and `deshiApisApi`
-// (settings_file.dart).
+// settings file's are in settings_file.dart.
 // Each is a `const <name>Api`: it guards a call or a request field a
 // daemon between the floor and the app's API lacks (a field an older
 // daemon would drop unsaid most of all), and goes with the floor once the
@@ -118,7 +117,7 @@ const connectionsApi = 187;
 const inspectionApi = 192;
 
 /// The chat list includes the current model, and sidebar.rowShows accepts it.
-const sidebarModelApi = 200;
+const sidebarModelApi = 202;
 
 /// The app's link to nushid. [connected] follows a ping every few seconds;
 /// while connected, daemon events keep [chats] current. When no daemon

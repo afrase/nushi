@@ -28,33 +28,35 @@ class OlderDaemonRow extends StatelessWidget {
   );
 }
 
-/// Whether models are looked up in a public list, as the settings file has it.
-class LookUpRow extends StatelessWidget {
-  const new(this.daemon, {super.key});
-
-  static const _setting = 'deshi.modelsDev';
+/// A switch in Model providers backed by the daemon's settings file.
+class ProviderSwitchRow extends StatelessWidget {
+  const new(this.daemon, this.setting, {super.key});
 
   final Daemon daemon;
+  final String setting;
 
   Future<void> _set({required bool on}) async {
     try {
-      await daemon.settingsFile.edit({_setting: on});
+      await daemon.settingsFile.edit({setting: on});
     } on SettingsRefused {
       return; // said in a toast
     }
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: daemon.settingsFile,
-    builder: (context, file, _) => SettingsRow(
-      'Look up models on models.dev',
-      description: settingInfo(_setting)!.description,
-      setting: _setting,
-      control: SettingsSwitch(
-        value: jsonOrNull(file?.values[_setting] ?? 'true') != false,
-        run: file == null ? null : _set,
+  Widget build(BuildContext context) {
+    final info = settingInfo(setting)!;
+    return ValueListenableBuilder(
+      valueListenable: daemon.settingsFile,
+      builder: (context, file, _) => SettingsRow(
+        info.row.split(' › ').last,
+        description: info.description,
+        setting: setting,
+        control: SettingsSwitch(
+          value: jsonOrNull(file?.values[setting] ?? info.defaultJson) == true,
+          run: file == null ? null : _set,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

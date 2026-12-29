@@ -205,10 +205,10 @@ service NushiService {
   // refused as SendPrompt is (Unavailable, reason restarting: the app asks
   // the new daemon). (API 146)
   rpc WakeChat(WakeChatRequest) returns (WakeChatResponse);
-  // The daemon's settings, and changing them.
-  // Says how much memory Nushi takes, as footprint (Activity Monitor's
-  // Memory), in bytes: a few milliseconds' work.
+  // Process footprints in bytes, and sizes of transcripts for agents that
+  // share the daemon process (already included in the daemon footprint).
   rpc GetMemory(GetMemoryRequest) returns (GetMemoryResponse);
+  // The daemon's settings, and changing them.
   rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
   rpc SetSettings(SetSettingsRequest) returns (SetSettingsResponse);
   // The settings file, User/settings.json in the data folder (ADR 0166):
@@ -1722,8 +1722,13 @@ message GetMemoryResponse {
   // The daemon's other processes: terminals, and agents no chat holds
   // (one deleting a session's history, one still starting).
   int64 other = 3;
-  // Each chat's running agent, with what it started, by chat id.
+  // Each agent's processes, including their children, by chat id. For an
+  // in-process agent these are its running command trees only. (API 200)
   map<string, int64> chats = 4;
+  // In-process agents only: the size of the transcript held in memory,
+  // by awake chat id. A side chat counts with its parent. Not a process
+  // footprint: never add these numbers to the total. (API 200)
+  map<string, int64> transcripts = 5;
 }
 
 message GetSettingsRequest {}
@@ -3678,7 +3683,7 @@ message ChatStatus {
   reserved "turn_first", "turn_last", "side_todo";
   // The current model option for the chat list, not a pending pick. Only
   // the value, display name and provider group. A sleeping chat may have
-  // only a saved value. Unset when unknown. API 200.
+  // only a saved value. Unset when unknown. API 202.
   ConfigValue current_model = 27;
 }
 

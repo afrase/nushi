@@ -865,9 +865,8 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
-  /// The daemon's settings, and changing them.
-  /// Says how much memory Nushi takes, as footprint (Activity Monitor's
-  /// Memory), in bytes: a few milliseconds' work.
+  /// Process footprints in bytes, and sizes of transcripts for agents that
+  /// share the daemon process (already included in the daemon footprint).
   Future<nushiv1nushi.GetMemoryResponse> getMemory(
     nushiv1nushi.GetMemoryRequest input, {
     connect.Headers? headers,
@@ -885,6 +884,7 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// The daemon's settings, and changing them.
   Future<nushiv1nushi.GetSettingsResponse> getSettings(
     nushiv1nushi.GetSettingsRequest input, {
     connect.Headers? headers,

@@ -1,6 +1,6 @@
 # 0173. An agent runs in the daemon's own process
 
-Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers), 2026-12-26 (skills) and 2026-12-28 (inspection, a ChatGPT plan).
+Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers), 2026-12-26 (skills), 2026-12-28 (inspection, a ChatGPT plan) and 2026-12-29 (sleep and memory).
 
 ## Context
 Every agent so far is a program of its own that speaks the Agent Client Protocol to the daemon, some through a bridge. deshi (`github.com/afrase/deshi`) is a Go library: one shell tool, a chat that is one file which only grows, and an API of numbered events. A bridge for it would be a second process that turns those events into ACP updates, which the daemon then turns back, and on the way loses what the library knows and ACP has no words for: that a turn is its own, how it ended, that a try of a request is void and when the next one starts, the end of a command in the background.
@@ -18,7 +18,7 @@ Every agent so far is a program of its own that speaks the Agent Client Protocol
 - **The transcript follows the history after each of these too.** After a compaction, a rewind, a fork or a move the agent tells its history again, with the ids that are gone, and the chat is what it says. Nothing is cut or copied by Nushi's own reckoning.
 - **`/compact` is a turn without a message** (`Compacter`). The chat puts it first in every list of commands the agent tells, in place of one of the agent's by that name. The line of the summary comes from the history. When a request fails in a way that may mean the chat is too long, the notice offers the way that asks no model.
 - **A commit message is one question** (`Asker`), with no fork, mode or session to delete.
-- **No sleep.** An idle chat holds no process and no history in memory, so there is nothing to save.
+- **Sleep closes the chat's sessions** (amended 2026-12-29). The shared harness stays open.
 - **When the daemon stops, a running turn isn't cancelled**, it is closed. The history then says it was interrupted, not that the user stopped it, and Continue is offered.
 - **It is built in**: always installed, ready once a connection to a model server exists. There is no path, version or update.
 
@@ -116,3 +116,21 @@ Deshi owns template rendering because it knows the folder and start time before 
 The settings file uses Deshi's `prompt.Check` without running the template. The app shows **Template fields** only for a daemon that renders them. Older single-brace fields keep their meaning in the first part only.
 
 In API 199 the local daemon supplies the editor with field descriptions and examples. `PreviewDeshiPrompt` checks a draft without executing it while the user types. Only **Preview** runs the template on fixed examples. The app colours incomplete actions and suggests edits, but leaves parsing and evaluation to Deshi so the preview and chat agree.
+
+## Amended 2026-12-29: sleep and memory in a shared process
+
+An idle Deshi session releases its log records, but Nushi still holds the transcript and the adapter still holds session state. Exempting Deshi from [sleep](0032-idle-chats-sleep.md) kept both until the chat was archived or the daemon stopped.
+
+Sleep closes the agent for that chat only. Once it ends, the daemon drops the reference it kept to wait for the close. The chat can [release its transcript](0103-an-asleep-chat-lets-go-of-its-transcript.md) when the copy is complete. On wake, Deshi opens the same session and its history decides what to show, as after a restart.
+
+The system gives one memory footprint for the whole daemon. `GetMemory` (API 200) reports the size of each awake Deshi chat’s transcript separately, under `transcripts`. It counts the item array, string bytes per field, slice capacities and pointed-to values. A side chat counts with its parent, adding only the item slots for the inherited part. Images held by reference don’t count their bytes on disk. No copy is loaded for this reading.
+
+This measures transcript storage, not a share of physical memory. Strings can share storage, the library has its own state and Go can keep pages after Sleep. The app neither adds these sizes to the total nor subtracts them from the daemon.
+
+Deshi’s commands do run in their own processes. The agent reports live process IDs and start times, never ones from replay. A matching direct child of the daemon and its descendants count in `chats` instead of `other`. Unmatched children, including separate tool servers, stay in **Terminals and other**. Each process tree still counts once.
+
+## Amended 2026-12-29: model-directed context pruning
+
+The model may know that it no longer needs a large tool result. Omitting it can save input tokens but can also invalidate a cached prompt. The user opts in with **Let Deshi trim old tool results**. The adapter offers Deshi’s `PruneContextTool()` through the existing `nushi` server. Changing the switch leaves the chat’s fixed tool definitions alone.
+
+Deshi, not Nushi, validates each selection and records the change in its log. It handles provider requirements such as signed thinking. Nushi shows a notice for `ShrinkByModel` instead of reporting a refused request. Neither the transcript nor the original files are edited.
