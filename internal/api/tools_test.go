@@ -39,3 +39,23 @@ func TestToolsAnswerBytes(t *testing.T) {
 		t.Errorf("call: %q", got)
 	}
 }
+
+type badSchemaSet struct{ tools.Set }
+
+func (badSchemaSet) Tools(tools.Grant) []tools.Tool {
+	return []tools.Tool{{Name: "sample", InputSchema: []byte(`{`)}}
+}
+
+func (badSchemaSet) Instructions(tools.Grant) string { return "" }
+
+func TestToolsRejectsInvalidSchema(t *testing.T) {
+	ts := tools.New(badSchemaSet{})
+	key := ts.Key(tools.Grant{Chat: "c", Agent: "fake"})
+	r := httptest.NewRequest(http.MethodPost, "/tools/list", http.NoBody)
+	r.Header.Set("Authorization", "Bearer "+key)
+	w := httptest.NewRecorder()
+	Tools(ts).ServeHTTP(w, r)
+	if w.Code != http.StatusInternalServerError {
+		t.Errorf("invalid tool schema: got HTTP %d", w.Code)
+	}
+}

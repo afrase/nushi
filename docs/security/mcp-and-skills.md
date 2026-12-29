@@ -4,6 +4,13 @@
 
 ## MCP servers
 
+### A chat’s tool list
+
+The daemon serves the tools granted to a chat over its local socket. Each tool supplies its own JSON input schema.
+
+- **Limits:** If the list cannot be encoded, `/tools/list` returns HTTP 500 without including the schema or the encoder error.
+- **See:** [ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), `internal/api/tools.go`.
+
 ### Masking secrets in MCP config
 
 Agent configs can store secrets in plain text.
