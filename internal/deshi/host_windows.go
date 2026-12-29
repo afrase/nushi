@@ -32,7 +32,7 @@ func (Trust) Key(string) string { return "" }
 // LookUp does nothing for the same reason.
 func (*Host) LookUp() {}
 
-// The shared catalog is part of the same Unix-only library.
+// RefreshPrices does nothing without the Unix-only catalog.
 func (*Host) RefreshPrices(context.Context) {}
 
 func (*Host) Estimate(string, int64, int64, int64, int64) (float64, bool) { return 0, false }
