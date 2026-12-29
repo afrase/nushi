@@ -1,4 +1,5 @@
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/chats/working_mark.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -89,7 +90,7 @@ class RunningDot extends StatelessWidget {
 }
 
 /// A chat's status dot: amber, a size up, with a soft ring while it waits
-/// on the user (it hops once when that starts), a ring growing out of it
+/// on the user (it hops once when that starts), a ripple around the dot
 /// while the agent works, a ring when idle (a check draws itself there for
 /// a moment when a turn is done), solid green while a turn's end is unseen
 /// (the check settles into it); two dots side by side that now and then
@@ -196,13 +197,7 @@ class _ChatDotState extends State<ChatDot> with TickerProviderStateMixin {
       case .failed:
         return Icon(Icons.error_outline, size: size * 1.6, color: t.crashed);
       case .working:
-        final mark = _mark(
-          StatusMark(
-            t.running,
-            ringing: !still,
-            repaint: loopRepaintOf(context),
-          ),
-        );
+        final mark = workingDot(context, t.running);
         // A turn needs no words; work the user didn't start does.
         return chat.busy ? mark : tooltip(context, workingWords(chat), mark);
       case .background:
@@ -307,6 +302,15 @@ String workingWords(ChatState chat) => chat.workflows > 0
           : 'Running ${chat.workflows} workflows'
     : 'Working on its own';
 
+/// A working chat, its place while it starts, or its collapsed group.
+Widget workingDot(BuildContext context, Color color) => _mark(
+  WorkingMark(
+    color,
+    moving: !reduceMotion(context),
+    repaint: loopRepaintOf(context),
+  ),
+);
+
 /// [painter]'s mark in a chat's dot's room.
 Widget _mark(CustomPainter painter) =>
     CustomPaint(size: const Size.square(ChatDot.size * 1.6), painter: painter);
@@ -351,8 +355,8 @@ ChatPhase? groupPhase(Iterable<ChatState> chats) {
   return most;
 }
 
-/// [phase] (waiting, working, in the background or unseen) as a still
-/// [ChatDot] draws it, its word on hover: a collapsed group's summary.
+/// A collapsed group's [phase] with its word on hover. The working
+/// ripple moves as in [ChatDot], but the background dots stay still.
 class PhaseDot extends StatelessWidget {
   const new(this.phase, {super.key});
 
@@ -363,13 +367,7 @@ class PhaseDot extends StatelessWidget {
     final t = NushiTheme.of(context).t;
     final (word, color) = phaseWord(phase, t);
     return tooltip(context, word, switch (phase) {
-      .working => _mark(
-        StatusMark(
-          color,
-          ringing: !reduceMotion(context),
-          repaint: loopRepaintOf(context),
-        ),
-      ),
+      .working => workingDot(context, color),
       .background => _mark(BackgroundMark(color, t: 0)),
       .waiting => _waitingDot(t),
       _ => _dot(fill: color),

@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/status.dart';
+import 'package:nushi/chats/working_mark.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/motion.dart';
@@ -42,8 +43,8 @@ void main() {
       // The working ring at its own pace, for contrast.
       Shine.stopAt =
           ms %
-          StatusMark.period.inMilliseconds /
-          StatusMark.period.inMilliseconds;
+          WorkingMark.period.inMilliseconds /
+          WorkingMark.period.inMilliseconds;
       final phase = i / _ticks;
       Widget panel(Tokens tokens) => Theme(
         data: NushiTheme(tokens).toThemeData(),

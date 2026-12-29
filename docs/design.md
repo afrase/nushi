@@ -61,14 +61,16 @@ Use `accent` for primary buttons and active switches, `accentPressed` during a p
 
 | State | `PhasePill` ink and fill | Chat mark |
 |---|---|---|
-| Working | `running` on `accentSoft` | Dot with an expanding ring |
+| Working | `running` on `accentSoft` | Dot inside a soft, rippling ring (`WorkingMark`) |
 | In background | `running` on `accentSoft` | Two dots (`BackgroundMark`) |
 | Needs you or warning | `needs` on `needsSoft` | Larger dot with a soft ring |
 | Done | `done` on `doneSoft` | Solid dot for an unseen result |
 | Failure or destructive action | `crashed` on `crashedSoft` | |
 | Idle | `idle` | Ring |
 
-`ChatDot` and `PhaseDot` distinguish states by shape even with Reduce Motion. Every 3.9 seconds the background dots rotate twice, merge and separate. Keep them still in collapsed groups, in the background and with Reduce Motion. For sleeping chats, keep the dot slot empty. Use half-strength `textMuted` for the agent mark (`recededColor`). Keep the italic title (`recededTitle`) and the phone’s project name in full `textMuted` so they read at 4.5:1. Show the moon only in the header. Use `textSecondary` on `raised` for states that require no action.
+`ChatDot` and `PhaseDot` distinguish states by shape even with Reduce Motion. For a working chat, the dot and ring swell together every 2.4 seconds. The ring stays visible at rest so the mark still differs from Done.
+
+Every 3.9 seconds the background dots rotate twice, merge and separate. Keep them still in collapsed groups, in the background and with Reduce Motion. For sleeping chats, keep the dot slot empty. Use half-strength `textMuted` for the agent mark (`recededColor`). Keep the italic title (`recededTitle`) and the phone’s project name in full `textMuted` so they read at 4.5:1. Show the moon only in the header. Use `textSecondary` on `raised` for states that require no action.
 
 Only `lib/github` uses `githubGood` and `githubGoodSoft` for GitHub’s green indicators. They match `done` unless the theme uses yellow, as in Tokyo Night, Nord, Solarized, Gruvbox and One Dark. Elsewhere, keep `done` for completed tasks and added lines.
 
@@ -350,6 +352,8 @@ Reserve space from the first frame. For late content use `EaseSize` and `Enter`.
 Use one `Shimmer` around the group of `Skeleton` shapes (ADR [0167](adr/0167-content-on-its-way-shows-its-shape.md)). Match row heights, padding and count. Use two placeholders for MCP and five for the sidebar when counts are unknown. Reserve space during `Waits.loading`. Announce Loading to screen readers. Align shimmer bands across the window on `pulseClock` and `Shine.period`. Keep them still at rest, in goldens and with Reduce Motion.
 
 `tools/design-check` rejects `BusyWords('')` and solitary `BusySpinner` or `PhoneSpinner` placeholders. Keep standalone `LoadingText` or `BusyWords.later` only for existing exceptions in ADR 0167. Use spinners for controls and refreshes (ADR [0153](adr/0153-every-press-shows-something.md)). Keep existing content during refresh.
+
+`Spinner` has three beads that stretch as they speed up and round out as they slow down. They orbit once every 1.2 seconds on `pulseClock` and hold still with Reduce Motion. Scale the orbit to the shorter side of its box.
 
 Use one moving cue per wait. Keep loading text still beside a shimmer. If a button shows progress, keep the status line still. If the status line shows progress, keep Refresh still. Test with `expectOneSpinner` (`app/test/one_spinner.dart`).
 

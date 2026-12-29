@@ -7,7 +7,7 @@ import 'package:nushi/theme/theme.dart';
 
 import 'harness.dart';
 
-/// The box [find]'s one [Spinner] is laid out in, and the arc it paints.
+/// The box of the one [Spinner].
 Size _spinnerBox(WidgetTester tester) => tester.getSize(
   find.descendant(of: find.byType(Spinner), matching: find.byType(CustomPaint)),
 );
@@ -34,6 +34,44 @@ void main() {
     }
     counting = false;
     expect(frames, inInclusiveRange(pulseRate - 1, pulseRate + 1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the beads stretch without gaining area and repeat after '
+      'one orbit', (tester) async {
+    Shine.stopAt = null;
+    addTearDown(() => Shine.stopAt = 0);
+    await tester.pumpWidget(_spinner());
+    final mark = find.descendant(
+      of: find.byType(Spinner),
+      matching: find.byType(CustomPaint),
+    );
+    List<Rect> beads() {
+      final ovals = <Rect>[];
+      expect(
+        mark,
+        paints..everything((method, args) {
+          if (method == #drawOval) ovals.add(args.first as Rect);
+          return true;
+        }),
+      );
+      return ovals;
+    }
+
+    final start = beads();
+    expect(start, hasLength(3));
+    const half = Duration(milliseconds: 600);
+    await tester.pump(half);
+    final opposite = beads();
+    for (final (i, bead) in start.indexed) {
+      expect(opposite[i].height, isNot(bead.height));
+      expect(
+        opposite[i].width * opposite[i].height,
+        closeTo(bead.width * bead.height, 0.001),
+      );
+    }
+    await tester.pump(half);
+    expect(beads(), start);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -130,7 +168,7 @@ void main() {
     }
   });
 
-  testWidgets('a raw spinner in a box wider than tall draws a round ring '
+  testWidgets('a raw spinner in a box wider than tall keeps a round orbit '
       'in its middle', (tester) async {
     await tester.pumpWidget(
       themed(
@@ -145,14 +183,11 @@ void main() {
     );
     expect(
       paint,
-      paints..arc(
-        rect: Rect.fromCenter(
-          center: const Offset(150, 5),
-          width: 10,
-          height: 10,
-        ).deflate(0.75),
-      ),
+      paints
+        ..translate(x: 150, y: 5)
+        ..scale(x: 10 / 11),
     );
+    expect(paint, paintsExactlyCountTimes(#drawOval, 3));
   });
 
   for (final (name, tokens) in [

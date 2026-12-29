@@ -402,10 +402,7 @@ class PhoneSpinner extends StatelessWidget {
     child: SizedBox.square(
       dimension: 16,
       // design: the phone's own spinner, PhoneSpinner, made here
-      child: Spinner(
-        strokeWidth: 2,
-        color: NushiTheme.of(context).t.textSecondary,
-      ),
+      child: Spinner(color: NushiTheme.of(context).t.textSecondary),
     ),
   );
 }

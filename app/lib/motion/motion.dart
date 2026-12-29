@@ -444,8 +444,8 @@ double loopPhase(Duration period) => Shine.stopAt ?? pulseClock.phase(period);
 /// Whether what loops on [pulseClock] draws as it moves, at [loopPhase]:
 /// while the clock runs, or in a still frame stopped along the loop
 /// ([Shine.stopAt]). Otherwise Nushi isn't in front, and a loop draws its
-/// rest look, as under Reduce Motion (a dot with no ring, a spinner's ring
-/// three parts drawn, a shine's text as it is).
+/// rest look, as under Reduce Motion (a still ripple, three still spinner
+/// beads, a shine's text as it is).
 bool get loopMoving => Shine.stopAt != null || pulseClock.running;
 
 /// What a looping painter under [context] repaints with: [pulseClock],
