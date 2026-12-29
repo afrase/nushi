@@ -324,6 +324,8 @@ Window examples include `frame_test.dart`, `jira_view_test.dart`, `github_view_t
 
 ## Dependencies
 
+See the [dependency tree](dependencies.md) for the packages each part of Nushi uses.
+
 List direct dependencies here with their purpose and licence. `TestDependenciesAreNamed` in `tools/check` checks `go.mod` and the app’s pubspec. `.golangci.yml` disables gomodguard and uses depguard for layering.
 
 ### Go
