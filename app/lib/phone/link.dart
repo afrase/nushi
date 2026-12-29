@@ -6,6 +6,10 @@ import 'package:daemon_transport/remote_transport.dart' show Unreachable;
 import 'package:flutter/foundation.dart';
 import 'package:nushi/daemon/daemon.dart';
 
+/// What the phone can tell while a reply is late. The wait alone doesn't
+/// say how fast the network is or whether the relay is down.
+enum LinkDelay { connecting, waiting, transferring }
+
 /// Keeps the phone's link to the Mac up (ADR 0054). While it answers, a
 /// ping every 15 s (which also keeps the relay's connection alive: a
 /// browser can't send WebSocket pings, and the relay ends a link silent
@@ -48,6 +52,9 @@ class Link extends ChangeNotifier {
   /// How long to wait for an answer on a silent channel.
   static const answer = Duration(seconds: 8);
 
+  /// When to explain a long wait for a new channel, not a timeout.
+  static const _slowDial = Duration(seconds: 4);
+
   /// Opening a new channel: the socket's 20 s and the handshake's 30 s.
   static const dial = Duration(seconds: 50);
 
@@ -61,6 +68,9 @@ class Link extends ChangeNotifier {
 
   /// Whether a try is under way.
   bool trying = false;
+
+  /// A delay on this try, even if the last ping succeeded.
+  LinkDelay? delay;
 
   /// Whether the Mac has answered since the app started.
   bool answered = false;
@@ -105,6 +115,7 @@ class Link extends ChangeNotifier {
     trying = true;
     _notify();
     final ok = await _ping();
+    delay = null;
     trying = false;
     if (_disposed) return ok;
     if (ok) {
@@ -143,23 +154,38 @@ class Link extends ChangeNotifier {
   /// with at least 1 KiB (more than the ping itself), allow one quiet
   /// interval too: the browser delivers only complete messages.
   Future<bool> _ping() async {
-    if (!live()) return await daemon.ping(wait: dial);
+    final dialing = !live();
     final moved = this.moved;
-    if (moved == null) return await daemon.ping(wait: answer);
-    var was = moved();
-    var canPause = false;
-    final ping = daemon.ping(wait: transfer);
+    if (!dialing && moved == null) return await daemon.ping(wait: answer);
+    var was = moved?.call() ?? 0;
+    var moving = false;
+    final ping = daemon.ping(wait: dialing ? dial : transfer);
     final done = ping.then((_) => true);
-    while (!await done.timeout(answer, onTimeout: () => false)) {
-      final now = moved();
-      if (now == was && !canPause) {
+    // A dial can be silent until the handshake finishes. Explain the
+    // delay sooner, but leave its deadline to the ping.
+    var interval = dialing ? _slowDial : answer;
+    while (!await done.timeout(interval, onTimeout: () => false)) {
+      if (_disposed) break;
+      interval = answer;
+      final now = moved?.call() ?? 0;
+      if (!dialing && now == was && !moving) {
         await reset(); // ends the ping
         break;
       }
-      canPause = now - was >= 1024;
+      moving = now - was >= 1024;
       was = now;
+      if (!_visible || showFailure) continue;
+      final progress = moving ? LinkDelay.transferring : LinkDelay.waiting;
+      _setDelay(live() ? progress : LinkDelay.connecting);
     }
     return await ping;
+  }
+
+  /// Announce a change once, not on every check of a long transfer.
+  void _setDelay(LinkDelay? value) {
+    if (value == delay) return;
+    delay = value;
+    _notify();
   }
 
   /// Start the next run of failures with quiet retries and a short wait.
@@ -189,6 +215,7 @@ class Link extends ChangeNotifier {
       _visible = false;
       _hidden = DateTime.now();
       _timer?.cancel();
+      _setDelay(null);
       return;
     }
     if (_visible) return;
