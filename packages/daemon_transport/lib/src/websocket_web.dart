@@ -12,6 +12,9 @@ final class RelaySocket {
   new _(this._ws) {
     _ws
       ..binaryType = 'arraybuffer'
+      ..onopen = ((web.Event _) {
+        if (!_opened.isCompleted) _opened.complete();
+      }).toJS
       ..onmessage = _onMessage.toJS
       ..onerror = ((web.Event _) => _fail(
         const _SocketError('the relay connection failed'),
@@ -23,6 +26,7 @@ final class RelaySocket {
   }
 
   final web.WebSocket _ws;
+  final _opened = Completer<void>();
 
   /// The close code the relay ended the connection with, if it sent one
   /// (4404: no daemon waits at the id).
@@ -42,26 +46,9 @@ final class RelaySocket {
     if (url.scheme != 'wss' && url.scheme != 'ws') {
       throw ArgumentError.value(url, 'url', 'not ws:// or wss://');
     }
-    final ws = web.WebSocket(url.toString());
-    final s = RelaySocket._(ws);
-    final open = Completer<void>();
-    ws.onopen = ((web.Event _) {
-      if (!open.isCompleted) open.complete();
-    }).toJS;
-    unawaited(
-      s._messages.done.then(
-        (_) {
-          if (!open.isCompleted) {
-            open.completeError(const _SocketError("couldn't reach the relay"));
-          }
-        },
-        onError: (Object e) {
-          if (!open.isCompleted) open.completeError(e);
-        },
-      ),
-    );
+    final s = RelaySocket._(web.WebSocket(url.toString()));
     try {
-      await open.future.timeout(timeout);
+      await s._opened.future.timeout(timeout);
     } on Object {
       await s.close();
       rethrow;
@@ -102,7 +89,15 @@ final class RelaySocket {
     if (_closed) return;
     _closed = true;
     if (_ws.readyState <= web.WebSocket.OPEN) _ws.close();
-    if (error != null) _messages.addError(error);
+    // Before open, nobody listens to messages: even after close, the
+    // stream's done future would wait for that listener, until timeout.
+    if (!_opened.isCompleted) {
+      _opened.completeError(
+        error ?? const _SocketError("couldn't reach the relay"),
+      );
+    } else if (error != null) {
+      _messages.addError(error);
+    }
     unawaited(_messages.close());
   }
 }

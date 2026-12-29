@@ -372,7 +372,7 @@ test-packages:
 	flutter pub get
 ifneq ($(filter other,$(PARTS)),)
 	cd packages/noise && dart test $(if $(CHROME),&& dart test -p chrome)
-	cd packages/daemon_transport && dart test $(if $(CHROME),&& dart test -p chrome test/gzip_web_test.dart)
+	cd packages/daemon_transport && dart test $(if $(CHROME),&& dart test -p chrome test/gzip_web_test.dart test/websocket_open_test.dart)
 	cd packages/markdown && flutter test --no-pub
 	cd packages/find && dart test
 endif

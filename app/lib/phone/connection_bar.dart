@@ -13,11 +13,9 @@ import 'package:nushi/phone/ui.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// How the link to the Mac stands, while it's down: a quiet
-/// "Reconnecting…" at first; after two failed tries, why it can't reach
-/// the Mac and when it was last seen, with Try again (a spinner, then the
-/// result). It keeps trying on its own meanwhile; the raw error is in
-/// Details.
+/// Shows a slow reply even while connected. After a failure, a quiet
+/// "Reconnecting…" at first; after a few tries, why it can't reach the
+/// Mac and when it was last seen, with Try again and Details.
 class ConnectionBar extends StatelessWidget {
   const new(this.phone, {super.key});
 
@@ -30,14 +28,24 @@ class ConnectionBar extends StatelessWidget {
     if (link == null || daemon == null) return const BarSlide(child: null);
     return ListenableBuilder(
       listenable: Listenable.merge([link, daemon]),
-      builder: (context, _) =>
-          BarSlide(child: daemon.connected ? null : _bar(context, link)),
+      builder: (context, _) => BarSlide(
+        child: daemon.connected && link.delay == null
+            ? null
+            : _bar(context, link),
+      ),
     );
   }
 
+  static String _status(Link link) => switch (link.delay) {
+    LinkDelay.connecting => 'Slow to connect. Still trying…',
+    LinkDelay.waiting => 'Waiting for your ${phoneHost.machine}…',
+    LinkDelay.transferring => 'Slow connection. Data is still moving.',
+    null => link.answered ? 'Reconnecting…' : 'Connecting…',
+  };
+
   Widget _bar(BuildContext context, Link link) {
     final t = NushiTheme.of(context).t;
-    final down = link.failures >= 2;
+    final down = link.showFailure;
     final small = phoneText(context, size: 14);
     final still = reduceMotion(context);
     // "Reconnecting…" and "Can't reach your Mac" crossfade, the bar easing
@@ -63,12 +71,7 @@ class ConnectionBar extends StatelessWidget {
                       children: [
                         const PhoneSpinner(),
                         const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            link.answered ? 'Reconnecting…' : 'Connecting…',
-                            style: small,
-                          ),
-                        ),
+                        Expanded(child: Text(_status(link), style: small)),
                         const SizedBox(height: touch),
                       ],
                     )
@@ -164,6 +167,7 @@ class ConnectionBar extends StatelessWidget {
 
 /// Why the Mac can't be reached, in a few words.
 String reason(Unreachable? why) => switch (why) {
+  Unreachable.timeout => 'The connection timed out. Nushi will keep trying.',
   Unreachable.mac => 'Check that it’s awake, online and has Remote access on.',
   Unreachable.relay => 'Can’t reach the relay. Check this phone’s connection.',
   Unreachable.answer =>

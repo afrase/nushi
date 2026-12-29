@@ -6,6 +6,10 @@ import 'package:daemon_transport/remote_transport.dart' show Unreachable;
 import 'package:flutter/foundation.dart';
 import 'package:nushi/daemon/daemon.dart';
 
+/// What the phone can tell while a reply is late. The wait alone doesn't
+/// say how fast the network is or whether the relay is down.
+enum LinkDelay { connecting, waiting, transferring }
+
 /// Keeps the phone's link to the Mac up (ADR 0054). While it answers, a
 /// ping every 15 s (which also keeps the relay's connection alive: a
 /// browser can't send WebSocket pings, and the relay ends a link silent
@@ -45,11 +49,18 @@ class Link extends ChangeNotifier {
   /// How often it pings while connected.
   static const every = Duration(seconds: 15);
 
-  /// How long a ping on a live channel may take before the channel counts
-  /// as dead, unless it moved bytes meanwhile (then it waits on, [dial] in
-  /// all); one that has to dial first gets the dial's own limits.
+  /// How long to wait for an answer on a silent channel.
   static const answer = Duration(seconds: 8);
+
+  /// When to explain a long wait for a new channel, not a timeout.
+  static const _slowDial = Duration(seconds: 4);
+
+  /// Opening a new channel: the socket's 20 s and the handshake's 30 s.
   static const dial = Duration(seconds: 50);
+
+  /// A ping behind a transfer can take longer than a fresh dial. Still
+  /// bound the wait: traffic in one direction doesn't prove both work.
+  static const transfer = Duration(minutes: 2);
 
   /// Hidden longer than this, the channel is dropped on coming back.
   @visibleForTesting
@@ -58,13 +69,19 @@ class Link extends ChangeNotifier {
   /// Whether a try is under way.
   bool trying = false;
 
+  /// A delay on this try, even if the last ping succeeded.
+  LinkDelay? delay;
+
   /// Whether the Mac has answered since the app started.
   bool answered = false;
 
   /// Tries that failed in a row since the Mac last answered.
   int failures = 0;
 
-  /// Why the last try failed, when the relay said (null: it didn't).
+  /// Whether to show why the connection failed and offer Try again.
+  bool showFailure = false;
+
+  /// Why the last try failed, when known.
   Unreachable? why;
 
   /// The last failure as it came, for the details.
@@ -98,14 +115,14 @@ class Link extends ChangeNotifier {
     trying = true;
     _notify();
     final ok = await _ping();
+    delay = null;
     trying = false;
     if (_disposed) return ok;
     if (ok) {
       answered = true;
-      failures = 0;
+      _quiet();
       why = null;
       error = null;
-      asked = false;
       seen = DateTime.now();
       onSeen?.call(seen!);
       _schedule(every);
@@ -114,8 +131,14 @@ class Link extends ChangeNotifier {
       error = daemon.pingError;
       why = switch (error) {
         connect.ConnectException(cause: final Unreachable u) => u,
+        TimeoutException() => Unreachable.timeout,
         _ => null,
       };
+      // A browser can refuse a socket immediately during a network
+      // change. Give it the short retries (1, 2, 4 s) before warning.
+      // Once shown, keep the explanation until the link comes back.
+      final warnAfter = why == Unreachable.relay ? 4 : 2;
+      if (failures >= warnAfter) showFailure = true;
       // Whatever the channel was, it's no use: drop it, and with it the
       // event stream, which subscribes again once the Mac answers.
       daemon.relink();
@@ -126,27 +149,50 @@ class Link extends ChangeNotifier {
     return ok;
   }
 
-  /// Pings the Mac. On a live channel the answer may wait behind an
-  /// upload: a slow uplink takes over 8 s for the megabyte HTTP/2 lets
-  /// queue ahead of it. So while the channel moves bytes in each [answer],
-  /// the ping waits on, up to [dial]; silent for one, the channel is
-  /// dropped, which ends the ping.
+  /// HTTP/2 can queue 1 MiB ahead of a ping. At 100 kbit/s that takes
+  /// about 84 s. Keep the channel while bytes move. After an interval
+  /// with at least 1 KiB (more than the ping itself), allow one quiet
+  /// interval too: the browser delivers only complete messages.
   Future<bool> _ping() async {
+    final dialing = !live();
     final moved = this.moved;
-    if (!live() || moved == null) {
-      return await daemon.ping(wait: live() ? answer : dial);
-    }
-    final ping = daemon.ping(wait: dial);
-    for (var was = moved(); ; was = moved()) {
-      final done = await ping
-          .then((_) => true)
-          .timeout(answer, onTimeout: () => false);
-      if (done) return await ping;
-      if (moved() == was) {
-        await reset();
-        return await ping;
+    if (!dialing && moved == null) return await daemon.ping(wait: answer);
+    var was = moved?.call() ?? 0;
+    var moving = false;
+    final ping = daemon.ping(wait: dialing ? dial : transfer);
+    final done = ping.then((_) => true);
+    // A dial can be silent until the handshake finishes. Explain the
+    // delay sooner, but leave its deadline to the ping.
+    var interval = dialing ? _slowDial : answer;
+    while (!await done.timeout(interval, onTimeout: () => false)) {
+      if (_disposed) break;
+      interval = answer;
+      final now = moved?.call() ?? 0;
+      if (!dialing && now == was && !moving) {
+        await reset(); // ends the ping
+        break;
       }
+      moving = now - was >= 1024;
+      was = now;
+      if (!_visible || showFailure) continue;
+      final progress = moving ? LinkDelay.transferring : LinkDelay.waiting;
+      _setDelay(live() ? progress : LinkDelay.connecting);
     }
+    return await ping;
+  }
+
+  /// Announce a change once, not on every check of a long transfer.
+  void _setDelay(LinkDelay? value) {
+    if (value == delay) return;
+    delay = value;
+    _notify();
+  }
+
+  /// Start the next run of failures with quiet retries and a short wait.
+  void _quiet() {
+    failures = 0;
+    showFailure = false;
+    asked = false;
   }
 
   void _schedule(Duration d) {
@@ -161,8 +207,7 @@ class Link extends ChangeNotifier {
   }
 
   /// The page showed or hid. Coming back, it reconnects at once and
-  /// quietly: what failed while hidden doesn't count (at most
-  /// "Reconnecting…" shows until a try after coming back fails twice).
+  /// quietly: failures while hidden don't count toward the warning.
   /// Back after a while, the channel is dropped first (iOS freezes a
   /// hidden app, and its socket rarely survives), then dialled again.
   void visible({required bool shown}) {
@@ -170,12 +215,12 @@ class Link extends ChangeNotifier {
       _visible = false;
       _hidden = DateTime.now();
       _timer?.cancel();
+      _setDelay(null);
       return;
     }
     if (_visible) return;
     _visible = true;
-    failures = 0;
-    asked = false;
+    _quiet();
     final gone = DateTime.now().difference(_hidden ?? DateTime.now());
     if (gone >= away || !daemon.connected) {
       unawaited(_fresh());
@@ -190,13 +235,17 @@ class Link extends ChangeNotifier {
   void resume() {
     if (!_visible) return visible(shown: true);
     if (!daemon.connected && !trying) {
-      failures = 0;
+      _quiet();
       unawaited(_fresh());
     }
   }
 
   /// The network came back: try at once.
-  void online() => unawaited(daemon.connected ? check() : _fresh());
+  void online() {
+    if (!_visible) return;
+    _quiet();
+    unawaited(daemon.connected ? check() : _fresh());
+  }
 
   Future<void> _fresh() async {
     if (_try != null || _freshening) return;

@@ -95,6 +95,9 @@ final class PairedDaemon {
 /// Why a dial didn't reach the daemon: the cause of the `unavailable`
 /// [connect.ConnectException] a call fails with then.
 enum Unreachable {
+  /// The connection took too long, without a more specific failure.
+  timeout,
+
   /// The relay itself: no network, or the relay is down.
   relay,
 
@@ -236,21 +239,23 @@ final class RelayTransport implements Http2ClientTransport {
   }
 
   Future<http2.ClientTransportConnection> _dial(int generation) async {
-    final RelaySocket ws;
-    try {
-      ws = await RelaySocket.connect(_at(daemon.relay, 'dial', daemon.id));
-    } on Object catch (e) {
-      throw _unavailable("couldn't reach the relay", e, Unreachable.relay);
-    }
+    RelaySocket? ws;
     final Channel ch;
     try {
+      ws = await RelaySocket.connect(_at(daemon.relay, 'dial', daemon.id));
       ch = await Channel.open(
         ws,
         id: daemon.id,
         device: device,
         daemonKey: daemon.key,
       );
+    } on TimeoutException catch (e) {
+      final stage = ws == null ? 'relay connection' : 'handshake';
+      throw _unavailable('$stage timed out', e, Unreachable.timeout);
     } on Object catch (e) {
+      if (ws == null) {
+        throw _unavailable("couldn't reach the relay", e, Unreachable.relay);
+      }
       // The relay says when no daemon waits at the id (4404).
       throw ws.closeCode == 4404
           ? _unavailable('no Mac at the relay', e, Unreachable.mac)
