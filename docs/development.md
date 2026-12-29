@@ -348,7 +348,7 @@ SQLite brings `modernc.org/libc`, `mathutil`, `memory`, `github.com/dustin/go-hu
 
 ### Build tools
 
-`tools/lint/go.mod` pins golangci-lint 2.15.0 and govulncheck 1.10.0 for `bin/`. The build runs buf 1.75.0 through `go run`. All Dart packages use `very_good_analysis` 11.0.0. Only `make web-cut` needs HarfBuzz’s `hb-subset` on `PATH`. CI pins actions by commit.
+`tools/lint/go.mod` pins golangci-lint 2.16.0 and govulncheck 1.11.0 for `bin/`. The build runs buf 1.76.0 through `go run`. All Dart packages use `very_good_analysis` 11.0.0. Only `make web-cut` needs HarfBuzz’s `hb-subset` on `PATH`. CI pins actions by commit.
 
 The Windows installer uses Inno Setup 6, which GitHub's Windows images include (ADR 0177). Nothing downloads it.
 
