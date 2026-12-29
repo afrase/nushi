@@ -3,13 +3,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:nushi/keys/composing.dart';
 
+/// Suggestions without a kind display just their label and detail.
+enum CompletionKind { field, snippet }
+
 /// What a suggestion shows. Editors keep insertion data in their own subtype.
 class CompletionChoice {
-  const new({required this.label, required this.description, this.detail = ''});
+  const new({
+    required this.label,
+    required this.description,
+    this.detail = '',
+    this.kind,
+  });
 
   final String label;
   final String description;
   final String detail;
+  final CompletionKind? kind;
 }
 
 /// Offsets of the matching letters in the label, in display order.
@@ -51,6 +60,12 @@ abstract class CompletionController<T extends CompletionChoice>
     _open = true;
     _shown = rows;
     _picked = 0;
+    notifyListeners();
+  }
+
+  void pick(int index) {
+    if (!_open || index == _picked || index >= _shown.length) return;
+    _picked = index;
     notifyListeners();
   }
 
@@ -149,7 +164,7 @@ abstract class CompletionController<T extends CompletionChoice>
   void _move(LogicalKeyboardKey key) {
     final n = _shown.length;
     final page = (n < shownRows ? n : shownRows) - 1;
-    _picked = switch (key) {
+    pick(switch (key) {
       LogicalKeyboardKey.arrowDown => (_picked + 1) % n,
       LogicalKeyboardKey.arrowUp => (_picked - 1) % n,
       LogicalKeyboardKey.pageDown => (_picked + (page < 1 ? 1 : page)).clamp(
@@ -157,7 +172,6 @@ abstract class CompletionController<T extends CompletionChoice>
         n - 1,
       ),
       _ => (_picked - (page < 1 ? 1 : page)).clamp(0, n - 1),
-    };
-    notifyListeners();
+    });
   }
 }
