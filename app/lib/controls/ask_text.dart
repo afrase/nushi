@@ -1,5 +1,4 @@
-import 'package:nushi/controls/browser_line_stub.dart'
-    if (dart.library.js_interop) 'package:nushi/controls/browser_line_web.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
@@ -140,20 +139,7 @@ class _AskTextState extends State<_AskText> {
       if (!widget.allowEmpty || _error != null) setState(() => _error = null);
     }
 
-    if (TouchTargets.of(context) && !widget.code) {
-      final field = browserLine(
-        _field,
-        label: widget.title,
-        hint: widget.hint,
-        style: theme
-            .ui(theme.t.text, size: ControlSize.touch.text)
-            .merge(widget.style),
-        onChanged: changed,
-        onSubmitted: _submit,
-      );
-      if (field != null) return field;
-    }
-    return TextField(
+    final field = TextField(
       controller: _field,
       autofocus: true,
       autocorrect: !widget.code,
@@ -163,6 +149,9 @@ class _AskTextState extends State<_AskText> {
       onChanged: (_) => changed(),
       onSubmitted: (_) => _submit(),
     );
+    return widget.code
+        ? field
+        : field.nativeOnPhone(context, label: widget.title);
   }
 
   @override

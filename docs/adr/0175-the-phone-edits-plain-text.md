@@ -19,3 +19,7 @@ Markdown markers stay visible while writing on the phone. Return inserts a plain
 ## Amendment (2026-12-29): Renaming a chat
 
 Two selections could appear over different parts of a title, even without Markdown or line breaks. Flutter scaled the text while iOS selected text in a separate input at 16px. Use one visible HTML input for the title. Set its text and selection once when the dialog opens. The browser handles scrolling, selection and edits. Return confirms the title unless the input method is composing.
+
+## Amendment (2026-12-29): Search, filters and paths
+
+Use the same visible input for chat search, long menus and **Another folder**. Keep search and filtering local. Let the app clear a filter or replace a typed path when the user picks a folder. While a menu covers the screen only its own filter accepts touches.

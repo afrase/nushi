@@ -4,9 +4,14 @@ import 'package:web/web.dart' as web;
 
 /// Flutter draws the frame. The browser draws the text and the selection
 /// in the same element, at the phone's text scale (ADR 0175).
-void styleBrowserEditor(web.HTMLElement field, Tokens t, double size) {
+void styleBrowserEditor(
+  web.HTMLElement field,
+  Tokens t,
+  double size, {
+  Color? color,
+}) {
   field.style
-    ..color = _css(t.text)
+    ..color = _css(color ?? t.text)
     ..setProperty('color-scheme', t.brightness.name)
     ..setProperty('--size', '${size}px')
     ..setProperty('--hint', _css(t.hintOn(t.raised)))

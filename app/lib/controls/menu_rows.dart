@@ -91,6 +91,14 @@ class _FilteredState extends State<_Filtered> {
     return KeyEventResult.handled;
   }
 
+  void _pick() {
+    final shown = _shown;
+    if (_at >= shown.length) return;
+    final entry = shown[_at];
+    widget.close();
+    widget.pick(entry);
+  }
+
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     final shown = _shown;
     final result = pickKey(
@@ -101,10 +109,7 @@ class _FilteredState extends State<_Filtered> {
         setState(() => _at = to);
         revealRow(_lit, down: by > 0);
       },
-      pick: () {
-        widget.close();
-        widget.pick(shown[_at]);
-      },
+      pick: _pick,
       escape: _text.text.isEmpty
           ? null
           : () {
@@ -142,6 +147,7 @@ class _FilteredState extends State<_Filtered> {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final shown = _shown;
+    final phone = TouchTargets.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -152,18 +158,20 @@ class _FilteredState extends State<_Filtered> {
           child: TextField(
             controller: _text,
             focusNode: _field,
-            autofocus: !TouchTargets.of(context),
+            autofocus: !phone,
             // The next key goes after the one that took the focus here.
             selectAllOnFocus: false,
             style: theme.ui(t.text),
+            autocorrect: !phone,
             onChanged: (_) => _changed(),
+            onSubmitted: phone ? (_) => _pick() : null,
             decoration: const InputDecoration(
               hintText: 'Filter',
               border: InputBorder.none,
               prefixIcon: Icon(Icons.search, size: 15),
               prefixIconConstraints: BoxConstraints(minWidth: 28),
             ),
-          ),
+          ).nativeOnPhone(context, inMenu: true),
         ),
         const Divider(height: 1),
         ConstrainedBox(

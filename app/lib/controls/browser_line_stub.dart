@@ -1,11 +1,5 @@
-import 'package:flutter/widgets.dart';
+import 'package:nushi/flutter_ui.dart';
 
 /// Phone widget tests and renders on the VM use the Flutter field.
-Widget? browserLine(
-  TextEditingController text, {
-  required String label,
-  required TextStyle style,
-  required VoidCallback onChanged,
-  required VoidCallback onSubmitted,
-  String? hint,
-}) => null;
+Widget browserLine(TextField field, {required bool inMenu, String? label}) =>
+    field;

@@ -97,6 +97,12 @@ Anyone holding a paired phone has full access to chats, permissions, terminals, 
 - **Not covered:** A phone can read the token through a terminal and make those calls locally, including pairing another device.
 - **See:** [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/api/api.go` (`macOnly`).
 
+### Search, menu filters and folder paths on the phone
+
+- **Reads:** The browser edits search terms, menu filters and the folder path in **New chat**. Nushi asks it to turn off autocorrection, spelling and form autocomplete for all three.
+- **Sends:** Search terms and filters stay on the phone. Starting a chat sends the chosen folder, including a path you typed, to the daemon.
+- **See:** `app/lib/controls/browser_line_web.dart`, `app/lib/phone/new_chat_screen.dart`, [ADR 0175](../adr/0175-the-phone-edits-plain-text.md).
+
 ### Renaming a chat on the phone
 
 - **Reads:** The browser edits the current title in a single-line text field. Nushi allows keyboard autocorrection and asks the browser to disable spelling and form autocomplete.

@@ -1,8 +1,6 @@
 @TestOn('browser')
 library;
 
-import 'dart:js_interop';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/browser_field_web.dart';
@@ -18,33 +16,10 @@ import 'package:nushi/theme/theme.dart';
 import 'package:web/web.dart' as web;
 
 import '../fake_daemon.dart';
-
-// Serve the same face the relay ships, without building the web app.
-const _styles = '''
-import 'dart:convert';
-import 'dart:io';
-void hybridMain(dynamic channel) {
-  final css = File('web/app.css').readAsStringSync();
-  final font = File('../tools/webbuild/cut/IBMPlexSans.ttf').readAsBytesSync();
-  channel.sink.add(css.replaceAll(
-    'assets/fonts/IBMPlexSans.ttf',
-    'data:font/ttf;base64,' + base64Encode(font),
-  ));
-}
-''';
+import 'phone_editing.dart';
 
 void main() {
-  setUpAll(() async {
-    final css = await spawnHybridCode(_styles).stream.first as String;
-    final sheet = web.HTMLStyleElement()..textContent = css;
-    web.document.head!.append(sheet);
-    void removeSheet() => sheet.remove();
-    addTearDown(removeSheet);
-    final faces = await web.document.fonts
-        .load('16px "${NushiTheme.uiFont}"', 'sprout')
-        .toDart;
-    expect(faces.toDart.single.status, 'loaded');
-  });
+  setUpAll(loadPhoneStyles);
 
   test('focus restores spelling for prose but leaves pairing out', () {
     final host = web.HTMLDivElement()..spellcheck = false;

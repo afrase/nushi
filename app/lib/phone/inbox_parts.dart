@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:nushi/chats/status.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/controls/plain_tabs.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -240,7 +241,7 @@ class InboxSearch extends StatelessWidget {
             ),
             suffixIconConstraints: const BoxConstraints(minHeight: touch),
           ),
-        ),
+        ).nativeOnPhone(context),
       ),
     ),
   );

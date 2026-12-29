@@ -414,6 +414,8 @@ Merge is the only primary action. Open one segment list at a time. Use the first
 
 ### Input and focus
 
+On the phone use `nativeOnPhone` for a single line. The browser shows the text, caret and selection together, at the scaled type size or at least 16 CSS pixels to avoid zooming on iOS. Flutter keeps the field border, label, icons and actions. Turn off autocorrection for searches, filters and paths.
+
 Drag a `Resizable` edge only during a primary press. Stop on release, even outside the view. Ignore two-finger scrolling and other buttons (ADR [0080](adr/0080-no-title-bar.md)).
 
 Use `hover` and `pressed` over the fill. Lighten a hovered primary button if its label keeps 4.5:1 contrast. Otherwise darken it halfway to the pressed shade. Adjust ink lightness on tinted button and pill fills to keep labels readable. Use `focusRing` for a 2-point keyboard ring in `focus`. On an accent fill, draw it outside with a 2-point `onAccent` edge (`accentFocusRing`). Active toggles use `lit` or `held` without changing shape. Use `IconTap(lit:)` when the state must stand out.
