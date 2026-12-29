@@ -61,6 +61,7 @@ A compromised file in the phone's cache could survive a server repair.
 
 Anyone who sees the QR code during its 5 minutes of validity needs only the six-digit code to pair without a token.
 
+- **Reads:** The phone’s browser edits the device name and the pairing link. Both fields ask it to disable form autocomplete and spelling. The link also disables autocorrection and automatic capitalization. Scanning or opening a link can fill the same field.
 - **Sends:** The one-time secret travels in the link fragment through the QR code, clipboard or AirDrop.
   - The iOS Camera opens the link in Safari. The fragment stays on the phone.
   - Universal Clipboard shares copied links with your other Apple devices.
@@ -127,7 +128,7 @@ Archiving a chat stops its agent and closes its terminals. Swiping left in the c
 
 - **Reads:** The browser edits the draft in a plain text area. Nushi enables spelling there and in other multiline fields that allow autocorrection. The pairing link has autocorrection and spelling turned off.
 - **Limits:** The browser and keyboard control how they process the draft. Check their settings if you want to avoid online spelling services. Nushi makes no spelling request to the daemon or a dictionary service.
-- **See:** `app/lib/composer/browser_field_web.dart`, `app/lib/phone/keyboard_web.dart`, [ADR 0083](../adr/0083-spell-check-is-the-macs-own.md).
+- **See:** `app/lib/controls/browser_field_web.dart`, `app/lib/phone/keyboard_web.dart`, [ADR 0083](../adr/0083-spell-check-is-the-macs-own.md).
 
 ### Sending a message from the phone
 

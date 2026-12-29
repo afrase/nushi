@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:daemon_transport/remote_transport.dart' show PairingRefused;
 import 'package:flutter/services.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/phone/connection_bar.dart';
 import 'package:nushi/phone/phone.dart';
@@ -173,7 +174,7 @@ class _PairScreenState extends State<PairScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Device name on your computer',
                   ),
-                ),
+                ).nativeOnPhone(context),
                 const SizedBox(height: 16),
                 PhoneButton(
                   _pairing ? 'Connecting…' : 'Scan QR code',
@@ -187,13 +188,13 @@ class _PairScreenState extends State<PairScreen> {
                   enableSuggestions: false,
                   maxLines: 3,
                   minLines: 1,
-                  style: phoneText(context, size: 14),
+                  style: phoneText(context, size: PhoneArea.textSize),
                   decoration: const InputDecoration(
                     labelText: 'Pairing link',
                     hintText: 'Paste pairing link',
                   ),
                   onChanged: (_) => setState(() {}),
-                ),
+                ).nativeOnPhone(context),
                 const SizedBox(height: 12),
                 PhoneButton(
                   'Pair',

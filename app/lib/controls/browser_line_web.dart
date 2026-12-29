@@ -75,7 +75,11 @@ class BrowserLineState extends State<BrowserLine> {
     }
 
     listen('focus', _focus.requestFocus);
-    listen('blur', _focus.unfocus);
+    input.addEventListener(
+      'blur',
+      ((web.FocusEvent e) => browserBlurred(e, input, _focus)).toJS,
+      options,
+    );
     listen('input', _read);
     listen('compositionstart', () => _composing = true);
     listen('compositionend', () {
@@ -191,6 +195,8 @@ class BrowserLineState extends State<BrowserLine> {
         widget.label ?? decoration.labelText ?? decoration.hintText!,
       )
       ..placeholder = decoration.hintText ?? '';
+    // Inside a labelled frame, align the name with the link's text area.
+    input.style.paddingInline = decoration.labelText == null ? '' : '6px';
     styleBrowserEditor(
       input,
       NushiTheme.of(context).t,
@@ -201,9 +207,10 @@ class BrowserLineState extends State<BrowserLine> {
   }
 
   @override
-  Widget build(BuildContext context) => Focus(
-    focusNode: _focus,
-    autofocus: _field.autofocus,
+  Widget build(BuildContext context) => browserEditor(
+    context,
+    focus: _focus,
+    field: _field,
     onFocusChange: (focused) => focusBrowserEditor(_input, focused),
     // Return belongs to the input. Leave navigation to the menu, question
     // or dialog, except when the input method owns those keys too.
@@ -214,21 +221,11 @@ class BrowserLineState extends State<BrowserLine> {
       LogicalKeyboardKey.arrowDown when !_composing => KeyEventResult.ignored,
       _ => KeyEventResult.skipRemainingHandlers,
     },
-    child: Builder(
-      builder: (context) => InputDecorator(
-        isFocused: Focus.of(context).hasFocus,
-        // The browser draws the hint. Keep label, frame and icons here.
-        decoration: _field.decoration!.copyWith(
-          contentPadding: EdgeInsets.zero,
-          maintainHintSize: false,
-        ),
-        child: SizedBox(
-          height: math.max(TouchTargets.size, _size * _style.height!),
-          child: HtmlElementView.fromTagName(
-            tagName: 'input',
-            onElementCreated: attach,
-          ),
-        ),
+    child: SizedBox(
+      height: math.max(TouchTargets.size, _size * _style.height!),
+      child: HtmlElementView.fromTagName(
+        tagName: 'input',
+        onElementCreated: attach,
       ),
     ),
   );

@@ -1,11 +1,11 @@
 import 'package:nushi/chats/chat.dart';
-import 'package:nushi/composer/browser_field_stub.dart'
-    if (dart.library.js_interop) 'package:nushi/composer/browser_field_web.dart';
 import 'package:nushi/composer/code_box.dart';
 import 'package:nushi/composer/code_box_guard.dart';
 import 'package:nushi/composer/code_box_panels.dart';
-import 'package:nushi/composer/composer_phone.dart';
 import 'package:nushi/composer/fences.dart';
+import 'package:nushi/controls/browser_field_stub.dart'
+    if (dart.library.js_interop) 'package:nushi/controls/browser_field_web.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/spelling/spell_check.dart';
@@ -62,10 +62,10 @@ class ComposerField extends StatelessWidget {
     }
     // Apply the phone's scale once in widget tests and renders too.
     final size = touch
-        ? MediaQuery.textScalerOf(context).scale(PhoneBox.textSize)
-        : PhoneBox.textSize;
-    final line = PhoneBox.textHeight(context);
-    final around = PhoneBox.lineHeight(context) - line;
+        ? MediaQuery.textScalerOf(context).scale(PhoneArea.textSize)
+        : PhoneArea.textSize;
+    final line = PhoneArea.textHeight(context);
+    final around = PhoneArea.lineHeight(context) - line;
     return SpellField(
       text,
       focus: focus,

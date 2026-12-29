@@ -3,7 +3,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nushi/composer/browser_field_web.dart';
+import 'package:nushi/controls/browser_field_web.dart';
 import 'package:nushi/controls/browser_line_web.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/menu.dart';

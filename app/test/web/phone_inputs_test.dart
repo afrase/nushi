@@ -10,9 +10,11 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/phone/inbox_parts.dart';
 import 'package:nushi/phone/new_chat_screen.dart';
+import 'package:nushi/phone/pair_screen.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/platform.dart';
 import 'package:nushi/phone/start_bar.dart';
+import 'package:nushi/phone/ui.dart';
 import 'package:web/web.dart' as web;
 
 import '../fake_daemon.dart';
@@ -141,4 +143,48 @@ void main() {
     expect(input.value, isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'pairing uses the edited name and keeps the link out of spelling',
+    (tester) async {
+      final phone = Phone(PhonePlatform());
+      await showPhonePage(tester, PairScreen(phone));
+      final name = mountLine(tester);
+      final link = mountArea(tester);
+      expect(name.value, 'Web browser');
+      name
+        ..value = 'Potting shed'
+        ..dispatchEvent(web.Event('input'));
+      expect(link.getAttribute('aria-label'), 'Pairing link');
+      expect(link.placeholder, 'Paste pairing link');
+      expect(link.autocomplete, 'off');
+      expect(link.getAttribute('autocorrect'), 'off');
+      expect(link.getAttribute('autocapitalize'), 'off');
+      final pair = find.widgetWithText(PhoneButton, 'Pair');
+      expect(tester.widget<PhoneButton>(pair).onTap, isNull);
+      await focusEditor(tester, link);
+      expect(link.spellcheck, isFalse);
+      link
+        ..value = 'a pasted link'
+        ..dispatchEvent(web.Event('input'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<PhoneButton>(pair).onTap, isNotNull);
+      expect(name.value, 'Potting shed');
+      final height = tester.getSize(find.byType(HtmlElementView).last).height;
+      // From the QR link handler, not an edit in the field.
+      phone.platform.onPairLink!('a\nb\nc\nd');
+      await tester.pumpAndSettle();
+      expect(link.value, 'a\nb\nc\nd');
+      expect(
+        tester.getSize(find.byType(HtmlElementView).last).height,
+        closeTo(height + 2 * 16.1 * 1.4, .01),
+      );
+      link
+        ..value = ''
+        ..dispatchEvent(web.Event('input'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<PhoneButton>(pair).onTap, isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

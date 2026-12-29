@@ -6,6 +6,7 @@ import 'package:nushi/composer/composer_parts.dart';
 import 'package:nushi/composer/composer_room.dart';
 import 'package:nushi/composer/composer_ways.dart';
 import 'package:nushi/controls/loading.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -100,25 +101,6 @@ class PhoneBox extends StatefulWidget {
   /// The least of the text's line with words beside it, for text at its own
   /// size: a word or two.
   static const _leastText = 90.0;
-
-  /// The text's size.
-  static const textSize = 14.0;
-
-  /// A line of the box: a finger's height, or the text's where it's
-  /// larger. The buttons are centred on one, the last.
-  static double lineHeight(BuildContext context) {
-    final text = textHeight(context) + 2 * _pad;
-    return text < TouchTargets.size ? TouchTargets.size : text;
-  }
-
-  /// A line of the text itself.
-  static double textHeight(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final style = theme.ui(theme.t.text, size: textSize);
-    return MediaQuery.textScalerOf(context).scale(textSize) * style.height!;
-  }
-
-  static const _pad = 6.0;
 }
 
 class _PhoneBoxState extends State<PhoneBox> {
@@ -134,7 +116,7 @@ class _PhoneBoxState extends State<PhoneBox> {
   @override
   Widget build(BuildContext context) {
     final PhoneBox(:chat, :written, :width, :pop) = widget;
-    final line = PhoneBox.lineHeight(context);
+    final line = PhoneArea.lineHeight(context);
     Widget slot(Widget button) => SizedBox(
       width: TouchTargets.size,
       height: line,

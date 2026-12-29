@@ -1,6 +1,7 @@
 import 'dart:js_interop';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/controls/browser_field_web.dart';
 import 'package:nushi/controls/browser_line_web.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -86,6 +87,15 @@ web.HTMLInputElement mountLine(WidgetTester tester) {
   expect(input.autocomplete, 'off');
   expect(input.spellcheck, isFalse);
   return input;
+}
+
+web.HTMLTextAreaElement mountArea(WidgetTester tester) {
+  final field = find.byType(BrowserField);
+  final area = web.HTMLTextAreaElement();
+  mountEditor(tester, field, area);
+  tester.state<BrowserFieldState>(field).attach(area);
+  expect(find.byType(EditableText), findsNothing);
+  return area;
 }
 
 Future<void> focusEditor(WidgetTester tester, web.HTMLElement field) async {

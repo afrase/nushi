@@ -23,3 +23,7 @@ Two selections could appear over different parts of a title, even without Markdo
 ## Amendment (2026-12-29): Search, filters and paths
 
 Use the same visible input for chat search, long menus and **Another folder**. Keep search and filtering local. Let the app clear a filter or replace a typed path when the user picks a folder. While a menu covers the screen only its own filter accepts touches.
+
+## Amendment (2026-12-29): Pairing
+
+Use the single-line input for the device name and the draft’s growing text area for the pairing link. The link still shows at most three lines and takes updates from the scanner. Unlike the draft, it must stay out of spelling and autocorrection. Ask the browser not to save or suggest form values.

@@ -1,7 +1,10 @@
+import 'package:nushi/controls/browser_field_stub.dart'
+    if (dart.library.js_interop) 'package:nushi/controls/browser_field_web.dart';
 import 'package:nushi/controls/browser_line_stub.dart'
     if (dart.library.js_interop) 'package:nushi/controls/browser_line_web.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/theme/theme.dart';
 
 /// Use the field's controller, decoration and actions on both platforms,
 /// but let the phone's browser draw and edit the text (ADR 0175).
@@ -12,7 +15,32 @@ extension PhoneInput on TextField {
     BuildContext context, {
     String? label,
     bool inMenu = false,
-  }) => TouchTargets.of(context)
-      ? browserLine(this, label: label, inMenu: inMenu)
-      : this;
+  }) {
+    if (!TouchTargets.of(context)) return this;
+    if (maxLines != 1) return browserArea(this);
+    return browserLine(this, label: label, inMenu: inMenu);
+  }
+}
+
+/// One measure for a multiline field, its buttons and the height the
+/// phone's composer reserves above the keyboard.
+abstract final class PhoneArea {
+  /// The text's size.
+  static const textSize = 14.0;
+
+  /// A line of the box: a finger's height, or the text's where it's
+  /// larger. The buttons are centred on one, the last.
+  static double lineHeight(BuildContext context) {
+    final text = textHeight(context) + 2 * _pad;
+    return text < TouchTargets.size ? TouchTargets.size : text;
+  }
+
+  /// A line of the text itself.
+  static double textHeight(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final style = theme.ui(theme.t.text, size: textSize);
+    return MediaQuery.textScalerOf(context).scale(textSize) * style.height!;
+  }
+
+  static const _pad = 6.0;
 }
