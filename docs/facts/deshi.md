@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `bb8c7857a896` (2026-12-29, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [`v0.1.0`](https://github.com/afrase/deshi/tree/v0.1.0) (2026-12-29), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -68,7 +68,8 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - A chat begun with an earlier version has no `mcp` tool, for good.
 
 ## MCP servers (read, seen)
-Read at commit `cfd5538`.
+Deshi uses its own MCP client. It tries `initialize` first. If the server refuses it, the client can use `server/discover` for protocol version `2026-07-28`.
+
 - They come from `mcp.json` in its folder, and from the nearest `.mcp.json` between the chat's folder and the repository's top. In no repository only the folder's own counts, and none in the home folder or above. Of two with one name the project's counts, unless its entry can't be used.
 - stdio and Streamable HTTP only. `${NAME}` and `${NAME:-default}` are filled in from the environment. `timeout` is in seconds in the user's file and in milliseconds in a project's.
 - Both files are read again for each message. A server that is gone, off or changed is ended, and a new one is there with the next message (seen). It starts with the first call.
