@@ -301,8 +301,20 @@ func TestDeshisHiddenSessionAsksNobody(t *testing.T) {
 // hears the two that aren't the user's. A chat that began before keeps what it had.
 func TestDeshisSystemPrompt(t *testing.T) {
 	b := newBakery(t, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")})
-	testcheck.Write(t, filepath.Join(b.d.dataDir, "User", "settings.json"), `{"deshi.prompt": "You bake.", "deshi.instructions": "Weigh the flour.\nTwice."}`+"\n")
+	testcheck.Write(t, filepath.Join(b.d.dataDir, "User", "settings.json"), `{
+		"deshi.prompt": "You bake in {{.Folder}}.",
+		"deshi.instructions": "{{if .InGit}}\nWeigh the flour in {{.ProjectName}}.\nTwice.\n{{end}}"
+	}`)
 	b.d.settings.Look()
+	// An invalid edit leaves the working templates in place for the next chat.
+	for _, key := range []string{"deshi.prompt", "deshi.instructions"} {
+		_, err := b.c.EditSettings(t.Context(), connect.NewRequest(&nushiv1.EditSettingsRequest{Edits: []*nushiv1.SettingsEdit{
+			{Key: key, Value: `"{{.Unknown}}"`},
+		}}))
+		if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), key) {
+			t.Fatalf("bad field in %s: %v", key, err)
+		}
+	}
 	system := func(id string) string {
 		b.say(id, "Ready?")
 		var sent struct{ System string }
@@ -310,11 +322,13 @@ func TestDeshisSystemPrompt(t *testing.T) {
 		return sent.System
 	}
 	told := must(b.c.ListConnections(t.Context(), connect.NewRequest(&nushiv1.ListConnectionsRequest{})))
-	deshis, _, _ := strings.Cut(told.DeshisPrompt, "{folder}")
-	if got := system(b.id); told.Prompt == "" || deshis == "" || !strings.HasPrefix(got, deshis) || !strings.HasSuffix(got, "\n\n"+told.Prompt) {
+	deshis, _, found := strings.Cut(told.DeshisPrompt, "{{.Folder}}")
+	if got := system(b.id); !found || told.Prompt == "" || deshis == "" || !strings.HasPrefix(got, deshis) || !strings.HasSuffix(got, "\n\n"+told.Prompt) {
 		t.Errorf("the chat from before has %q", got)
 	}
-	if got := system(deshiChat(b.app, b.folder)); got != "You bake.\n\n"+told.Prompt+"\n\nFrom the user, for every chat:\nWeigh the flour.\nTwice." {
+	testcheck.Write(t, filepath.Join(b.folder, ".git"), "")
+	want := "You bake in " + b.folder + ".\n\n" + told.Prompt + "\n\nFrom the user, for every chat:\nWeigh the flour in " + filepath.Base(b.folder) + ".\nTwice."
+	if got := system(deshiChat(b.app, b.folder)); got != want {
 		t.Errorf("a new one has %q", got)
 	}
 }

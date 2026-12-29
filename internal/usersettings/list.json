@@ -629,7 +629,7 @@
     "default": null,
     "nullable": true,
     "maxLength": 32000,
-    "description": "Your own text in place of Deshi’s system prompt, for new chats. {folder}, {system} and {date} are filled in when a chat begins.",
+    "description": "Replace Deshi’s system prompt for new chats. Use Go template fields such as {{.Folder}}, {{.System}} and {{.Date}}.",
     "row": "Model providers › System prompt",
     "program": "daemon"
   },
@@ -638,7 +638,7 @@
     "type": "string",
     "default": "",
     "maxLength": 8000,
-    "description": "Your own text for every chat with Deshi, added to the system prompt of new ones. A chat keeps what it began with.",
+    "description": "Your instructions after Nushi’s in new Deshi chats. Go template fields such as {{.ProjectName}} are filled in when a chat starts.",
     "row": "Model providers › Instructions",
     "program": "daemon"
   },

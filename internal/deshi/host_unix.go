@@ -216,7 +216,8 @@ func (h *Host) harness() (*harness.Harness, error) {
 		return h.lib, nil
 	}
 	lib, err := harness.New(harness.Config{Home: home, Env: h.environ, Log: slog.With("agent", "deshi"), Program: program,
-		Prompt: h.prompt, System: h.system, Fit: fit, ServerNames: []string{ToolsServer}, ProjectServers: h.projectServers, Catalog: h.wishes.Catalog, UseCatalog: h.modelsDev})
+		Prompt: h.prompt, System: func() string { return nushisPrompt }, Instructions: h.instructions,
+		Fit: fit, ServerNames: []string{ToolsServer}, ProjectServers: h.projectServers, Catalog: h.wishes.Catalog, UseCatalog: h.modelsDev})
 	if err != nil {
 		return nil, err
 	}

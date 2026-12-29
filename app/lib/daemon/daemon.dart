@@ -42,6 +42,7 @@ export 'package:nushi/jira/issue_chat.dart';
 export 'package:nushi/window/place.dart';
 
 part 'daemon_assistant.dart';
+part 'daemon_deshi.dart';
 part 'daemon_events.dart';
 part 'daemon_link.dart';
 part 'daemon_open.dart';
@@ -88,7 +89,7 @@ int dataDirOnWeb = 0;
 String? get appFiles => kIsWeb ? null : dataDir;
 
 /// The API version this app was built with (`internal/api.Version`).
-const apiVersion = 197;
+const apiVersion = 199;
 
 /// The oldest daemon API this app works with (ADR 0004): below it the Mac
 /// shows only its Restart screen (`OutdatedScreen`) until the daemon has

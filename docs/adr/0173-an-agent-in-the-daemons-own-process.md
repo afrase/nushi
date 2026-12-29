@@ -108,3 +108,11 @@ A connection can use the user's ChatGPT plan in place of a key. The library sign
 - **It works only on the computer that runs the daemon**, as OpenAI sends the browser back to `127.0.0.1`. The phone doesn't offer it.
 
 Turned down: the sign-in of Codex, which is another program's; a general way for accounts of other vendors, as there is no second one.
+
+## Amended 2026-12-29: Go templates in both editable instructions (API 198)
+
+Deshi owns template rendering because it knows the folder and start time before writing the chat log. Both `deshi.prompt` and `deshi.instructions` see the same snapshot. Nushi's part stays literal. The model and effort are not fields: Nushi picks them after creating the chat. The log and forks keep the result, not the template.
+
+The settings file uses Deshi's `prompt.Check` without running the template. The app shows **Template fields** only for a daemon that renders them. Older single-brace fields keep their meaning in the first part only.
+
+In API 199 the local daemon supplies the editor with field descriptions and examples. `PreviewDeshiPrompt` checks a draft without executing it while the user types. Only **Preview** runs the template on fixed examples. The app colours incomplete actions and suggests edits, but leaves parsing and evaluation to Deshi so the preview and chat agree.

@@ -1,10 +1,18 @@
+import 'dart:async';
+
+import 'package:nushi/completion/completion_float.dart';
+import 'package:nushi/connections/template_completions.dart';
+import 'package:nushi/connections/template_preview.dart';
+import 'package:nushi/connections/template_syntax.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show DeshiTemplateField;
+import 'package:nushi/keys/composing.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/settings/setting_info.dart';
 import 'package:nushi/settings/settings_file.dart';
-import 'package:nushi/spelling/spell_check.dart';
 import 'package:nushi/spelling/spell_field.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -22,6 +30,9 @@ class PromptBox extends StatefulWidget {
     this.daemon,
     this.setting, {
     required this.lines,
+    required this.fields,
+    required this.preview,
+    required this.sample,
     super.key,
     this.standard = '',
     this.hint,
@@ -35,6 +46,9 @@ class PromptBox extends StatefulWidget {
 
   /// The id of the setting that keeps it.
   final String setting;
+  final List<DeshiTemplateField> fields;
+  final bool preview;
+  final TemplateSample sample;
 
   /// How many lines it shows at least, and at most before it scrolls.
   final (int, int) lines;
@@ -71,11 +85,18 @@ class _PromptBoxState extends State<PromptBox> {
   late final SettingsFileLink _file = widget.daemon.settingsFile;
   late final Map<String, String> _drafts = _typed[widget.daemon] ??= {};
   late String _kept = _inFile;
-  late final _text = ComposerText()..text = _drafts[widget.setting] ?? _kept;
+  late final _text = PromptText(system: widget.setting == 'deshi.prompt')
+    ..fields = widget.fields
+    ..text = _drafts[widget.setting] ?? _kept;
   final _focus = FocusNode();
+  late final _suggestions = TemplateCompletions(_text, _focus);
 
   /// Whether the text was saved here, and not changed since.
   bool _saved = false;
+  Timer? _check;
+  String? _draft;
+  String _problem = '';
+  bool get _preview => widget.preview && widget.fields.isNotEmpty;
 
   /// The text as the settings file has it.
   String get _inFile =>
@@ -92,12 +113,22 @@ class _PromptBoxState extends State<PromptBox> {
     super.initState();
     _file.addListener(_read);
     _text.addListener(_edited);
+    _suggestions.plain = widget.sample.plain;
+    _checkDraft();
     if (widget.onDone != null && widget.editing && !_changed) _begin();
   }
 
   @override
   void didUpdateWidget(PromptBox old) {
     super.didUpdateWidget(old);
+    _text.fields = widget.fields;
+    _suggestions.plain = widget.sample.plain;
+    if (old.preview && !_preview && widget.editing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+    if (old.fields.isEmpty != widget.fields.isEmpty) _checkDraft();
     if (old.standard != widget.standard) _follow();
     if (old.editing == widget.editing) return;
     if (widget.editing) {
@@ -109,7 +140,9 @@ class _PromptBoxState extends State<PromptBox> {
 
   @override
   void dispose() {
+    _check?.cancel();
     _file.removeListener(_read);
+    _suggestions.dispose();
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -144,7 +177,40 @@ class _PromptBoxState extends State<PromptBox> {
     } else {
       _drafts.remove(widget.setting);
     }
+    _checkDraft();
     setState(() => _saved = _saved && !_changed);
+  }
+
+  /// Ignore late replies, including one for a draft the user cancelled.
+  /// Saving always checks the setting again, even if this call failed.
+  void _checkDraft() {
+    final text = _text.text;
+    final draft =
+        widget.fields.isNotEmpty &&
+            _changed &&
+            !composingNow(_text) &&
+            text.contains('{{') &&
+            text.runes.length <= _most
+        ? text
+        : null;
+    if (draft == _draft) return;
+    _draft = draft;
+    _problem = '';
+    _check?.cancel();
+    if (draft == null) return;
+    _check = Timer(Waits.typing, () async {
+      try {
+        final r = await widget.daemon.deshiTemplate(
+          draft,
+          system: _text.system,
+          render: false,
+        );
+        if (!mounted || draft != _draft) return;
+        setState(() => _problem = r.problem);
+      } on Object {
+        // A transport error is not an error in the text.
+      }
+    });
   }
 
   Future<void> _save() => tryOrShow(context, () async {
@@ -185,16 +251,39 @@ class _PromptBoxState extends State<PromptBox> {
               radius: NushiTheme.control,
             ),
           )
+        else if (_preview && _text.text.runes.length > _most)
+          Text(
+            'Use at most $_most characters to preview this template.',
+            style: NushiTheme.of(context)
+                .ui(NushiTheme.of(context).t.crashed, size: 12),
+          )
+        else if (_preview)
+          TemplatePreview(
+            widget.daemon,
+            source: _text.text.trim().isEmpty ? widget.standard : _text.text,
+            system: _text.system,
+            sample: widget.sample,
+            lines: widget.lines,
+          )
         else if (widget.editing)
-          SpellField(
-            _text,
-            focus: _focus,
-            builder: (context, focus, menu) =>
-                _box(focus: focus, onTap: menu.tapped, toolbar: menu.toolbar),
+          CompletionFloat(
+            completions: _suggestions,
+            focusNode: _focus,
+            showKeys: true,
+            child: SpellField(
+              _text,
+              focus: _focus,
+              builder: (context, focus, menu) =>
+                  _box(focus: focus, onTap: menu.tapped, toolbar: menu.toolbar),
+            ),
           )
         else
           _box(),
-        if (widget.editing) _foot(context),
+        if (widget.editing && !_preview)
+          ListenableBuilder(
+            listenable: _suggestions,
+            builder: (context, _) => _foot(context),
+          ),
       ],
     ),
   );
@@ -214,7 +303,9 @@ class _PromptBoxState extends State<PromptBox> {
       readOnly: !widget.editing,
       minLines: least,
       maxLines: most,
-      style: widget.code ? theme.code(t.text, size: 12) : theme.ui(t.text),
+      style: widget.code || widget.fields.isNotEmpty
+          ? theme.code(t.text, size: 12)
+          : theme.ui(t.text),
       onTap: onTap,
       contextMenuBuilder:
           toolbar ??
@@ -235,6 +326,7 @@ class _PromptBoxState extends State<PromptBox> {
     final why = switch (_changed) {
       false => 'Nothing changed yet.',
       _ when tooLong => 'The text is too long.',
+      _ when _problem.isNotEmpty => _problem,
       _ => null,
     };
     return Row(
@@ -246,6 +338,10 @@ class _PromptBoxState extends State<PromptBox> {
               'Too long: $long of $_most characters.',
               style: theme.ui(t.crashed, size: 12),
             ),
+            _ when _problem.isNotEmpty && !_suggestions.isOpen => Text(
+              _problem,
+              style: theme.ui(t.crashed, size: 12),
+            ),
             true => Row(
               spacing: 4,
               children: [
@@ -254,7 +350,12 @@ class _PromptBoxState extends State<PromptBox> {
               ],
             ),
             false => Text(
-              widget.advice,
+              widget.fields.isEmpty
+                  ? widget.advice
+                  : [
+                      if (widget.advice.isNotEmpty) widget.advice,
+                      'Type {{ or press Ctrl+Space for suggestions.',
+                    ].join(' '),
               style: theme.ui(t.textMuted, size: 12),
             ),
           },
@@ -272,14 +373,3 @@ class _PromptBoxState extends State<PromptBox> {
     );
   }
 }
-
-/// A text box to read from: a fill and no edge.
-InputDecoration readOnlyBox(Tokens t) => InputDecoration(
-  filled: true,
-  fillColor: t.codeBlock,
-  hoverColor: Colors.transparent,
-  border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(NushiTheme.control),
-    borderSide: BorderSide.none,
-  ),
-);

@@ -1,13 +1,22 @@
+import 'package:nushi/completion/completion_float.dart';
 import 'package:nushi/connections/prompt_box.dart';
+import 'package:nushi/connections/template_completions.dart';
+import 'package:nushi/connections/template_preview.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show SettingsFile;
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart'
+    show DeshiTemplateField, SettingsFile;
 import 'package:nushi/motion/disclosure.dart';
 import 'package:nushi/settings/setting_mark.dart';
 import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
+
+/// Older daemons expand only the three single-brace system prompt fields.
+const deshiTemplatesApi = 198;
+
+bool _templates(Daemon daemon) => daemon.daemonApi >= deshiTemplatesApi;
 
 /// The settings that keep the user's text in place of Deshi's own, and the
 /// one that comes last.
@@ -18,11 +27,12 @@ const _own = 'deshi.instructions';
 /// system prompt says, in its order. Deshi's own text, which the user can
 /// replace, and what Nushi adds are folded; the user's own text is to edit
 /// here.
-class DeshiInstructions extends StatelessWidget {
+class DeshiInstructions extends StatefulWidget {
   const new(
     this.daemon, {
     required this.deshis,
     required this.nushis,
+    required this.fields,
     super.key,
   });
 
@@ -32,27 +42,69 @@ class DeshiInstructions extends StatelessWidget {
   /// before. [deshis] is null with a daemon that can't replace it.
   final String? deshis;
   final String nushis;
+  final List<DeshiTemplateField> fields;
+
+  /// API 199 supplies the fields and supports checks and sample previews.
+  List<DeshiTemplateField> get _fields =>
+      daemon.canPreviewDeshi ? fields : const [];
+
+  @override
+  State<DeshiInstructions> createState() => _DeshiInstructionsState();
+}
+
+class _DeshiInstructionsState extends State<DeshiInstructions> {
+  bool _preview = false;
+  bool _plain = false;
+
+  TemplateSample get _sample =>
+      (plain: _plain, change: (value) => setState(() => _plain = value));
 
   @override
   Widget build(BuildContext context) => SettingsGroup(
     title: 'Instructions',
     about:
-        'New Deshi chats read all of this, in this order. A chat keeps what it '
-        'began with.',
+        'New Deshi chats read these in order. Existing chats keep their '
+        'original instructions.',
+    actions: [
+      if (_templates(widget.daemon))
+        TextFieldTapRegion(
+          child: Button(
+            label: 'Template fields',
+            kind: ButtonKind.quiet,
+            onPressed: () async {
+              final field = FocusManager.instance.primaryFocus?.context
+                  ?.findAncestorWidgetOfExactType<CompletionFloat>();
+              final menu = field?.completions;
+              if (menu is TemplateCompletions && menu.openFields()) return;
+              await _showFields(context);
+            },
+          ),
+        ),
+    ],
     children: [
-      if (deshis case final deshis?) _SystemPrompt(daemon, deshis),
-      _Nushis(nushis),
+      if (widget.deshis case final deshis?)
+        _SystemPrompt(widget.daemon, deshis, widget._fields, _sample),
+      _Nushis(widget.nushis),
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SettingsRow(
+          SettingsRow(
             'Your instructions',
             description: "Read after Nushi's, in every project.",
             setting: _own,
+            control: widget._fields.isEmpty
+                ? null
+                : PreviewButton(
+                    open: _preview,
+                    toggle: () => setState(() => _preview = !_preview),
+                  ),
           ),
           PromptBox(
-            daemon,
+            widget.daemon,
             _own,
+            fields: widget._fields,
+            preview: _preview,
+            sample: _sample,
             lines: const (4, 14),
             hint: 'For example: Answer in British English.',
           ),
@@ -61,6 +113,65 @@ class DeshiInstructions extends StatelessWidget {
     ],
   );
 }
+
+/// Examples are selectable so they can go straight into either box.
+Future<void> _showFields(BuildContext context) => showDialog(
+  context: context,
+  builder: (context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    Widget fields(String label, String text) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        Text(label, style: theme.ui(t.textMuted, size: 12)),
+        SelectableText(text, style: theme.code(t.text, size: 12)),
+      ],
+    );
+    return nushiDialog(
+      'Go template fields',
+      SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            const Text(
+              'Use these in System prompt or Your instructions. Deshi fills '
+              'them in once, when the chat starts.',
+            ),
+            fields('Chat folder', '{{.Folder}} {{.FolderName}}'),
+            fields(
+              'Project (the Git root, or the chat folder outside Git)',
+              '{{.ProjectRoot}} {{.ProjectName}} {{.InGit}}',
+            ),
+            fields(
+              'System and app',
+              '{{.System}} {{.OS}} {{.Arch}} {{.Program}}',
+            ),
+            fields(
+              'Local start time',
+              '{{.Date}} {{.Time}} {{.Weekday}} {{.TimeZone}}',
+            ),
+            fields(
+              'Example: instructions for Git repositories only',
+              '{{if .InGit}}\n'
+                  'Check for changes in {{.ProjectRoot}} before editing.\n'
+                  '{{end}}',
+            ),
+          ],
+        ),
+      ),
+      [
+        Button(
+          label: 'Done',
+          kind: ButtonKind.primary,
+          autofocus: true,
+          onPressed: () => Navigator.pop(context),
+        ),
+      ],
+    );
+  },
+);
 
 /// Show or Hide, for what a row folds; off, and saying why, until it is here.
 class _Fold extends StatelessWidget {
@@ -89,10 +200,13 @@ const _notHere = "Nushi's daemon hasn't sent it yet.";
 /// Deshi's own text, [deshis], or the user's in its place: Show unfolds it,
 /// Edit makes it editable where it is, and Reset brings Deshi's back.
 class _SystemPrompt extends StatefulWidget {
-  const new(this.daemon, this.deshis);
+  const new(this.daemon, this.deshis, this.fields, this.sample);
+
+  final TemplateSample sample;
 
   final Daemon daemon;
   final String deshis;
+  final List<DeshiTemplateField> fields;
 
   @override
   State<_SystemPrompt> createState() => _SystemPromptState();
@@ -101,6 +215,7 @@ class _SystemPrompt extends StatefulWidget {
 class _SystemPromptState extends State<_SystemPrompt> {
   late bool _editing = PromptBox.unsaved(widget.daemon, _prompt);
   late bool _open = _editing;
+  bool _preview = false;
 
   Future<void> _reset() async {
     if (!await confirm(
@@ -119,7 +234,7 @@ class _SystemPromptState extends State<_SystemPrompt> {
       return; // said in a toast
     }
     PromptBox.forget(widget.daemon, _prompt);
-    if (mounted) setState(() => _editing = false);
+    if (mounted) setState(() => _preview = _editing = false);
   }
 
   /// Its row. Reset comes and goes at the buttons' free end, so the others
@@ -129,18 +244,25 @@ class _SystemPromptState extends State<_SystemPrompt> {
     final reset = own
         ? Button(label: 'Reset', kind: ButtonKind.quiet, onPressed: _reset)
         : null;
+    final fields = _templates(widget.daemon)
+        ? 'Use Go template fields such as {{.Folder}}.'
+        : '{folder}, {system} and {date} are filled in.';
     return SettingsRow(
       'System prompt',
       description:
-          '${own ? "Yours, in place of Deshi's own." : "Deshi's own."} '
-          '{folder}, {system} and {date} are filled in.',
+          '${own ? "Yours, in place of Deshi's own." : "Deshi's own."} $fields',
       setting: _prompt,
       stackBelow: narrow ? double.infinity : null,
-      control: Row(
-        mainAxisSize: MainAxisSize.min,
+      control: Wrap(
         spacing: 6,
+        runSpacing: 6,
         children: [
           if (!narrow) ?reset,
+          if (_open && known && widget.fields.isNotEmpty)
+            PreviewButton(
+              open: _preview,
+              toggle: () => setState(() => _preview = !_preview),
+            ),
           Button(
             label: 'Edit',
             tooltip: !known
@@ -149,14 +271,20 @@ class _SystemPromptState extends State<_SystemPrompt> {
                 ? 'You are editing it below.'
                 : '',
             onPressed: known && !editing
-                ? () => setState(() => _open = _editing = true)
+                ? () => setState(() {
+                    _preview = false;
+                    _open = _editing = true;
+                  })
                 : null,
           ),
           _Fold(
             key: const ValueKey('deshi-prompt-fold'),
             open: _open,
             known: known,
-            onPressed: () => setState(() => _open = !_open),
+            onPressed: () => setState(() {
+              _preview = false;
+              _open = !_open;
+            }),
           ),
           if (narrow) ?reset,
         ],
@@ -182,6 +310,9 @@ class _SystemPromptState extends State<_SystemPrompt> {
             child: PromptBox(
               widget.daemon,
               _prompt,
+              fields: widget.fields,
+              preview: _preview,
+              sample: widget.sample,
               lines: const (8, 32),
               standard: widget.deshis,
               code: true,

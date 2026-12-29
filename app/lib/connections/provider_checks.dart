@@ -132,6 +132,7 @@ class ProviderChecks extends ChangeNotifier {
   /// text before it, as they came with them; empty before.
   String prompt = '';
   String deshisPrompt = '';
+  List<DeshiTemplateField> templateFields = const [];
 
   /// What was last found of [c], if it was asked where it is now.
   Found? found(Connection c) =>

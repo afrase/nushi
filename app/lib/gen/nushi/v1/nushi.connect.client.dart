@@ -3869,6 +3869,25 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Checks a draft or expands it with sample values. Local socket only.
+  /// Never saves it or opens a chat. API 199.
+  Future<nushiv1nushi.PreviewDeshiPromptResponse> previewDeshiPrompt(
+    nushiv1nushi.PreviewDeshiPromptRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.previewDeshiPrompt,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Adds a connection, or changes the one of its name, and keeps its key in
   /// the system's key store. On another server than before, the stored key
   /// and the headers are dropped first. API 187.
