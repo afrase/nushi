@@ -26,7 +26,7 @@ html, body {
   #app input:not(.line), #app textarea:not(.draft) { font-size: 16px !important; }
 }
 
-/* Rename and the message box edit visible text. Flutter draws the frame
+/* The phone edits visible text. Flutter draws the frame
    and focus ring. Override Flutter's transparent selection here too. */
 #app input.line, #app textarea.draft {
   appearance: none; -webkit-appearance: none;

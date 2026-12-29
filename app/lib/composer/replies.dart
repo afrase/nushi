@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:markdown_view/markdown_view.dart' show markdownWords;
 import 'package:nushi/composer/composer_parts.dart';
 import 'package:nushi/composer/run_text.dart';
 import 'package:nushi/composer/sent_commands.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/markdown/markdown.dart';
@@ -523,6 +525,17 @@ class ReplyField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
+    if (kIsWeb && TouchTargets.of(context)) {
+      return TextField(
+        controller: controller,
+        focusNode: focus,
+        autofocus: autofocus,
+        minLines: 1,
+        maxLines: lines,
+        decoration: decoration,
+        onSubmitted: (_) => onEnter(),
+      ).nativeOnPhone(context);
+    }
     return EnterSends(
       controller: controller,
       onEnter: onEnter,

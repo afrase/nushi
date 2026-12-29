@@ -1,5 +1,4 @@
-import 'package:nushi/controls/browser_line_stub.dart'
-    if (dart.library.js_interop) 'package:nushi/controls/browser_line_web.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
@@ -140,20 +139,7 @@ class _AskTextState extends State<_AskText> {
       if (!widget.allowEmpty || _error != null) setState(() => _error = null);
     }
 
-    if (TouchTargets.of(context) && !widget.code) {
-      final field = browserLine(
-        _field,
-        label: widget.title,
-        hint: widget.hint,
-        style: theme
-            .ui(theme.t.text, size: ControlSize.touch.text)
-            .merge(widget.style),
-        onChanged: changed,
-        onSubmitted: _submit,
-      );
-      if (field != null) return field;
-    }
-    return TextField(
+    final field = TextField(
       controller: _field,
       autofocus: true,
       autocorrect: !widget.code,
@@ -163,14 +149,17 @@ class _AskTextState extends State<_AskText> {
       onChanged: (_) => changed(),
       onSubmitted: (_) => _submit(),
     );
+    return widget.code
+        ? field
+        : field.nativeOnPhone(context, label: widget.title);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final phone = TouchTargets.of(context);
-    final dialog = nushiDialog(
+    final dialog = textDialog(
+      context,
       widget.title,
       Column(
         mainAxisSize: MainAxisSize.min,
@@ -199,28 +188,9 @@ class _AskTextState extends State<_AskText> {
           onPressed: _can ? _submit : null,
         ),
       ],
-      // Keep the same scrollable layout when the phone rotates so the
-      // browser keeps its input, focus and selection.
-      tight: phone,
     );
     // Esc and a click outside wait for the check too: closed meanwhile,
     // the dialog would say nothing happened while the daemon did it.
-    return PopScope(
-      canPop: !_checking,
-      // The browser already reports the keyboard as it moves. Animating
-      // from its old height on rotation can squeeze the dialog to nothing.
-      child: phone
-          ? Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: MediaQuery.removeViewInsets(
-                context: context,
-                removeBottom: true,
-                child: dialog,
-              ),
-            )
-          : dialog,
-    );
+    return PopScope(canPop: !_checking, child: dialog);
   }
 }

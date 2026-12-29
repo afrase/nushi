@@ -61,6 +61,7 @@ A compromised file in the phone's cache could survive a server repair.
 
 Anyone who sees the QR code during its 5 minutes of validity needs only the six-digit code to pair without a token.
 
+- **Reads:** The phone’s browser edits the device name and the pairing link. Both fields ask it to disable form autocomplete and spelling. The link also disables autocorrection and automatic capitalization. Scanning or opening a link can fill the same field.
 - **Sends:** The one-time secret travels in the link fragment through the QR code, clipboard or AirDrop.
   - The iOS Camera opens the link in Safari. The fragment stays on the phone.
   - Universal Clipboard shares copied links with your other Apple devices.
@@ -97,6 +98,12 @@ Anyone holding a paired phone has full access to chats, permissions, terminals, 
 - **Not covered:** A phone can read the token through a terminal and make those calls locally, including pairing another device.
 - **See:** [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/api/api.go` (`macOnly`).
 
+### Search, menu filters and folder paths on the phone
+
+- **Reads:** The browser edits search terms, menu filters and the folder path in **New chat**. Nushi asks it to turn off autocorrection, spelling and form autocomplete for all three.
+- **Sends:** Search terms and filters stay on the phone. In [model search](running-agents.md#model-choices), Return picks the highlighted result. Starting a chat sends the chosen folder, including a path you typed, to the daemon.
+- **See:** `app/lib/controls/browser_line_web.dart`, `app/lib/phone/new_chat_screen.dart`, [ADR 0175](../adr/0175-the-phone-edits-plain-text.md).
+
 ### Renaming a chat on the phone
 
 - **Reads:** The browser edits the current title in a single-line text field. Nushi allows keyboard autocorrection and asks the browser to disable spelling and form autocomplete.
@@ -119,16 +126,23 @@ Archiving a chat stops its agent and closes its terminals. Swiping left in the c
 
 ### Checking spelling on the phone
 
-- **Reads:** The browser edits the draft in a plain text area. Nushi enables spelling there and in other multiline fields that allow autocorrection. The pairing link has autocorrection and spelling turned off.
+- **Reads:** The browser edits the message draft and quoted replies in plain text areas with spelling enabled. Single-line fields, including answers to questions, have spelling off. The pairing link has autocorrection and spelling turned off.
 - **Limits:** The browser and keyboard control how they process the draft. Check their settings if you want to avoid online spelling services. Nushi makes no spelling request to the daemon or a dictionary service.
-- **See:** `app/lib/composer/browser_field_web.dart`, `app/lib/phone/keyboard_web.dart`, [ADR 0083](../adr/0083-spell-check-is-the-macs-own.md).
+- **See:** `app/lib/controls/browser_field_web.dart`, `app/lib/phone/keyboard_web.dart`, [ADR 0083](../adr/0083-spell-check-is-the-macs-own.md).
+
+### Question cards on the phone
+
+- **Reads:** The browser edits a free-text answer or a note on a choice. Nushi asks it to disable form autocomplete.
+- **Sends:** Submitting a question card sends the selected choices and included answers to the daemon with `AnswerQuestion`. In a single question, Return in the field submits the answer. With several questions, it advances to the next question or the review. Return to confirm a keyboard candidate does neither.
+- **See:** `app/lib/transcript/questions/`, [ADR 0175](../adr/0175-the-phone-edits-plain-text.md).
 
 ### Sending a message from the phone
 
 Return starts a new line in the composer. This prevents an accidental key press from sending an unfinished draft or interrupting a turn.
 
+- **Writes:** Return in a quoted reply adds it to the draft or saves an edit to its card. Neither action sends a message.
 - **Sends:** The composer submits a draft with `SendPrompt` only when you press **Send**, **Queue**, **Send instead** or **Stop and send**. Both ■ and **+ › Stop and keep draft** request `CancelTurn` without submitting the draft.
-- **See:** [ADR 0147](../adr/0147-enter-starts-a-new-line.md), `app/lib/composer/composer.dart`.
+- **See:** [ADR 0147](../adr/0147-enter-starts-a-new-line.md), `app/lib/composer/composer.dart`, `app/lib/composer/replies.dart`.
 
 ### Where a chat was read on the phone
 

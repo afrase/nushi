@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:nushi/composer/composer_folded.dart';
 import 'package:nushi/composer/composer_phone.dart';
 import 'package:nushi/composer/composer_ways.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 
@@ -47,8 +48,8 @@ class PhoneRoom {
     final scaler = MediaQuery.textScalerOf(context);
     final tight = height / scaler.scale(1) < _tightUnder;
     final foldOptions = keyboardOpen || tight;
-    final line = PhoneBox.textHeight(context);
-    final first = PhoneBox.lineHeight(context) - line;
+    final line = PhoneArea.textHeight(context);
+    final first = PhoneArea.lineHeight(context) - line;
     double under({required bool folded}) =>
         ways.isEmpty ||
             PhoneBox.beside(

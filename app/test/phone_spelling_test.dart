@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nushi/composer/composer_phone.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -22,7 +22,7 @@ void main() {
       final style = call.arguments as Map;
       final field = tester.state<EditableTextState>(find.byType(EditableText));
       final text = field.renderEditable;
-      final size = PhoneBox.textSize * scale.clamp(1.15, 2.0);
+      final size = PhoneArea.textSize * scale.clamp(1.15, 2.0);
       expect(style['fontFamily'], NushiTheme.uiFont);
       expect(style['fontSize'], size);
       expect(style['lineHeight'], text.preferredLineHeight);

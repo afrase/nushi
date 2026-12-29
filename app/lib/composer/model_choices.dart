@@ -67,10 +67,12 @@ class _ModelChoicesState extends State<_ModelChoices> {
     _show(null);
   }
 
-  // A click in the field lets a search begin with a shortcut digit too.
+  // A click lets a search begin with a shortcut digit. On a phone the
+  // browser gets the tap, so focus itself means a search.
   KeyEventResult _digit(KeyEvent e) {
+    final typing = TouchTargets.of(context) ? _field.hasFocus : _typing;
     if (e is KeyDownEvent &&
-        !_typing &&
+        !typing &&
         _provider == null &&
         _query.text.isEmpty &&
         !HardwareKeyboard.instance.isMetaPressed &&
@@ -108,24 +110,28 @@ class _ModelChoicesState extends State<_ModelChoices> {
     return _ModelRows(widget.top, providers: groups.keys.toList());
   }
 
+  void _pick() {
+    final rows = _rows;
+    if (rows.count == 0) return;
+    final at = rows.at(_at, widget.model.current);
+    if (at < rows.choices.length) {
+      widget.onPick(rows.choices[at]);
+    } else {
+      _show(rows.providers[at - rows.choices.length]);
+    }
+  }
+
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     final rows = _rows;
-    final at = rows.at(_at, widget.model.current);
     return pickKey(
       e,
       count: rows.count,
-      at: at,
+      at: rows.at(_at, widget.model.current),
       move: (to, by) {
         setState(() => _at = to);
         revealRowAt(_scroll, rows.index(to), _height);
       },
-      pick: () {
-        if (at < rows.choices.length) {
-          widget.onPick(rows.choices[at]);
-        } else {
-          _show(rows.providers[at - rows.choices.length]);
-        }
-      },
+      pick: _pick,
       escape: !rows.home || _query.text.isNotEmpty ? _clear : null,
     );
   }
@@ -242,10 +248,12 @@ class _ModelChoicesState extends State<_ModelChoices> {
               controller: _query,
               focusNode: _field,
               autofocus: !touch,
+              autocorrect: !touch,
               selectAllOnFocus: false,
               style: theme.ui(t.text),
               onTap: () => _typing = true,
               onChanged: (_) => _show(null),
+              onSubmitted: touch ? (_) => _pick() : null,
               decoration: InputDecoration(
                 hintText: 'Search models or providers',
                 border: InputBorder.none,
@@ -260,7 +268,7 @@ class _ModelChoicesState extends State<_ModelChoices> {
                         onTap: _clear,
                       ),
               ),
-            ),
+            ).nativeOnPhone(context, inMenu: true),
           ),
           const Divider(height: 1),
           if (provider != null)

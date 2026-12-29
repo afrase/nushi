@@ -1,10 +1,11 @@
 import 'dart:js_interop';
 import 'dart:math' as math;
 
-import 'package:flutter/widgets.dart';
-import 'package:nushi/composer/composer_phone.dart';
+import 'package:flutter/services.dart';
 import 'package:nushi/controls/browser_editing_web.dart';
 import 'package:nushi/controls/menu.dart';
+import 'package:nushi/controls/phone_input.dart';
+import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:web/web.dart' as web;
 
@@ -18,12 +19,24 @@ Widget browserField(
   required int lines,
 }) => BrowserField._(text, focus, hint, locked, lines);
 
+/// A multiline field in a Flutter frame. Like the draft, it grows up to
+/// its line limit and scrolls from there.
+Widget browserArea(TextField field) => BrowserField._(
+  field.controller!,
+  field.focusNode,
+  field.decoration!.hintText ?? '',
+  field.readOnly,
+  field.maxLines!,
+  field: field,
+);
+
 class BrowserField extends StatefulWidget {
-  new _(this.text, this.focus, this.hint, this.locked, this.lines)
+  new _(this.text, this.focus, this.hint, this.locked, this.lines, {this.field})
     : super(key: ObjectKey(text));
 
   final TextEditingController text;
-  final FocusNode focus;
+  final FocusNode? focus;
+  final TextField? field;
   final String hint;
   final bool locked;
   final int lines;
@@ -33,6 +46,8 @@ class BrowserField extends StatefulWidget {
 }
 
 class BrowserFieldState extends State<BrowserField> {
+  FocusNode? _ownFocus;
+  FocusNode get _node => widget.focus ?? (_ownFocus ??= FocusNode());
   web.HTMLTextAreaElement? _area;
   final _events = web.AbortController();
   web.ResizeObserver? _resize;
@@ -56,6 +71,8 @@ class BrowserFieldState extends State<BrowserField> {
     _resize?.disconnect();
     openMenus.removeListener(_cover);
     widget.text.removeListener(_write);
+    _focus(false);
+    _ownFocus?.dispose();
     super.dispose();
   }
 
@@ -64,11 +81,13 @@ class BrowserFieldState extends State<BrowserField> {
   void attach(Object element) {
     if (!mounted) return;
     final area = element as web.HTMLTextAreaElement;
+    final correct = widget.field?.autocorrect ?? true;
     _area = area
       ..className = 'draft'
       ..rows = 1
-      ..spellcheck = true
-      ..setAttribute('autocorrect', 'on')
+      ..autocomplete = 'off'
+      ..spellcheck = correct
+      ..setAttribute('autocorrect', correct ? 'on' : 'off')
       ..setAttribute('autocapitalize', 'off');
     area.style
       ..width = '100%'
@@ -78,14 +97,23 @@ class BrowserFieldState extends State<BrowserField> {
       target.addEventListener(event, ((web.Event _) => f()).toJS, options);
     }
 
-    listen(area, 'focus', () => widget.focus.requestFocus());
-    area.addEventListener('blur', _blurred.toJS, options);
+    listen(area, 'focus', () => _node.requestFocus());
+    area.addEventListener(
+      'blur',
+      ((web.FocusEvent e) => browserBlurred(e, area, _node)).toJS,
+      options,
+    );
     listen(area, 'compositionstart', () => _composing = true);
     listen(area, 'compositionend', () {
       _composing = false;
       _read();
     });
     listen(area, 'input', _read);
+    if (widget.field?.onSubmitted != null) {
+      area
+        ..enterKeyHint = 'done'
+        ..addEventListener('keydown', _key.toJS, options);
+    }
     listen(area, 'select', _selection);
     listen(area, 'selectionchange', _selection);
     // Older WebKit reports caret moves on the document.
@@ -98,25 +126,29 @@ class BrowserFieldState extends State<BrowserField> {
       ((JSArray<web.ResizeObserverEntry> _, web.ResizeObserver _) {
         if (!mounted || !area.isConnected) return;
         _measure();
-        if (widget.focus.hasFocus) _focus(true);
+        if (_node.hasFocus) _focus(true);
       }).toJS,
     )..observe(area);
   }
 
-  /// A tap on the card, its buttons or a menu can hand the browser's focus
-  /// to the view Flutter draws in, which closes the keyboard. Take it back,
-  /// as Flutter's own fields do. When the app lets go of the field itself
-  /// ([_focus]) no element gains the focus, and another field that gains it
-  /// keeps it.
-  void _blurred(web.FocusEvent e) {
-    if (!widget.focus.hasFocus) return;
-    final area = _area!;
-    final to = e.relatedTarget;
-    if (to != null && (to as web.Node).contains(area)) {
-      area.focus(web.FocusOptions(preventScroll: true));
-    } else {
-      widget.focus.unfocus();
+  /// Return adds a quoted reply or saves its edit. Leave line breaks to
+  /// the browser, including every Return in the main message box.
+  void _key(web.KeyboardEvent event) {
+    if (!browserReturn(event, composing: _composing) ||
+        event.shiftKey ||
+        event.altKey ||
+        event.ctrlKey) {
+      return;
     }
+    event.preventDefault();
+    if (event.repeat ||
+        widget.locked ||
+        openMenus.value != 0 ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    _read();
+    widget.field?.onSubmitted?.call(widget.text.text);
   }
 
   void _focus(bool focused) => focusBrowserEditor(_area, focused);
@@ -159,7 +191,10 @@ class BrowserFieldState extends State<BrowserField> {
     } finally {
       _reading = false;
     }
-    if (changed) _measure();
+    if (changed) {
+      _measure();
+      widget.field?.onChanged?.call(text);
+    }
   }
 
   /// Only outside edits (Paste, a completion, recall, clearing on send)
@@ -210,7 +245,19 @@ class BrowserFieldState extends State<BrowserField> {
         ? 1
         : math.max(1, ((area.scrollHeight - _around) / _line).round());
     if (shrink) area.style.height = '100%';
-    if (_rows != count) setState(() => _rows = count);
+    if (_rows == count) return;
+    final growing = count > _rows && _rows < widget.lines;
+    setState(() => _rows = count);
+    // A pasted link can grow under an already-open keyboard. Reveal the
+    // new lines once Flutter has laid them out. The draft is pinned above
+    // the keyboard and scrolls its own text.
+    if (growing && widget.field != null && _node.hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _node.hasFocus) {
+          context.findRenderObject()?.showOnScreen();
+        }
+      });
+    }
   }
 
   @override
@@ -224,7 +271,10 @@ class BrowserFieldState extends State<BrowserField> {
   void _updateField() {
     _area
       ?..placeholder = widget.hint
-      ..setAttribute('aria-label', widget.hint)
+      ..setAttribute(
+        'aria-label',
+        widget.field?.decoration?.labelText ?? widget.hint,
+      )
       ..readOnly = widget.locked;
   }
 
@@ -237,11 +287,11 @@ class BrowserFieldState extends State<BrowserField> {
   void _appearance() {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final size = MediaQuery.textScalerOf(context).scale(PhoneBox.textSize);
-    final line = PhoneBox.textHeight(context);
+    final size = MediaQuery.textScalerOf(context).scale(PhoneArea.textSize);
+    final line = PhoneArea.textHeight(context);
     final resized = line != _line;
     _line = line;
-    _around = PhoneBox.lineHeight(context) - line;
+    _around = PhoneArea.lineHeight(context) - line;
     _current = ModalRoute.isCurrentOf(context) ?? true;
     final area = _area;
     if (area == null) return;
@@ -259,41 +309,27 @@ class BrowserFieldState extends State<BrowserField> {
 
   @override
   Widget build(BuildContext context) {
-    return Focus(
-      focusNode: widget.focus,
+    return browserEditor(
+      context,
+      focus: _node,
+      field: widget.field,
       onFocusChange: _focus,
-      onKeyEvent: (_, _) => _composing || widget.locked
-          ? KeyEventResult.skipRemainingHandlers
-          : KeyEventResult.ignored,
-      child: TextFieldTapRegion(
-        onTapOutside: (e) {
-          if (widget.focus.hasFocus) {
-            Actions.maybeInvoke(
-              context,
-              EditableTextTapOutsideIntent(
-                focusNode: widget.focus,
-                pointerDownEvent: e,
-              ),
-            );
-          }
-        },
-        onTapUpOutside: (e) {
-          if (widget.focus.hasFocus) {
-            Actions.maybeInvoke(
-              context,
-              EditableTextTapUpOutsideIntent(
-                focusNode: widget.focus,
-                pointerUpEvent: e,
-              ),
-            );
-          }
-        },
-        child: SizedBox(
-          height: _around + math.min(_rows, widget.lines) * _line,
-          child: HtmlElementView.fromTagName(
-            tagName: 'textarea',
-            onElementCreated: attach,
-          ),
+      onKeyEvent: (_, e) {
+        if (_composing || widget.locked) {
+          return KeyEventResult.skipRemainingHandlers;
+        }
+        if (widget.field != null &&
+            e.logicalKey != LogicalKeyboardKey.escape &&
+            e.logicalKey != LogicalKeyboardKey.tab) {
+          return KeyEventResult.skipRemainingHandlers;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: SizedBox(
+        height: _around + math.min(_rows, widget.lines) * _line,
+        child: HtmlElementView.fromTagName(
+          tagName: 'textarea',
+          onElementCreated: attach,
         ),
       ),
     );
