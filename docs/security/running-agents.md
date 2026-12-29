@@ -415,7 +415,8 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - The chat log records the effort choices, the rejected effort and the level used. Deshi saves explicit refusals in `models.json`.
 - **Sends:** The selected server receives messages, attached images, file paths for attachments, commands, output, repository `AGENTS.md`, the tools list and the chat's system prompt.
   - If the server rejects an effort level, Deshi can resend the request to the same provider at lower levels, then without the effort field. It stops at the first accepted level.
-  - The prompt includes Deshi's default or your `deshi.prompt`, followed by Nushi's instructions and your `deshi.instructions`.
+  - The prompt includes Deshi's default or your `deshi.prompt`, followed by Nushi's literal instructions and your `deshi.instructions`. Deshi renders the two [Go templates](../agent-setup.md#template-fields) once per new chat. The chat log keeps the result.
+  - Templates can include folder and project paths, whether Deshi found a `.git` entry, system and processor, local start time and program name. Deshi checks for `.git` in the folder and its parents without running Git.
   - Nushi marks messages from other agents with `<nushi-from-chat .../>` and requested turn notifications with `<nushi-chat-ended .../>`. It tells the model never to treat another agent's message as your approval. The model can still act on that message.
   - MCP servers' names, instructions, tools and results go to the model's server too.
   - So do the names, descriptions and folders of skills, and the text of one that a message names with `/name`.
@@ -424,11 +425,13 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Local and network servers can use plain `http`. That sends both key and chat without encryption.
 - **Limits:** The library reads the key itself and removes it from server errors before Nushi strips hidden characters and limits text to 500 bytes.
   - Nushi's own code, files, errors, logs and events never receive that connection key through this lookup.
+  - Templates have no access to the environment, credentials, file contents or commands. Project instructions and field values are not templates. Deshi disallows `range` and template calls and limits each result to 256 KiB.
   - Hidden sessions lack `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete`, `chats_update` and `ask`. Only open chats and side chats receive questions. The model supplies question text and previews. Only that chat gets the answer.
   - Live output shows the last 64 KiB. The library retains up to 1 GiB. Stop ends the turn and command. Background commands have separate Stop controls. Delete stops commands before removing the chat folder.
   - Rewind, compact, fork and move require a known chat or point. Rewind leaves files unchanged.
   - The log retains earlier content through rewind and compaction until Delete. Until then Nushi also keeps paths and senders for the last 100 rewound messages for Undo.
 - **Not covered:** Any process running as you, including agent commands, can read stored keys without asking. Every command inherits keys from environment variables.
+  - Only use templates you trust. The output limit does not bound memory used by intermediate expressions in the daemon.
   - A crash can leave commands running until the next chat open. A command starts only after the chat log has it, so each can be found. Commands can reach the daemon socket and token file ([ADR 0024](../adr/0024-the-agent-can-read-the-token.md)).
 - **See:** [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md), `internal/deshi`, [Deshi facts](../facts/deshi.md).
 

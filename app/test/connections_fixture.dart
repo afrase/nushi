@@ -31,8 +31,8 @@ class FakeConnections {
 
   /// Deshi's own, with its places to fill in.
   String deshisPrompt =
-      'You are a coding agent working with a user in {folder}, on {system}. '
-      'This chat began on {date}.\n\n'
+      'You are a coding agent working with a user in {{.Folder}}, '
+      'on {{.System}}. This chat began on {{.Date}}.\n\n'
       '# While you work\n'
       'The user is watching. Before your first tool call, say in one sentence '
       'what you are about to do.\n\n'

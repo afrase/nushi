@@ -44917,8 +44917,8 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
   void clearPrompt() => $_clearField(3);
 
   /// Deshi's own text, which comes first and which the user can replace (the
-  /// setting deshi.prompt). {folder}, {system} and {date} in it are filled in
-  /// when a chat begins. API 190.
+  /// setting deshi.prompt). API 190. From API 198 both deshi.prompt and
+  /// deshi.instructions accept Go text templates for new chats.
   @$pb.TagNumber(4)
   $core.String get deshisPrompt => $_getSZ(3);
   @$pb.TagNumber(4)

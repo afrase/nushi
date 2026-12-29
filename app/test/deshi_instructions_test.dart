@@ -66,6 +66,46 @@ bool _canSave(WidgetTester tester) =>
 void main() {
   setUpAll(loadFonts);
 
+  testWidgets(
+    'the template reference gives a condition to copy into either box',
+    (tester) async {
+      final (fake, d) = await _page(tester);
+      await tester.tap(buttonLabeled('Template fields'));
+      await tester.pumpAndSettle();
+      expect(find.text('Go template fields'), findsOne);
+      final example = tester
+          .widget<EditableText>(find.textContaining('{{if .InGit}}'))
+          .controller
+          .text;
+      expect(example, contains('{{.ProjectRoot}}'));
+      await tester.tap(buttonLabeled('Done'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(_own), example);
+      await tester.pump();
+      await tester.tap(buttonLabeled('Save'));
+      await tester.pumpAndSettle();
+      expect(fake.settingsValues[_id], jsonEncode(example));
+      await closeView(tester, d);
+    },
+    variant: onMac,
+  );
+
+  testWidgets('a daemon before Go templates keeps the three old fields', (
+    tester,
+  ) async {
+    final fake = settingsFake();
+    final c = FakeConnections()..deshisPrompt = 'You bake in {folder}.';
+    final rest = fake.answer;
+    fake.answer = (input) => input is PingRequest
+        ? PingResponse(apiVersion: deshiTemplatesApi - 1)
+        : c.answer(input) ?? rest?.call(input);
+    final d = await fake.connect(tester);
+    await _show(tester, d);
+    expect(buttonLabeled('Template fields'), findsNothing);
+    expect(find.textContaining('{folder}, {system} and {date}'), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets("Nushi's part is folded and only to read", (tester) async {
     final (_, d) = await _page(tester);
     bool open() => tester
@@ -98,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
     TextField box() => tester.widget<TextField>(find.byKey(_prompt));
     expect(box().readOnly, isTrue);
-    expect(box().controller!.text, contains('You are a coding agent'));
+    expect(box().controller!.text, contains('{{.Folder}}'));
     Rect words() => tester.getRect(
       find.descendant(
         of: find.byKey(_prompt),
@@ -130,11 +170,11 @@ void main() {
     final (fake, d) = await _page(tester);
     await tester.tap(buttonLabeled('Edit'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(_prompt), 'You bake in {folder}.');
+    await tester.enterText(find.byKey(_prompt), 'You bake in {{.Folder}}.');
     await tester.pump();
     await tester.tap(_inPrompt('Save'));
     await tester.pumpAndSettle();
-    expect(fake.settingsValues[_promptId], '"You bake in {folder}."');
+    expect(fake.settingsValues[_promptId], '"You bake in {{.Folder}}."');
     expect(tester.widget<TextField>(find.byKey(_prompt)).readOnly, isTrue);
     const mark = ValueKey('setting-changed $_promptId');
     expect(find.byKey(mark), findsOne);
@@ -344,6 +384,9 @@ void main() {
         list.complete(c.answer(ListConnectionsRequest()));
         await tester.pumpAndSettle();
         await look('none');
+        await tapInSight(tester, buttonLabeled('Template fields'));
+        await look('fields');
+        await tapInSight(tester, buttonLabeled('Done'));
         await tapInSight(tester, find.byKey(_fold));
         await tester.enterText(
           find.byKey(_own),
@@ -366,7 +409,7 @@ void main() {
         await look('prompt_edited');
         await tester.enterText(
           find.byKey(_prompt),
-          'You keep the books of a bakery in {folder}. Today is {date}.\n\n'
+          'You bake in {{.Folder}}. Today is {{.Date}}.\n\n'
           'Text in <note> tags was added by the program that runs you.',
         );
         await tester.pumpAndSettle();

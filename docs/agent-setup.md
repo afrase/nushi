@@ -181,13 +181,36 @@ Gateways can group requests by the chat ID in `X-Session-Id`. To use another hea
 
 #### System prompt
 
-A new chat reads Deshi's own text, Nushi's instructions and yours, in this order. **Settings › Model providers › Instructions** shows all three. Choose **Edit** beside **System prompt** to replace the first, up to 32,000 characters. `{folder}`, `{system}` and `{date}` are filled in when a chat begins. Keep Deshi's sentence about `<note>` tags. **Reset** or an empty text brings Deshi's own back. Existing chats keep the text they started with. The [settings file](chats.md) stores yours as `deshi.prompt`.
+A new chat reads Deshi's own text, Nushi's instructions and yours, in this order. **Settings › Model providers › Instructions** shows all three. Choose **Edit** beside **System prompt** to replace the first, up to 32,000 characters. Keep Deshi's sentence about `<note>` tags. **Reset** or an empty text brings Deshi's own back. Existing chats keep the text they started with. The [settings file](chats.md) stores yours as `deshi.prompt`.
 
 Deshi's default asks it to give brief progress updates, try another approach if one fails and say what it couldn't verify. Nushi's instructions explain how to show images, when to ask you a question and how to recognize messages from other chats.
 
 #### Your instructions
 
 Add up to 8,000 characters under **Settings › Model providers › Instructions**. New chats read them after Nushi's own instructions, which **Show** displays. Existing chats keep the text they started with. The [settings file](chats.md) stores them as `deshi.instructions`.
+
+#### Template fields
+
+Both **System prompt** and **Your instructions** accept plain text or [Go text templates](https://pkg.go.dev/text/template). Choose **Template fields** beside **Instructions** for the list. To add a rule only in Git repositories, put this in **Your instructions**:
+
+```text
+{{if .InGit}}Check for changes in {{.ProjectRoot}} before editing.{{end}}
+```
+
+Deshi fills in the fields once, when it creates the chat. A fork keeps the original text, even if you change folders.
+
+| Fields | Values |
+| --- | --- |
+| `.Folder`, `.FolderName` | The chat folder's absolute path and its last component |
+| `.ProjectRoot`, `.ProjectName` | The nearest folder with a `.git` entry and its last component. Outside Git these match `.Folder` and `.FolderName`. |
+| `.InGit` | True if Deshi found a `.git` entry |
+| `.System`, `.OS`, `.Arch` | For example, `macOS (arm64)`, `darwin`, `arm64` or `Linux (amd64)`, `linux`, `amd64` |
+| `.Date`, `.Time`, `.Weekday`, `.TimeZone` | Local start date and time, for example `2026-12-25`, `10:30:00`, `Friday`, `UTC` |
+| `.Program` | `Nushi` |
+
+Use `if`, `with`, pipelines and Go's built-in functions. Deshi does not allow `range` or named templates. Write `{{"{{"}}` for a literal `{{`. Older `{folder}`, `{system}` and `{date}` placeholders still work in **System prompt** only.
+
+**Save** checks the syntax and field names. If an expression fails for a particular chat or either result exceeds 256 KiB, Deshi stops before creating that chat. The [model provider receives the expanded text](security/running-agents.md#deshi-in-the-daemon).
 
 #### During a chat
 

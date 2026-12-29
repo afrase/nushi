@@ -9,6 +9,11 @@ import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
+/// Older daemons expand only the three single-brace system prompt fields.
+const deshiTemplatesApi = 198;
+
+bool _templates(Daemon daemon) => daemon.daemonApi >= deshiTemplatesApi;
+
 /// The settings that keep the user's text in place of Deshi's own, and the
 /// one that comes last.
 const _prompt = 'deshi.prompt';
@@ -37,8 +42,16 @@ class DeshiInstructions extends StatelessWidget {
   Widget build(BuildContext context) => SettingsGroup(
     title: 'Instructions',
     about:
-        'New Deshi chats read all of this, in this order. A chat keeps what it '
-        'began with.',
+        'New Deshi chats read these in order. Existing chats keep their '
+        'original instructions.',
+    actions: [
+      if (_templates(daemon))
+        Button(
+          label: 'Template fields',
+          kind: ButtonKind.quiet,
+          onPressed: () => _showFields(context),
+        ),
+    ],
     children: [
       if (deshis case final deshis?) _SystemPrompt(daemon, deshis),
       _Nushis(nushis),
@@ -61,6 +74,65 @@ class DeshiInstructions extends StatelessWidget {
     ],
   );
 }
+
+/// Examples are selectable so they can go straight into either box.
+Future<void> _showFields(BuildContext context) => showDialog(
+  context: context,
+  builder: (context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    Widget fields(String label, String text) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        Text(label, style: theme.ui(t.textMuted, size: 12)),
+        SelectableText(text, style: theme.code(t.text, size: 12)),
+      ],
+    );
+    return nushiDialog(
+      'Go template fields',
+      SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            const Text(
+              'Use these in System prompt or Your instructions. Deshi fills '
+              'them in once, when the chat starts.',
+            ),
+            fields('Chat folder', '{{.Folder}} {{.FolderName}}'),
+            fields(
+              'Project (the Git root, or the chat folder outside Git)',
+              '{{.ProjectRoot}} {{.ProjectName}} {{.InGit}}',
+            ),
+            fields(
+              'System and app',
+              '{{.System}} {{.OS}} {{.Arch}} {{.Program}}',
+            ),
+            fields(
+              'Local start time',
+              '{{.Date}} {{.Time}} {{.Weekday}} {{.TimeZone}}',
+            ),
+            fields(
+              'Example: instructions for Git repositories only',
+              '{{if .InGit}}\n'
+                  'Check for changes in {{.ProjectRoot}} before editing.\n'
+                  '{{end}}',
+            ),
+          ],
+        ),
+      ),
+      [
+        Button(
+          label: 'Done',
+          kind: ButtonKind.primary,
+          autofocus: true,
+          onPressed: () => Navigator.pop(context),
+        ),
+      ],
+    );
+  },
+);
 
 /// Show or Hide, for what a row folds; off, and saying why, until it is here.
 class _Fold extends StatelessWidget {
@@ -129,11 +201,13 @@ class _SystemPromptState extends State<_SystemPrompt> {
     final reset = own
         ? Button(label: 'Reset', kind: ButtonKind.quiet, onPressed: _reset)
         : null;
+    final fields = _templates(widget.daemon)
+        ? 'Use Go template fields such as {{.Folder}}.'
+        : '{folder}, {system} and {date} are filled in.';
     return SettingsRow(
       'System prompt',
       description:
-          '${own ? "Yours, in place of Deshi's own." : "Deshi's own."} '
-          '{folder}, {system} and {date} are filled in.',
+          '${own ? "Yours, in place of Deshi's own." : "Deshi's own."} $fields',
       setting: _prompt,
       stackBelow: narrow ? double.infinity : null,
       control: Row(

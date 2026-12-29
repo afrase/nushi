@@ -5958,8 +5958,8 @@ message ListConnectionsResponse {
   // before the user's own (the setting deshi.instructions). API 189.
   string prompt = 3;
   // Deshi's own text, which comes first and which the user can replace (the
-  // setting deshi.prompt). {folder}, {system} and {date} in it are filled in
-  // when a chat begins. API 190.
+  // setting deshi.prompt). API 190. From API 198 both deshi.prompt and
+  // deshi.instructions accept Go text templates for new chats.
   string deshis_prompt = 4;
 }
 

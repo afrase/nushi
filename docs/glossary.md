@@ -8,6 +8,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 |---|---|---|---|
 | **Agent** | The program that runs a chat. Nushi includes Deshi (ADR 0173). Other agents use your CLI and its login, settings and history. | `features/agents`, proto `Agent` | 0037 |
 | **Model provider** | Deshi's model server and its key, or the **ChatGPT plan** used in place of one. Other agents manage their own providers. | `connections/`, proto `Connection`, `deshi.Host` | 0173 |
+| **Template fields** | Values such as `{{.Folder}}` that Deshi fills in when a chat starts. Both **System prompt** and **Your instructions** accept Go text templates. | `connections/deshi_instructions.dart`, `deshi/prompt` | 0173 |
 | **Quick picks** | Up to four models at the top of the model menu, most recently picked first. With several providers, each row names its provider. | `composer/pickers.dart`, `model_choices.dart` | |
 | **API** (of a model) | How a model server is asked: **Responses**, **Messages** or **Chat Completions**. **Automatic** finds the one that works. In code they are `responses`, `messages`, `chat` and empty. | proto `Connection.api`, `TypedModel.api` | 0173 |
 | **Harness** | The program that controls permissions and keeps session history. The UI calls it an agent. | `chats.Harness`, `claude.Harness`… | 0007, 0008, 0077 |
