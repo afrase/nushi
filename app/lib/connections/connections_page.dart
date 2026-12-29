@@ -167,7 +167,8 @@ class _ProvidersState extends State<_Providers> {
           ..listed = r.connections
           ..listedApi = of.$1
           ..prompt = r.prompt
-          ..deshisPrompt = r.deshisPrompt;
+          ..deshisPrompt = r.deshisPrompt
+          ..templateFields = r.templateFields;
         _listed = true;
         _broken = r.problem;
         _error = null;
@@ -412,6 +413,7 @@ class _ProvidersState extends State<_Providers> {
             widget.daemon,
             deshis: _apis ? _checks.deshisPrompt : null,
             nushis: _checks.prompt,
+            fields: _checks.templateFields,
           ),
       ],
     );

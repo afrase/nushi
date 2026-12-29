@@ -457,9 +457,8 @@ abstract final class NushiService {
     nushiv1nushi.WakeChatResponse.new,
   );
 
-  /// The daemon's settings, and changing them.
-  /// Says how much memory Nushi takes, as footprint (Activity Monitor's
-  /// Memory), in bytes: a few milliseconds' work.
+  /// Process footprints in bytes, and sizes of transcripts for agents that
+  /// share the daemon process (already included in the daemon footprint).
   static const getMemory = connect.Spec(
     '/$name/GetMemory',
     connect.StreamType.unary,
@@ -467,6 +466,7 @@ abstract final class NushiService {
     nushiv1nushi.GetMemoryResponse.new,
   );
 
+  /// The daemon's settings, and changing them.
   static const getSettings = connect.Spec(
     '/$name/GetSettings',
     connect.StreamType.unary,
@@ -1919,6 +1919,15 @@ abstract final class NushiService {
     connect.StreamType.unary,
     nushiv1nushi.ListConnectionsRequest.new,
     nushiv1nushi.ListConnectionsResponse.new,
+  );
+
+  /// Checks a draft or expands it with sample values. Local socket only.
+  /// Never saves it or opens a chat. API 199.
+  static const previewDeshiPrompt = connect.Spec(
+    '/$name/PreviewDeshiPrompt',
+    connect.StreamType.unary,
+    nushiv1nushi.PreviewDeshiPromptRequest.new,
+    nushiv1nushi.PreviewDeshiPromptResponse.new,
   );
 
   /// Adds a connection, or changes the one of its name, and keeps its key in

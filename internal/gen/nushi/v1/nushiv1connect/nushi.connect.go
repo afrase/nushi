@@ -570,6 +570,9 @@ const (
 	// NushiServiceListConnectionsProcedure is the fully-qualified name of the NushiService's
 	// ListConnections RPC.
 	NushiServiceListConnectionsProcedure = "/nushi.v1.NushiService/ListConnections"
+	// NushiServicePreviewDeshiPromptProcedure is the fully-qualified name of the NushiService's
+	// PreviewDeshiPrompt RPC.
+	NushiServicePreviewDeshiPromptProcedure = "/nushi.v1.NushiService/PreviewDeshiPrompt"
 	// NushiServiceSaveConnectionProcedure is the fully-qualified name of the NushiService's
 	// SaveConnection RPC.
 	NushiServiceSaveConnectionProcedure = "/nushi.v1.NushiService/SaveConnection"
@@ -791,10 +794,10 @@ type NushiServiceClient interface {
 	// refused as SendPrompt is (Unavailable, reason restarting: the app asks
 	// the new daemon). (API 146)
 	WakeChat(context.Context, *connect.Request[v1.WakeChatRequest]) (*connect.Response[v1.WakeChatResponse], error)
-	// The daemon's settings, and changing them.
-	// Says how much memory Nushi takes, as footprint (Activity Monitor's
-	// Memory), in bytes: a few milliseconds' work.
+	// Process footprints in bytes, and sizes of transcripts for agents that
+	// share the daemon process (already included in the daemon footprint).
 	GetMemory(context.Context, *connect.Request[v1.GetMemoryRequest]) (*connect.Response[v1.GetMemoryResponse], error)
+	// The daemon's settings, and changing them.
 	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	SetSettings(context.Context, *connect.Request[v1.SetSettingsRequest]) (*connect.Response[v1.SetSettingsResponse], error)
 	// The settings file, User/settings.json in the data folder (ADR 0166):
@@ -1331,6 +1334,9 @@ type NushiServiceClient interface {
 	// its own file. No answer has a key. This computer's only, as an address
 	// says where a key goes. API 187.
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
+	// Checks a draft or expands it with sample values. Local socket only.
+	// Never saves it or opens a chat. API 199.
+	PreviewDeshiPrompt(context.Context, *connect.Request[v1.PreviewDeshiPromptRequest]) (*connect.Response[v1.PreviewDeshiPromptResponse], error)
 	// Adds a connection, or changes the one of its name, and keeps its key in
 	// the system's key store. On another server than before, the stored key
 	// and the headers are dropped first. API 187.
@@ -2533,6 +2539,12 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("ListConnections")),
 			connect.WithClientOptions(opts...),
 		),
+		previewDeshiPrompt: connect.NewClient[v1.PreviewDeshiPromptRequest, v1.PreviewDeshiPromptResponse](
+			httpClient,
+			baseURL+NushiServicePreviewDeshiPromptProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("PreviewDeshiPrompt")),
+			connect.WithClientOptions(opts...),
+		),
 		saveConnection: connect.NewClient[v1.SaveConnectionRequest, v1.SaveConnectionResponse](
 			httpClient,
 			baseURL+NushiServiceSaveConnectionProcedure,
@@ -2769,6 +2781,7 @@ type nushiServiceClient struct {
 	changeTodo              *connect.Client[v1.ChangeTodoRequest, v1.ChangeTodoResponse]
 	openTodoFocus           *connect.Client[v1.OpenTodoFocusRequest, v1.OpenTodoFocusResponse]
 	listConnections         *connect.Client[v1.ListConnectionsRequest, v1.ListConnectionsResponse]
+	previewDeshiPrompt      *connect.Client[v1.PreviewDeshiPromptRequest, v1.PreviewDeshiPromptResponse]
 	saveConnection          *connect.Client[v1.SaveConnectionRequest, v1.SaveConnectionResponse]
 	deleteConnection        *connect.Client[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse]
 	testConnection          *connect.Client[v1.TestConnectionRequest, v1.TestConnectionResponse]
@@ -3752,6 +3765,11 @@ func (c *nushiServiceClient) ListConnections(ctx context.Context, req *connect.R
 	return c.listConnections.CallUnary(ctx, req)
 }
 
+// PreviewDeshiPrompt calls nushi.v1.NushiService.PreviewDeshiPrompt.
+func (c *nushiServiceClient) PreviewDeshiPrompt(ctx context.Context, req *connect.Request[v1.PreviewDeshiPromptRequest]) (*connect.Response[v1.PreviewDeshiPromptResponse], error) {
+	return c.previewDeshiPrompt.CallUnary(ctx, req)
+}
+
 // SaveConnection calls nushi.v1.NushiService.SaveConnection.
 func (c *nushiServiceClient) SaveConnection(ctx context.Context, req *connect.Request[v1.SaveConnectionRequest]) (*connect.Response[v1.SaveConnectionResponse], error) {
 	return c.saveConnection.CallUnary(ctx, req)
@@ -3984,10 +4002,10 @@ type NushiServiceHandler interface {
 	// refused as SendPrompt is (Unavailable, reason restarting: the app asks
 	// the new daemon). (API 146)
 	WakeChat(context.Context, *connect.Request[v1.WakeChatRequest]) (*connect.Response[v1.WakeChatResponse], error)
-	// The daemon's settings, and changing them.
-	// Says how much memory Nushi takes, as footprint (Activity Monitor's
-	// Memory), in bytes: a few milliseconds' work.
+	// Process footprints in bytes, and sizes of transcripts for agents that
+	// share the daemon process (already included in the daemon footprint).
 	GetMemory(context.Context, *connect.Request[v1.GetMemoryRequest]) (*connect.Response[v1.GetMemoryResponse], error)
+	// The daemon's settings, and changing them.
 	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	SetSettings(context.Context, *connect.Request[v1.SetSettingsRequest]) (*connect.Response[v1.SetSettingsResponse], error)
 	// The settings file, User/settings.json in the data folder (ADR 0166):
@@ -4524,6 +4542,9 @@ type NushiServiceHandler interface {
 	// its own file. No answer has a key. This computer's only, as an address
 	// says where a key goes. API 187.
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
+	// Checks a draft or expands it with sample values. Local socket only.
+	// Never saves it or opens a chat. API 199.
+	PreviewDeshiPrompt(context.Context, *connect.Request[v1.PreviewDeshiPromptRequest]) (*connect.Response[v1.PreviewDeshiPromptResponse], error)
 	// Adds a connection, or changes the one of its name, and keeps its key in
 	// the system's key store. On another server than before, the stored key
 	// and the headers are dropped first. API 187.
@@ -5722,6 +5743,12 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("ListConnections")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServicePreviewDeshiPromptHandler := connect.NewUnaryHandler(
+		NushiServicePreviewDeshiPromptProcedure,
+		svc.PreviewDeshiPrompt,
+		connect.WithSchema(nushiServiceMethods.ByName("PreviewDeshiPrompt")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceSaveConnectionHandler := connect.NewUnaryHandler(
 		NushiServiceSaveConnectionProcedure,
 		svc.SaveConnection,
@@ -6150,6 +6177,8 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceOpenTodoFocusHandler.ServeHTTP(w, r)
 		case NushiServiceListConnectionsProcedure:
 			nushiServiceListConnectionsHandler.ServeHTTP(w, r)
+		case NushiServicePreviewDeshiPromptProcedure:
+			nushiServicePreviewDeshiPromptHandler.ServeHTTP(w, r)
 		case NushiServiceSaveConnectionProcedure:
 			nushiServiceSaveConnectionHandler.ServeHTTP(w, r)
 		case NushiServiceDeleteConnectionProcedure:
@@ -6949,6 +6978,10 @@ func (UnimplementedNushiServiceHandler) OpenTodoFocus(context.Context, *connect.
 
 func (UnimplementedNushiServiceHandler) ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.ListConnections is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) PreviewDeshiPrompt(context.Context, *connect.Request[v1.PreviewDeshiPromptRequest]) (*connect.Response[v1.PreviewDeshiPromptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.PreviewDeshiPrompt is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) SaveConnection(context.Context, *connect.Request[v1.SaveConnectionRequest]) (*connect.Response[v1.SaveConnectionResponse], error) {

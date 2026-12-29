@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:nushi/completion/completion_controller.dart';
 import 'package:nushi/gen/settings_list.dart';
 import 'package:nushi/settings/json_spot.dart';
 import 'package:nushi/settings/json_tokens.dart';
@@ -20,7 +20,7 @@ import 'package:sumi/sumi.dart';
 /// leaves a default selected, ⇥ goes to the end of what it inserted and
 /// Esc ends that, as VS Code's snippet mode. The view's keys reach it
 /// through [wants] (sumi's `passThrough`) and [onKey].
-class JsonCompletions extends ChangeNotifier {
+class JsonCompletions extends CompletionController<SettingChoice> {
   new(this.controller, {this.list = settingsList}) {
     controller.updates.addListener(_updated);
   }
@@ -28,39 +28,37 @@ class JsonCompletions extends ChangeNotifier {
   final CodeTextController controller;
   final List<SettingInfo> list;
 
-  /// How many rows show before the list scrolls (VS Code's 12).
-  static const shownRows = 12;
+  @override
+  ValueListenable<Rect?> get caretRect => controller.caretRect;
 
-  bool _open = false;
+  @override
+  Rect? globalRectOfCaret() => controller.globalRectOfCaret();
+
+  @override
+  bool get enabled => !controller.readOnly && !controller.isComposing;
+
   bool _manual = false;
   int _anchor = 0;
   bool _inString = false;
-  int _session = 0;
-  List<RankedChoice> _shown = const [];
-  int _picked = 0;
   ({int start, int end, int last})? _snippet;
   bool _ours = false;
-  bool _enterHeld = false;
   final _reader = JsonReader();
 
   /// The object's other keys as last read whole, for the token at
   /// `start`: kept while edits stay inside that token's line after it.
   ({int start, Set<String> keys})? _known;
 
-  /// Whether the list shows: rows, or "No suggestions".
-  bool get isOpen => _open;
-
-  /// The rows that match, the best first.
-  List<RankedChoice> get shown => _shown;
-
-  /// The row ⏎ picks.
-  int get picked => _picked;
-
-  /// Moves on each time the list opens: where it sits is taken afresh.
-  int get session => _session;
-
-  /// Whether ⇥ goes to the end of the last pick's text.
+  @override
   bool get inSnippet => _snippet != null;
+
+  @override
+  void leaveSnippet({required bool advance}) {
+    final s = _snippet;
+    _snippet = null;
+    if (advance && s != null) {
+      controller.selection = CodeSelection.caret(s.last);
+    }
+  }
 
   /// The document, read a piece at a time: never joined whole.
   JsonText get _source {
@@ -93,39 +91,20 @@ class JsonCompletions extends ChangeNotifier {
     );
   }
 
-  /// Opens the list at the caret, as ⌃Space does.
+  @override
   void openHere() => _start(manual: true);
 
-  /// Closes the list; the text stays as it is.
-  void close() {
-    if (!_open) return;
-    _open = false;
-    _shown = const [];
-    notifyListeners();
-  }
-
-  /// Ends what a pick started: the list and the snippet's ⇥ (the view lost
-  /// the focus, or went).
-  void end() {
-    _snippet = null;
-    close();
-  }
-
   void _start({required bool manual, JsonSpot? at}) {
-    if (controller.readOnly || controller.isComposing) return;
+    if (!enabled) return;
     final spot = at ?? _spotNow();
     if (spot.inComment) return;
     if (spot.place == JsonPlace.none && !manual) return;
     final rows = _rows(spot);
     if (rows.isEmpty && !manual) return;
-    _open = true;
     _manual = manual;
     _anchor = spot.start;
     _inString = spot.inString;
-    _session++;
-    _shown = rows;
-    _picked = 0;
-    notifyListeners();
+    present(rows, restart: true);
   }
 
   void _updated() {
@@ -136,9 +115,9 @@ class JsonCompletions extends ChangeNotifier {
     // A fold-only update (a scan landing) moves nothing the list follows.
     if (!u.docChanged && !u.selectionChanged) return;
     _followSnippet(u);
-    if (!_open && !u.docChanged) return;
-    if (_open) _refilter(u);
-    if (!_open && u.docChanged) {
+    if (!isOpen && !u.docChanged) return;
+    if (isOpen) _refilter(u);
+    if (!isOpen && u.docChanged) {
       final typed = _typed(u);
       final spot = typed == null ? null : _triggers(typed);
       if (spot != null) _start(manual: false, at: spot);
@@ -189,9 +168,7 @@ class JsonCompletions extends ChangeNotifier {
       close();
       return;
     }
-    _shown = rows;
-    _picked = 0;
-    notifyListeners();
+    present(rows);
   }
 
   /// The one character [u] typed, the caret after it; null for anything
@@ -240,16 +217,16 @@ class JsonCompletions extends ChangeNotifier {
   /// Picks the row at [index] (the picked one without): its text in place
   /// of the token at the caret, as one undo step; an enum's key opens the
   /// list again at its value.
+  @override
   void accept([int? index]) {
-    if (!_open || _shown.isEmpty) return;
-    final choice = _shown[index ?? _picked].choice;
+    if (!isOpen || shown.isEmpty) return;
+    final choice = shown[index ?? picked].choice;
     final spot = _spotNow();
     final doc = controller.document;
     final line = doc.lineText(doc.lineAt(spot.start));
     final indent = RegExp(r'^[ \t]*').firstMatch(line)![0]!;
     final e = settingEdit(choice, spot, indent: indent);
-    _open = false;
-    _shown = const [];
+    close();
     _ours = true;
     final ok = controller.replaceRange(
       CodeRange(e.start, e.end),
@@ -264,7 +241,6 @@ class JsonCompletions extends ChangeNotifier {
             last: e.start + e.text.length,
           )
         : null;
-    notifyListeners();
     if (ok && e.reopen) _start(manual: false);
   }
 
@@ -290,102 +266,6 @@ class JsonCompletions extends ChangeNotifier {
     final r = controller.selection.primary;
     final inside = r.start >= s.start && r.end <= s.last;
     _snippet = inside ? s : null;
-  }
-
-  /// ⌃Space everywhere; on a Mac ⌘I too, as VS Code has them.
-  bool _opens(KeyEvent e) {
-    final k = HardwareKeyboard.instance;
-    if (e.logicalKey == LogicalKeyboardKey.space &&
-        k.isControlPressed &&
-        !k.isMetaPressed &&
-        !k.isAltPressed &&
-        !k.isShiftPressed) {
-      return true;
-    }
-    return defaultTargetPlatform == TargetPlatform.macOS &&
-        e.logicalKey == LogicalKeyboardKey.keyI &&
-        k.isMetaPressed &&
-        !k.isControlPressed &&
-        !k.isAltPressed &&
-        !k.isShiftPressed;
-  }
-
-  static bool _enter(KeyEvent e) =>
-      e.logicalKey == LogicalKeyboardKey.enter ||
-      e.logicalKey == LogicalKeyboardKey.numpadEnter;
-
-  /// Whether the list takes [e] now, before the editor: its keys while it
-  /// shows, ⇥ and Esc while a pick's default is out, ⌃Space always, and
-  /// the repeats of an Enter that picked. sumi asks it of every key-down,
-  /// so a new key-down ends those repeats here.
-  bool wants(KeyEvent e) {
-    if (e is KeyDownEvent) _enterHeld = false;
-    if (e is KeyUpEvent || controller.readOnly || controller.isComposing) {
-      return false;
-    }
-    if (_enterHeld && _enter(e) && e is KeyRepeatEvent) return true;
-    if (_opens(e)) return true;
-    final k = HardwareKeyboard.instance;
-    final plain = !k.isControlPressed && !k.isMetaPressed && !k.isAltPressed;
-    final key = e.logicalKey;
-    if (_open) {
-      if (key == LogicalKeyboardKey.escape) return true;
-      if (_shown.isNotEmpty && plain) {
-        if (_enter(e) || key == LogicalKeyboardKey.tab) return true;
-        if (!k.isShiftPressed &&
-            (key == LogicalKeyboardKey.arrowUp ||
-                key == LogicalKeyboardKey.arrowDown ||
-                key == LogicalKeyboardKey.pageUp ||
-                key == LogicalKeyboardKey.pageDown)) {
-          return true;
-        }
-      }
-    }
-    if (_snippet != null && plain && !k.isShiftPressed) {
-      return key == LogicalKeyboardKey.tab || key == LogicalKeyboardKey.escape;
-    }
-    return false;
-  }
-
-  /// Acts on a key [wants] took; any other passes on.
-  KeyEventResult onKey(KeyEvent e) {
-    if (e is KeyUpEvent && _enter(e)) _enterHeld = false;
-    if (!wants(e)) return KeyEventResult.ignored;
-    if (e is KeyRepeatEvent && _enter(e) && _enterHeld) {
-      return KeyEventResult.handled;
-    }
-    final key = e.logicalKey;
-    if (_opens(e)) {
-      if (!_open) openHere();
-    } else if (_open && key == LogicalKeyboardKey.escape) {
-      close();
-    } else if (_open && (_enter(e) || key == LogicalKeyboardKey.tab)) {
-      _enterHeld = _enter(e);
-      accept();
-    } else if (_open) {
-      _move(key);
-    } else if (_snippet case final s? when key == LogicalKeyboardKey.tab) {
-      _snippet = null;
-      controller.selection = CodeSelection.caret(s.last);
-    } else {
-      _snippet = null;
-    }
-    return KeyEventResult.handled;
-  }
-
-  void _move(LogicalKeyboardKey key) {
-    final n = _shown.length;
-    final page = (n < shownRows ? n : shownRows) - 1;
-    _picked = switch (key) {
-      LogicalKeyboardKey.arrowDown => (_picked + 1) % n,
-      LogicalKeyboardKey.arrowUp => (_picked - 1) % n,
-      LogicalKeyboardKey.pageDown => (_picked + (page < 1 ? 1 : page)).clamp(
-        0,
-        n - 1,
-      ),
-      _ => (_picked - (page < 1 ? 1 : page)).clamp(0, n - 1),
-    };
-    notifyListeners();
   }
 
   @override

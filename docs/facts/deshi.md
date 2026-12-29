@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `2b7565b528be` (2026-12-29, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at commit `bb8c7857a896` (2026-12-29, no release yet), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -62,8 +62,9 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - A result ends with a line of the library's in brackets, for how the call ended (`[done in 1.2 s]`). Nushi takes it off, else a row whose text is JSON couldn't be read (seen).
 - Pictures of a result go after it, in the same message. Each goes through `Config.Fit` first, which is Nushi's `imagefit`. One that can't be read is left out, and the model is told (seen).
 - A tool with `Asks` waits for a person. A steered message ends it at once, and what the model called after it in the same reply isn't run (seen). A Stop ends every call.
-- `Config.Prompt` is asked for a new chat's first text, in place of `DefaultPrompt()`. `{folder}`, `{system}` and `{date}` are filled in then, other braces stay. `AGENTS.md` and the tools come in notes, so another text leaves them alone (seen). Deshi's own says what `<note>` tags are, which another one should say too.
+- `Config.Prompt` is asked for a new chat's first text, in place of `DefaultPrompt()`. Deshi renders a Go text template over `prompt.Data` at creation. It still fills in `{folder}`, `{system}` and `{date}` in literal text. `AGENTS.md` and the tools come in notes, so another text leaves them alone (seen). Deshi's own says what `<note>` tags are, which another one should say too.
 - `Config.System` is asked for a new chat's text of the program's, after the library's own. It stands in the chat's first line and stays, in a fork too. It is asked for a hidden session as for any other.
+- `Config.System` stays literal. `Config.Instructions` receives the same `prompt.Data` as the first part. Nushi uses `prompt.Render` there for `deshi.instructions` and `prompt.Check` on both settings before saving them (seen). The latter checks syntax and field names without executing the template.
 - A chat begun with an earlier version has no `mcp` tool, for good.
 
 ## MCP servers (read, seen)

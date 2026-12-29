@@ -26,7 +26,7 @@ const deshiPromptApi = 189;
 const deshiApisApi = 190;
 
 /// The first daemon that can offer Deshi's `prune_context` tool.
-const deshiPruningApi = 200;
+const deshiPruningApi = 201;
 
 /// How long after a row's last change it is written into the file, as
 /// VS Code's Settings editor waits for a simple value

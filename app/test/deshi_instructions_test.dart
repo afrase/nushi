@@ -66,6 +66,47 @@ bool _canSave(WidgetTester tester) =>
 void main() {
   setUpAll(loadFonts);
 
+  testWidgets(
+    'the template reference gives a condition to copy into either box',
+    (tester) async {
+      final (fake, d) = await _page(tester);
+      await tester.tap(buttonLabeled('Template fields'));
+      await tester.pumpAndSettle();
+      expect(find.text('Go template fields'), findsOne);
+      final example = tester
+          .widget<EditableText>(find.textContaining('{{if .InGit}}'))
+          .controller
+          .text;
+      expect(example, contains('{{.ProjectRoot}}'));
+      await tester.tap(buttonLabeled('Done'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(_own), example);
+      await tester.pump();
+      await tester.tap(buttonLabeled('Save'));
+      await tester.pumpAndSettle();
+      expect(fake.settingsValues[_id], jsonEncode(example));
+      await closeView(tester, d);
+    },
+    variant: onMac,
+  );
+
+  testWidgets('a daemon before Go templates keeps the three old fields', (
+    tester,
+  ) async {
+    final fake = settingsFake();
+    final c = FakeConnections()..deshisPrompt = 'You bake in {folder}.';
+    final rest = fake.answer;
+    fake.answer = (input) => input is PingRequest
+        ? PingResponse(apiVersion: deshiTemplatesApi - 1)
+        : c.answer(input) ?? rest?.call(input);
+    final d = await fake.connect(tester);
+    await _show(tester, d);
+    expect(buttonLabeled('Template fields'), findsNothing);
+    expect(buttonLabeled('Preview'), findsNothing);
+    expect(find.textContaining('{folder}, {system} and {date}'), findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets("Nushi's part is folded and only to read", (tester) async {
     final (_, d) = await _page(tester);
     bool open() => tester
@@ -98,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
     TextField box() => tester.widget<TextField>(find.byKey(_prompt));
     expect(box().readOnly, isTrue);
-    expect(box().controller!.text, contains('You are a coding agent'));
+    expect(box().controller!.text, contains('{{.Folder}}'));
     Rect words() => tester.getRect(
       find.descendant(
         of: find.byKey(_prompt),
@@ -130,11 +171,11 @@ void main() {
     final (fake, d) = await _page(tester);
     await tester.tap(buttonLabeled('Edit'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(_prompt), 'You bake in {folder}.');
+    await tester.enterText(find.byKey(_prompt), 'You bake in {{.Folder}}.');
     await tester.pump();
     await tester.tap(_inPrompt('Save'));
     await tester.pumpAndSettle();
-    expect(fake.settingsValues[_promptId], '"You bake in {folder}."');
+    expect(fake.settingsValues[_promptId], '"You bake in {{.Folder}}."');
     expect(tester.widget<TextField>(find.byKey(_prompt)).readOnly, isTrue);
     const mark = ValueKey('setting-changed $_promptId');
     expect(find.byKey(mark), findsOne);
@@ -319,7 +360,8 @@ void main() {
   ]) {
     for (final b in Brightness.values) {
       renderTest('looks: $sizeName, ${b.name}', (tester) async {
-        final fake = settingsFake();
+        final fake = settingsFake()
+          ..settingsValues['appearance.theme'] = '"tokyo-night"';
         final c = FakeConnections(bakeryAndGarden());
         final list = Completer<Object?>();
         final rest = fake.answer;
@@ -344,6 +386,9 @@ void main() {
         list.complete(c.answer(ListConnectionsRequest()));
         await tester.pumpAndSettle();
         await look('none');
+        await tapInSight(tester, buttonLabeled('Template fields'));
+        await look('fields');
+        await tapInSight(tester, buttonLabeled('Done'));
         await tapInSight(tester, find.byKey(_fold));
         await tester.enterText(
           find.byKey(_own),
@@ -364,9 +409,65 @@ void main() {
         await look('prompt_shown');
         await tapInSight(tester, buttonLabeled('Edit'));
         await look('prompt_edited');
+        const intro =
+            'You are a coding agent working in {{.Folder}} on {{.System}}.\n'
+            'Today is {{.Weekday}}, {{.Date}}.\n\n'
+            '{{if eq .OS "darwin"}}Prefer native macOS tools.{{end}}\n'
+            '{{if .InGit}}\nProject root: ';
+        final box = find.byKey(_prompt);
+        const start = '$intro{{.Pr';
+        const notes =
+            '# While you work\nKeep the user informed. '
+            'Run focused tests before you finish.\n\n'
+            '# Notes\nText in <note> tags comes from the program, '
+            'not the user.';
+        const after =
+            '\nCheck for uncommitted changes before editing.\n'
+            '{{end}}\n\n$notes';
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: '$start}}$after',
+            selection: TextSelection.collapsed(offset: start.length),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final menu = find.byKey(
+          const ValueKey('editor-completions'),
+          skipOffstage: false,
+        );
+        expect(tester.getRect(menu).right, lessThan(size.width));
+        expect(tester.getRect(menu).left, greaterThan(0));
+        await look('suggestions');
+        fake.on(
+          (input) => switch (input) {
+            PreviewDeshiPromptRequest(render: true) =>
+              PreviewDeshiPromptResponse(
+                result:
+                    'You are a coding agent working in /work/atlas/web on macOS (arm64).\n'
+                    'Today is Tuesday, 2026-12-29.\n\n'
+                    'Prefer native macOS tools.\n\nProject root: /work/atlas\n'
+                    'Check for uncommitted changes before editing.\n\n\n'
+                    '$notes',
+              ),
+            PreviewDeshiPromptRequest(text: 'Use {{.Env}}.') =>
+              PreviewDeshiPromptResponse(
+                problem: 'Go template, line 1: unknown field',
+              ),
+            _ => null,
+          },
+        );
+        await tester.enterText(box, '$intro{{.ProjectRoot}}$after');
+        await tester.pumpAndSettle();
+        await tapInSight(tester, buttonLabeled('Preview').first);
+        await look('preview');
+        await tapInSight(tester, buttonLabeled('Back to template'));
+        await tester.enterText(box, 'Use {{.Env}}.');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        await look('error');
         await tester.enterText(
           find.byKey(_prompt),
-          'You keep the books of a bakery in {folder}. Today is {date}.\n\n'
+          'You bake in {{.Folder}}. Today is {{.Date}}.\n\n'
           'Text in <note> tags was added by the program that runs you.',
         );
         await tester.pumpAndSettle();

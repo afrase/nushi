@@ -39,7 +39,20 @@ func (b *bakery) stop() {
 func (b *bakery) reopen(id string) {
 	b.t.Helper()
 	b.app = b.d.reopen(b.t)
-	until(b.t, "the chat to be back", func() bool { return len(b.get(id).Config) > 0 && !b.get(id).Status.Busy })
+	b.awaitReplay(id)
+}
+
+// awaitReplay needs Deshi's replay, not just the saved transcript. A fork
+// without a turn of its own can stay asleep when shown after a restart.
+func (b *bakery) awaitReplay(id string) {
+	b.t.Helper()
+	if b.get(id).Status.Asleep {
+		testcheck.NoErr(b.t, wake(b.t.Context(), b.app, id))
+	}
+	until(b.t, "Deshi to replay the chat", func() bool {
+		got := b.get(id)
+		return len(got.Config) > 0 && !got.Status.Busy && !got.Status.Asleep
+	})
 }
 
 // untilFile is a command that ends once name is in the chat's folder.

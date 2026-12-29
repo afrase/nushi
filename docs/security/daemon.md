@@ -89,8 +89,10 @@ Clients can list folders within a chat folder or worktree.
 
 ### Process memory (`GetMemory`)
 
-- **Reads:** Clients can request memory sizes only, for any process tree.
-- **See:** `internal/api/memory.go`.
+- **Reads:** Process sizes for any requested process tree. For Deshi, the daemon also measures transcript storage already in memory. It doesn’t open saved copies or wake sessions.
+- **Limits:** A Deshi command counts for its chat only when its live process ID and start time match a direct child of the daemon in the process list.
+- **Sends:** Sizes and chat IDs only. No command lines, process IDs or transcript contents.
+- **See:** `internal/api/memory.go`, `internal/features/chats/memory.go`, [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ### Log lines (`Log`)
 

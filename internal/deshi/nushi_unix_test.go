@@ -287,7 +287,7 @@ func TestAWrongQuestion(t *testing.T) {
 // setting was when it was made.
 func TestTheSystemPrompt(t *testing.T) {
 	g := newGarden(t, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")})
-	own := " Water at dusk.\nNever at noon.\n"
+	own := " Water at dusk in {{.Folder}}.\nNever at noon.\n"
 	_, nushis := g.host.Prompts()
 	g.host.UseNushi(shed{}, Wishes{Instructions: func() string { return own }})
 	system := func(sid acp.SessionID, id string) string {
@@ -299,10 +299,10 @@ func TestTheSystemPrompt(t *testing.T) {
 		return sent.System
 	}
 	first := g.chat()
-	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n\n"+nushis+"\n\nFrom the user, for every chat:\nWater at dusk.\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
+	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n\n"+nushis+"\n\nFrom the user, for every chat:\nWater at dusk in "+g.folder+".\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
 		t.Errorf("the system prompt is %q", got)
 	}
-	own = " \n"
+	own = `{{if ne .Program "Nushi"}}Water.{{end}}`
 	if got := system(first, "m-2"); !strings.HasSuffix(got, "Never at noon.") {
 		t.Errorf("the chat's changed to %q", got)
 	}

@@ -9,11 +9,17 @@
 // (ADR 0124).
 package footprint
 
-import "github.com/afrase/nushi/internal/proctree"
+import (
+	"os"
+	"time"
+
+	"github.com/afrase/nushi/internal/proctree"
+)
 
 // Processes is a snapshot of which process started which.
 type Processes struct {
-	children map[int][]int // by the parent's id
+	children map[int][]int     // by the parent's id
+	own      map[int]time.Time // start times of this process's direct children
 }
 
 // Snapshot lists the running processes (proctree.List: on Windows a
@@ -27,11 +33,21 @@ func Snapshot() (Processes, error) {
 	if err != nil {
 		return Processes{}, err
 	}
-	p := Processes{children: map[int][]int{}}
+	self := os.Getpid()
+	p := Processes{children: map[int][]int{}, own: map[int]time.Time{}}
 	for _, pr := range ps {
 		p.children[pr.Ppid] = append(p.children[pr.Ppid], pr.Pid)
+		if pr.Ppid == self {
+			p.own[pr.Pid] = pr.Started
+		}
 	}
 	return p, nil
+}
+
+// OwnChild checks a command's identity against the same snapshot used to
+// count its process tree. A reused PID must not claim another child's bytes.
+func (p Processes) OwnChild(pid int, started time.Time) bool {
+	return !started.IsZero() && p.own[pid].Equal(started)
 }
 
 // Tree returns the footprint of pid and every process under it, each

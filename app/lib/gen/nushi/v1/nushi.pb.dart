@@ -8049,12 +8049,14 @@ class GetMemoryResponse extends $pb.GeneratedMessage {
     $fixnum.Int64? app,
     $fixnum.Int64? other,
     $core.Iterable<$core.MapEntry<$core.String, $fixnum.Int64>>? chats,
+    $core.Iterable<$core.MapEntry<$core.String, $fixnum.Int64>>? transcripts,
   }) {
     final result = GetMemoryResponse._();
     if (daemon != null) result.daemon = daemon;
     if (app != null) result.app = app;
     if (other != null) result.other = other;
     if (chats != null) result.chats.addEntries(chats);
+    if (transcripts != null) result.transcripts.addEntries(transcripts);
     return result;
   }
 
@@ -8076,6 +8078,11 @@ class GetMemoryResponse extends $pb.GeneratedMessage {
     ..aInt64(3, _omitFieldNames ? '' : 'other')
     ..m<$core.String, $fixnum.Int64>(4, _omitFieldNames ? '' : 'chats',
         entryClassName: 'GetMemoryResponse.ChatsEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.O6,
+        packageName: const $pb.PackageName('nushi.v1'))
+    ..m<$core.String, $fixnum.Int64>(5, _omitFieldNames ? '' : 'transcripts',
+        entryClassName: 'GetMemoryResponse.TranscriptsEntry',
         keyFieldType: $pb.PbFieldType.OS,
         valueFieldType: $pb.PbFieldType.O6,
         packageName: const $pb.PackageName('nushi.v1'))
@@ -8134,9 +8141,16 @@ class GetMemoryResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearOther() => $_clearField(3);
 
-  /// Each chat's running agent, with what it started, by chat id.
+  /// Each agent's processes, including their children, by chat id. For an
+  /// in-process agent these are its running command trees only. (API 200)
   @$pb.TagNumber(4)
   $pb.PbMap<$core.String, $fixnum.Int64> get chats => $_getMap(3);
+
+  /// In-process agents only: the size of the transcript held in memory,
+  /// by awake chat id. A side chat counts with its parent. Not a process
+  /// footprint: never add these numbers to the total. (API 200)
+  @$pb.TagNumber(5)
+  $pb.PbMap<$core.String, $fixnum.Int64> get transcripts => $_getMap(4);
 }
 
 class GetSettingsRequest extends $pb.GeneratedMessage {
@@ -44839,12 +44853,14 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
     $core.String? problem,
     $core.String? prompt,
     $core.String? deshisPrompt,
+    $core.Iterable<DeshiTemplateField>? templateFields,
   }) {
     final result = ListConnectionsResponse._();
     if (connections != null) result.connections.addAll(connections);
     if (problem != null) result.problem = problem;
     if (prompt != null) result.prompt = prompt;
     if (deshisPrompt != null) result.deshisPrompt = deshisPrompt;
+    if (templateFields != null) result.templateFields.addAll(templateFields);
     return result;
   }
 
@@ -44866,6 +44882,8 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'problem')
     ..aOS(3, _omitFieldNames ? '' : 'prompt')
     ..aOS(4, _omitFieldNames ? '' : 'deshisPrompt')
+    ..pPM<DeshiTemplateField>(5, _omitFieldNames ? '' : 'templateFields',
+        subBuilder: DeshiTemplateField.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -44917,8 +44935,8 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
   void clearPrompt() => $_clearField(3);
 
   /// Deshi's own text, which comes first and which the user can replace (the
-  /// setting deshi.prompt). {folder}, {system} and {date} in it are filled in
-  /// when a chat begins. API 190.
+  /// setting deshi.prompt). API 190. From API 198 both deshi.prompt and
+  /// deshi.instructions accept Go text templates for new chats.
   @$pb.TagNumber(4)
   $core.String get deshisPrompt => $_getSZ(3);
   @$pb.TagNumber(4)
@@ -44927,6 +44945,10 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
   $core.bool hasDeshisPrompt() => $_has(3);
   @$pb.TagNumber(4)
   void clearDeshisPrompt() => $_clearField(4);
+
+  /// Suggestions for the two editable templates, in display order. API 199.
+  @$pb.TagNumber(5)
+  $pb.PbList<DeshiTemplateField> get templateFields => $_getList(4);
 }
 
 class SaveConnectionRequest extends $pb.GeneratedMessage {
@@ -47350,6 +47372,274 @@ class GetDeshiSpendingResponse extends $pb.GeneratedMessage {
   ActivityReport ensureActivity() => $_ensure(3);
 }
 
+class DeshiTemplateField extends $pb.GeneratedMessage {
+  factory DeshiTemplateField({
+    $core.String? name,
+    $core.String? description,
+    $core.String? git,
+    $core.String? plain,
+  }) {
+    final result = DeshiTemplateField._();
+    if (name != null) result.name = name;
+    if (description != null) result.description = description;
+    if (git != null) result.git = git;
+    if (plain != null) result.plain = plain;
+    return result;
+  }
+
+  DeshiTemplateField._();
+
+  factory DeshiTemplateField.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeshiTemplateField()..mergeFromBuffer(data, registry);
+  factory DeshiTemplateField.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeshiTemplateField()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeshiTemplateField',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: DeshiTemplateField.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aOS(2, _omitFieldNames ? '' : 'description')
+    ..aOS(3, _omitFieldNames ? '' : 'git')
+    ..aOS(4, _omitFieldNames ? '' : 'plain')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeshiTemplateField clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeshiTemplateField copyWith(void Function(DeshiTemplateField) updates) =>
+      super.copyWith((message) => updates(message as DeshiTemplateField))
+          as DeshiTemplateField;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DeshiTemplateField() / DeshiTemplateField.new instead')
+  static DeshiTemplateField create() => DeshiTemplateField._();
+  static $pb.GeneratedMessage $_createMessage() => DeshiTemplateField._();
+  @$core.override
+  DeshiTemplateField createEmptyInstance() => DeshiTemplateField._();
+  @$core.pragma('dart2js:noInline')
+  static DeshiTemplateField getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeshiTemplateField>(
+          DeshiTemplateField.$_createMessage);
+  static DeshiTemplateField? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get description => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set description($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDescription() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDescription() => $_clearField(2);
+
+  /// The same examples as PreviewDeshiPrompt, never actual chat data.
+  @$pb.TagNumber(3)
+  $core.String get git => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set git($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasGit() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearGit() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get plain => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set plain($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPlain() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPlain() => $_clearField(4);
+}
+
+class PreviewDeshiPromptRequest extends $pb.GeneratedMessage {
+  factory PreviewDeshiPromptRequest({
+    $core.String? text,
+    $core.bool? system,
+    $core.bool? render,
+    $core.bool? plain,
+  }) {
+    final result = PreviewDeshiPromptRequest._();
+    if (text != null) result.text = text;
+    if (system != null) result.system = system;
+    if (render != null) result.render = render;
+    if (plain != null) result.plain = plain;
+    return result;
+  }
+
+  PreviewDeshiPromptRequest._();
+
+  factory PreviewDeshiPromptRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewDeshiPromptRequest()..mergeFromBuffer(data, registry);
+  factory PreviewDeshiPromptRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewDeshiPromptRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PreviewDeshiPromptRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: PreviewDeshiPromptRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'text')
+    ..aOB(2, _omitFieldNames ? '' : 'system')
+    ..aOB(3, _omitFieldNames ? '' : 'render')
+    ..aOB(4, _omitFieldNames ? '' : 'plain')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewDeshiPromptRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewDeshiPromptRequest copyWith(
+          void Function(PreviewDeshiPromptRequest) updates) =>
+      super.copyWith((message) => updates(message as PreviewDeshiPromptRequest))
+          as PreviewDeshiPromptRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PreviewDeshiPromptRequest() / PreviewDeshiPromptRequest.new instead')
+  static PreviewDeshiPromptRequest create() => PreviewDeshiPromptRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      PreviewDeshiPromptRequest._();
+  @$core.override
+  PreviewDeshiPromptRequest createEmptyInstance() =>
+      PreviewDeshiPromptRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PreviewDeshiPromptRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PreviewDeshiPromptRequest>(
+          PreviewDeshiPromptRequest.$_createMessage);
+  static PreviewDeshiPromptRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get text => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set text($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasText() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearText() => $_clearField(1);
+
+  /// deshi.prompt, including the legacy placeholders, vs deshi.instructions.
+  @$pb.TagNumber(2)
+  $core.bool get system => $_getBF(1);
+  @$pb.TagNumber(2)
+  set system($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSystem() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSystem() => $_clearField(2);
+
+  /// False while typing: only parse and check field names. Never execute.
+  @$pb.TagNumber(3)
+  $core.bool get render => $_getBF(2);
+  @$pb.TagNumber(3)
+  set render($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRender() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRender() => $_clearField(3);
+
+  /// Linux outside Git instead of macOS in a Git repository.
+  @$pb.TagNumber(4)
+  $core.bool get plain => $_getBF(3);
+  @$pb.TagNumber(4)
+  set plain($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPlain() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPlain() => $_clearField(4);
+}
+
+class PreviewDeshiPromptResponse extends $pb.GeneratedMessage {
+  factory PreviewDeshiPromptResponse({
+    $core.String? result,
+    $core.String? problem,
+  }) {
+    final result$ = PreviewDeshiPromptResponse._();
+    if (result != null) result$.result = result;
+    if (problem != null) result$.problem = problem;
+    return result$;
+  }
+
+  PreviewDeshiPromptResponse._();
+
+  factory PreviewDeshiPromptResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewDeshiPromptResponse()..mergeFromBuffer(data, registry);
+  factory PreviewDeshiPromptResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewDeshiPromptResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PreviewDeshiPromptResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: PreviewDeshiPromptResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'result')
+    ..aOS(2, _omitFieldNames ? '' : 'problem')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewDeshiPromptResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewDeshiPromptResponse copyWith(
+          void Function(PreviewDeshiPromptResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as PreviewDeshiPromptResponse))
+          as PreviewDeshiPromptResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PreviewDeshiPromptResponse() / PreviewDeshiPromptResponse.new instead')
+  static PreviewDeshiPromptResponse create() => PreviewDeshiPromptResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      PreviewDeshiPromptResponse._();
+  @$core.override
+  PreviewDeshiPromptResponse createEmptyInstance() =>
+      PreviewDeshiPromptResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PreviewDeshiPromptResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PreviewDeshiPromptResponse>(
+          PreviewDeshiPromptResponse.$_createMessage);
+  static PreviewDeshiPromptResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get result => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set result($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResult() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResult() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get problem => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set problem($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasProblem() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearProblem() => $_clearField(2);
+}
+
 class NushiServiceApi {
   final $pb.RpcClient _client;
 
@@ -47718,13 +48008,14 @@ class NushiServiceApi {
       _client.invoke<WakeChatResponse>(
           ctx, 'NushiService', 'WakeChat', request, WakeChatResponse());
 
-  /// The daemon's settings, and changing them.
-  /// Says how much memory Nushi takes, as footprint (Activity Monitor's
-  /// Memory), in bytes: a few milliseconds' work.
+  /// Process footprints in bytes, and sizes of transcripts for agents that
+  /// share the daemon process (already included in the daemon footprint).
   $async.Future<GetMemoryResponse> getMemory(
           $pb.ClientContext? ctx, GetMemoryRequest request) =>
       _client.invoke<GetMemoryResponse>(
           ctx, 'NushiService', 'GetMemory', request, GetMemoryResponse());
+
+  /// The daemon's settings, and changing them.
   $async.Future<GetSettingsResponse> getSettings(
           $pb.ClientContext? ctx, GetSettingsRequest request) =>
       _client.invoke<GetSettingsResponse>(
@@ -48851,6 +49142,13 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, ListConnectionsRequest request) =>
       _client.invoke<ListConnectionsResponse>(ctx, 'NushiService',
           'ListConnections', request, ListConnectionsResponse());
+
+  /// Checks a draft or expands it with sample values. Local socket only.
+  /// Never saves it or opens a chat. API 199.
+  $async.Future<PreviewDeshiPromptResponse> previewDeshiPrompt(
+          $pb.ClientContext? ctx, PreviewDeshiPromptRequest request) =>
+      _client.invoke<PreviewDeshiPromptResponse>(ctx, 'NushiService',
+          'PreviewDeshiPrompt', request, PreviewDeshiPromptResponse());
 
   /// Adds a connection, or changes the one of its name, and keeps its key in
   /// the system's key store. On another server than before, the stored key

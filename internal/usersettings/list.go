@@ -19,6 +19,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/afrase/deshi/prompt"
 )
 
 // The setting types list.json names.
@@ -186,6 +188,11 @@ func (s Setting) checkString(v json.RawMessage) string {
 	}
 	if why := s.checkText(*t); why != "" {
 		return "is " + why
+	}
+	if s.ID == DeshisPrompt || s.ID == DeshisInstructions {
+		if err := prompt.Check(*t); err != nil {
+			return "cannot be used: " + err.Error()
+		}
 	}
 	if len(s.Schemes) > 0 {
 		if u, err := url.Parse(*t); err != nil || !slices.Contains(s.Schemes, u.Scheme) || u.Host == "" {

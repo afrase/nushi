@@ -438,15 +438,39 @@ func TestAStoppedContinueKeepsASteeredMessage(t *testing.T) {
 	}
 }
 
-// It has no process to stop, so it never sleeps.
-func TestAnAgentInTheDaemonDoesNotSleep(t *testing.T) {
+// An in-process agent sleeps by closing its session. It must release both
+// the transcript and the agent itself before anyone wakes the chat.
+func TestAnAgentInTheDaemonSleeps(t *testing.T) {
+	copies := newCopies(t)
 	svc, a, c, _ := insideChat(t)
-	a.bake(t, svc, c)
+	c.mu.Lock()
+	c.copies = copies
+	c.mu.Unlock()
+	id := a.bake(t, svc, c)
+	svc.doze(c, 0) // never during a turn
+	a.tell(model.MessagePiece{Kind: model.AgentMessage, ID: "r1", Text: "Baked."})
 	a.ends <- nil
 	idle(t, c)
-	if err := svc.Sleep(c.id); err == nil {
-		t.Error("it sleeps")
+	wantShown(t, c, "U Bake|A Baked.")
+	c.mu.Lock()
+	a.history.Items = slices.Clone(c.items)
+	c.mu.Unlock()
+
+	svc.doze(c, 0)
+	eventually(t, c, func() bool { return c.asleep && c.inCopy && c.items == nil && c.retiring == nil })
+	if !a.ended() {
+		t.Fatal("the session stayed open")
 	}
+	got, err := svc.Get(c.id)
+	testcheck.NoErr(t, err)
+	if !got.Status.Asleep || got.Status.CanSleep || lines(got.Items) != "U Bake|A Baked." || got.Items[0].ID != id {
+		t.Fatalf("after reading the copy: %v, %q", got.Status, lines(got.Items))
+	}
+	testcheck.NoErr(t, svc.Wake(c.id))
+	idle(t, c)
+	wantShown(t, c, "U Bake|A Baked.")
+	testcheck.NoErr(t, svc.Sleep(c.id))
+	eventually(t, c, func() bool { return c.asleep && c.inCopy && c.items == nil && c.retiring == nil })
 }
 
 // The history decides what was said and in which order; what only the chat
