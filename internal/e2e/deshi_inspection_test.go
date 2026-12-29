@@ -83,6 +83,10 @@ func TestDeshiInspection(t *testing.T) {
 	if all.Total.Requests != 3 || all.Providers["oven"].Estimated != now.Total.Estimated || len(all.Folders) != 1 {
 		t.Fatal("wrong spending across sessions")
 	}
+	usage := must(b.c.GetUsage(t.Context(), connect.NewRequest(&nushiv1.GetUsageRequest{})))
+	if u := usage.GetTotals(); u.GetTurns() != 2 || u.GetEstimatedUsd() != now.Total.Estimated || len(u.GetCost()) > 0 || len(usage.GetNoCost()) > 0 {
+		t.Fatalf("usage for three requests: %v, want %v", u, now.Total)
+	}
 	change := now.Compactions[0]
 	if view(change.Record-1, 0).Tokens != change.Before || view(change.Record, 0).Tokens != change.After {
 		t.Fatal("wrong context at compaction")
@@ -113,5 +117,9 @@ func TestDeshiInspectionAfterForkAndRewind(t *testing.T) {
 	all := must(b.c.GetDeshiSpending(t.Context(), connect.NewRequest(&nushiv1.GetDeshiSpendingRequest{})))
 	if all.Total.Requests != 2 || all.Folders[b.folder].Estimated != parent+child.Total.Estimated {
 		t.Fatal("wrong total after fork and rewind")
+	}
+	usage := must(b.c.GetUsage(t.Context(), connect.NewRequest(&nushiv1.GetUsageRequest{})))
+	if u := usage.GetTotals(); u.GetTurns() != 2 || u.GetEstimatedUsd() != all.Total.Estimated {
+		t.Fatalf("usage after fork and rewind: %v, want %v", u, all.Total)
 	}
 }

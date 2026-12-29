@@ -39,6 +39,9 @@ type HarnessInfo struct {
 	// the whole prompt (docs/facts/ante.md). A turn's input is kept
 	// without them, as the others report theirs (ADR 0136).
 	CacheInInput bool
+	// PricesRequests says the agent estimates each request it can price.
+	// Don't price the whole turn on top of those estimates (ADR 0136).
+	PricesRequests bool
 	// NamesSessions says the agent titles a session itself, soon after its
 	// first prompt (Claude, with a model call of its own that may end after
 	// a short first turn): a worktree's branch waits for that title, a

@@ -345,6 +345,7 @@ type chat struct {
 	// chat's chat, its turns'.
 	costed                        bool
 	spentBefore                   *float64
+	turnEstimate                  *float64 // the agent's per-request estimates for this turn, not the session
 	usageModel, costFrom, project string
 
 	// runs are the queue's messages that aren't the user's (a schedule's,

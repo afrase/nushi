@@ -33,3 +33,5 @@ Usage starts at the upgrade; older chats count from their next turn. Turns while
 A reported amount, including zero, wins. When no price was reported, keep an API estimate made at the time of the turn. Do not price old rows at today's rates. A turn can include both kinds of amount for different requests. Only the reported total is cumulative and used as the baseline for the next turn.
 
 `turns.estimated_usd` is nullable: a missing estimate differs from zero. An additive change marked in `meta` keeps the database at version 1. Earlier daemons name the columns they insert, so they still work and leave the new column null. `GetUsage` returns estimates separately from reported money in each group. Both count for ranking chats. Agents with neither amount appear in `no_cost`.
+
+Deshi prices individual requests, including retries and compactions. Its session estimate belongs to the chat display. Only estimates from requests in the live turn go to the database, never the total restored from history. Do not price the whole turn again when some requests have no price.

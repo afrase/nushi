@@ -58,7 +58,8 @@ type view struct {
 	used           int64
 	cost, estimate float64
 	costed         bool
-	before         float64 // reported cost before the current turn
+	before         float64  // reported cost before the current turn
+	turnEstimate   *float64 // this turn only, including an estimated zero
 }
 
 func newView(tell func(model.AgentEvent)) *view {
@@ -100,7 +101,7 @@ func (v *view) take(e harness.Event) {
 			v.line(v.id("o", e.N), "The server rejected "+effortName(b.Refused)+" effort. This chat now uses "+now+".")
 		}
 	case harness.TurnStarted:
-		v.before = v.cost
+		v.before, v.turnEstimate = v.cost, nil
 		v.turn, v.program, v.compact, v.over = b.Turn, b.Program, b.Cause == causeCompact, false
 	case harness.Input:
 		v.sent(e.N, b)
@@ -245,14 +246,23 @@ func (v *view) tellLines() {
 func (v *view) meter(used int64) {
 	v.used = used
 	before := v.before
-	v.tell(model.UsageTold{Used: used, Size: v.window, Costed: v.costed, Cost: v.cost, Estimate: v.estimate, Currency: "USD", Before: &before})
+	v.tell(model.UsageTold{Used: used, Size: v.window, Costed: v.costed, Cost: v.cost, Estimate: v.estimate,
+		TurnEstimate: v.turnEstimate, Currency: "USD", Before: &before})
 }
 
-// count adds to what the chat has cost, for a server that says it.
+// count adds estimates per request. A turn can mix reported and estimated
+// prices, for example when a retry reaches a different model.
 func (v *view) count(u *harness.Usage) {
 	if u != nil {
 		v.cost += u.Cost
 		v.estimate += u.Estimate
+		if u.PriceSource != "" {
+			amount := u.Estimate
+			if v.turnEstimate != nil {
+				amount += *v.turnEstimate
+			}
+			v.turnEstimate = &amount // earlier updates keep their own value
+		}
 		v.costed = v.costed || u.Cost > 0 || u.Free
 	}
 }

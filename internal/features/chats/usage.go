@@ -41,7 +41,10 @@ func (c *chat) usageToldLocked(e model.UsageTold) {
 	// Between turns the agent's items have settled. During one of
 	// Nushi's, which ends with the prompt's answer, a model call's.
 	c.copyLocked(c.started.IsZero())
-	c.usage.Used, c.usage.Size, c.usage.Estimate = e.Used, e.Size, e.Estimate
+	c.usage.Used, c.usage.Size = e.Used, e.Size
+	if c.kind.PricesRequests {
+		c.usage.Estimate, c.turnEstimate = e.Estimate, e.TurnEstimate
+	}
 	if e.Costed {
 		c.usage.Cost, c.usage.Currency, c.costed = e.Cost, e.Currency, true
 	}
@@ -72,12 +75,14 @@ func (c *chat) turnUsageLocked(input, output, cacheRead, cacheWrite int64) {
 // a held turn's work), and the session's cost as the agent last reported
 // it. A side chat's turns count toward its chat.
 func (c *chat) meterLocked(end model.UsageEnd, u *acp.Usage) {
+	estimate := c.turnEstimate
+	c.turnEstimate = nil
 	m := c.svc.meter
 	if m == nil {
 		return
 	}
 	t := model.TurnUsage{At: time.Now(), Chat: c.id, Meter: c.id, From: c.costFrom, Began: c.record.Created, Agent: c.kind.Name,
-		Model: c.modelLocked(), Folder: c.record.ProjectFolder(), End: end, Total: c.usage.Cost, Currency: c.usage.Currency, Costed: c.costed, Before: c.spentBefore}
+		Model: c.modelLocked(), Folder: c.record.ProjectFolder(), End: end, Total: c.usage.Cost, Currency: c.usage.Currency, Costed: c.costed, Before: c.spentBefore, Estimate: estimate}
 	if c.parent != nil {
 		t.Chat, t.Side, t.Folder = c.parent.id, true, c.project
 	}
