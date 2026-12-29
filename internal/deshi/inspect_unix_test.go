@@ -47,8 +47,21 @@ func TestInspectionCountsFailedRequests(t *testing.T) {
 	v.take(harness.Event{Body: harness.Reply{Usage: &harness.Usage{Input: 7, Cost: 0.5}}})
 	v.take(harness.Event{Body: harness.TurnStarted{Turn: 2}})
 	v.take(harness.Event{Body: harness.RequestVoid{Usage: &harness.Usage{Estimate: 1.25, PriceSource: "user"}}})
-	if last.Used != 7 || !last.Costed || last.Cost != 0.5 || last.Estimate != 1.25 || last.Before == nil || *last.Before != 0.5 {
+	if last.Used != 7 || last.TurnReported || !last.Costed || last.Cost != 0.5 || last.Estimate == nil || *last.Estimate != 1.25 || last.TurnEstimate == nil || *last.TurnEstimate != 1.25 || last.Before == nil || *last.Before != 0.5 {
 		t.Fatalf("bad meter %+v", last)
+	}
+	v.take(harness.Event{Body: harness.Reply{Usage: &harness.Usage{Cost: 0.25}}})
+	if !last.TurnReported || last.Cost != 0.75 || last.TurnEstimate == nil || *last.TurnEstimate != 1.25 {
+		t.Errorf("mixed turn: %+v", last)
+	}
+	v.take(harness.Event{Body: harness.TurnStarted{Turn: 3}})
+	v.take(harness.Event{Body: harness.Reply{Usage: &harness.Usage{PriceSource: "catalog"}}})
+	if last.TurnReported || last.Estimate == nil || *last.Estimate != 1.25 || last.TurnEstimate == nil || *last.TurnEstimate != 0 {
+		t.Errorf("zero estimate: %+v", last)
+	}
+	v.take(harness.Event{Body: harness.Reply{Usage: &harness.Usage{Free: true}}})
+	if !last.TurnReported || last.Cost != 0.75 {
+		t.Errorf("reported zero: %+v", last)
 	}
 }
 

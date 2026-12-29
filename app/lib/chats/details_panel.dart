@@ -487,12 +487,20 @@ class _ChatDetailsState extends State<_ChatDetails> {
         final theme = NushiTheme.of(context);
         final t = theme.t;
         final u = side.usage;
-        final spent = cost(u);
-        if (u.contextSize == 0 && spent.isEmpty) {
-          return _unreported(theme);
+        final costs = chatCosts(u);
+        final spent = costs.costLines.join('\n');
+        if (u.contextSize == 0 && spent.isEmpty) return _unreported(theme);
+        Widget amount = Text(
+          spent,
+          textAlign: TextAlign.right,
+          style: theme.ui(t.text, size: 12),
+        );
+        if (costs.breakdown case final note?) {
+          amount = tooltip(context, note, amount);
         }
-        return Row(
-          mainAxisSize: MainAxisSize.min,
+        return Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 10,
           children: [
             if (u.contextSize > 0)
@@ -502,8 +510,7 @@ class _ChatDetailsState extends State<_ChatDetails> {
                 '${tokens(u.contextSize.toInt())}',
                 ContextMeter(u),
               ),
-            if (spent.isNotEmpty)
-              Text(spent, style: theme.ui(t.text, size: 12)),
+            if (spent.isNotEmpty) amount,
           ],
         );
       },
@@ -533,6 +540,12 @@ class _ChatDetailsState extends State<_ChatDetails> {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final u = chat.usage;
+    final reported = cost(u);
+    final noUsage =
+        u.contextSize == 0 &&
+        _context == null &&
+        reported.isEmpty &&
+        !u.hasEstimatedUsd();
     final span = _changes.span;
     final status = span?.status;
     final scope = span?.scope ?? Scope.uncommitted;
@@ -605,19 +618,14 @@ class _ChatDetailsState extends State<_ChatDetails> {
             note:
                 !inspect &&
                     side == null &&
-                    u.contextSize == 0 &&
-                    cost(u).isEmpty &&
+                    noUsage &&
                     lastTurn(u).isEmpty &&
-                    _context == null &&
                     !_asking
                 ? 'Not reported yet'
                 : null,
             summary: ContextMeter(u, breakdown: _context),
             rows: [
-              if (u.contextSize == 0 &&
-                  cost(u).isEmpty &&
-                  u.estimatedUsd == 0 &&
-                  _context == null)
+              if (noUsage)
                 if (side == null)
                   (null, 'Not reported yet')
                 else
@@ -665,14 +673,14 @@ class _ChatDetailsState extends State<_ChatDetails> {
                     Text(lastTurn(u), style: theme.ui(t.text, size: 12)),
                   ),
                 ),
-              if (cost(u).isNotEmpty)
+              if (reported.isNotEmpty)
                 (
-                  inspect ? 'Reported cost' : 'Cost',
-                  Text(cost(u), style: theme.ui(t.text, size: 12)),
+                  inspect || u.hasEstimatedUsd() ? 'Reported cost' : 'Cost',
+                  Text(reported, style: theme.ui(t.text, size: 12)),
                 ),
-              if (u.estimatedUsd > 0)
+              if (u.hasEstimatedUsd())
                 (
-                  'Estimated cost',
+                  estimatedApiCost,
                   Text(
                     money(u.estimatedUsd, 'USD'),
                     style: theme.ui(t.text, size: 12),

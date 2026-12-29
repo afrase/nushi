@@ -94,7 +94,7 @@ The Context card gets aggregate counts for an idle chat. The local desktop can r
 
 API 193 adds skill and tool activity from the same log. A separate request compares today's inventory with the catalogue retained at the chosen record. This keeps skill scans, cached tool definitions and saved sign-in state out of routine context updates. An unconnected server stays unconnected. Only explicit `/name` requests contribute to skill loads and their token estimates. Shell commands count as Bash activity.
 
-[Usage](0136-usage-in-the-daemons-sqlite-database.md) keeps the cost that the agent reported. Estimates have a separate field on the live meter. Deshi keeps the estimate and its source with the request, so changing a price never changes old totals.
+[Usage](0136-usage-in-the-daemons-sqlite-database.md) keeps the cost that the agent reported. Estimates have a separate field on the live meter and, from API 197, in Usage. Deshi keeps the estimate and its source with the request, so changing a price never changes old totals.
 
 API 194 names each turn and each retained item by the first 100 characters of its message or command, so the report can say what a cost was for instead of giving record numbers. The desktop shows it as "Usage of this chat" with three tabs, **Cost**, **Context** and **Tools**. Each starts with one answer and keeps the figures behind it in rows that open. Per-request rows and the cache hit rate are gone from the dialog. The API still has both.
 

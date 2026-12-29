@@ -89,7 +89,7 @@ func groupsProto(gs []model.UsageGroup) []*nushiv1.UsageGroup {
 }
 
 func totalsProto(t model.UsageTotals) *nushiv1.UsageTotals {
-	out := &nushiv1.UsageTotals{InputTokens: t.Input, OutputTokens: t.Output, CacheReadTokens: t.CacheRead, CacheWriteTokens: t.CacheWrite, Turns: t.Turns}
+	out := &nushiv1.UsageTotals{EstimatedUsd: t.Estimate, InputTokens: t.Input, OutputTokens: t.Output, CacheReadTokens: t.CacheRead, CacheWriteTokens: t.CacheWrite, Turns: t.Turns}
 	for _, c := range slices.Sorted(maps.Keys(t.Cost)) {
 		out.Cost = append(out.Cost, &nushiv1.UsageCost{Currency: c, Amount: t.Cost[c]})
 	}

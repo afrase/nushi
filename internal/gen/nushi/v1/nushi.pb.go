@@ -2301,8 +2301,7 @@ func (x *GetChatItemsResponse) GetOlder() int32 {
 	return 0
 }
 
-// What the agent last reported of a chat's usage; what it hasn't reported
-// is zero. It starts empty when the daemon restarts.
+// The chat’s latest usage, kept with the last turn across restarts.
 type Usage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Context tokens in use, and the context window's size (ACP
@@ -2317,8 +2316,9 @@ type Usage struct {
 	OutputTokens      int64 `protobuf:"varint,6,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
 	CachedReadTokens  int64 `protobuf:"varint,7,opt,name=cached_read_tokens,json=cachedReadTokens,proto3" json:"cached_read_tokens,omitempty"`
 	CachedWriteTokens int64 `protobuf:"varint,8,opt,name=cached_write_tokens,json=cachedWriteTokens,proto3" json:"cached_write_tokens,omitempty"`
-	// USD estimate for requests without a reported cost.
-	EstimatedUsd  float64 `protobuf:"fixed64,9,opt,name=estimated_usd,json=estimatedUsd,proto3" json:"estimated_usd,omitempty"`
+	// Running API estimate for requests without a reported cost. Absent
+	// when no estimate was available.
+	EstimatedUsd  *float64 `protobuf:"fixed64,9,opt,name=estimated_usd,json=estimatedUsd,proto3,oneof" json:"estimated_usd,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2410,8 +2410,8 @@ func (x *Usage) GetCachedWriteTokens() int64 {
 }
 
 func (x *Usage) GetEstimatedUsd() float64 {
-	if x != nil {
-		return x.EstimatedUsd
+	if x != nil && x.EstimatedUsd != nil {
+		return *x.EstimatedUsd
 	}
 	return 0
 }
@@ -30500,8 +30500,7 @@ type GetUsageResponse struct {
 	// The costliest chats, most first (then the most input and output
 	// tokens): 20 at most.
 	Chats []*UsageChat `protobuf:"bytes,6,rep,name=chats,proto3" json:"chats,omitempty"`
-	// The agents whose turns in the range reported no cost (Codex, Ante):
-	// their cost isn't zero, it isn't known.
+	// Agents with neither a reported cost nor an estimate in this range.
 	NoCost []string `protobuf:"bytes,7,rep,name=no_cost,json=noCost,proto3" json:"no_cost,omitempty"`
 	// When the first turn kept ended, of all (ms); 0 when none is.
 	Earliest int64 `protobuf:"varint,8,opt,name=earliest,proto3" json:"earliest,omitempty"`
@@ -30614,8 +30613,11 @@ type UsageTotals struct {
 	CacheReadTokens  int64                  `protobuf:"varint,4,opt,name=cache_read_tokens,json=cacheReadTokens,proto3" json:"cache_read_tokens,omitempty"`
 	CacheWriteTokens int64                  `protobuf:"varint,5,opt,name=cache_write_tokens,json=cacheWriteTokens,proto3" json:"cache_write_tokens,omitempty"`
 	Turns            int64                  `protobuf:"varint,6,opt,name=turns,proto3" json:"turns,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Estimated API cost for requests without a reported amount. Separate
+	// from cost, even for USD. Absent when no estimate was available.
+	EstimatedUsd  *float64 `protobuf:"fixed64,7,opt,name=estimated_usd,json=estimatedUsd,proto3,oneof" json:"estimated_usd,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UsageTotals) Reset() {
@@ -30686,6 +30688,13 @@ func (x *UsageTotals) GetCacheWriteTokens() int64 {
 func (x *UsageTotals) GetTurns() int64 {
 	if x != nil {
 		return x.Turns
+	}
+	return 0
+}
+
+func (x *UsageTotals) GetEstimatedUsd() float64 {
+	if x != nil && x.EstimatedUsd != nil {
+		return *x.EstimatedUsd
 	}
 	return 0
 }
@@ -36460,7 +36469,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\"R\n" +
 	"\x14GetChatItemsResponse\x12$\n" +
 	"\x05items\x18\x01 \x03(\v2\x0e.nushi.v1.ItemR\x05items\x12\x14\n" +
-	"\x05older\x18\x02 \x01(\x05R\x05older\"\xc8\x02\n" +
+	"\x05older\x18\x02 \x01(\x05R\x05older\"\xdf\x02\n" +
 	"\x05Usage\x12!\n" +
 	"\fcontext_used\x18\x01 \x01(\x03R\vcontextUsed\x12!\n" +
 	"\fcontext_size\x18\x02 \x01(\x03R\vcontextSize\x12\x12\n" +
@@ -36469,8 +36478,9 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\finput_tokens\x18\x05 \x01(\x03R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x06 \x01(\x03R\foutputTokens\x12,\n" +
 	"\x12cached_read_tokens\x18\a \x01(\x03R\x10cachedReadTokens\x12.\n" +
-	"\x13cached_write_tokens\x18\b \x01(\x03R\x11cachedWriteTokens\x12#\n" +
-	"\restimated_usd\x18\t \x01(\x01R\festimatedUsd\"S\n" +
+	"\x13cached_write_tokens\x18\b \x01(\x03R\x11cachedWriteTokens\x12(\n" +
+	"\restimated_usd\x18\t \x01(\x01H\x00R\festimatedUsd\x88\x01\x01B\x10\n" +
+	"\x0e_estimated_usd\"S\n" +
 	"\aCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +
@@ -38459,14 +38469,16 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\x05chats\x18\x06 \x03(\v2\x13.nushi.v1.UsageChatR\x05chats\x12\x17\n" +
 	"\ano_cost\x18\a \x03(\tR\x06noCost\x12\x1a\n" +
 	"\bearliest\x18\b \x01(\x03R\bearliest\x12,\n" +
-	"\x06limits\x18\t \x03(\v2\x14.nushi.v1.UsageLimitR\x06limits\"\xee\x01\n" +
+	"\x06limits\x18\t \x03(\v2\x14.nushi.v1.UsageLimitR\x06limits\"\xaa\x02\n" +
 	"\vUsageTotals\x12'\n" +
 	"\x04cost\x18\x01 \x03(\v2\x13.nushi.v1.UsageCostR\x04cost\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x03 \x01(\x03R\foutputTokens\x12*\n" +
 	"\x11cache_read_tokens\x18\x04 \x01(\x03R\x0fcacheReadTokens\x12,\n" +
 	"\x12cache_write_tokens\x18\x05 \x01(\x03R\x10cacheWriteTokens\x12\x14\n" +
-	"\x05turns\x18\x06 \x01(\x03R\x05turns\"?\n" +
+	"\x05turns\x18\x06 \x01(\x03R\x05turns\x12(\n" +
+	"\restimated_usd\x18\a \x01(\x01H\x00R\festimatedUsd\x88\x01\x01B\x10\n" +
+	"\x0e_estimated_usd\"?\n" +
 	"\tUsageCost\x12\x1a\n" +
 	"\bcurrency\x18\x01 \x01(\tR\bcurrency\x12\x16\n" +
 	"\x06amount\x18\x02 \x01(\x01R\x06amount\"M\n" +
@@ -40432,6 +40444,7 @@ func file_nushi_v1_nushi_proto_init() {
 	if File_nushi_v1_nushi_proto != nil {
 		return
 	}
+	file_nushi_v1_nushi_proto_msgTypes[28].OneofWrappers = []any{}
 	file_nushi_v1_nushi_proto_msgTypes[106].OneofWrappers = []any{}
 	file_nushi_v1_nushi_proto_msgTypes[147].OneofWrappers = []any{}
 	file_nushi_v1_nushi_proto_msgTypes[222].OneofWrappers = []any{
@@ -40468,6 +40481,7 @@ func file_nushi_v1_nushi_proto_init() {
 		(*StartServerRequest_Index)(nil),
 	}
 	file_nushi_v1_nushi_proto_msgTypes[457].OneofWrappers = []any{}
+	file_nushi_v1_nushi_proto_msgTypes[465].OneofWrappers = []any{}
 	file_nushi_v1_nushi_proto_msgTypes[469].OneofWrappers = []any{}
 	file_nushi_v1_nushi_proto_msgTypes[495].OneofWrappers = []any{}
 	type x struct{}

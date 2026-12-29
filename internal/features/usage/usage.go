@@ -1,5 +1,5 @@
-// Package usage keeps what each chat's turns used (tokens, and cost where
-// the agent reports one) and the account limits agents report, and sums
+// Package usage keeps turns, tokens, reported costs, estimates and
+// the account limits agents report, and sums
 // them for the Usage page (ADR 0136). The chats tell it of each turn as
 // it ends (Turn, Limits); it writes them on a goroutine of its own, so a
 // slow disk never holds a turn.

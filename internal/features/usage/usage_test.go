@@ -283,3 +283,22 @@ func TestWithoutADatabase(t *testing.T) {
 	}
 	s.Close()
 }
+
+// Unlike a reported total, a turn estimate needs no baseline. Even a
+// resumed chat keeps its estimates without changing the cost delta.
+func TestTurnEstimatesAreNotSessionTotals(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "usage.db")
+	s := newUsage(t, path, nil)
+	turn := costOf("chat", 2, 10)
+	turn.Estimate = new(1.25)
+	s.Turn(turn)
+	s.Close()
+	again := newUsage(t, path, nil)
+	turn.Total, turn.Estimate = 2.5, new(1.0)
+	again.Turn(turn)
+	r, err := again.Report(t.Context(), time.Time{})
+	testcheck.NoErr(t, err)
+	if r.Totals.Estimate == nil || *r.Totals.Estimate != 2.25 || r.Totals.Cost["USD"] != 2.5 {
+		t.Errorf("totals: %s", testcheck.JSON(t, r.Totals))
+	}
+}

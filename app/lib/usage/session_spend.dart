@@ -60,8 +60,7 @@ class _Cost extends StatelessWidget {
       _amount(report.total),
       [
         if (first != null) 'Since ${fullTime(first)}.',
-        ?_sourceWords(sources),
-        ?_unpriced(report.total),
+        ?_costNote(report.total, sources),
       ].join(' '),
     );
   }
@@ -99,10 +98,9 @@ class _Cost extends StatelessWidget {
           ),
         ],
         note: [
-          ?_sourceWords(sources),
-          ?_unpriced(t),
+          ?_costNote(t, sources),
           if (turn.rewound && _usd(t) > 0)
-            'You rewound this, but it was paid for.',
+            'This turn still counts after a rewind.',
         ].join(' '),
       ),
     );
@@ -114,17 +112,34 @@ Set<String> _sources(TurnSpend turn) => {
     if (r.priceSource.isNotEmpty) r.priceSource,
 };
 
-/// Where the sum comes from; null if there is none.
-String? _sourceWords(Set<String> sources) => switch (sources.toList()) {
-  [] => null,
-  ['server'] => 'Reported by the provider.',
-  ['listed'] => "Estimated from the provider's prices.",
-  ['user'] => 'Estimated from the prices you set.',
-  ['catalog'] => 'Estimated from public prices.',
-  final all when all.contains('server') =>
-    'Partly reported by the provider, partly estimated.',
-  _ => 'Estimated from more than one price list.',
-};
+/// The counts distinguish estimates and reported costs even at zero.
+bool _estimated(SessionSpend s) => s.estimatedRequests > 0 || s.estimated > 0;
+
+/// What the cost includes and which requests it leaves out.
+String? _costNote(SessionSpend s, [Set<String> sources = const {}]) {
+  final parts = [?_sourceWords(s, sources), ?_unpriced(s)];
+  return parts.isEmpty ? null : parts.join(' ');
+}
+
+/// A mixed total shows both amounts. The all-sessions report doesn't
+/// include the individual price sources.
+String? _sourceWords(SessionSpend s, Set<String> sources) {
+  if (!_estimated(s)) {
+    return sources.contains('server') ? 'Reported by the provider.' : null;
+  }
+  if (s.reported > 0 ||
+      s.estimatedRequests > 0 &&
+          s.requests > s.estimatedRequests + s.unpriced) {
+    return '${costBreakdown(money(s.reported, 'USD'), s.estimated)}.';
+  }
+  return switch (sources.toList()) {
+    [] => '$estimatedApiCost.',
+    ['listed'] => "$estimatedApiCost from the provider's prices.",
+    ['user'] => '$estimatedApiCost from the prices you set.',
+    ['catalog'] => '$estimatedApiCost from public prices.',
+    _ => '$estimatedApiCost from more than one price list.',
+  };
+}
 
 double _usd(SessionSpend s) => s.reported + s.estimated;
 
@@ -153,21 +168,22 @@ String? _unpriced(SessionSpend s) {
 String _short(SessionSpend s) => s.requests == 0
     ? ''
     : _priced(s)
-    ? money(_usd(s), 'USD')
+    ? money(_usd(s), 'USD', estimated: _estimated(s))
     : _noPrice(s) > 0
     ? 'No price'
     : 'Unknown';
 
 String _amount(SessionSpend s) => !_priced(s)
     ? 'Cost unknown'
+    : _estimated(s)
+    ? _short(s)
     : _usd(s) > 0 && _usd(s) < 0.01
     ? r'Less than $0.01'
-    : s.estimated > 0 || _noPrice(s) > 0
+    : _noPrice(s) > 0
     ? 'About ${money(_usd(s), 'USD')}'
     : money(_usd(s), 'USD');
 
-/// The three things that are paid for. Input is without the cache, and
-/// output with the thinking.
+/// Token counts. Input is without the cache, output with the thinking.
 List<(String, String)> _figures(SessionSpend s) => s.requests == 0
     ? const []
     : s.requests == s.missing

@@ -74,13 +74,15 @@ type UsageTold struct {
 	Used, Size int64 // the context's tokens in use, and its window
 	// Cost is the session's so far, in Currency, when Costed; else the
 	// last one told stands.
-	Costed   bool
-	Cost     float64
-	Estimate float64 `json:",omitempty"` // USD estimate for requests with no reported cost
-	Currency string
-	Before   *float64 // what the session had cost before the turn, when told (SpentBefore)
-	Model    string   // the model the figures are of; "" when not told
-	Limits   []Limit  // the account's, their Agent and Seen left to the chat
+	Costed       bool
+	Cost         float64
+	Estimate     *float64 `json:",omitempty"` // session estimate in USD, for PricesRequests
+	TurnReported bool     `json:",omitempty"` // for PricesRequests, a reported amount in this turn
+	TurnEstimate *float64 `json:",omitempty"` // just this turn's estimates so far, nil on replay
+	Currency     string
+	Before       *float64 // what the session had cost before the turn, when told (SpentBefore)
+	Model        string   // the model the figures are of; "" when not told
+	Limits       []Limit  // the account's, their Agent and Seen left to the chat
 }
 
 // Titled says the agent titled its session.

@@ -172,7 +172,7 @@ class _UsageDayChartState extends State<UsageDayChart> {
                       width: 100,
                       top: y(values[i]) - 18,
                       child: Text(
-                        measure.write(values[i]),
+                        measure.write(values[i], totals: byKey[dayKey(d)]),
                         textAlign: _valueAlign(
                           axis + slot * i,
                           slot,
@@ -229,7 +229,7 @@ class _UsageDayChartState extends State<UsageDayChart> {
 
 /// A day's figures on the card that follows the pointer over
 /// [UsageDayChart]: the day ("Tue, Oct 27"), then its spend (when any
-/// was reported), tokens, what was read from the cache (when any) and
+/// is known), tokens, what was read from the cache (when any) and
 /// turns, a line each, or that nothing was used. Cached is on the card
 /// only, never stacked on the bars: it's often many times the tokens and
 /// would flatten them.
@@ -246,8 +246,8 @@ class UsageDayCard extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final u = totals;
-    final none = u == null || u.turns == 0 && tokensOf(u) == 0;
-    final spent = none ? '' : spendOf(u);
+    final spent = u == null ? '' : spendOf(u);
+    final none = u == null || u.turns == 0 && tokensOf(u) == 0 && spent.isEmpty;
     final label = theme.ui(t.textSecondary, size: 12);
     final value = tabular(theme.ui(t.text, size: 12, weight: FontWeight.w600));
     Widget line(String name, String figure) => Padding(
@@ -278,7 +278,8 @@ class UsageDayCard extends StatelessWidget {
               child: Text('No usage recorded', style: label),
             )
           else ...[
-            if (spent.isNotEmpty) line('Spend', spent),
+            if (spent.isNotEmpty)
+              line(u.hasEstimatedUsd() ? 'Cost' : 'Spend', spent),
             line('Tokens', tokens(tokensOf(u))),
             if (u.cacheReadTokens > 0)
               line('Cached', tokens(u.cacheReadTokens.toInt())),

@@ -71,12 +71,12 @@
 
 ### Usage database
 
-- **Reads:** The daemon uses the agent's end-of-turn report. It stores no prompts, answers or tool text.
+- **Reads:** The daemon uses the agent's end-of-turn report. For Pi and PiG the bridge takes the session price from `get_session_stats` when present. For missing amounts, it can look up API rates locally in the [public model list](running-agents.md#deshis-connections). It stores no prompts, answers or tool text.
 - **Writes:** Each turn adds one row to `nushi.db` through `modernc.org/sqlite`.
   - The daemon creates the file with mode 0600 in the 0700 data folder before SQLite opens it. The `-wal` and `-shm` files inherit its permissions.
-  - Rows contain end time, chat ID, agent, model, project folder, four token counts, reported cost and currency. Worktrees use the repository folder.
-- **Sends:** `GetUsage` serves only the local app through the socket (macOnly). Usage stays on the machine. Paired phones cannot request it.
-- **Limits:** Nushi never prunes rows. Removing a chat leaves its usage without a title.
+  - Rows contain end time, chat ID, agent, model, project folder, four token counts, reported cost and currency, and a separate USD estimate when available. Worktrees use the repository folder.
+- **Sends:** `GetUsage` serves only the local app through the socket (macOnly). Paired phones cannot request this report. Ordinary chat updates include that chat's running estimate, even when the rates give zero.
+- **Limits:** Nushi never prunes rows. Removing a chat leaves its usage without a title. Changing prices or disabling the public list leaves previous estimates intact.
   - If opening or writing fails, the daemon logs the error without row data. Chats continue without usage tracking.
 - **See:** [ADR 0136](../adr/0136-usage-in-the-daemons-sqlite-database.md), [`internal/database`](../../internal/database/).
 
@@ -84,9 +84,9 @@
 
 The desktop can show private project paths, instructions, messages and tool results, including text that compaction removed from the current context.
 
-- **Reads:** Deshi reads its own session logs. The idle Context card asks for counts. `InspectSession` uses an open chat ID. `GetDeshiSpending` reads all saved sessions on demand, including command-line chats, for totals by folder and provider. The desktop requests these totals and activity only when you select **View spending**.
+- **Reads:** Deshi reads its own session logs. The idle Context card asks for counts. `InspectSession` uses an open chat ID. `GetDeshiSpending` reads all saved sessions on demand, including command-line chats, for totals by folder and provider. The desktop requests these totals and activity only when you select **View costs**.
   - Opening **Tools** reads shared skills, MCP settings, saved sign-in status, cached definitions and the host's current tool list. It does not start, probe or sign in to an MCP server.
-- **Writes:** Deshi records the USD estimate and price source with a request when available. Deshi also records catalogue detail, explicit skill loads, clipping and connection timing in its log. Nushi can keep the numeric estimate with the chat's usage and category counts in `context.json`. It keeps no extra copy of inspected text.
+- **Writes:** Deshi records the USD estimate and price source with a request when available. Deshi also records catalogue detail, explicit skill loads, clipping and connection timing in its log. Nushi keeps the numeric estimate for a live turn in the [usage database](#usage-database), the running estimate with the chat, and category counts in `context.json`. It keeps no extra copy of inspected text.
 - **Sends:** Both inspection calls are local only (`macOnly`). The usual chat updates include the numeric estimate. The inspection makes no model or tool requests.
 - **Limits:** The first report names each turn and retained item by the first 100 characters of its message or command. The app requests the whole text only after **View**, with a specific log record and section. Each page holds at most 32,768 bytes of plain UTF-8. The inspector omits image data, provider payloads and private reasoning.
   - Activity includes names, paths, times and counts. Arguments and outputs stay out of these totals. Capability reports omit connection settings. Tool schemas are limited to 32 KiB each and 1 MiB combined, with clipping marked.

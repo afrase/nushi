@@ -216,7 +216,8 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Start at login** | A system login item that starts the daemon. The preference is `startup.startAtLogin`. | `login_item.dart`, `login_item_sync.dart` | 0036, 0104, 0180 |
 | **Logs** | `nushid.log` and `app.log` in Settings › Logs & advanced. | `internal/logs` | 0038 |
 | **Session inspector** | The “Usage of this chat” dialog: a Deshi chat’s cost by message, its context and its tools. | `InspectSession` | 0173 |
-| **Usage** | Turns, tokens, spend and account limits since the first retained turn. Subscription spend estimates API cost. | `features/usage`, `GetUsage` | 0136 |
+| **Usage** | Turns, tokens, spend and account limits since the first retained turn. | `features/usage`, `GetUsage` | 0136 |
+| **Estimated API cost** | What the tokens would cost at the model’s listed rates when the agent gives no price. This isn’t a subscription charge. | `estimated_usd` | 0136 |
 | **Shell environment** | Login shell variables that agents inherit at startup. Settings › Agents can refresh them. | `internal/shellenv`, `ShellEnv` | 0048 |
 | **MCP server** | A server that supplies agent tools. [Scope and switches](mcp-and-skills.md#choose-an-agent-and-scope) vary by agent. | `McpServer`, `McpShape`, `features/mcp` | 0021, 0050, 0058 |
 | **Scope** | Where a server or skill applies. **This assistant only** means project scope in the assistant’s home (`.mcp.json`). | `McpServer.scope` | 0021 |

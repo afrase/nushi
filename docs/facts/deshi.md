@@ -30,6 +30,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - A model's window and output limit come from the server's list, or from the connection's `Limits`. Unknown is 0, and then Nushi shows no meter.
 - When a list leaves out a window or the efforts, `Refresh` also asks `/v1/model/info` and `/model_group/info`, where LiteLLM's proxy has them (seen). For 5 s at most, and no failure there is an error. A chat keeps the limits its model had when it was picked, but takes in a window that was unknown then.
 - With `Config.Catalog` a public list of models fills in efforts, sizes and the API that nobody else named (seen). `Refresh` fetches it beside the server's list and `RefreshCatalog` alone, if the copy is over a day old, with its etag, and after a failure not for ten minutes. The copy is `catalog-<hash>.json` in Deshi's folder. No turn waits for it. `Config.UseCatalog` is asked each time. Nushi calls `RefreshCatalog` as an agent opens, after a check and as the setting changes, then lists every open chat's options anew.
+- Nushi also calls `RefreshCatalog` in the background when another agent starts a turn. `CatalogEstimator` provides a snapshot for local price lookups. Nushi checks the setting again before using it.
 - A record counts only if the maker and the id are clear. For any other model `Efforts` has what most models of the list take, `FromOthers`. Nushi says that they aren't confirmed (seen).
 - Each request for a chat carries the chat's id as `X-Session-Id`, to every server, but not when the server is asked for its models. A fork and a side chat have ids of their own (seen). The connection's `Headers` replace it, or remove it with an empty value, and `${DESHI_SESSION}` in one stands for the id.
 - `Model.Efforts` has the levels that somebody named, and `EffortsFrom` who did: the user (`Said.Efforts`), the server's list, a refusal of another level, or the public list. Nil is unknown and empty means that the model takes none. Nushi shows no effort choice for either (seen). `Options` takes any effort all the same.
@@ -143,7 +144,7 @@ Read at commit `611895c`.
 - `ChatGPT` says who is signed in from `chatgpt.json`, without a request. Only a request tells that OpenAI ended the sign-in: then the error is `KindKeyRefused`, or `KindNoKey` when nobody is signed in, and nothing is sent.
 - A reached limit is `KindNoMoney` with `ChatGPTUsage` in its message. An `Error` has no other field for it, so Nushi looks for that. OpenAI gives no time when the limit resets.
 - The words of these errors are the library's own. They name the connection in ` of the connection "…"` or ` for the connection "…"`, which Nushi takes out. A test fails if the words for a missing sign-in change (seen).
-- Requests on a plan have no price, so there is no cost to show.
+- A plan may give no price for a request. Deshi can still estimate what the same tokens would cost at API rates. For public prices it looks for the model maker’s rates rather than a plan rate.
 
 ## Its CLI (read)
 - `deshi connect add NAME --url ADDRESS [--key-env VARIABLE] [--api API]` asks for the key and stores it. Settings › Model providers does the same on the same file.
@@ -157,5 +158,5 @@ Read at commit `611895c`.
 ## Spending and retained context (seen)
 
 - `Session.Snapshot` gives the context and spending at one record. `Session.Inspect` can show the context immediately before and after a compaction. It uses the records that build the model request, including the versions of files and command results retained there.
-- The server's USD cost, including an explicit zero, takes priority. Otherwise Deshi can estimate a request at the configured model rates or the cached catalog rates. Input excludes cache reads and writes. Reasoning is a subset of output.
+- The server's USD cost, including an explicit zero, takes priority. Otherwise Deshi can estimate a request at the configured model rates, the provider’s listed rates or the cached catalog rates, in that order. Input excludes cache reads and writes. Reasoning is a subset of output.
 - `AccountingAt` counts through an event number, including rewound attempts and excluding a fork's inherited prefix. `Harness.Spending` groups saved chats by working folder and connection. `Ask` runs outside the session log.
