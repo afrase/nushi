@@ -14,7 +14,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/attached_files.dart';
-import 'package:nushi/composer/browser_field_web.dart';
+import 'package:nushi/controls/browser_field_web.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -121,9 +121,9 @@ void main() {
     void removeArea() => area.remove();
     addTearDown(removeArea);
     final editor = tester.state<BrowserFieldState>(box)..attach(area);
-    field.focus.requestFocus();
+    field.focus!.requestFocus();
     await tester.pump();
-    expect(field.focus.hasFocus, isTrue);
+    expect(field.focus!.hasFocus, isTrue);
     area
       ..value = '/co'
       ..dispatchEvent(web.Event('input'))

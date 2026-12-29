@@ -5,6 +5,7 @@ import 'package:nushi/agents/agents.dart';
 import 'package:nushi/agents/trust_ask.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/folder_button.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -344,7 +345,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
               hintText: 'Another folder: /Users/you/project',
               hintMaxLines: 1,
             ),
-          ),
+          ).nativeOnPhone(context),
         ),
       ],
     );

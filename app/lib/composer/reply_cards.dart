@@ -1,6 +1,7 @@
 import 'package:markdown_view/markdown_view.dart' show markdownWords;
 import 'package:nushi/composer/draft_strip.dart';
 import 'package:nushi/composer/replies.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/images/removable.dart';
@@ -174,7 +175,26 @@ class _ReplyDialogState extends State<_ReplyDialog> {
   @override
   Widget build(BuildContext context) {
     void save() => Navigator.pop(context, _text.text);
-    return nushiDialog(
+    Widget editor = ReplyField(
+      _text,
+      autofocus: true,
+      onEnter: save,
+      decoration: const InputDecoration(hintText: 'Your reply'),
+    );
+    if (TouchTargets.of(context)) {
+      // In landscape the reply itself can be taller than the viewport.
+      // Keep the text scrolling inside the browser rather than the dialog.
+      final mq = MediaQuery.of(context);
+      final room = mq.size.height - mq.viewInsets.bottom - mq.padding.vertical;
+      editor = ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: (room / 3).clamp(TouchTargets.size, double.infinity),
+        ),
+        child: editor,
+      );
+    }
+    return textDialog(
+      context,
       'Reply',
       Column(
         mainAxisSize: MainAxisSize.min,
@@ -185,12 +205,7 @@ class _ReplyDialogState extends State<_ReplyDialog> {
             constraints: const BoxConstraints(maxHeight: 240),
             child: SingleChildScrollView(child: QuoteBlock(widget.reply.quote)),
           ),
-          ReplyField(
-            _text,
-            autofocus: true,
-            onEnter: save,
-            decoration: const InputDecoration(hintText: 'Your reply'),
-          ),
+          editor,
         ],
       ),
       [

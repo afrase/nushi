@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:nushi/composer/draft.dart';
 import 'package:nushi/composer/held_marks.dart';
 import 'package:nushi/composer/type_to_box.dart';
+import 'package:nushi/controls/phone_input.dart';
 import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -91,8 +92,7 @@ class _QuestionCardState extends State<QuestionCard> {
   }
 
   /// The focus of the box under the question shown (see [_boxField]).
-  late final FocusNode _box = FocusNode(onKeyEvent: _onBoxKey)
-    ..addListener(_typed);
+  late final FocusNode _box = FocusNode()..addListener(_typed);
 
   /// What each box whose text takes the place of its question's pick
   /// (Field.replaces) listens with, so typing there unmarks the pick.
@@ -195,7 +195,12 @@ class _QuestionCardState extends State<QuestionCard> {
     if (ModalRoute.of(at) != ModalRoute.of(context)) return false;
     final box = at.findAncestorWidgetOfExactType<EditableText>();
     if (box != null) return box.controller.text.isEmpty;
-    return at.findAncestorStateOfType<_QuestionCardState>() != null;
+    final card = at.findAncestorStateOfType<_QuestionCardState>();
+    // The phone has no EditableText above its browser input. Don't take
+    // the keyboard from a reply to an earlier question there either.
+    return card != null &&
+        (!card._box.hasFocus ||
+            (card._text[card._boxField?.id]?.text.isEmpty ?? false));
   }
 
   bool get _many => _qs.length > 1;

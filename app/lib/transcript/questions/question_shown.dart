@@ -10,25 +10,40 @@ extension _QuestionShown on _QuestionCardState {
     final many = _QuestionCardState._choices(q);
     final answer = _form.answer;
     final phone = TouchTargets.of(context);
-    Widget field(Field f, String hint) => HeldMarks(
-      _text[f.id],
-      child: TextField(
+    Widget field(Field f, String hint) {
+      final dropped = _form.dropped(f);
+      final prefix = dropped ? 'Not sent: ' : null;
+      final muted = theme.ui(t.textMuted);
+      final text = TextField(
         controller: _text[f.id],
         focusNode: f == _boxField ? _box : null,
-        style: theme.ui(_form.dropped(f) ? t.textMuted : t.text),
+        style: dropped ? muted : theme.ui(t.text),
         onSubmitted: (_) {
           _submit();
           _focus.requestFocus();
         },
         decoration: InputDecoration(
           hintText: hint,
-          prefixText: _form.dropped(f) ? 'Not sent: ' : null,
-          prefixStyle: theme.ui(t.textMuted),
+          // A browser view has no text baseline for Flutter to use. Put
+          // the note beside it in the vertically centred icon slot.
+          prefixText: phone ? null : prefix,
+          prefixStyle: muted,
+          prefixIcon: phone && prefix != null
+              ? Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Text(prefix, style: muted),
+                )
+              : null,
+          prefixIconConstraints: const BoxConstraints(),
           filled: true,
           fillColor: t.base,
         ),
-      ),
-    );
+      );
+      return phone
+          ? text.nativeOnPhone(context)
+          : HeldMarks(_text[f.id], child: text);
+    }
+
     final about = f.description.isEmpty ? f.title : f.description;
     // The pick quoted under the box, its text going along with it; with
     // one question the bar keeps its room unpicked, so Send never moves.
