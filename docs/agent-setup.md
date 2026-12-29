@@ -195,6 +195,8 @@ Both **System prompt** and **Your instructions** accept plain text or [Go text t
 
 Type `{{` for fields and snippets or `{{.` for fields only. Press Control+Space (also ⌘I on macOS) to open suggestions anywhere in prose. Use ↑ and ↓ to read the examples and descriptions. Tab or Enter accepts a suggestion. Esc dismisses the list. The editor adds missing braces and selects the part of a snippet you can change.
 
+The editor highlights Go actions. After you pause, the local daemon checks syntax and field names. Choose **Preview** to run the draft with sample values. Switch between **macOS, Git repository** and **Linux, plain folder** to check both branches of a condition. Neither example reads your project or contacts a model. Choose **Back to template** to keep editing. Only **Save** changes your settings.
+
 To add a rule only in Git repositories, put this in **Your instructions**:
 
 ```text

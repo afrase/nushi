@@ -42,6 +42,7 @@ export 'package:nushi/jira/issue_chat.dart';
 export 'package:nushi/window/place.dart';
 
 part 'daemon_assistant.dart';
+part 'daemon_deshi.dart';
 part 'daemon_events.dart';
 part 'daemon_link.dart';
 part 'daemon_open.dart';

@@ -73,6 +73,10 @@ func (s *server) PreviewDeshiPrompt(_ context.Context, req *connect.Request[nush
 			data = plainExample
 		}
 		out.Result, err = render(strings.TrimSpace(in.Text), data)
+		if !in.System {
+			// Host.instructions drops surrounding blanks after expansion.
+			out.Result = strings.TrimSpace(out.Result)
+		}
 	}
 	if err != nil {
 		out.Problem = err.Error() // prompt errors omit the draft and values

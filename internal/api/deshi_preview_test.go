@@ -57,6 +57,7 @@ func TestDeshiPreview(t *testing.T) {
 	}{
 		{draft, true, true, false, "Sample loaf: atlas in /work/atlas/web", ""},
 		{draft, false, true, true, "Sample loaf: linux in {folder}", ""},
+		{"{{if .InGit}}\n  Bake.\n{{end}}", false, true, false, "Bake.", ""},
 		{badAtRuntime, false, false, false, "", ""},
 		{badAtRuntime, false, true, false, "", "cannot evaluate"},
 		{"Sample loaf: {{if .InGit}}", true, false, false, "", "syntax"},
