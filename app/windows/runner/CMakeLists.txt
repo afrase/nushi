@@ -55,9 +55,9 @@ target_link_libraries(${BINARY_NAME} PRIVATE "runtimeobject.lib")
 # WebView2's SDK (ADR 0134): its headers and static loader, from NuGet's
 # package of the version pinned here, checked by its SHA-256 before it's
 # unpacked into the build folder. The runtime is Windows's own (Edge's).
-set(WEBVIEW2_VERSION "1.0.4258.31")
+set(WEBVIEW2_VERSION "1.0.4443.33")
 set(WEBVIEW2_SHA256
-  "56f7f4b8bf9aee4b8efefbbdd4f67d5f74ebd1b100ed0806da71bf76af481aa9")
+  "a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b")
 set(WEBVIEW2_DIR "${CMAKE_BINARY_DIR}/webview2-${WEBVIEW2_VERSION}")
 if(NOT EXISTS "${WEBVIEW2_DIR}/build/native/include/WebView2.h")
   file(DOWNLOAD

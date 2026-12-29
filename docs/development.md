@@ -352,7 +352,7 @@ SQLite brings `modernc.org/libc`, `mathutil`, `memory`, `github.com/dustin/go-hu
 
 The Windows installer uses Inno Setup 6, which GitHub's Windows images include (ADR 0177). Nothing downloads it.
 
-Windows uses `Microsoft.Web.WebView2` 1.0.4258.31 (Microsoft, BSD-3-Clause, ADR 0134). `app/windows/runner/CMakeLists.txt` downloads the SDK headers and static loader from NuGet into the build folder. Update the version and `.nupkg` SHA-256 together. Keep the SDK out of Git. Windows supplies the runtime.
+Windows uses `Microsoft.Web.WebView2` 1.0.4443.33 (Microsoft, BSD-3-Clause, ADR 0134). `app/windows/runner/CMakeLists.txt` downloads the SDK headers and static loader from NuGet into the build folder. Update the version and `.nupkg` SHA-256 together. Keep the SDK out of Git. Windows supplies the runtime.
 
 ### Agent libraries
 
