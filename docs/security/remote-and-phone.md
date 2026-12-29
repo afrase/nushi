@@ -103,6 +103,8 @@ The phone checks the connection while the app is visible. A slow transfer can de
 
 - **Sends:** The phone sends `Ping` 15 seconds after each answer. After reconnecting, it subscribes to events again and refreshes the chat list and open chat.
 - **Limits:** Opening a connection allows 20 seconds for the WebSocket and 30 seconds for the handshake. A ping that needs both has 50 seconds in all.
+- **Limits:** On a live connection, the phone checks for progress every 8 seconds. Moving at least 1 KiB in one interval allows one quiet interval after it.
+- **Limits:** Even with progress, a ping must finish within 2 minutes. Otherwise traffic in one direction could hide a broken connection.
 - **Limits:** Automatic retries wait 1, 2, 4, 8, 16, then 30 seconds. Returning to the app or coming back online starts the sequence over.
 - **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md), `app/lib/phone/link.dart`, `packages/daemon_transport/lib/remote_transport.dart`.
 

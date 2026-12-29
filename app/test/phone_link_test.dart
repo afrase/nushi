@@ -80,6 +80,7 @@ void main() {
         return transport.reset();
       },
       live: () => transport.live,
+      moved: () => transport.moved,
     )..start();
     await until(() => daemon.connected);
 

@@ -51,6 +51,10 @@ class Link extends ChangeNotifier {
   /// Opening a new channel: the socket's 20 s and the handshake's 30 s.
   static const dial = Duration(seconds: 50);
 
+  /// A ping behind a transfer can take longer than a fresh dial. Still
+  /// bound the wait: traffic in one direction doesn't prove both work.
+  static const transfer = Duration(minutes: 2);
+
   /// Hidden longer than this, the channel is dropped on coming back.
   @visibleForTesting
   static Duration away = const Duration(seconds: 30);
@@ -134,27 +138,28 @@ class Link extends ChangeNotifier {
     return ok;
   }
 
-  /// Pings the Mac. On a live channel the answer may wait behind an
-  /// upload: a slow uplink takes over 8 s for the megabyte HTTP/2 lets
-  /// queue ahead of it. So while the channel moves bytes in each [answer],
-  /// the ping waits on, up to [dial]; silent for one, the channel is
-  /// dropped, which ends the ping.
+  /// HTTP/2 can queue 1 MiB ahead of a ping. At 100 kbit/s that takes
+  /// about 84 s. Keep the channel while bytes move. After an interval
+  /// with at least 1 KiB (more than the ping itself), allow one quiet
+  /// interval too: the browser delivers only complete messages.
   Future<bool> _ping() async {
+    if (!live()) return await daemon.ping(wait: dial);
     final moved = this.moved;
-    if (!live() || moved == null) {
-      return await daemon.ping(wait: live() ? answer : dial);
-    }
-    final ping = daemon.ping(wait: dial);
-    for (var was = moved(); ; was = moved()) {
-      final done = await ping
-          .then((_) => true)
-          .timeout(answer, onTimeout: () => false);
-      if (done) return await ping;
-      if (moved() == was) {
-        await reset();
-        return await ping;
+    if (moved == null) return await daemon.ping(wait: answer);
+    var was = moved();
+    var canPause = false;
+    final ping = daemon.ping(wait: transfer);
+    final done = ping.then((_) => true);
+    while (!await done.timeout(answer, onTimeout: () => false)) {
+      final now = moved();
+      if (now == was && !canPause) {
+        await reset(); // ends the ping
+        break;
       }
+      canPause = now - was >= 1024;
+      was = now;
     }
+    return await ping;
   }
 
   /// Start the next run of failures with quiet retries and a short wait.
