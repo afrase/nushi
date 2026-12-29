@@ -80,7 +80,7 @@ func (s *session) options() []model.ConfigOption {
 // noteOn is what the menu says of efforts that this source named.
 func noteOn(from harness.Source) model.OptionNote {
 	if from == harness.FromOthers {
-		return model.OptionNote{Text: "Not confirmed for this model.", More: "If the server refuses one, the chat goes on without it."}
+		return model.OptionNote{Text: "Not confirmed for this model.", More: "Deshi tries lower levels before using the server’s default."}
 	}
 	return model.OptionNote{}
 }

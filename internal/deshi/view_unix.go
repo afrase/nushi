@@ -3,6 +3,7 @@
 package deshi
 
 import (
+	"cmp"
 	"strconv"
 	"strings"
 	"time"
@@ -35,9 +36,8 @@ type view struct {
 	summing  string // the notice that it is for a summary; "": it isn't
 	summed   bool   // the last one was for a summary, which hasn't come
 
-	// lines are of a request that was made smaller, without the effort or over
-	// another API. The log has them before the reply, whose text is live there
-	// by then, so they are told after that.
+	// The log puts changes to effort or API before the reply. Show these
+	// lines after its text, which may already have streamed to the chat.
 	lines []model.Item
 
 	// at is the event to go back to for each item that Rewind takes.
@@ -96,7 +96,8 @@ func (v *view) take(e harness.Event) {
 			v.line(v.id("m", e.N), "The server doesn't take "+b.Model+" over "+apiName(from)+". The model is asked over "+apiName(string(b.API))+" from now on.")
 		}
 		if b.Refused != "" {
-			v.line(v.id("o", e.N), "This model doesn't take the effort "+effortName(b.Refused)+". It goes on with the server's default.")
+			now := cmp.Or(effortName(b.Effort), "the server's default")
+			v.line(v.id("o", e.N), "The server rejected "+effortName(b.Refused)+" effort. This chat now uses "+now+".")
 		}
 	case harness.TurnStarted:
 		v.before = v.cost

@@ -44,7 +44,7 @@ ConfigOption _effort() => ConfigOption(
   name: 'Effort',
   current: 'high',
   note: 'Not confirmed for this model.',
-  noteMore: 'If the server refuses one, the chat goes on without it.',
+  noteMore: 'Deshi tries lower levels before using the server’s default.',
   values: [
     for (final (v, n) in [
       ('default', 'Server’s default'),
@@ -261,7 +261,7 @@ void main() {
       tester.getTopLeft(note).dy,
       greaterThanOrEqualTo(tester.getBottomLeft(last).dy),
     );
-    expect(find.textContaining('goes on without it'), findsOne);
+    expect(find.textContaining('tries lower levels'), findsOne);
     expect(
       find.ancestor(of: note, matching: find.byType(MenuItemButton)),
       findsNothing,
