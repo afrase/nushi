@@ -253,8 +253,8 @@ class _PlanStepState extends State<PlanStep>
             : 1,
         1,
       ),
-      // A working chat's ring while the agent works on it; in a still
-      // frame (a golden) its dot in its halo ([loopRepaintOf]).
+      // The ring expands only while the agent works on this plan.
+      // In a still frame, keep just the dot and its halo.
       'in_progress' => StatusMark(
         t.running,
         halo: t.accentSoft,

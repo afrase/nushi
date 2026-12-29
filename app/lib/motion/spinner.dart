@@ -1,86 +1,76 @@
 import 'dart:math';
 
 import 'package:nushi/flutter_ui.dart';
-
 import 'package:nushi/motion/motion.dart';
 
-/// What's on its way: an arc of [color] (the accent if not given), its
-/// line [strokeWidth] wide, chasing round a ring as wide as the box it's
-/// given is on its shorter side, in the box's middle (16 square when
-/// loose): a box stretched wide by its parent (an `Expanded`'s width)
-/// still gets a round ring, never a flat oval the width of a row. It
-/// turns on [pulseClock], not on a ticker of its own as Material's
-/// spinner does: one can show for as long as a command a code block ran
-/// (a dev server, for hours), and a ticker draws the whole window every
-/// frame. With Reduce Motion, in a still frame, or
-/// at rest ([loopMoving]), it's a ring three parts drawn.
+/// What's on its way: three beads chasing one another in [color] (the
+/// accent by default). The orbit fits the shorter side of the box, 16
+/// square when loose. Even in an Expanded it stays round and centred.
+///
+/// A spinner can last hours (a command running a dev server). It turns
+/// on [pulseClock], never a ticker of its own. At rest or with Reduce
+/// Motion the three beads keep their places.
 class Spinner extends StatelessWidget {
-  const new({super.key, this.strokeWidth = 1.5, this.color});
+  const new({super.key, this.color});
 
-  final double strokeWidth;
   final Color? color;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
     size: const Size.square(16),
-    painter: _Arc(
+    painter: _Skip(
       color ?? Theme.of(context).colorScheme.primary,
-      strokeWidth,
-      turning: !reduceMotion(context) && loopRepaintOf(context) != null,
-      repaint: loopRepaintOf(context),
+      repaint: reduceMotion(context) ? null : loopRepaintOf(context),
     ),
   );
 }
 
-/// The spinner's arc: it goes round once every [turn] while its length
-/// grows and shrinks over [breath], as Material's does.
-class _Arc extends CustomPainter {
-  new(
-    this.color,
-    this.strokeWidth, {
-    required this.turning,
-    Listenable? repaint,
-  }) : super(repaint: turning ? repaint : null);
+/// Skip, drawn on an 11-point square (the size beside busy text).
+/// Each bead stretches along its orbit as it speeds up and rounds out
+/// as it slows. Squeezing it across by the same factor keeps its area.
+class _Skip extends CustomPainter {
+  new(this.color, {super.repaint}) : _moves = repaint != null;
 
   final Color color;
-  final double strokeWidth;
-  final bool turning;
+  final bool _moves;
 
-  // design: Material's spinner's beat
-  static const turn = Duration(milliseconds: 1333);
-  // design: Material's spinner's beat
-  static const breath = Duration(milliseconds: 2666);
+  // design: one orbit in 24 ticks of pulseClock
+  static const _turn = Duration(milliseconds: 1200);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final (from, length) = turning && loopMoving
-        ? (
-            2 * pi * loopPhase(turn),
-            0.1 + 0.65 * (0.5 - 0.5 * cos(2 * pi * loopPhase(breath))),
-          )
-        : (0.0, 0.75);
-    canvas.drawArc(
-      ring(size).deflate(strokeWidth / 2),
-      -pi / 2 + from,
-      2 * pi * length,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..color = color,
-    );
+    final turn = _moves && loopMoving
+        ? 2 * pi * (loopPhase(_turn) + 0.1)
+        : 0.21;
+    final center = size.center(Offset.zero);
+    final ink = Paint()..color = color;
+    canvas
+      ..save()
+      ..translate(center.dx, center.dy)
+      ..scale(size.shortestSide / 11);
+    for (var i = 0; i < 3; i++) {
+      final phase = turn - i * 2.06;
+      final angle = phase + 0.55 * sin(phase) - 0.30;
+      final distance = 3.88 + 0.20 * sin(phase);
+      final radius = 1.47 - 0.24 * i;
+      final speed = 0.5 + 0.5 * cos(phase);
+      final stretch = 1 + 0.31 * speed * speed;
+      canvas
+        ..save()
+        ..rotate(angle)
+        ..drawOval(
+          Rect.fromCenter(
+            center: Offset(distance, 0),
+            width: 2 * radius / stretch,
+            height: 2 * radius * stretch,
+          ),
+          ink,
+        )
+        ..restore();
+    }
+    canvas.restore();
   }
 
-  /// The square the ring is drawn in: [size]'s shorter side, centred.
-  static Rect ring(Size size) => Rect.fromCenter(
-    center: size.center(Offset.zero),
-    width: size.shortestSide,
-    height: size.shortestSide,
-  );
-
   @override
-  bool shouldRepaint(_Arc old) =>
-      old.color != color ||
-      old.strokeWidth != strokeWidth ||
-      old.turning != turning;
+  bool shouldRepaint(_Skip old) => old.color != color || old._moves != _moves;
 }
