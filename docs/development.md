@@ -4,7 +4,7 @@ See [AGENTS.md](../AGENTS.md) and [contributor guides](agents/) for repository r
 
 ## What you need
 
-- Put Go and Flutter 3.50.4 on `PATH`. Use the `go` version in `go.mod`. CI sets `NUSHI_FLUTTER_VERSION` and `pubspec.yaml` enforces the minimum. Run `make web-fonts` after a Flutter upgrade.
+- Put Go and Flutter 3.50.4 on `PATH`. Use the `go` version in `go.mod`. CI sets `NUSHI_FLUTTER_VERSION` and `pubspec.yaml` enforces the minimum. After a Flutter upgrade, run `make web-fonts`. Check the new `FlutterViewController.mm` against `EngineMouse.swift` and `NushiViewController.swift` before updating `mirrors` in `app/macos/EngineMouseTests/main.swift`. Run `make test-window` on a Mac.
 - Install Xcode command-line tools for cgo on Mac. The Linux daemon builds without cgo.
 - `make gen-tools` installs pinned tools. `make gen` activates the pinned Dart protoc plugins and runs buf through `go run`.
 
