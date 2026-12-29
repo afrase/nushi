@@ -55,6 +55,14 @@ Nushi no longer uses `npm ci` to install Node adapters.
   - Since acp-go v0.4.0, missing required properties at any depth trigger the same handling. Requests get Invalid params.
   - The API rejects requests over 32 MB after decompression and before decoding (`api.MaxRequest`).
 
+### Model choices
+
+Different providers can offer the same model. Check the provider before sending a chat to it.
+
+- **Reads:** Pi and PiG supply provider names with each model in `get_available_models`. The shared bridge groups those models without another request.
+- **Sends:** Picking a Pi or PiG model sends the same provider and model ID to `set_model` whether the list has one provider or several.
+- **See:** `internal/pi/config.go`.
+
 ### Images and links in an agent's Markdown
 
 - **Reads:** Chat Markdown can load any regular local image up to 20 MB. Relative paths start in the chat folder and `..` can leave it. Absolute paths can reach any file.

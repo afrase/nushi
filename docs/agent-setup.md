@@ -97,6 +97,8 @@ OpenCode 2.4 runs subagents in the background. Expand a subagent's description f
 
 [Pi](https://pi.dev) and PiG share a [bridge](adr/0078-pi-and-pig-share-a-bridge.md). **Pi runs tools without permission prompts.** Run `/trust` in a terminal Pi session before loading project settings, extensions and MCP servers.
 
+When Pi or PiG offers models from several providers, the model menu groups them by provider.
+
 Nushi runs `pi --mode rpc` through `nushid pi-acp`. Pi reads `~/.pi/agent` or `$PI_CODING_AGENT_DIR` and the trusted folder's `.pi` settings.
 
 ### PiG
