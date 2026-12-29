@@ -94,6 +94,8 @@ class _HeadingMarkBuilder extends MarkdownElementBuilder {
         children: [
           WidgetSpan(
             alignment: PlaceholderAlignment.top,
+            // Align to the heading’s glyphs, not the smaller body font.
+            style: parentStyle,
             child: MarkdownAtom(
               element,
               child: build(element.level, element.text),
