@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -69,9 +69,71 @@
     </button>
   </section>
 
-  <figure id="window" class="screen">
-    <img src="images/hero.png" width="1600" height="1000" alt="A Claude chat with tool calls, a plan and an Explore subagent beside it. The details panel shows context and a pull request.">
-  </figure>
+  <section id="tour" aria-label="Nushi tour">
+    <div class="views" role="tablist" aria-label="Workspace views" hidden>
+      <button type="button" id="view-chat" role="tab" aria-controls="window">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M8 4v16m8-16v16"/></svg>
+        Workspace
+      </button>
+      <button type="button" id="view-changes" role="tab" aria-controls="changes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h8M6 3v8m8 6h8M5 20 19 4"/></svg>
+        Changes
+      </button>
+      <button type="button" id="view-preview" role="tab" aria-controls="preview">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>
+        Previews
+      </button>
+      <button type="button" id="view-pr" role="tab" aria-controls="pr">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M5 8v8m14 0V9q0-4-4-4h-4m3-3-3 3 3 3"/></svg>
+        Pull requests
+      </button>
+      <button type="button" id="view-jira" role="tab" aria-controls="jira">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 2 2 4-5m-6 13 2 2 4-5m4-7h10M12 17h10"/></svg>
+        Jira
+      </button>
+      <button type="button" id="view-terminal" role="tab" aria-controls="terminal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 7 7-7 7m9 0h9"/></svg>
+        Terminal
+      </button>
+    </div>
+
+    <figure class="slide" id="window">
+      <a class="screen" title="Open full-size image" href="images/hero.png">
+        <img src="images/hero.png" width="1600" height="1000" fetchpriority="high" alt="A Claude chat with tool calls, a plan and an Explore subagent beside it. The details panel shows context and a pull request.">
+      </a>
+      <figcaption>Follow the plan in the chat, open a subagent in its own pane and check how much context you have left.</figcaption>
+    </figure>
+    <figure class="slide" id="changes">
+      <a class="screen" title="Open full-size image" href="images/changes.png">
+        <img src="images/changes.png" width="1280" height="800" loading="lazy" alt="The Changes tab with a file tree and a side-by-side diff with two review comments">
+      </a>
+      <figcaption>Compare files side by side or read a unified diff. Leave comments on individual lines, then send them together.</figcaption>
+    </figure>
+    <figure class="slide" id="preview">
+      <a class="screen" title="Open full-size image" href="images/preview.png">
+        <img src="images/preview.png" width="1280" height="800" loading="lazy" alt="A Markdown design note previewed beside the chat that wrote it">
+      </a>
+      <figcaption>Watch Markdown, HTML, images, PDFs, CSVs and Mermaid diagrams update as the agent edits. Open the source to make changes yourself.</figcaption>
+    </figure>
+    <figure class="slide" id="pr">
+      <a class="screen" title="Open full-size image" href="images/pull-request.png">
+        <img src="images/pull-request.png" width="1280" height="800" loading="lazy" alt="The Pull request tab with merge status above the description and comments">
+      </a>
+      <figcaption>See what’s blocking a merge above the checks, reviews and threads. Send a failing check to the agent, then merge from the same tab.</figcaption>
+    </figure>
+    <figure class="slide" id="jira">
+      <a class="screen" title="Open full-size image" href="images/jira.png">
+        <img src="images/jira.png" width="1280" height="800" loading="lazy" alt="A sprint’s Jira issues grouped by status, with their assignees">
+      </a>
+      <figcaption>Start a chat from a Jira issue. Nushi gives it a worktree named after the issue, with its own checkout and branch.</figcaption>
+    </figure>
+    <figure class="slide" id="terminal">
+      <a class="screen" title="Open full-size image" href="images/terminal.png">
+        <img src="images/terminal.png" width="1280" height="800" loading="lazy" alt="A test run in a terminal under a chat">
+      </a>
+      <figcaption>Open a terminal under any chat. Quit the desktop app and your tests keep running in the background.</figcaption>
+    </figure>
+  </section>
 
   <section id="agents" class="feature" aria-labelledby="agents-h">
     <div class="copy">
@@ -98,68 +160,27 @@
     </div>
   </section>
 
-  <section id="tour" class="tour" aria-label="What sits beside the chat">
-    <div class="steps">
-      <article class="step is-on">
-        <h2><button type="button" class="step-b">Review the changes.</button></h2>
-        <p>A side-by-side or unified diff of the chat's work. Comment on lines, and the agent gets all your comments in one message.</p>
-        <figure class="shot step-shot"><img loading="lazy" src="images/changes.png" width="1280" height="800" alt="The Changes tab: a file tree and a side-by-side diff with two review comments"></figure>
-
-        <!-- A small working mock of commenting in Changes (demo.js). Without JS it's a still diff with one comment. -->
-        <div class="demo" aria-label="Try it: comment on a line">
-          <div class="demo-bar"><span class="demo-try">Try it</span><span class="demo-file">feed/handler.go</span><span class="demo-count" aria-live="polite">Click a line to comment</span></div>
-          <div class="demo-diff">
-            <button type="button" class="dl" data-n="12"><span class="no">12</span><span class="sg"> </span><span class="code">func (h *Handler) Feed(w http.ResponseWriter, r *http.Request) {</span></button>
-            <button type="button" class="dl del" data-n="13"><span class="no">13</span><span class="sg">−</span><span class="code">    posts, err := h.store.ListPosts(r.Context())</span></button>
-            <button type="button" class="dl add" data-n="13"><span class="no">13</span><span class="sg">+</span><span class="code">    after, err := ParseCursor(r.URL.Query().Get("after"))</span></button>
-            <button type="button" class="dl add" data-n="14"><span class="no">14</span><span class="sg">+</span><span class="code">    posts, next, err := h.page(r.Context(), after)</span></button>
-            <button type="button" class="dl" data-n="15"><span class="no">15</span><span class="sg"> </span><span class="code">    if err != nil {</span></button>
-            <button type="button" class="dl" data-n="16"><span class="no">16</span><span class="sg"> </span><span class="code">        h.fail(w, err)</span></button>
-            <button type="button" class="dl del" data-n="18"><span class="no">18</span><span class="sg">−</span><span class="code">    h.render(w, "feed", posts)</span></button>
-            <button type="button" class="dl add" data-n="19"><span class="no">19</span><span class="sg">+</span><span class="code">    h.render(w, "feed", feedPage{Posts: posts, Next: next})</span></button>
-          </div>
-          <div class="demo-foot">
-            <button type="button" class="demo-send" disabled>Send to Claude</button>
-          </div>
-        </div>
-      </article>
-
-      <article class="step">
-        <h2><button type="button" class="step-b">See files as they change.</button></h2>
-        <p>Markdown, HTML, images, PDFs, CSVs and Mermaid diagrams preview beside the chat and update as the agent rewrites them. Files open in tabs, and you can edit the source.</p>
-        <figure class="shot step-shot"><img loading="lazy" src="images/preview.png" width="1280" height="800" alt="A Markdown design note previewed beside the chat that wrote it"></figure>
-      </article>
-
-      <article class="step">
-        <h2><button type="button" class="step-b">Pull requests, blockers first.</button></h2>
-        <p>Checks, reviews and threads, with what blocks the merge at the top. Send a failing check to the agent in one click, then merge from the same tab.</p>
-        <figure class="shot step-shot"><img loading="lazy" src="images/pull-request.png" width="1280" height="800" alt="The Pull request tab: the merge status card, the description and the comments"></figure>
-      </article>
-
-      <article class="step">
-        <h2><button type="button" class="step-b">Start from a Jira issue.</button></h2>
-        <p>Your issues and sprints as a task list. Start work opens a chat in a worktree, a separate checkout on its own branch, named after the issue.</p>
-        <figure class="shot step-shot"><img loading="lazy" src="images/jira.png" width="1280" height="800" alt="The Jira view: a sprint's issues by status, with their assignees"></figure>
-      </article>
-
-      <article class="step">
-        <h2><button type="button" class="step-b">Terminals that outlive the app.</button></h2>
-        <p>A terminal under each chat, run by a small background service. Quit Nushi and the test run keeps going.</p>
-        <figure class="shot step-shot"><img loading="lazy" src="images/terminal.png" width="1280" height="800" alt="A terminal under a chat, showing a test run"></figure>
-      </article>
+  <section class="feature review" aria-labelledby="review-h" hidden>
+    <div class="copy">
+      <div class="eyebrow">Code review</div>
+      <h2 id="review-h">Comment on the diff.</h2>
+      <p>Pick a line and leave a note. When you’re done, the agent gets all your comments in one message, with the file and line numbers attached.</p>
+      <p>Try it here. Your comments in this demo stay in your browser.</p>
     </div>
-
-    <div class="frame-col" aria-hidden="true">
-      <div class="frame-sticky">
-      <div class="frame">
-        <div class="frame-imgs">
-          <img src="images/changes.png" width="1280" height="800" alt="" class="is-on">
-          <img src="images/preview.png" width="1280" height="800" alt="" loading="lazy">
-          <img src="images/pull-request.png" width="1280" height="800" alt="" loading="lazy">
-          <img src="images/jira.png" width="1280" height="800" alt="" loading="lazy">
-          <img src="images/terminal.png" width="1280" height="800" alt="" loading="lazy">
-        </div>
+    <div class="demo">
+      <div class="demo-bar"><span class="demo-try">Try it</span><span class="demo-file">feed/handler.go</span><span class="demo-count" aria-live="polite">Pick a line to comment</span></div>
+      <div class="demo-diff">
+        <button type="button" class="dl" data-n="12"><span class="no">12</span><span class="sg"> </span><span class="code">func (h *Handler) Feed(w http.ResponseWriter, r *http.Request) {</span></button>
+        <button type="button" class="dl del" data-n="13"><span class="no">13</span><span class="sg">−</span><span class="code">    posts, err := h.store.ListPosts(r.Context())</span></button>
+        <button type="button" class="dl add" data-n="13"><span class="no">13</span><span class="sg">+</span><span class="code">    after, err := ParseCursor(r.URL.Query().Get("after"))</span></button>
+        <button type="button" class="dl add" data-n="14"><span class="no">14</span><span class="sg">+</span><span class="code">    posts, next, err := h.page(r.Context(), after)</span></button>
+        <button type="button" class="dl" data-n="15"><span class="no">15</span><span class="sg"> </span><span class="code">    if err != nil {</span></button>
+        <button type="button" class="dl" data-n="16"><span class="no">16</span><span class="sg"> </span><span class="code">        h.fail(w, err)</span></button>
+        <button type="button" class="dl del" data-n="18"><span class="no">18</span><span class="sg">−</span><span class="code">    h.render(w, "feed", posts)</span></button>
+        <button type="button" class="dl add" data-n="19"><span class="no">19</span><span class="sg">+</span><span class="code">    h.render(w, "feed", feedPage{Posts: posts, Next: next})</span></button>
       </div>
+      <div class="demo-foot">
+        <button type="button" class="demo-send" disabled>Send to Claude</button>
       </div>
     </div>
   </section>
