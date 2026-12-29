@@ -55,7 +55,7 @@ class Pickers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: picks,
+    listenable: Listenable.merge([picks, recentModels]),
     builder: (context, _) => _pills(context, picks.shown(options)),
   );
 
@@ -109,15 +109,12 @@ class Pickers extends StatelessWidget {
             pill: v.value == o.pending ? waitingPill : '',
             pillTone: NoteTone.accent,
             checked: v.value == o.current,
-            onPick: () => picks.pick(o.id, v.value, () async {
-              await onPick(o.id, v.value);
-              if (o == model) {
-                recentModels.value = [
-                  v.value,
-                  ...recentModels.value.where((r) => r != v.value),
-                ].take(20).toList();
-              }
-            }),
+            onPick: () => picks.pick(
+              o.id,
+              v.value,
+              () => onPick(o.id, v.value),
+              model: o == model,
+            ),
             // The pill shows it at once: no toast.
             running: '',
           ),

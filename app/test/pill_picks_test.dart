@@ -7,6 +7,7 @@ import 'package:nushi/composer/pickers.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/motion.dart';
+import 'package:nushi/settings/settings.dart' show recentModels;
 
 import 'fake_daemon.dart' show loadFonts;
 import 'harness.dart';
@@ -66,6 +67,31 @@ Finder _pill(String name) => find.text(name);
 
 void main() {
   setUpAll(loadFonts);
+
+  testWidgets('model recents follow successful presses, not reply order', (
+    tester,
+  ) async {
+    final picks = ConfigPicks(() => const []);
+    addTearDown(picks.dispose);
+    recentModels.value = ['oat', 'wheat'];
+    addTearDown(() => recentModels.value = []);
+    final first = Completer<void>();
+    final slow = picks.pick('model', 'rye', () => first.future, model: true);
+    await picks.pick('model', 'oat', () async {}, model: true);
+    await expectLater(
+      picks.pick(
+        'model',
+        'corn',
+        () async => throw StateError('not offered'),
+        model: true,
+      ),
+      throwsStateError,
+    );
+    expect(recentModels.value, ['oat', 'wheat']);
+    first.complete();
+    await slow;
+    expect(recentModels.value, ['oat', 'rye', 'wheat']);
+  });
 
   testWidgets('a pick shows at once; the event after the answer keeps it, '
       'with no flash of the old value', (tester) async {
