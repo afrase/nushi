@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/motion.dart';
+import 'package:nushi/run_state.dart';
 import 'package:nushi/settings/settings.dart' show recentModels;
 
 /// The values picked in a chat's mode, model and effort pills whose call
@@ -41,8 +42,8 @@ class ConfigPicks extends ChangeNotifier {
 
   // Recents are shared by chats. Overlapping changes can finish in either
   // order, so remember the order of the presses, but only after success.
-  static int _next = 0;
-  static final _confirmed = <String, int>{};
+  static final ValueNotifier<int> _next = runValue(0);
+  static final Map<String, int> _confirmed = runMap();
 
   static void _remember(String value, int order) {
     if ((_confirmed[value] ?? 0) > order) return;
@@ -63,7 +64,7 @@ class ConfigPicks extends ChangeNotifier {
     Future<void> Function() call, {
     bool model = false,
   }) async {
-    final order = model ? ++_next : null;
+    final order = model ? ++_next.value : null;
     _picks[id]?.wait?.cancel();
     final p = _picks[id] = _Pick(value);
     notifyListeners();
