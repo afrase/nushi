@@ -74,7 +74,7 @@
 - **Reads:** The daemon uses the agent's end-of-turn report. It stores no prompts, answers or tool text.
 - **Writes:** Each turn adds one row to `nushi.db` through `modernc.org/sqlite`.
   - The daemon creates the file with mode 0600 in the 0700 data folder before SQLite opens it. The `-wal` and `-shm` files inherit its permissions.
-  - Rows contain end time, chat ID, agent, model, project folder, four token counts, reported cost and currency. Worktrees use the repository folder.
+  - Rows contain end time, chat ID, agent, model, project folder, four token counts, reported cost and currency, and a separate USD estimate when available. Worktrees use the repository folder.
 - **Sends:** `GetUsage` serves only the local app through the socket (macOnly). Usage stays on the machine. Paired phones cannot request it.
 - **Limits:** Nushi never prunes rows. Removing a chat leaves its usage without a title.
   - If opening or writing fails, the daemon logs the error without row data. Chats continue without usage tracking.

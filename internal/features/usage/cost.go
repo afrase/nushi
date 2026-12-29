@@ -32,7 +32,7 @@ import (
 // rows have them, so the next turn's cost takes in the lost one's.
 func (s *Service) row(ctx context.Context, batch map[string]float64, t model.TurnUsage) (model.UsageRow, bool) {
 	r := model.UsageRow{At: t.At, Chat: t.Chat, Side: t.Side, Agent: t.Agent, Model: t.Model, Folder: t.Folder, End: t.End,
-		Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite, Currency: t.Currency, Costed: t.Costed}
+		Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite, Currency: t.Currency, Costed: t.Costed, Estimate: t.Estimate}
 	if t.Costed {
 		last, known := s.total(ctx, batch, t.Meter, t.Chat)
 		switch {
@@ -52,7 +52,7 @@ func (s *Service) row(ctx context.Context, batch map[string]float64, t model.Tur
 		r.Total = t.Total
 		batch[t.Meter] = t.Total
 	}
-	used := r.Input+r.Output+r.CacheRead+r.CacheWrite > 0 || r.Cost > 0
+	used := r.Input+r.Output+r.CacheRead+r.CacheWrite > 0 || r.Cost > 0 || r.Estimate != nil && *r.Estimate > 0
 	return r, used || t.End == model.UsageTurn
 }
 

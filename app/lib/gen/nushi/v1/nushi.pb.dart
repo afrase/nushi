@@ -39765,8 +39765,7 @@ class GetUsageResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   $pb.PbList<UsageChat> get chats => $_getList(5);
 
-  /// The agents whose turns in the range reported no cost (Codex, Ante):
-  /// their cost isn't zero, it isn't known.
+  /// Agents with neither a reported cost nor an estimate in this range.
   @$pb.TagNumber(7)
   $pb.PbList<$core.String> get noCost => $_getList(6);
 
@@ -39795,6 +39794,7 @@ class UsageTotals extends $pb.GeneratedMessage {
     $fixnum.Int64? cacheReadTokens,
     $fixnum.Int64? cacheWriteTokens,
     $fixnum.Int64? turns,
+    $core.double? estimatedUsd,
   }) {
     final result = UsageTotals._();
     if (cost != null) result.cost.addAll(cost);
@@ -39803,6 +39803,7 @@ class UsageTotals extends $pb.GeneratedMessage {
     if (cacheReadTokens != null) result.cacheReadTokens = cacheReadTokens;
     if (cacheWriteTokens != null) result.cacheWriteTokens = cacheWriteTokens;
     if (turns != null) result.turns = turns;
+    if (estimatedUsd != null) result.estimatedUsd = estimatedUsd;
     return result;
   }
 
@@ -39826,6 +39827,7 @@ class UsageTotals extends $pb.GeneratedMessage {
     ..aInt64(4, _omitFieldNames ? '' : 'cacheReadTokens')
     ..aInt64(5, _omitFieldNames ? '' : 'cacheWriteTokens')
     ..aInt64(6, _omitFieldNames ? '' : 'turns')
+    ..aD(7, _omitFieldNames ? '' : 'estimatedUsd')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -39897,6 +39899,17 @@ class UsageTotals extends $pb.GeneratedMessage {
   $core.bool hasTurns() => $_has(5);
   @$pb.TagNumber(6)
   void clearTurns() => $_clearField(6);
+
+  /// Estimated API cost for requests without a reported amount. Separate
+  /// from cost, even for USD. Absent when no estimate was available.
+  @$pb.TagNumber(7)
+  $core.double get estimatedUsd => $_getN(6);
+  @$pb.TagNumber(7)
+  set estimatedUsd($core.double value) => $_setDouble(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasEstimatedUsd() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearEstimatedUsd() => $_clearField(7);
 }
 
 class UsageCost extends $pb.GeneratedMessage {

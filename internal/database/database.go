@@ -112,13 +112,11 @@ var migrations = []string{
 	) STRICT;`,
 }
 
-// repairs put right rows an earlier build kept wrongly: each runs once,
-// and says so with its key in meta. They change rows, never the tables,
-// so the version stays and a daemon older than the repair still opens
-// the file; a version step would shut it out, and it would keep no usage
-// at all (ADR 0136's amendment). Add one at the end; never change one
-// that shipped.
-var repairs = []struct{ key, sql string }{
+// compatible changes run once, marked in meta. Only repairs and additions
+// that keep old queries and inserts working belong here. A version step
+// would shut earlier daemons out of usage altogether (ADR 0136). Append
+// only; never change a step that shipped.
+var compatible = []struct{ key, sql string }{
 	// Ante's input was kept as Ante reports it, the whole prompt with the
 	// cache's tokens in it (docs/facts/ante.md), so the Usage page counted
 	// its cache twice. The daemon takes them out of a turn's input now
@@ -128,9 +126,12 @@ var repairs = []struct{ key, sql string }{
 	// older daemon's too, whichever build its bridge was.
 	{"ante_cache_out", `UPDATE turns SET input = input - cache_read - cache_write
 		WHERE agent = 'ante' AND cache_read + cache_write > 0 AND input >= cache_read + cache_write`},
+	// Older daemons name every column they insert. Their turns and those
+	// already stored have no estimate, not a zero price.
+	{"turn_estimate_usd", `ALTER TABLE turns ADD COLUMN estimated_usd REAL`},
 }
 
-// repair runs each of repairs that hasn't run on this file, in one
+// repair runs each compatible change missing from this file in one
 // transaction with the marks that say they have.
 func (d *DB) repair(ctx context.Context) error {
 	tx, err := d.db.BeginTx(ctx, nil)
@@ -138,7 +139,7 @@ func (d *DB) repair(ctx context.Context) error {
 		return fmt.Errorf("opening the database: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, r := range repairs {
+	for _, r := range compatible {
 		var done int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM meta WHERE key = ?`, r.key).Scan(&done); err != nil {
 			return fmt.Errorf("reading the database's repairs: %w", err)

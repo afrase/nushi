@@ -23,15 +23,15 @@ func (d *DB) AddUsage(ctx context.Context, rows []model.UsageRow) error {
 		return fmt.Errorf("keeping usage: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	st, err := tx.PrepareContext(ctx, `INSERT INTO turns (at, chat, side, agent, model, folder, ending, input, output, cache_read, cache_write, cost, currency, costed, total)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	st, err := tx.PrepareContext(ctx, `INSERT INTO turns (at, chat, side, agent, model, folder, ending, input, output, cache_read, cache_write, cost, currency, costed, total, estimated_usd)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return fmt.Errorf("keeping usage: %w", err)
 	}
 	defer func() { _ = st.Close() }()
 	for _, r := range rows {
 		if _, err := st.ExecContext(ctx, r.At.UnixMilli(), r.Chat, r.Side, r.Agent, r.Model, r.Folder, string(r.End),
-			r.Input, r.Output, r.CacheRead, r.CacheWrite, r.Cost, r.Currency, r.Costed, r.Total); err != nil {
+			r.Input, r.Output, r.CacheRead, r.CacheWrite, r.Cost, r.Currency, r.Costed, r.Total, r.Estimate); err != nil {
 			return fmt.Errorf("keeping usage: %w", err)
 		}
 	}
@@ -80,7 +80,7 @@ func (d *DB) SetLimits(ctx context.Context, limits []model.Limit) error {
 
 // Usage sums the turns that ended in [from, to) (a zero time leaves that
 // side open): in all, by day in loc, by agent, model and folder, and the
-// top costliest chats; with the agents that reported no cost, the first
+// top costliest chats; with the agents with no known cost, the first
 // turn kept and the latest limits. Chats' titles are left to the caller.
 // loc is a time zone database's zone, or time.Local, whose name is "Local".
 func (d *DB) Usage(ctx context.Context, from, to time.Time, loc *time.Location, top int) (model.UsageReport, error) {
@@ -129,7 +129,7 @@ func (d *DB) Usage(ctx context.Context, from, to time.Time, loc *time.Location, 
 }
 
 // sums is the columns a group's totals are read from, by currency.
-const sums = `currency, SUM(cost), MAX(costed), SUM(input), SUM(output), SUM(cache_read), SUM(cache_write), SUM(ending != 'held')`
+const sums = `currency, SUM(cost), MAX(costed), SUM(estimated_usd), SUM(input), SUM(output), SUM(cache_read), SUM(cache_write), SUM(ending != 'held')`
 
 // groups sums the turns in [from, to) by key, an SQL expression of ours
 // (keyArgs its parameters), ordered by key.
@@ -164,7 +164,7 @@ func (d *DB) groups(ctx context.Context, key string, fromMs, toMs int64, keyArgs
 func (d *DB) costliest(ctx context.Context, fromMs, toMs int64, top int) ([]model.UsageChat, error) {
 	rows, err := d.db.QueryContext(ctx, `WITH top AS (
 			SELECT chat FROM turns WHERE at >= ? AND at < ? GROUP BY chat
-			ORDER BY SUM(cost) DESC, SUM(input + output) DESC, chat LIMIT ?)
+			ORDER BY SUM(cost + COALESCE(estimated_usd, 0)) DESC, SUM(input + output) DESC, chat LIMIT ?)
 		SELECT chat, MAX(agent), `+sums+` FROM turns WHERE at >= ? AND at < ? AND chat IN top GROUP BY chat, currency ORDER BY chat`,
 		fromMs, toMs, top, fromMs, toMs)
 	if err != nil {
@@ -193,9 +193,9 @@ func (d *DB) costliest(ctx context.Context, fromMs, toMs int64, top int) ([]mode
 	return out, nil
 }
 
-// noCost lists the agents whose turns in [from, to) never reported a cost.
+// noCost lists agents with neither a reported nor an estimated cost.
 func (d *DB) noCost(ctx context.Context, fromMs, toMs int64) ([]string, error) {
-	rows, err := d.db.QueryContext(ctx, `SELECT agent FROM turns WHERE at >= ? AND at < ? GROUP BY agent HAVING MAX(costed) = 0 ORDER BY agent`, fromMs, toMs)
+	rows, err := d.db.QueryContext(ctx, `SELECT agent FROM turns WHERE at >= ? AND at < ? GROUP BY agent HAVING MAX(costed) = 0 AND COUNT(estimated_usd) = 0 ORDER BY agent`, fromMs, toMs)
 	if err != nil {
 		return nil, fmt.Errorf("reading usage: %w", err)
 	}
@@ -251,7 +251,7 @@ func scanSums(rows *sql.Rows, key *string, t *model.UsageTotals, more ...any) er
 	var cost float64
 	var costed bool
 	dest := append([]any{key}, more...)
-	dest = append(dest, &currency, &cost, &costed, &t.Input, &t.Output, &t.CacheRead, &t.CacheWrite, &t.Turns)
+	dest = append(dest, &currency, &cost, &costed, &t.Estimate, &t.Input, &t.Output, &t.CacheRead, &t.CacheWrite, &t.Turns)
 	if err := rows.Scan(dest...); err != nil {
 		return fmt.Errorf("reading usage: %w", err)
 	}
@@ -268,6 +268,12 @@ func add(t *model.UsageTotals, u model.UsageTotals) {
 	t.CacheRead += u.CacheRead
 	t.CacheWrite += u.CacheWrite
 	t.Turns += u.Turns
+	if u.Estimate != nil {
+		if t.Estimate == nil {
+			t.Estimate = new(float64)
+		}
+		*t.Estimate += *u.Estimate
+	}
 	for c, v := range u.Cost {
 		if t.Cost == nil {
 			t.Cost = map[string]float64{}
@@ -280,6 +286,9 @@ func add(t *model.UsageTotals, u model.UsageTotals) {
 // reports one currency, USD so far.
 func costOf(t model.UsageTotals) float64 {
 	var sum float64
+	if t.Estimate != nil {
+		sum = *t.Estimate
+	}
 	for _, v := range t.Cost {
 		sum += v
 	}

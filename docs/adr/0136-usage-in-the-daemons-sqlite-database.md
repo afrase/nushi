@@ -27,3 +27,9 @@ Usage starts at the upgrade; older chats count from their next turn. Turns while
 **Amendment (2026-12-13): the assistant adds no table.** Its state is in files of its own under `<data>/assistant/` ([0168](0168-the-assistant-one-endless-chat.md)), so the tables' version stays as it is and an older daemon still opens `nushi.db`.
 
 **Amendment (2026-12-23): what a session had cost before a turn isn't counted.** Freehand now reports a cost, the session's total as kept in its files: a session a terminal ran, or a fork's copy, comes with its past in it. A bridge of Nushi's may say in the `usage_update` at a turn's end what had been spent before it (`nushi.spentBefore`), and a meter with no total of its own yet measures from that, ahead of the total of the chat it forked from. Freehand's bridge says it. Pi's doesn't yet, so a Pi session opened from a terminal still counts its past in its first turn.
+
+## Amendment (2026-12-29): estimated API cost (API 197)
+
+A reported amount, including zero, wins. When no price was reported, keep an API estimate made at the time of the turn. Do not price old rows at today's rates. A turn can include both kinds of amount for different requests. Only the reported total is cumulative and used as the baseline for the next turn.
+
+`turns.estimated_usd` is nullable: a missing estimate differs from zero. An additive change marked in `meta` keeps the database at version 1. Earlier daemons name the columns they insert, so they still work and leave the new column null. `GetUsage` returns estimates separately from reported money in each group. Both count for ranking chats. Agents with neither amount appear in `no_cost`.

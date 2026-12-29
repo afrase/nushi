@@ -47,6 +47,9 @@ type TurnUsage struct {
 	// says (SpentBefore): where a meter with no total of its own starts, so
 	// what was spent before it was measured isn't counted again.
 	Before *float64
+	// Estimate is this turn's API cost in USD for requests without a
+	// reported amount. Never part of the session's running Total.
+	Estimate *float64 `json:",omitempty"`
 }
 
 // UsageRow is a turn as kept: as TurnUsage, with the turn's own cost.
@@ -62,7 +65,8 @@ type UsageRow struct {
 	Costed                               bool
 	// Total is the session's total Cost was measured against, for the next
 	// figure after a daemon restart.
-	Total float64
+	Total    float64
+	Estimate *float64 // estimated USD, including a known zero; nil if unavailable
 }
 
 // Limit is an account limit an agent reported of itself (Claude's rate
@@ -85,6 +89,7 @@ type Limit struct {
 // many turns they were.
 type UsageTotals struct {
 	Cost                                 map[string]float64
+	Estimate                             *float64 // sum of estimates only, never included in Cost
 	Input, Output, CacheRead, CacheWrite int64
 	Turns                                int64
 }
@@ -107,7 +112,7 @@ type UsageReport struct {
 	Totals                        UsageTotals
 	Days, Agents, Models, Folders []UsageGroup
 	Chats                         []UsageChat // the costliest, most first
-	NoCost                        []string    // agents whose turns reported no cost
+	NoCost                        []string    // agents with neither reported nor estimated cost
 	Earliest                      time.Time   // the first turn kept, of all; zero for none
 	Limits                        []Limit
 }
