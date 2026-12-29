@@ -26,7 +26,7 @@ void main() {
       _item({'image/png': 'picture'}),
     ].toJS;
     final clipboard = JSObject()
-      ..['read'] = (() => Future.value(items).toJS).toJS;
+      ..['read'] = (() => Future.syncValue(items).toJS).toJS;
     await readPaste((words, files) async {
       expect(words, 'https://fern.example');
       final image = files.single;
@@ -38,7 +38,7 @@ void main() {
 
   test('a browser with only readText can still paste text', () async {
     final clipboard = JSObject()
-      ..['readText'] = (() => Future.value('basil'.toJS).toJS).toJS;
+      ..['readText'] = (() => Future.syncValue('basil'.toJS).toJS).toJS;
     await readPaste((words, files) async {
       expect(words, 'basil');
       expect(files, isEmpty);

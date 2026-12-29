@@ -1,6 +1,6 @@
 # Dart's protoc plugins (make gen-tools), from pub's global bin.
 export PATH := $(HOME)/.pub-cache/bin:$(PATH)
-BUF := go run github.com/bufbuild/buf/cmd/buf@v1.75.0
+BUF := go run github.com/bufbuild/buf/cmd/buf@v1.76.0
 # golangci-lint and govulncheck, pinned in their own module so the daemon's
 # go.mod doesn't take their dependencies; built into bin/ (go tool -modfile
 # can't run beside a go.work).
@@ -210,7 +210,7 @@ gen: gen-tools
 # Dart's protoc plugins at the versions gen is checked with, activated in
 # pub's global packages unless they are already.
 PROTOC_DART := 25.1.0
-CONNECT_DART := 2.0.0
+CONNECT_DART := 2.0.1
 gen-tools:
 	@dart pub global list | grep -qx 'protoc_plugin $(PROTOC_DART)' || dart pub global activate protoc_plugin $(PROTOC_DART)
 	@dart pub global list | grep -qx 'connectrpc $(CONNECT_DART)' || dart pub global activate connectrpc $(CONNECT_DART)

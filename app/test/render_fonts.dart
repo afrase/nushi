@@ -18,7 +18,9 @@ Future<void> renderFonts(WidgetTester tester) async {
       final file = File(path);
       if (!file.existsSync()) return;
       final loader = FontLoader(family)
-        ..addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+        ..addFont(
+          Future.syncValue(ByteData.sublistView(file.readAsBytesSync())),
+        );
       await tester.runAsync(loader.load);
     }
     _fontsLoaded = true;

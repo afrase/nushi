@@ -150,7 +150,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
   /// each thing it runs, exactly: "Start anyway" approves them, or "Start
   /// with them" for an agent that can start without ([TrustAsk.holdsBack]).
   Future<bool> _trust(TrustAsk ask) {
-    if (!_here) return Future.value(false);
+    if (!_here) return Future.syncValue(false);
     _asked = ask;
     unawaited(
       showDialog<({bool without})>(

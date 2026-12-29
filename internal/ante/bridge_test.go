@@ -65,7 +65,7 @@ func startLogged(t *testing.T, store *antetest.Store, wire io.Writer, cat *fakeC
 	t.Helper()
 	var hostsMu sync.Mutex
 	var hosts []func()
-	spawn := func(string) (agentproc.Program, error) { //nolint:unparam // a Spawn, which can fail
+	spawn := func(string) (agentproc.Program, error) {
 		inR, inW := io.Pipe()
 		outR, outW := io.Pipe()
 		go func() { store.Serve(inR, outW); _ = outW.Close() }()

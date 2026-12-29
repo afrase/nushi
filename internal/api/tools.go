@@ -56,8 +56,14 @@ func Tools(t *tools.Service) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
+		// A tool's schema is raw JSON. Check it before sending a 200.
+		body, err := json.Marshal(out)
+		if err != nil {
+			http.Error(w, "could not encode the tools response", http.StatusInternalServerError)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(out) // a failed write is the client gone
+		_, _ = w.Write(append(body, '\n')) // a failed write is the client gone
 	})
 }
 

@@ -9,9 +9,8 @@ import 'package:nushi/web/web_view_windows.dart';
 
 /// The app's mermaid.html in a WebView2 of the runner's, its script the
 /// pinned mermaid.min.js beside it, served from the app's assets as a host
-/// of their own and nothing else: any other navigation is cancelled
-/// (Mermaid's strict level has no links or clicks anyway), and a click
-/// that would leave goes nowhere.
+/// of their own and nothing else. Any other navigation is cancelled,
+/// including links in the SVG.
 class WindowsDiagram implements DiagramHost {
   new() {
     _web.onFinished = _finished;

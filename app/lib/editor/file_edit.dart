@@ -322,7 +322,7 @@ class FileEdit extends ChangeNotifier {
   bool closed = false;
 
   Future<bool> _write(String base, FileCodec codec, {bool gone = false}) {
-    if (closed) return Future.value(false);
+    if (closed) return Future.syncValue(false);
     final done = _writeNow(base, codec, gone);
     _saving = done;
     return done.whenComplete(() {

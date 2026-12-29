@@ -3,9 +3,9 @@
 //
 // Flutter 3.50 deprecates both for the material_ui and cupertino_ui
 // packages, whose classes are copies of their own, not the same ones.
-// re_editor, xterm2, flutter_markdown_plus and diff_view still build on
+// re_editor, xterm2 and diff_view still build on
 // Flutter's, so the app can't move before they do: these exports are the
-// only place the deprecation is ignored. When all four have moved, export
+// only place the deprecation is ignored. When all three have moved, export
 // material_ui and cupertino_ui here instead, then import them directly and
 // remove this file and tools/flutter-ui (docs/agents/conventions.md's Lint
 // exclusions).

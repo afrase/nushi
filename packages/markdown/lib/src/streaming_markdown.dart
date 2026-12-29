@@ -359,6 +359,8 @@ class _StreamingMarkdownState extends State<StreamingMarkdown> {
       // other links (files', or links drawn on their own), another body.
       key: c.linking || c.chips ? ValueKey(c) : null,
       data: data,
+      // Nushi joins the selection across bodies for Copy and Quote.
+      joinSelectedBlocks: false,
       softLineBreak: c.lineBreaks,
       blockSyntaxes: c.blockSyntaxes,
       inlineSyntaxes: c.inlineSyntaxes,

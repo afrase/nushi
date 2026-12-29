@@ -34,7 +34,7 @@ concurrency:
 env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
   # The Flutter every job builds with; ci.yml names the same one (the release builds with CI's, ADR 0055).
-  NUSHI_FLUTTER_VERSION: 3.50.1
+  NUSHI_FLUTTER_VERSION: 3.50.4
 
 jobs:
   # A public release is offered as an update at once (internal/features/updates reads tags, not files), so this run's
@@ -168,7 +168,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
@@ -236,7 +236,7 @@ jobs:
         with:
           go-version-file: go.mod
       - if: matrix.arch == 'amd64'
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
@@ -292,7 +292,7 @@ jobs:
       - name: unzip for the Flutter action
         shell: bash
         run: command -v unzip || choco install unzip -y --no-progress
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
@@ -336,7 +336,7 @@ jobs:
         with:
           go-version-file: go.mod
       # The relay has the phone's web app built in (ADR 0113), so this job builds that first.
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}

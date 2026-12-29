@@ -21,8 +21,8 @@
   // Nushi's page for a Mermaid diagram (lib/markdown/mermaid.dart): the Mac's and
   // Windows's preview pane and hidden renderer load it from the app's assets,
   // the phone writes it into its sandboxed frame. show() draws a diagram
-  // and says how big it came out, or why it couldn't. Mermaid's strict
-  // security level: labels are text, no clicks or links run.
+  // and says how big it came out, or why it couldn't. Strict mode can still emit SVG
+  // links. The host must restrict navigation.
   "use strict";
   let count = 0;
 

@@ -10,7 +10,7 @@ Some existing code predates these conventions. Follow the current guidance when 
 
 ## Set up and build
 
-You need Go (the version on the `go` line of `go.mod`; the go command fetches it if yours is older) and Flutter 3.50.1 on `PATH`. On a Mac, Xcode's command-line tools too, since the daemon builds with cgo there. The linters and generators are pinned and built into `bin/` by `make`.
+You need Go (the version on the `go` line of `go.mod`; the go command fetches it if yours is older) and Flutter 3.50.4 on `PATH`. On a Mac, Xcode's command-line tools too, since the daemon builds with cgo there. The linters and generators are pinned and built into `bin/` by `make`.
 
 Every target, and Linux and Windows notes: [docs/development.md](docs/development.md)'s What you need and Make targets.
 

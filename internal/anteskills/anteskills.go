@@ -193,9 +193,8 @@ func (a Ante) SetSkillOn(ctx context.Context, folder, source, name string, on bo
 			delete(m, "exclude_skills")
 			return nil
 		}
-		b, err := json.Marshal(list)
-		m["exclude_skills"] = b
-		return err
+		m["exclude_skills"], _ = json.Marshal(list) // a list of strings
+		return nil
 	})
 }
 

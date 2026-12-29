@@ -18,11 +18,13 @@ sealed class TodoItem {
   /// Its reply card for the agent (a check's with its log's failing part).
   Future<Reply> reply(Daemon daemon, GitHubRef ref) => switch (this) {
     CheckTodo(:final check) => checkReply(daemon, ref, check),
-    ReviewTodo(:final review) => Future.value(changesRequestedReply(review)),
-    ThreadTodo(:final thread, :final also) => Future.value(
+    ReviewTodo(:final review) => Future.syncValue(
+      changesRequestedReply(review),
+    ),
+    ThreadTodo(:final thread, :final also) => Future.syncValue(
       threadReply(thread, also: also),
     ),
-    FindingTodo(:final finding) => Future.value(findingReply(finding)),
+    FindingTodo(:final finding) => Future.syncValue(findingReply(finding)),
   };
 
   /// What it is, in a few words, as the toast names it: "CI / ruff",

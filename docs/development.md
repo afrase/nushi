@@ -4,7 +4,7 @@ See [AGENTS.md](../AGENTS.md) and [contributor guides](agents/) for repository r
 
 ## What you need
 
-- Put Go and Flutter 3.50.1 on `PATH`. Use the `go` version in `go.mod`. CI sets `NUSHI_FLUTTER_VERSION` and `pubspec.yaml` enforces the minimum. Run `make web-fonts` after a Flutter upgrade.
+- Put Go and Flutter 3.50.4 on `PATH`. Use the `go` version in `go.mod`. CI sets `NUSHI_FLUTTER_VERSION` and `pubspec.yaml` enforces the minimum. After a Flutter upgrade, run `make web-fonts`. Check the new `FlutterViewController.mm` against `EngineMouse.swift` and `NushiViewController.swift` before updating `mirrors` in `app/macos/EngineMouseTests/main.swift`. Run `make test-window` on a Mac.
 - Install Xcode command-line tools for cgo on Mac. The Linux daemon builds without cgo.
 - `make gen-tools` installs pinned tools. `make gen` activates the pinned Dart protoc plugins and runs buf through `go run`.
 
@@ -306,7 +306,7 @@ Keep light and dark comparisons in dedicated test files.
 - `controls_golden_test.dart` checks shared control states. `gallery_test.dart` compares the gallery sheets.
 - For other states, test behaviour and layout. `checkView` verifies a finite, nonempty widget size and saves an image during `make renders`.
 
-`make test-app SET=macos` checks the Mac images in `app/test/goldens` and Apple Color Emoji. On Linux x64 with Flutter 3.50.1, `make test-app SET=linux-goldens` compares only the images, pixel for pixel, against `app/test/goldens/linux`. The regular Linux shards reject golden comparisons.
+`make test-app SET=macos` checks the Mac images in `app/test/goldens` and Apple Color Emoji. On Linux x64 with Flutter 3.50.4, `make test-app SET=linux-goldens` compares only the images, pixel for pixel, against `app/test/goldens/linux`. The regular Linux shards reject golden comparisons.
 
 Add `FLUTTER_TEST_FLAGS=--update-goldens` to each host’s command to refresh its images. From a Mac, run the Linux command in a separate checkout in a Linux x64 VM or container (Docker `--platform linux/amd64`) with Go and Flutter installed. Copy back only `app/test/goldens/linux`.
 
@@ -348,11 +348,11 @@ SQLite brings `modernc.org/libc`, `mathutil`, `memory`, `github.com/dustin/go-hu
 
 ### Build tools
 
-`tools/lint/go.mod` pins golangci-lint 2.15.0 and govulncheck 1.10.0 for `bin/`. The build runs buf 1.75.0 through `go run`. All Dart packages use `very_good_analysis` 11.0.0. Only `make web-cut` needs HarfBuzz’s `hb-subset` on `PATH`. CI pins actions by commit.
+`tools/lint/go.mod` pins golangci-lint 2.16.0 and govulncheck 1.11.0 for `bin/`. The build runs buf 1.76.0 through `go run`. All Dart packages use `very_good_analysis` 11.1.0. Only `make web-cut` needs HarfBuzz’s `hb-subset` on `PATH`. CI pins actions by commit.
 
 The Windows installer uses Inno Setup 6, which GitHub's Windows images include (ADR 0177). Nothing downloads it.
 
-Windows uses `Microsoft.Web.WebView2` 1.0.4258.31 (Microsoft, BSD-3-Clause, ADR 0134). `app/windows/runner/CMakeLists.txt` downloads the SDK headers and static loader from NuGet into the build folder. Update the version and `.nupkg` SHA-256 together. Keep the SDK out of Git. Windows supplies the runtime.
+Windows uses `Microsoft.Web.WebView2` 1.0.4443.33 (Microsoft, BSD-3-Clause, ADR 0134). `app/windows/runner/CMakeLists.txt` downloads the SDK headers and static loader from NuGet into the build folder. Update the version and `.nupkg` SHA-256 together. Keep the SDK out of Git. Windows supplies the runtime.
 
 ### Agent libraries
 
@@ -374,15 +374,15 @@ The root `pubspec.yaml` and `pubspec.lock` cover the entire workspace. In a fres
 |---|---|
 | `diff_view`, `connectrpc`, `http2`, `protobuf`, `fixnum` | Diffs, RPC, HTTP/2, messages and 64-bit integers. `connectrpc` 2.0.1 requires `http2` 2.x. |
 | `cryptography`, `qr`, `crypto` | Encryption, pairing codes and SHA-256 fingerprints |
-| `flutter_markdown_plus`, `markdown`, `re_highlight` | Markdown and highlighting |
+| `flutter_markdown_plus` 2.0.2, `markdown`, `re_highlight` | Markdown and highlighting. The renderer supports both Flutter’s built-in widgets and `material_ui` and `cupertino_ui` (BSD-3). Nushi joins selections across blocks itself for Copy and Quote (ADR 0161). |
 | `url_launcher`, `dbus`, `file_selector`, `desktop_drop` | URLs, Linux D-Bus (Canonical, MPL-2.0, ADR 0104), file selection and drops |
 | `web`, `flutter_web_plugins` | Browser APIs and relay sockets for the phone without URL routing |
 | `async`, `integration_test` | Tests, including Linux runner channels |
 | `webview_flutter_wkwebview`, `webview_flutter_platform_interface` | Mac previews without Android support (Flutter, BSD-3) |
-| `xterm2` | Terminal (MIT). Includes `xterm2_core`, `zmodem`, `quiver`, `equatable` and `convert`. |
+| `xterm2` 5.6 | Terminal (MIT). Includes `xterm2_core`, `zmodem`, `quiver`, `equatable` and `convert`. |
 | `sumi` 0.1.0 | Desktop code viewer and editor (MIT, ADR 0156). Maintained in [afrase/sumi](https://github.com/afrase/sumi). |
 | `re_editor` 0.10.0 | Editor (Reqable, MIT, ADR 0096). Nushi handles highlighting without the isolates in `isolate_manager` and `isolate_contactor` (MIT). |
-| `flutter_svg` 2.5 | Script-free SVG in Markdown (Flutter, MIT). Includes `vector_graphics`, `vector_graphics_codec`, `vector_graphics_compiler` and `path_parsing`. |
+| `flutter_svg` 2.6 | Script-free SVG in Markdown (Flutter, MIT). Includes `vector_graphics`, `vector_graphics_codec`, `vector_graphics_compiler` and `path_parsing`. |
 | `path_parsing`, `xml` | Agent marks (`agent_mark.dart`) and SVG checks (`svg_image.dart`, issue #69). Both MIT. |
 
 `clearTerminal` moves the input line to the top. `terminal_select.dart` anchors a selection to text. `terminal_held_scroll.dart` scrolls during a stationary drag past the edge. Buffer changes or clears release the pin. Resizing can still shift text because the terminal keeps the pixel offset.
@@ -391,7 +391,7 @@ The root `pubspec.yaml` and `pubspec.lock` cover the entire workspace. In a fres
 
 - Bundle IBM Plex Sans and JetBrains Mono (OFL), plus Symbols Nerd Font Mono 3.5.1 (MIT, individual icon licences apply).
 - Scan uses jsQR 1.4.0 (Apache-2.0) in `app/web/qr_worker.js`.
-- The build fetches mermaid.js 12.4.0 (MIT, ADR 0057). `tools/mermaid/mermaid.lock` pins `dist/mermaid.min.js` (5.7 MB). Keep its licence in `app/assets/mermaid/`.
+- The build fetches mermaid.js 12.4.1 (MIT, ADR 0057). `tools/mermaid/mermaid.lock` pins `dist/mermaid.min.js` (5.8 MB). The standalone 13.0.0 script needs a separate plugin to render math labels. Keep its licence in `app/assets/mermaid/`.
 
 Built-in themes adapt palette values only (ADR 0086).
 

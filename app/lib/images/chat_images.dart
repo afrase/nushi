@@ -155,7 +155,7 @@ class ChatImages {
     String sha256, {
     bool Function()? wanted,
   }) {
-    if (kept(sha256) case final image?) return Future.value(image);
+    if (kept(sha256) case final image?) return Future.syncValue(image);
     final job = _jobs[sha256] ??= _Job(chatId, sha256);
     job.wanted.add(wanted ?? () => true);
     if (job.wanted.length == 1) {
@@ -176,7 +176,7 @@ class ChatImages {
               i.sha256,
             ).then((m) => ImageData(mimeType: i.mimeType, data: m.bytes))
           else
-            Future.value(i),
+            Future.syncValue(i),
       ]);
 
   void _next() {
