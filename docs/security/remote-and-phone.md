@@ -97,6 +97,12 @@ Anyone holding a paired phone has full access to chats, permissions, terminals, 
 - **Not covered:** A phone can read the token through a terminal and make those calls locally, including pairing another device.
 - **See:** [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/api/api.go` (`macOnly`).
 
+### Renaming a chat on the phone
+
+- **Reads:** The browser edits the current title in a single-line text field. Nushi allows keyboard autocorrection and asks the browser to disable spelling and form autocomplete.
+- **Sends:** **Rename** or Return sends the chat ID and trimmed title to the daemon with `RenameChat`. Cancel and blank titles send nothing.
+- **See:** `app/lib/phone/chat_sheet.dart`, `app/lib/controls/browser_line_web.dart`, [ADR 0175](../adr/0175-the-phone-edits-plain-text.md).
+
 ### Pinning and archiving chats on the phone
 
 Archiving a chat stops its agent and closes its terminals. Swiping left in the chat list only reveals the buttons.

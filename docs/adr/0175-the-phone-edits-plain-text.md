@@ -15,3 +15,7 @@ Keep the same element across layout changes. Copy edits and selection changes in
 ## Consequences
 
 Markdown markers stay visible while writing on the phone. Return inserts a plain line break. The desktop editor and the transcript keep their formatting. A browser test covers editing with the shipped font and stylesheet. Widget renders on the VM use a Flutter field to check the surrounding layout.
+
+## Amendment (2026-12-29): Renaming a chat
+
+Two selections could appear over different parts of a title, even without Markdown or line breaks. Flutter scaled the text while iOS selected text in a separate input at 16px. Use one visible HTML input for the title. Set its text and selection once when the dialog opens. The browser handles scrolling, selection and edits. Return confirms the title unless the input method is composing.

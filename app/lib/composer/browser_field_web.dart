@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:nushi/composer/composer_phone.dart';
+import 'package:nushi/controls/browser_editing_web.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:web/web.dart' as web;
@@ -118,15 +119,7 @@ class BrowserFieldState extends State<BrowserField> {
     }
   }
 
-  void _focus(bool focused) {
-    final area = _area;
-    if (area == null || !area.isConnected) return;
-    if (focused && web.document.activeElement != area) {
-      area.focus(web.FocusOptions(preventScroll: true));
-    } else if (!focused && web.document.activeElement == area) {
-      area.blur();
-    }
-  }
+  void _focus(bool focused) => focusBrowserEditor(_area, focused);
 
   // A Flutter menu or dialog above a platform view doesn't intercept DOM
   // touches. Keep a press on that overlay from moving the cursor.
@@ -252,14 +245,10 @@ class BrowserFieldState extends State<BrowserField> {
     _current = ModalRoute.isCurrentOf(context) ?? true;
     final area = _area;
     if (area == null) return;
+    styleBrowserEditor(area, t, size);
     area.style
-      ..color = _css(t.text)
-      ..setProperty('color-scheme', t.brightness.name)
-      ..setProperty('--size', '${size}px')
       ..setProperty('--line', '${line}px')
-      ..setProperty('--pad', '${_around / 2}px')
-      ..setProperty('--hint', _css(t.hintOn(t.raised)))
-      ..setProperty('--selection', _css(t.textSelection));
+      ..setProperty('--pad', '${_around / 2}px');
     _cover();
     if (resized) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -309,10 +298,4 @@ class BrowserFieldState extends State<BrowserField> {
       ),
     );
   }
-}
-
-/// CSS puts alpha last.
-String _css(Color color) {
-  final hex = color.toARGB32().toRadixString(16).padLeft(8, '0');
-  return '#${hex.substring(2)}${hex.substring(0, 2)}';
 }
