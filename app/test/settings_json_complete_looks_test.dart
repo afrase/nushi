@@ -18,7 +18,7 @@ import 'settings_json_harness.dart';
 import 'shown_source.dart' show flushWork;
 
 final Finder _list = find.byKey(
-  const ValueKey('settings-json-completions'),
+  const ValueKey('editor-completions'),
   skipOffstage: false,
 );
 

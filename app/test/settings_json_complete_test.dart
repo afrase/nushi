@@ -23,11 +23,11 @@ import 'shown_source.dart' show flushWork;
 // the finder's onstage walk doesn't follow an overlay child there once
 // the list has shown and gone, so it looks at every element.
 final Finder _list = find.byKey(
-  const ValueKey('settings-json-completions'),
+  const ValueKey('editor-completions'),
   skipOffstage: false,
 );
 final Finder _about = find.byKey(
-  const ValueKey('settings-json-completion-about'),
+  const ValueKey('editor-completion-about'),
   skipOffstage: false,
 );
 

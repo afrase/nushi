@@ -1,10 +1,9 @@
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
+import 'package:nushi/completion/completion_controller.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/settings/json_completions.dart';
-import 'package:nushi/settings/setting_choices.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// [child], a code view of [completions]' text, with its completion list
@@ -15,10 +14,10 @@ import 'package:nushi/theme/theme.dart';
 /// floating box, `Tap` rows as the prompt box's list has them, the picked
 /// one on the accent's tint) with the picked row's description under
 /// the rows. The view's keys reach the
-/// list first ([JsonCompletions.wants] in the view's `passThrough`, and
+/// list first ([CompletionController.wants] in the view's `passThrough`, and
 /// this [Focus]); a click outside it, a scroll of the view with the wheel
 /// or trackpad, the view losing the focus and the view going close it.
-class JsonCompletionFloat extends StatefulWidget {
+class CompletionFloat extends StatefulWidget {
   const new({
     required this.completions,
     required this.focusNode,
@@ -26,7 +25,7 @@ class JsonCompletionFloat extends StatefulWidget {
     super.key,
   });
 
-  final JsonCompletions completions;
+  final CompletionController<CompletionChoice> completions;
 
   /// The code view's focus: the list closes as it goes.
   final FocusNode focusNode;
@@ -42,10 +41,10 @@ class JsonCompletionFloat extends StatefulWidget {
   static const row = 26.0;
 
   @override
-  State<JsonCompletionFloat> createState() => _JsonCompletionFloatState();
+  State<CompletionFloat> createState() => _CompletionFloatState();
 }
 
-class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
+class _CompletionFloatState extends State<CompletionFloat> {
   final _portal = OverlayPortalController();
   final _scroll = ScrollController();
 
@@ -62,7 +61,7 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
   /// The side of the caret's line the list took this opening.
   final _side = _Side();
 
-  JsonCompletions get _c => widget.completions;
+  CompletionController<CompletionChoice> get _c => widget.completions;
 
   @override
   void initState() {
@@ -72,7 +71,7 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
   }
 
   @override
-  void didUpdateWidget(JsonCompletionFloat old) {
+  void didUpdateWidget(CompletionFloat old) {
     super.didUpdateWidget(old);
     if (!identical(old.completions, widget.completions)) {
       old.completions.removeListener(_changed);
@@ -111,7 +110,7 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || session != _session || !_c.isOpen) return;
         _laidOut = true;
-        final caret = _c.controller.globalRectOfCaret();
+        final caret = _c.globalRectOfCaret();
         if (caret != null) setState(() => _x = caret.left);
       });
     }
@@ -122,15 +121,15 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
     }
     setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_c.isOpen) revealRowAt(_scroll, _c.picked, _rowHeight());
+      if (mounted && _c.isOpen) revealRowAt(_scroll, _c.picked, _rowHeight());
     });
   }
 
   double _rowHeight() =>
-      MediaQuery.textScalerOf(context).scale(JsonCompletionFloat.row);
+      MediaQuery.textScalerOf(context).scale(CompletionFloat.row);
 
   Widget _float(BuildContext context) => ValueListenableBuilder<Rect?>(
-    valueListenable: _c.controller.caretRect,
+    valueListenable: _c.caretRect,
     builder: (context, caret, _) {
       final overlay = Overlay.of(context).context.findRenderObject();
       if (caret == null || overlay is! RenderBox || !overlay.hasSize) {
@@ -149,13 +148,15 @@ class _JsonCompletionFloatState extends State<JsonCompletionFloat> {
         child: TapRegion(
           onTapOutside: (_) => _c.close(),
           // Its rows take no focus: the caret stays in the view.
-          child: ExcludeFocus(
-            // Its own layer: moving the pick repaints only the list.
-            child: RepaintBoundary(
-              child: _List(
-                completions: _c,
-                scroll: _scroll,
-                rowHeight: _rowHeight(),
+          child: TextFieldTapRegion(
+            child: ExcludeFocus(
+              // Its own layer: moving the pick repaints only the list.
+              child: RepaintBoundary(
+                child: _List(
+                  completions: _c,
+                  scroll: _scroll,
+                  rowHeight: _rowHeight(),
+                ),
               ),
             ),
           ),
@@ -207,8 +208,8 @@ class _Place extends SingleChildLayoutDelegate {
   final double left;
   final _Side side;
 
-  static const double _m = JsonCompletionFloat.margin;
-  static const double _g = JsonCompletionFloat.gap;
+  static const double _m = CompletionFloat.margin;
+  static const double _g = CompletionFloat.gap;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
@@ -218,7 +219,7 @@ class _Place extends SingleChildLayoutDelegate {
     return BoxConstraints(
       maxWidth: max(
         0.0,
-        min(JsonCompletionFloat.width, constraints.maxWidth - 2 * _m),
+        min(CompletionFloat.width, constraints.maxWidth - 2 * _m),
       ),
       maxHeight: max(0.0, max(below, above)),
     );
@@ -252,7 +253,7 @@ class _List extends StatelessWidget {
     required this.rowHeight,
   });
 
-  final JsonCompletions completions;
+  final CompletionController<CompletionChoice> completions;
   final ScrollController scroll;
   final double rowHeight;
 
@@ -264,17 +265,17 @@ class _List extends StatelessWidget {
     final picked = completions.picked;
     if (shown.isEmpty) {
       return Container(
-        key: const ValueKey('settings-json-completions'),
-        width: JsonCompletionFloat.width / 2,
+        key: const ValueKey('editor-completions'),
+        width: CompletionFloat.width / 2,
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         decoration: floatBox(t),
         child: Text('No suggestions', style: theme.ui(t.textMuted)),
       );
     }
     final about = shown[picked.clamp(0, shown.length - 1)].choice.description;
-    final rows = min(shown.length, JsonCompletions.shownRows);
+    final rows = min(shown.length, completions.shownRows);
     return Container(
-      key: const ValueKey('settings-json-completions'),
+      key: const ValueKey('editor-completions'),
       padding: const EdgeInsets.all(NushiTheme.menuPad),
       decoration: floatBox(t),
       child: Column(
@@ -302,7 +303,7 @@ class _List extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
               child: Text(
                 about,
-                key: const ValueKey('settings-json-completion-about'),
+                key: const ValueKey('editor-completion-about'),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: theme.ui(t.textSecondary, size: 12),
@@ -315,8 +316,7 @@ class _List extends StatelessWidget {
   }
 }
 
-/// A row: the id or the value in code, the letters typed in the accent's
-/// ink, and its default or "Default value" muted at its end.
+/// A suggestion with matching letters in the accent colour and detail at the end.
 class _Row extends StatelessWidget {
   const new({
     required this.ranked,
@@ -324,7 +324,7 @@ class _Row extends StatelessWidget {
     required this.onTap,
   });
 
-  final RankedChoice ranked;
+  final CompletionMatch<CompletionChoice> ranked;
   final bool selected;
   final VoidCallback onTap;
 
@@ -350,7 +350,7 @@ class _Row extends StatelessWidget {
         builder: (context, box) => Row(
           children: [
             ConstrainedBox(
-              // The name whole where it fits; the default gives way first.
+              // Keep the name whole where it fits; the detail gives way first.
               constraints: BoxConstraints(
                 maxWidth: max(0.0, box.maxWidth - (c.detail.isEmpty ? 0 : 44)),
               ),

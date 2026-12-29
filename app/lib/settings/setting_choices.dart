@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:nushi/completion/completion_controller.dart';
 import 'package:nushi/settings/json_spot.dart';
 import 'package:nushi/settings/setting_info.dart';
 import 'package:nushi/text/fuzzy_score.dart';
@@ -11,29 +12,19 @@ import 'package:nushi/text/fuzzy_score.dart';
 // value, filtered and ordered as its suggest list does.
 
 /// One row of the list: a setting at a key, a value at a value.
-final class SettingChoice {
+final class SettingChoice extends CompletionChoice {
   const new({
-    required this.label,
+    required super.label,
     required this.filter,
-    required this.description,
-    this.detail = '',
+    required super.description,
+    super.detail,
     this.setting,
     this.value,
   });
 
-  /// What the row shows: the id, or the value's JSON.
-  final String label;
-
   /// What's typed is matched against: the id quoted, as JSON writes it,
   /// since the pattern starts at its opening quote; a value's JSON.
   final String filter;
-
-  /// What the row shows at its end, muted: a key's default; "Default
-  /// value" on the value that is it.
-  final String detail;
-
-  /// What the setting does, shown for the picked row.
-  final String description;
 
   /// The setting a key row names.
   final SettingInfo? setting;
@@ -43,7 +34,7 @@ final class SettingChoice {
 }
 
 /// A row as ranked for what's typed: where its label matched.
-typedef RankedChoice = ({SettingChoice choice, List<int> at});
+typedef RankedChoice = CompletionMatch<SettingChoice>;
 
 /// The rows for [spot]: at a key of the top object every setting not set
 /// there yet, at a value of a setting its values; nothing anywhere else.

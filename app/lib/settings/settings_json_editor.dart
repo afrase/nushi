@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nushi/completion/completion_float.dart';
 import 'package:nushi/controls/transcript_find.dart' show FindBar;
 import 'package:nushi/editor/go_to_line.dart';
 import 'package:nushi/editor/source_menu.dart';
@@ -9,7 +10,6 @@ import 'package:nushi/editor/sumi_menu.dart';
 import 'package:nushi/editor/sumi_theme.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/preview/preview_find.dart' show FindInSlot;
-import 'package:nushi/settings/json_completion_list.dart';
 import 'package:nushi/settings/json_completions.dart';
 import 'package:nushi/settings/settings.dart' show showWhitespace;
 import 'package:nushi/theme/theme.dart';
@@ -131,7 +131,7 @@ class _SettingsJsonEditorState extends State<SettingsJsonEditor>
       );
       return completions == null
           ? code
-          : JsonCompletionFloat(
+          : CompletionFloat(
               completions: completions,
               focusNode: widget.focusNode!,
               child: code,
