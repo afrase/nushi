@@ -82,7 +82,10 @@ func (d *Dialer) connect(ctx context.Context, relay, side, id string) (*Conn, er
 	if err != nil || (u.Scheme != "ws" && u.Scheme != "wss") || u.Host == "" {
 		return nil, fmt.Errorf("the relay %q isn't a ws:// or wss:// URL", relay)
 	}
-	u = u.JoinPath("v1", side, id)
+	if !validID.MatchString(id) {
+		return nil, errors.New("invalid relay id")
+	}
+	u = u.JoinPath("v1", url.PathEscape(side), url.PathEscape(id))
 	proxies := []*url.URL{nil}
 	if d.Proxies != nil {
 		if proxies, err = d.Proxies(u); err != nil {

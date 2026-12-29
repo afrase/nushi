@@ -103,3 +103,15 @@ func TestThroughASocks5hProxy(t *testing.T) {
 		t.Errorf("the caller's URL changed: %s", p)
 	}
 }
+
+func TestInvalidIDStopsBeforeProxyLookup(t *testing.T) {
+	d := Dialer{Proxies: func(*url.URL) ([]*url.URL, error) {
+		t.Fatal("looked up proxies for an invalid relay id")
+		return nil, nil
+	}}
+	for _, id := range []string{"..", "folder/another-id", "short"} {
+		if _, err := d.Dial(t.Context(), "wss://relay.example/base", id); err == nil {
+			t.Errorf("accepted id %q", id)
+		}
+	}
+}

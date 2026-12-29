@@ -38,6 +38,13 @@ Any script on the app origin can steal the key and run code as you on the Mac un
 
 - **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md), reviewed by subagents on 2026-10-27. `relay/web.go`.
 
+### Relay rendezvous IDs
+
+The relay uses the ID as a single URL path segment. A malformed ID could change the path before the connection starts.
+
+- **Limits:** The Go client checks the ID before proxy lookup. It and the relay accept only 16 to 128 ASCII letters, digits, underscores or hyphens.
+- **See:** [ADR 0033](../adr/0033-the-relay-is-a-dumb-pipe.md), `relay/client.go`, `relay/relay.go`.
+
 ### Static files on the relay
 
 Clients that request large files without reading them can occupy connections.
