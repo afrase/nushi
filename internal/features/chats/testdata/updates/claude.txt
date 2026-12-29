@@ -23,7 +23,7 @@ event {"Index":4,"Item":{"ID":"item-2","Kind":8,"Status":"agent_notice","Text":"
 copy ["item-1<m1p","m1p<item-2"]
 > {"sessionUpdate":"tool_call","toolCallId":"a1","title":"Task","kind":"think","status":"pending","rawInput":{},"_meta":{"claudeCode":{"toolName":"Agent"}}}
 event {"Index":5,"Item":{"Agent":"Agent","ID":"a1","Kind":3,"Started":"2000-01-01 00:00:00","Status":"pending","Subagent":{"Started":"2000-01-01 00:00:00","State":"running","Working":"2000-01-01 00:00:00"},"Title":"Task","Tool":"Agent","ToolKind":"think"}}
-event {"Status":{"Background":1,"Busy":true,"CanAskContext":true,"Started":"2000-01-01 00:00:00"}}
+event {"Status":{"Background":1,"Busy":true,"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"Started":"2000-01-01 00:00:00"}}
 saved null
 event {"Record":{"Folder":"/bakery","ID":"c1","Unfinished":[{"Kind":"subagent","Title":"Task"}]}}
 copy []
@@ -57,7 +57,7 @@ saved null
 event {"Record":{"Folder":"/bakery","ID":"c1","Unfinished":[{"Kind":"subagent","Title":"Watch the oven"},{"Kind":"command"}]}}
 > {"sessionUpdate":"tool_call_update","toolCallId":"b1","status":"completed","content":[{"type":"content","content":{"type":"text","text":"Watching"}}],"_meta":{"claudeCode":{"toolName":"Monitor","toolResponse":{"taskId":"task1"}}}}
 event {"Index":8,"Item":{"Ended":"2000-01-01 00:00:00","ID":"b1","Input":"{\n  \"description\": \"the dough\"\n}","Kind":3,"Shell":{"ID":"task1","Started":"2000-01-01 00:00:00","State":"running"},"Started":"2000-01-01 00:00:00","Status":"completed","TaskID":"task1","Text":"Watching","Title":"Monitor: the dough","Tool":"Monitor","ToolKind":"execute"}}
-event {"Status":{"Background":2,"Busy":true,"CanAskContext":true,"Started":"2000-01-01 00:00:00"}}
+event {"Status":{"Background":2,"Busy":true,"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"Started":"2000-01-01 00:00:00"}}
 saved null
 event {"Record":{"Folder":"/bakery","ID":"c1","Unfinished":[{"Kind":"subagent","Title":"Watch the oven"},{"Kind":"command","Title":"the dough"}]}}
 copy ["sm1<b1"]
@@ -111,7 +111,7 @@ event {"Record":{"Folder":"/bakery","ID":"c1","Title":"Bake and watch","Unfinish
 > pass 5s
 > {"sessionUpdate":"tool_call_update","toolCallId":"b1","_meta":{"claudeCode":{"toolName":"Monitor","task":{"id":"task1","type":"local_bash","status":"completed"}}}}
 event {"Index":8,"Item":{"Ended":"2000-01-01 00:00:00","ID":"b1","Input":"{\n  \"description\": \"the dough\"\n}","Kind":3,"Shell":{"Ended":"2000-01-01 00:00:05","ID":"task1","Started":"2000-01-01 00:00:00","State":"done"},"Started":"2000-01-01 00:00:00","Status":"completed","TaskID":"task1","Text":"Watching","Title":"Monitor: the dough","Tool":"Monitor","ToolKind":"execute"}}
-event {"Status":{"Background":1,"CanAskContext":true}}
+event {"Status":{"Background":1,"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"}}}
 saved {"title":"Bake and watch"}
 event {"Record":{"Folder":"/bakery","ID":"c1","Title":"Bake and watch","Unfinished":[{"Kind":"subagent","Title":"Watch the oven"},{"Ended":true,"Kind":"command","Title":"the dough"}]}}
 > {"sessionUpdate":"tool_call_update","toolCallId":"b1","_meta":{"claudeCode":{"toolName":"Monitor","task":{"id":"task1","type":"local_bash","status":"completed","summary":"Background command \"the dough\" completed (exit code 0)"}}}}
@@ -120,7 +120,7 @@ event {"Index":8,"Item":{"Ended":"2000-01-01 00:00:00","ID":"b1","Input":"{\n  \
 > {"sessionUpdate":"agent_message_chunk","messageId":"m2","content":{"type":"text","text":"The dough has risen."}}
 saved {"title":"Bake and watch"}
 event {"Record":{"Folder":"/bakery","ID":"c1","Title":"Bake and watch","Unfinished":[{"Kind":"subagent","Title":"Watch the oven"}]}}
-event {"Status":{"Background":1,"CanAskContext":true,"OwnTurn":true}}
+event {"Status":{"Background":1,"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"OwnTurn":true}}
 event {"Index":16,"Item":{"ID":"item-3","Kind":8,"Status":"own_turn","Text":"On its own"}}
 copy ["sm1<b1","g1<item-3"]
 event {"Index":17,"Item":{"ID":"m2","Kind":2,"Sent":"2000-01-01 00:00:05","Text":"The dough has risen."}}
@@ -136,20 +136,20 @@ event {"Usage":{"Cost":0.2,"Currency":"USD","Size":1000,"Used":300}}
 meter turn {"Agent":"claude","At":"2000-01-01 00:00:05","Chat":"c1","Costed":true,"Currency":"USD","End":"own","Folder":"/bakery","Meter":"c1","Model":"small-1","Total":0.2}
 saved {"title":"Bake and watch"}
 event {"Record":{"Folder":"/bakery","ID":"c1","Last":{"Usage":{"Cost":0.2,"Currency":"USD","Size":1000,"Used":300}},"Title":"Bake and watch","Unfinished":[{"Kind":"subagent","Title":"Watch the oven"}],"Updated":"2000-01-01 00:00:05"}}
-event {"Status":{"Background":1,"CanAskContext":true,"Ended":1,"TurnFirst":"item-3","TurnLast":"m2"}}
+event {"Status":{"Background":1,"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"Ended":1,"TurnFirst":"item-3","TurnLast":"m2"}}
 > on sub1 {"sessionUpdate":"agent_message_chunk","messageId":"sm2","content":{"type":"text","text":"Still well"}}
 event {"Index":18,"Item":{"ID":"sm2","Kind":2,"Parent":"a1","Sent":"2000-01-01 00:00:05","Text":"Still well"}}
 copy []
 > {"sessionUpdate":"tool_call_update","toolCallId":"g1","title":"A late word","_meta":{"claudeCode":{"toolName":"Bash","task":{"id":"task2","type":"local_bash","status":"running"}}}}
 saved {"title":"Bake and watch"}
 event {"Record":{"Folder":"/bakery","ID":"c1","Last":{"Usage":{"Cost":0.2,"Currency":"USD","Size":1000,"Used":300}},"Title":"Bake and watch","Unfinished":[{"Kind":"subagent","Title":"Watch the oven"},{"Kind":"command"}],"Updated":"2000-01-01 00:00:05"}}
-event {"Status":{"Background":1,"CanAskContext":true,"OwnTurn":true}}
+event {"Status":{"Background":1,"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"OwnTurn":true}}
 event {"Index":15,"Item":{"Ended":"2000-01-01 00:00:00","ID":"g1","Input":"{\n  \"command\": \"git push && git worktree list\"\n}","Kind":3,"Started":"2000-01-01 00:00:00","Status":"completed","Text":"pushed","Title":"A late word","Tool":"Bash","ToolKind":"execute"}}
 > {"sessionUpdate":"usage_update","used":300,"size":1000,"cost":{"amount":0.2,"currency":"USD"}}
 copy ["p1<g1","m2<sm2"]
 event {"Usage":{"Cost":0.2,"Currency":"USD","Size":1000,"Used":300}}
 meter turn {"Agent":"claude","At":"2000-01-01 00:00:05","Chat":"c1","Costed":true,"Currency":"USD","End":"own","Folder":"/bakery","Meter":"c1","Model":"small-1","Total":0.2}
-event {"Status":{"Background":1,"CanAskContext":true,"Ended":1}}
+event {"Status":{"Background":1,"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"Ended":1}}
 > on sub1 {"sessionUpdate":"tool_call","toolCallId":"h1","title":"SubagentHandback","status":"completed","rawInput":{"message":"The oven held at 230."},"_meta":{"claudeCode":{"toolName":"SubagentHandback","parentToolUseId":"a1"}}}
 event {"Index":19,"Item":{"Ended":"2000-01-01 00:00:05","ID":"h1","Input":"{\n  \"message\": \"The oven held at 230.\"\n}","Kind":3,"Parent":"a1","Report":true,"Started":"2000-01-01 00:00:05","Status":"completed","Text":"The oven held at 230.","Title":"SubagentHandback","Tool":"SubagentHandback"}}
 copy ["sm2<h1"]
@@ -157,7 +157,7 @@ copy ["sm2<h1"]
 saved {"title":"Bake and watch"}
 event {"Record":{"Folder":"/bakery","ID":"c1","Last":{"Usage":{"Cost":0.2,"Currency":"USD","Size":1000,"Used":300}},"Title":"Bake and watch","Unfinished":[{"Kind":"command"},{"Ended":true,"Kind":"subagent","Title":"Watch the oven"}],"Updated":"2000-01-01 00:00:05"}}
 event {"Index":5,"Item":{"Agent":"Explore","AgentID":"sub1","Ended":"2000-01-01 00:00:00","ID":"a1","Input":"{\n  \"subagent_type\": \"Explore\",\n  \"prompt\": \"Watch it\",\n  \"model\": \"small\",\n  \"run_in_background\": true\n}","Kind":3,"Model":"small","Prompt":"Watch it","RanModel":"Small 1","Started":"2000-01-01 00:00:00","Status":"completed","Subagent":{"Ended":"2000-01-01 00:00:05","Reported":true,"Result":"The oven held at 230.","Said":"done","Session":"sub1","Started":"2000-01-01 00:00:00","State":"done","Tokens":90,"Worked":1500000000},"Text":"Async agent launched successfully.","Title":"Watch the oven","Tool":"Agent","ToolKind":"think","Totals":{"Duration":1500000000,"Tokens":90}}}
-event {"Status":{"CanAskContext":true}}
+event {"Status":{"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"}}}
 > {"sessionUpdate":"tool_call_update","toolCallId":"w1","_meta":{"claudeCode":{"toolName":"Workflow","task":{"id":"w0a1b2c3d","type":"local_workflow","status":"failed","summary":"The oven went out"}}}}
 event {"Index":9,"Item":{"Ended":"2000-01-01 00:00:00","ID":"w1","Kind":3,"Started":"2000-01-01 00:00:00","Status":"completed","TaskID":"w0a1b2c3d","Text":"Workflow launched in background. Task ID: w0a1b2c3d\nSummary: Bake every loaf\nRun ID: wf_0a1b2c3d-4e5","Title":"Workflow again","Tool":"Workflow","Workflow":{"Description":"Bake every loaf","End":"failed","Ended":"2000-01-01 00:00:05","Folder":"/bakery","Name":"bake-all","RunID":"wf_0a1b2c3d-4e5","Session":"s1","Started":"2000-01-01 00:00:00","State":"failed","Summary":"The oven went out","TaskID":"w0a1b2c3d"}},"WorkflowEnded":true}
 copy ["item-2<a1","b1<w1"]
@@ -166,7 +166,7 @@ copy ["item-2<a1","b1<w1"]
 saved {"title":"Bake and watch"}
 event {"Record":{"Folder":"/bakery","ID":"c1","Last":{"Usage":{"Cost":0.2,"Currency":"USD","Size":1000,"Used":300}},"Title":"Bake and watch","Unfinished":[{"Kind":"command"}],"Updated":"2000-01-01 00:00:05"}}
 > {"sessionUpdate":"tool_call","toolCallId":"k1","title":"TaskStop","status":"completed","rawInput":{"task_id":"task1"},"_meta":{"claudeCode":{"toolName":"TaskStop"}}}
-event {"Status":{"CanAskContext":true,"OwnTurn":true}}
+event {"Status":{"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"OwnTurn":true}}
 event {"Index":20,"Item":{"ID":"item-4","Kind":8,"Status":"own_turn","Text":"On its own"}}
 copy ["h1<item-4"]
 event {"Index":21,"Item":{"Ended":"2000-01-01 00:00:55","ID":"k1","Input":"{\n  \"task_id\": \"task1\"\n}","Kind":3,"Started":"2000-01-01 00:00:55","Status":"completed","Stops":"task1","Title":"TaskStop","Tool":"TaskStop"}}
@@ -180,9 +180,9 @@ event {"Usage":{"Cost":0.3,"Currency":"USD","Size":1000,"Used":310}}
 meter turn {"Agent":"claude","At":"2000-01-01 00:00:55","Chat":"c1","Costed":true,"Currency":"USD","End":"own","Folder":"/bakery","Meter":"c1","Model":"small-1","Total":0.3}
 saved {"title":"Bake and watch"}
 event {"Record":{"Folder":"/bakery","ID":"c1","Last":{"Usage":{"Cost":0.3,"Currency":"USD","Size":1000,"Used":310}},"Title":"Bake and watch","Unfinished":[{"Kind":"command"}],"Updated":"2000-01-01 00:00:55"}}
-event {"Status":{"Acted":true,"CanAskContext":true,"Ended":1,"TurnFirst":"item-4","TurnLast":"sm9"}}
+event {"Status":{"Acted":true,"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"Ended":1,"TurnFirst":"item-4","TurnLast":"sm9"}}
 > {"sessionUpdate":"agent_message_chunk","messageId":"sm9","content":{"type":"text","text":"Another's, by the same id"}}
-event {"Status":{"CanAskContext":true,"OwnTurn":true}}
+event {"Status":{"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"OwnTurn":true}}
 event {"Index":23,"Item":{"ID":"item-5","Kind":8,"Status":"own_turn","Text":"On its own"}}
 copy ["sm9<item-5"]
 event {"Index":24,"Item":{"ID":"sm9","Kind":2,"Sent":"2000-01-01 00:00:55","Text":"Another's, by the same id"}}
@@ -233,7 +233,7 @@ item {"ForkAt":"sm9","ID":"u6","Kind":1,"RelayCall":"b1","RelayStop":true,"Relay
 item {"ID":"u7","Kind":1,"RelayCall":"a1","RelayState":"relayed","RelayTo":"Explore","RelayedBy":"q1","Text":"How hot is it?"}
 item {"ID":"item-6","Kind":8,"Status":"own_turn","Text":"On its own"}
 item {"AgentID":"sub1","Ended":"2000-01-01 00:00:55","ID":"q1","Input":"{\n  \"to\": \"sub1\",\n  \"message\": \"How hot is it?\"\n}","Kind":3,"Started":"2000-01-01 00:00:55","Status":"completed","Title":"SendMessage","Tool":"SendMessage"}
-chat {"commands":[{"Description":"Make room","Name":"compact"},{"Description":"Switch to plan mode; with a description, start planning it","Hint":"[description]","Name":"plan"}],"config":[{"Category":"model","Current":"oven","ID":"model","Name":"Model","Type":"select","Values":[{"Default":true,"Group":"Indoor","Name":"Default (recommended)","Value":"oven"}]},{"Category":"ultracode","Current":"false","Description":"Standing multi-agent workflows on every task; changing it restarts the chat's agent","ID":"nushi:ultracode","Name":"Ultracode","Type":"boolean"}],"costed":true,"model":"small-1","noted":true,"own":true,"status":{"CanAskContext":true,"OwnTurn":true},"tasks":3,"titled":true,"unsaved":[],"usage":{"Cost":0.3,"Currency":"USD","Size":1000,"Used":310}}
+chat {"commands":[{"Description":"Make room","Name":"compact"},{"Description":"Switch to plan mode; with a description, start planning it","Hint":"[description]","Name":"plan"}],"config":[{"Category":"model","Current":"oven","ID":"model","Name":"Model","Type":"select","Values":[{"Default":true,"Group":"Indoor","Name":"Default (recommended)","Value":"oven"}]},{"Category":"ultracode","Current":"false","Description":"Standing multi-agent workflows on every task; changing it restarts the chat's agent","ID":"nushi:ultracode","Name":"Ultracode","Type":"boolean"}],"costed":true,"model":"small-1","noted":true,"own":true,"status":{"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"OwnTurn":true},"tasks":3,"titled":true,"unsaved":[],"usage":{"Cost":0.3,"Currency":"USD","Size":1000,"Used":310}}
 > replay
 > {"sessionUpdate":"user_message_chunk","messageId":"r1","content":{"type":"text","text":"Bake and watch"},"_meta":{"claudeCode":{"timestamp":"2026-12-20T06:00:00.5Z"}}}
 > {"sessionUpdate":"user_message_chunk","messageId":"r2","content":{"type":"text","text":"[Request interrupted by user]"}}
@@ -275,4 +275,4 @@ item {"ForkAt":"sm9","ID":"u6","Kind":1,"RelayCall":"b1","RelayStop":true,"Relay
 item {"ID":"u7","Kind":1,"RelayCall":"a1","RelayState":"relayed","RelayTo":"Explore","RelayedBy":"q1","Text":"How hot is it?"}
 item {"ID":"item-6","Kind":8,"Status":"own_turn","Text":"On its own"}
 item {"AgentID":"sub1","Ended":"2000-01-01 00:00:55","ID":"q1","Input":"{\n  \"to\": \"sub1\",\n  \"message\": \"How hot is it?\"\n}","Kind":3,"Started":"2000-01-01 00:00:55","Status":"completed","Title":"SendMessage","Tool":"SendMessage"}
-chat {"commands":[{"Description":"Make room","Name":"compact"},{"Description":"Switch to plan mode; with a description, start planning it","Hint":"[description]","Name":"plan"}],"config":[{"Category":"model","Current":"oven","ID":"model","Name":"Model","Type":"select","Values":[{"Default":true,"Group":"Indoor","Name":"Default (recommended)","Value":"oven"}]},{"Category":"ultracode","Current":"false","Description":"Standing multi-agent workflows on every task; changing it restarts the chat's agent","ID":"nushi:ultracode","Name":"Ultracode","Type":"boolean"}],"costed":true,"model":"small-1","own":true,"status":{"CanAskContext":true,"OwnTurn":true},"tasks":3,"titled":true,"unsaved":[],"usage":{"Cost":0.3,"Currency":"USD","Size":1000,"Used":310}}
+chat {"commands":[{"Description":"Make room","Name":"compact"},{"Description":"Switch to plan mode; with a description, start planning it","Hint":"[description]","Name":"plan"}],"config":[{"Category":"model","Current":"oven","ID":"model","Name":"Model","Type":"select","Values":[{"Default":true,"Group":"Indoor","Name":"Default (recommended)","Value":"oven"}]},{"Category":"ultracode","Current":"false","Description":"Standing multi-agent workflows on every task; changing it restarts the chat's agent","ID":"nushi:ultracode","Name":"Ultracode","Type":"boolean"}],"costed":true,"model":"small-1","own":true,"status":{"CanAskContext":true,"CurrentModel":{"Group":"Indoor","Name":"Default (recommended)","Value":"oven"},"OwnTurn":true},"tasks":3,"titled":true,"unsaved":[],"usage":{"Cost":0.3,"Currency":"USD","Size":1000,"Used":310}}

@@ -303,11 +303,14 @@ type Chat struct {
 	Seq      int64     // the last event the snapshot includes
 }
 
-// Status is whether a chat is running a turn, and how the last one ended.
+// Status is the state of a chat the app can show without its transcript.
 type Status struct {
-	Busy    bool
-	Started time.Time // when the running turn started
-	Waiting bool      // a permission prompt or question waits on the user
+	// CurrentModel names the active model and its provider for the chat
+	// list. A chat that hasn't opened yet may have only a saved value.
+	CurrentModel ConfigValue
+	Busy         bool
+	Started      time.Time // when the running turn started
+	Waiting      bool      // a permission prompt or question waits on the user
 	// Worked is how long the turn worked before Working, when it began to
 	// work again (zero while it waits on the user, and once it ended): its
 	// time without the user's waits. Once it ends, Worked is all it worked,

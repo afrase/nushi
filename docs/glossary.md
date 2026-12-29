@@ -93,6 +93,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Type to write** | Typing goes to the composer when no other text field has focus. | `typeIntoBox`, `type_to_box.dart`, `Draft.typed`, `openMenus` | 0121 |
 | **Peek** | A temporary sidebar over the chat. | `SidebarBeside`, `sidebar_beside.dart`, `Sidebar.floating` | 0118 |
 | **Arrange menu** | Sidebar controls for grouping, sorting, row details, sections and projects. | `ArrangeButton`, `arrangeSidebar` | 0089 |
+| **Model and provider** | Optional second line in a desktop chat row. Shows the current model and, when known, its provider. | `RowPart.model`, `SidebarRow` | |
 | **Project's sort** | A project-specific override of the sidebar order. | `ProjectSort`, `sidebar.projectSorts` | 0120 |
 | **Section** | A custom group of chats below Pinned. The Mac stores its name and order locally. | `Section`, `sidebarSections`, `sidebar_sections.dart` | 0089 |
 | **Pinned** | Chats above the project lists. The daemon shares pin order with the phone. | `ChatRecord.Pin`, `PinChats`, `PinnedSection` | 0064 |

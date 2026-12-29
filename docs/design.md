@@ -80,7 +80,7 @@ Use `shadow` for ordinary shadows and `floatShadow` for floating surfaces. Doubl
 
 - Transcript colours include `userBand*`, `agentText`, `inlineCode`/`inlineCodeText`, `toolAccent`, `subagentTint`/`subagentAccent`, `findingsAccent` and `shine`/`shineBand`.
 - Use `selectionBar*` for the transcript, file source and Markdown selection toolbar. `SelectionFloat` follows the selection during paint. It keeps its side and stops at the visible edge. `FloatClear` reserves space for Jump to latest and Find.
-- Marks use `claude`, `ante`, `ompPlug`, `pi`, `pig`, `freehand`, `monogramText`, `gold` and `avatars`.
+- Marks use `claude`, `ante`, `ompPlug`, `pi`, `pig`, `freehand`, `monogramText`, `gold` and `avatars`. Deshi’s belt uses `avatars.teal`.
 - Code uses `syntax` by `Capture`, `terminal` for ANSI and `diff`. On tinted backgrounds, `codeOn` adjusts lightness to preserve the original contrast up to 3:1 (`codeOnTintContrast`, ADR [0086](adr/0086-color-themes.md)). Keep the hue. Nushi removed `EditorInk` on 2026-11-27 after Find froze on a Mac. The current renderer no longer uses `InkedSelection`.
 
 Give each new token a value in every built-in theme. Add it to `theme_file.dart` (ADR [0086](adr/0086-color-themes.md)).
@@ -115,7 +115,7 @@ Use 13 for editor code and 12 for transcript blocks and tool rows. On the phone,
 | `iconGap` | 2 | icon buttons, which carry their own padding |
 | `menuPad` | 5 | a menu's edge and its rows |
 
-Use 56 for `PaneHeader.height` and 44 for Changes. Use 36 for tool and shortcut rows and 34 for sidebar rows. Settings rows need at least 46. Menu rows use 30 and the composer row uses 32. Phone targets use 44 (`TouchTargets`).
+Use 56 for `PaneHeader.height` and 44 for Changes. Use 36 for tool and shortcut rows and 34 for sidebar rows. A sidebar row with **Model and provider** uses 48. Align the second line (12, `textMuted`) with the title and let it extend under the branch. Settings rows need at least 46. Menu rows use 30 and the composer row uses 32. Phone targets use 44 (`TouchTargets`).
 
 Limit the transcript to 800 (`chatWidth`). The details panel takes 320 between the transcript and full-height side panes. When space runs short (ADR [0123](adr/0123-side-panes-right-of-the-rail.md)), `besideFit` and `placedPanes` apply these rules.
 

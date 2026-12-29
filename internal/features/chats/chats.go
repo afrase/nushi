@@ -494,15 +494,14 @@ func (s *Service) List() ([]model.ChatRecord, error) {
 	return list, err
 }
 
-// Status returns whether a chat works or waits on the user, without
-// reopening it. One not opened since the daemon started sleeps, unless it
-// is archived.
+// Status returns the state of a chat without reopening it. One not opened
+// since the daemon started sleeps, unless it is archived.
 func (s *Service) Status(sess model.ChatRecord) model.Status {
 	s.mu.Lock()
 	c := s.chats[sess.ID]
 	s.mu.Unlock()
 	if c == nil {
-		st := model.Status{Asleep: !sess.Archived}
+		st := model.Status{Asleep: !sess.Archived, CurrentModel: listedModel(nil, sess.Picks[modelPick])}
 		st.Images, st.CanFork, st.CanRewind = remembered(sess.Took)
 		st.CanRewind = st.CanRewind && !sess.Assistant // refused (ErrAssistant)
 		lastStatus(&st, sess)
@@ -578,7 +577,8 @@ func (c *chat) statusLocked() model.Status {
 	rewind = rewind && !c.record.Assistant // refused (ErrAssistant); fork still opens its side chats
 	c.clock.wait(c.waitsLocked(), time.Now())
 	side, sideTodo := c.sideShownLocked()
-	return model.Status{Busy: c.busyLocked(), Started: c.started, Waiting: c.waitsLocked(), CanFork: fork, Images: images,
+	return model.Status{CurrentModel: listedModel(c.config, c.record.Picks[modelPick]),
+		Busy: c.busyLocked(), Started: c.started, Waiting: c.waitsLocked(), CanFork: fork, Images: images,
 		Worked: c.clock.worked, Working: c.clock.working, Timed: c.clock.timed,
 		CanRewind: rewind, MCPChanged: c.mcpChanged, CanAskContext: !idle && c.canAskContextLocked() == nil, CanWriteCommit: !idle && c.canWriteCommitLocked() == nil,
 		Asleep: idle && !c.reopenFailed, ReopenFailed: idle && c.reopenFailed, SessionGone: idle && c.reopenFailed && c.sessionGone, CanSleep: c.parent == nil && c.canSleepLocked() == nil,

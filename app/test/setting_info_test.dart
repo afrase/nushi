@@ -50,7 +50,7 @@ void main() {
       text,
       contains(
         '  // Each item one of: "status", "agent", "branch", "project", '
-        '"time".\n  "sidebar.rowShows": ["status", "agent", "branch", '
+        '"time", "model".\n  "sidebar.rowShows": ["status", "agent", "branch", '
         '"project"]',
       ),
     );

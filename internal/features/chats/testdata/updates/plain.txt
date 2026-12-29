@@ -15,14 +15,14 @@ event {"Config":[{"Category":"model","Current":"oven","ID":"model","Name":"Model
 saved {"mode":"plan"}
 event {"Record":{"Folder":"/bakery","ID":"c1","Mode":"plan"}}
 > {"sessionUpdate":"agent_message_chunk","messageId":"early","content":{"type":"text","text":"Good morning"}}
-event {"Status":{"OwnTurn":true}}
+event {"Status":{"CurrentModel":{"Name":"Oven","Value":"oven"},"OwnTurn":true}}
 event {"Item":{"ID":"early","Kind":2,"Sent":"2000-01-01 00:00:00","Text":"Good morning"}}
 copy []
 > user u1 Which loaf is first?
 event {"Index":1,"Item":{"ForkAt":"early","ID":"u1","Kind":1,"Rewindable":true,"Text":"Which loaf is first?"}}
 copy ["<early","early<u1"]
 > turn
-event {"Status":{"Busy":true,"Started":"2000-01-01 00:00:00"}}
+event {"Status":{"Busy":true,"CurrentModel":{"Name":"Oven","Value":"oven"},"Started":"2000-01-01 00:00:00"}}
 > {"sessionUpdate":"agent_thought_chunk","messageId":"m1","content":{"type":"text","text":"Rye needs "}}
 event {"Index":2,"Item":{"ID":"thought-m1","Kind":6,"Text":"Rye needs "}}
 copy []
@@ -102,7 +102,7 @@ event {"Index":9,"Item":{"ID":"t3","Kind":3,"Started":"2000-01-01 00:00:05","Sta
 copy []
 > rest
 > {"sessionUpdate":"tool_call_update","toolCallId":"t3","status":"completed"}
-event {"Status":{"OwnTurn":true}}
+event {"Status":{"CurrentModel":{"Name":"Oven","Value":"oven"},"OwnTurn":true}}
 event {"Index":9,"Item":{"Ended":"2000-01-01 00:00:05","ID":"t3","Kind":3,"Started":"2000-01-01 00:00:05","Status":"completed","Title":"Knead"}}
 copy ["t2<t3"]
 > {"sessionUpdate":"agent_message_chunk","messageId":"m2","content":{"type":"text","text":"The timer rang."}}
@@ -121,11 +121,11 @@ event {"Usage":{"Cost":0.5,"Currency":"EUR","Size":8000,"Used":1400}}
 meter turn {"Agent":"plain","At":"2000-01-01 00:00:05","Before":0.25,"Chat":"c1","Costed":true,"Currency":"EUR","End":"own","Folder":"/bakery","Meter":"c1","Model":"oven","Total":0.5}
 event {"Index":12,"Item":{"Ended":"2000-01-01 00:00:05","ID":"t4","Kind":3,"Started":"2000-01-01 00:00:05","Status":"in_progress","Title":"Look in the oven"}}
 copy ["m2<t4"]
-event null
+event {"Status":{"CurrentModel":{"Name":"Oven","Value":"oven"}}}
 > {"sessionUpdate":"plan","entries":[{"content":"Feed the starter","status":"completed","priority":"high"},{"content":"Bake","status":"in_progress","priority":"low"}]}
 event {"Index":6,"Item":{"ID":"item-3","Kind":7,"Plan":[{"Content":"Feed the starter","Status":"completed"},{"Content":"Bake","Status":"in_progress"}]}}
 > {"sessionUpdate":"agent_message_chunk","messageId":"m3","content":{"type":"resource_link","uri":"file:///bakery/rye.md","name":"rye.md"}}
-event {"Status":{"OwnTurn":true}}
+event {"Status":{"CurrentModel":{"Name":"Oven","Value":"oven"},"OwnTurn":true}}
 event {"Index":13,"Item":{"ID":"item-5","Kind":8,"Status":"own_turn","Text":"On its own"}}
 copy ["t4<item-5"]
 > user u2 And then?
@@ -165,7 +165,7 @@ item {"ForkAt":"m2","ID":"u2","Kind":1,"Rewindable":true,"Text":"And then?"}
 item {"ID":"item-6","Kind":7,"Plan":[{"Content":"Cool","Status":"pending"}]}
 item {"ID":"u3","Kind":1,"Text":"Typed elsewhere"}
 item {"ID":"u4","Kind":1,"Scheduled":"morning-bake","Text":"Start the oven"}
-chat {"before":0.25,"commands":[],"config":[{"Category":"model","Current":"oven","ID":"model","Name":"Model","Type":"select","Values":[{"Name":"Oven","Value":"oven"},{"Name":"Stove","Value":"stove"}]},{"Category":"mode","Current":"plan","ID":"mode","Name":"Mode","Type":"select","Values":[{"Name":"Ask","Value":"ask"},{"Name":"Plan","Value":"plan"}]},{"Current":"true","ID":"loud","Name":"Loud","Type":"boolean"}],"costed":true,"model":"oven","own":true,"status":{"OwnTurn":true},"titled":true,"unsaved":["item-3","item-6","u4"],"usage":{"Cost":0.5,"Currency":"EUR","Size":8000,"Used":1400}}
+chat {"before":0.25,"commands":[],"config":[{"Category":"model","Current":"oven","ID":"model","Name":"Model","Type":"select","Values":[{"Name":"Oven","Value":"oven"},{"Name":"Stove","Value":"stove"}]},{"Category":"mode","Current":"plan","ID":"mode","Name":"Mode","Type":"select","Values":[{"Name":"Ask","Value":"ask"},{"Name":"Plan","Value":"plan"}]},{"Current":"true","ID":"loud","Name":"Loud","Type":"boolean"}],"costed":true,"model":"oven","own":true,"status":{"CurrentModel":{"Name":"Oven","Value":"oven"},"OwnTurn":true},"titled":true,"unsaved":["item-3","item-6","u4"],"usage":{"Cost":0.5,"Currency":"EUR","Size":8000,"Used":1400}}
 > replay
 > {"sessionUpdate":"user_message_chunk","messageId":"u1","content":{"type":"text","text":"Which loaf is first?"},"_meta":{"nushi.sent":"2026-12-20T06:00:00Z"}}
 copy []
@@ -184,7 +184,7 @@ copy []
 copy ["item-2<item-3","u2<item-6","u3<u4"]
 event {"Usage":{"Cost":0.5,"Currency":"EUR","Size":8000,"Used":1500}}
 meter turn {"Agent":"plain","At":"2000-01-01 00:00:05","Before":0.25,"Chat":"c1","Costed":true,"Currency":"EUR","End":"own","Folder":"/bakery","Meter":"c1","Model":"oven","Total":0.5}
-event {"Status":{"Busy":true}}
+event {"Status":{"Busy":true,"CurrentModel":{"Name":"Oven","Value":"oven"}}}
 > {"sessionUpdate":"session_info_update","title":"The first loaf again"}
 saved {"mode":"plan","title":"The first loaf again"}
 event {"Record":{"Folder":"/bakery","ID":"c1","Mode":"plan","Title":"The first loaf again"}}
@@ -215,4 +215,4 @@ item {"ForkAt":"m2","ID":"u2","Kind":1,"Rewindable":true,"Text":"And then?"}
 item {"ID":"item-6","Kind":7,"Plan":[{"Content":"Cool","Status":"pending"}]}
 item {"ID":"u3","Kind":1,"Text":"Typed elsewhere"}
 item {"ID":"u4","Kind":1,"Scheduled":"morning-bake","Text":"Start the oven"}
-chat {"before":0.25,"commands":[],"config":[{"Category":"model","Current":"oven","ID":"model","Name":"Model","Type":"select","Values":[{"Name":"Oven","Value":"oven"},{"Name":"Stove","Value":"stove"}]},{"Category":"mode","Current":"plan","ID":"mode","Name":"Mode","Type":"select","Values":[{"Name":"Ask","Value":"ask"},{"Name":"Plan","Value":"plan"}]},{"Current":"true","ID":"loud","Name":"Loud","Type":"boolean"}],"costed":true,"model":"oven","titled":true,"unsaved":[],"usage":{"Cost":0.5,"Currency":"EUR","Size":8000,"Used":1600}}
+chat {"before":0.25,"commands":[],"config":[{"Category":"model","Current":"oven","ID":"model","Name":"Model","Type":"select","Values":[{"Name":"Oven","Value":"oven"},{"Name":"Stove","Value":"stove"}]},{"Category":"mode","Current":"plan","ID":"mode","Name":"Mode","Type":"select","Values":[{"Name":"Ask","Value":"ask"},{"Name":"Plan","Value":"plan"}]},{"Current":"true","ID":"loud","Name":"Loud","Type":"boolean"}],"costed":true,"model":"oven","status":{"CurrentModel":{"Name":"Oven","Value":"oven"}},"titled":true,"unsaved":[],"usage":{"Cost":0.5,"Currency":"EUR","Size":8000,"Used":1600}}
