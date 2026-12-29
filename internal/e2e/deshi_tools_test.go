@@ -354,6 +354,7 @@ func TestAnotherChatWritesToDeshi(t *testing.T) {
 // description that has grown too long fails here.
 func TestNushisToolsStandWholeInTheNote(t *testing.T) {
 	b := newBakery(t, fake.Reply{fake.Text("Hello.")})
+	b.allowPruning(true)
 	turnOnIn(t, b.d, "fake")
 	id := b.start(&nushiv1.StartChatRequest{Agent: "deshi", Folder: b.folder, JiraSite: "https://garden-and-bakery.example.net", JiraKey: "BREAD-1234"})
 	b.pick(id, "model", "oven/rye-1")
@@ -379,8 +380,10 @@ func TestNushisToolsStandWholeInTheNote(t *testing.T) {
 			t.Errorf("the chat has no %s: that isn't every tool", name)
 		}
 	}
-	if !strings.Contains(lines, "\n- ask(") {
-		t.Error("ask isn't there")
+	for _, name := range []string{"ask", "prune_context"} {
+		if !strings.Contains(lines, "\n- "+name+"(") {
+			t.Errorf("%s isn't there", name)
+		}
 	}
 	// Every agent that can start is named too, more than any computer has.
 	_, ready, _ := strings.Cut(string(all["chat_new"]), "Ready now: ")

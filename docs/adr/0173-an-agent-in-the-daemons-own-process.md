@@ -128,3 +128,9 @@ The system gives one memory footprint for the whole daemon. `GetMemory` (API 200
 This measures transcript storage, not a share of physical memory. Strings can share storage, the library has its own state and Go can keep pages after Sleep. The app neither adds these sizes to the total nor subtracts them from the daemon.
 
 Deshi’s commands do run in their own processes. The agent reports live process IDs and start times, never ones from replay. A matching direct child of the daemon and its descendants count in `chats` instead of `other`. Unmatched children, including separate tool servers, stay in **Terminals and other**. Each process tree still counts once.
+
+## Amended 2026-12-29: model-directed context pruning
+
+The model may know that it no longer needs a large tool result. Omitting it can save input tokens but can also invalidate a cached prompt. The user opts in with **Let Deshi trim old tool results**. The adapter offers Deshi’s `PruneContextTool()` through the existing `nushi` server. Changing the switch leaves the chat’s fixed tool definitions alone.
+
+Deshi, not Nushi, validates each selection and records the change in its log. It handles provider requirements such as signed thinking. Nushi shows a notice for `ShrinkByModel` instead of reporting a refused request. Neither the transcript nor the original files are edited.

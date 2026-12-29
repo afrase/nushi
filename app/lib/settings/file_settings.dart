@@ -266,6 +266,9 @@ const Set<String> settingsOfDeshiPromptApi = {'deshi.instructions'};
 /// The settings of the file a daemon knows only from `deshiApisApi` on.
 const Set<String> settingsOfDeshiApisApi = {'deshi.prompt', 'deshi.modelsDev'};
 
+/// The settings the daemon knows only from `deshiPruningApi` on.
+const Set<String> settingsOfDeshiPruningApi = {'deshi.pruneContext'};
+
 /// [text]'s comma-separated words as a list, blanks around each and empty
 /// ones left out: a list setting kept in `app.json` as one line.
 List<String> commaList(String text) => [
@@ -302,4 +305,5 @@ final List<DaemonFileSetting> daemonFileSettings = [
   (id: 'deshi.prompt', value: null),
   (id: 'deshi.instructions', value: null),
   (id: 'deshi.modelsDev', value: null),
+  (id: 'deshi.pruneContext', value: null),
 ];

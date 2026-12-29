@@ -143,6 +143,9 @@ func shrunk(b harness.Shrunk) string {
 	if b.Outputs > 0 {
 		out = append(out, plural(b.Outputs, "older output"))
 	}
+	if b.Why == harness.ShrinkByModel {
+		return "The model omitted " + strings.Join(out, " and ") + " from future requests. Nothing was deleted."
+	}
 	if len(out) == 0 { // then the library left out nothing but this, maybe on a guess
 		return "The request only went through without the model's earlier thinking. The chat goes on without it."
 	}

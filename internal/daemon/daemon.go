@@ -208,7 +208,10 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 			sv.Connections = a.Connections
 			chatSvc.UsePrices(a.Connections)
 			a.Connections.UseTrust(trustSvc)
-			a.Connections.UseNushi(toolSvc, deshi.Wishes{Prompt: set.DeshiPrompt, Instructions: set.DeshiInstructions, ModelsDev: set.DeshiModelsDev, Catalog: l.ModelsDev()})
+			a.Connections.UseNushi(toolSvc, deshi.Wishes{
+				Prompt: set.DeshiPrompt, Instructions: set.DeshiInstructions, PruneContext: set.DeshiPruneContext,
+				ModelsDev: set.DeshiModelsDev, Catalog: l.ModelsDev(),
+			})
 		}
 	}
 	toolDeps := otherchats.Deps{Untrusted: untrusted(trustSvc), MessageChats: set.AgentsMessageChats}
