@@ -1,6 +1,6 @@
 # 0173. An agent runs in the daemon's own process
 
-Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers), 2026-12-26 (skills) and 2026-12-28 (inspection, a ChatGPT plan).
+Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers), 2026-12-26 (skills), 2026-12-28 (inspection, a ChatGPT plan) and 2026-12-29 (sleep and memory).
 
 ## Context
 Every agent so far is a program of its own that speaks the Agent Client Protocol to the daemon, some through a bridge. deshi (`github.com/afrase/deshi`) is a Go library: one shell tool, a chat that is one file which only grows, and an API of numbered events. A bridge for it would be a second process that turns those events into ACP updates, which the daemon then turns back, and on the way loses what the library knows and ACP has no words for: that a turn is its own, how it ended, that a try of a request is void and when the next one starts, the end of a command in the background.
@@ -109,8 +109,14 @@ A connection can use the user's ChatGPT plan in place of a key. The library sign
 
 Turned down: the sign-in of Codex, which is another program's; a general way for accounts of other vendors, as there is no second one.
 
-## Amended 2026-12-29: sleep without a process
+## Amended 2026-12-29: sleep and memory in a shared process
 
 An idle Deshi session releases its log records, but Nushi still holds the transcript and the adapter still holds session state. Exempting Deshi from [sleep](0032-idle-chats-sleep.md) kept both until the chat was archived or the daemon stopped.
 
 Sleep closes the agent for that chat only. Once it ends, the daemon drops the reference it kept to wait for the close. The chat can [release its transcript](0103-an-asleep-chat-lets-go-of-its-transcript.md) when the copy is complete. On wake, Deshi opens the same session and its history decides what to show, as after a restart.
+
+The system gives one memory footprint for the whole daemon. `GetMemory` (API 198) reports the size of each awake Deshi chat’s transcript separately, under `transcripts`. It counts the item array, string bytes per field, slice capacities and pointed-to values. A side chat counts with its parent, adding only the item slots for the inherited part. Images held by reference don’t count their bytes on disk. No copy is loaded for this reading.
+
+This measures transcript storage, not a share of physical memory. Strings can share storage, the library has its own state and Go can keep pages after Sleep. The app neither adds these sizes to the total nor subtracts them from the daemon.
+
+Deshi’s commands do run in their own processes. The agent reports live process IDs and start times, never ones from replay. A matching direct child of the daemon and its descendants count in `chats` instead of `other`. Unmatched children, including separate tool servers, stay in **Terminals and other**. Each process tree still counts once.

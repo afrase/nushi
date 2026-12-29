@@ -98,6 +98,9 @@ func TestAnotherProgramsBackgroundCommand(t *testing.T) {
 	if got := state(); got != model.RunStarted {
 		t.Errorf("it is %q", got)
 	}
+	if len(g.CommandProcesses()) != 0 {
+		t.Error("counted another program's command from the history")
+	}
 	testcheck.NoErr(t, other.Close(t.Context()))
 	testcheck.Wait(t, "the chat to be free", func() bool { return g.Free(t.Context(), sid) == nil })
 	g.until("its end", func(e model.AgentEvent) bool {

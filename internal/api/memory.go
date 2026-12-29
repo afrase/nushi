@@ -20,9 +20,15 @@ func (s *server) GetMemory(_ context.Context, req *connect.Request[nushiv1.GetMe
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	resp := &nushiv1.GetMemoryResponse{Daemon: int64(r.Daemon), App: int64(r.App), Other: int64(r.Other), Chats: map[string]int64{}}
+	resp := &nushiv1.GetMemoryResponse{
+		Daemon: int64(r.Daemon), App: int64(r.App), Other: int64(r.Other),
+		Chats: map[string]int64{}, Transcripts: map[string]int64{},
+	}
 	for id, n := range r.Chats {
 		resp.Chats[id] = int64(n)
+	}
+	for id, n := range r.Transcripts {
+		resp.Transcripts[id] = int64(n)
 	}
 	return connect.NewResponse(resp), nil
 }

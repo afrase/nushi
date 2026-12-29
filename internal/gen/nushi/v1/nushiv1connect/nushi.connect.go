@@ -791,10 +791,10 @@ type NushiServiceClient interface {
 	// refused as SendPrompt is (Unavailable, reason restarting: the app asks
 	// the new daemon). (API 146)
 	WakeChat(context.Context, *connect.Request[v1.WakeChatRequest]) (*connect.Response[v1.WakeChatResponse], error)
-	// The daemon's settings, and changing them.
-	// Says how much memory Nushi takes, as footprint (Activity Monitor's
-	// Memory), in bytes: a few milliseconds' work.
+	// Process footprints in bytes, and sizes of transcripts for agents that
+	// share the daemon process (already included in the daemon footprint).
 	GetMemory(context.Context, *connect.Request[v1.GetMemoryRequest]) (*connect.Response[v1.GetMemoryResponse], error)
+	// The daemon's settings, and changing them.
 	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	SetSettings(context.Context, *connect.Request[v1.SetSettingsRequest]) (*connect.Response[v1.SetSettingsResponse], error)
 	// The settings file, User/settings.json in the data folder (ADR 0166):
@@ -3984,10 +3984,10 @@ type NushiServiceHandler interface {
 	// refused as SendPrompt is (Unavailable, reason restarting: the app asks
 	// the new daemon). (API 146)
 	WakeChat(context.Context, *connect.Request[v1.WakeChatRequest]) (*connect.Response[v1.WakeChatResponse], error)
-	// The daemon's settings, and changing them.
-	// Says how much memory Nushi takes, as footprint (Activity Monitor's
-	// Memory), in bytes: a few milliseconds' work.
+	// Process footprints in bytes, and sizes of transcripts for agents that
+	// share the daemon process (already included in the daemon footprint).
 	GetMemory(context.Context, *connect.Request[v1.GetMemoryRequest]) (*connect.Response[v1.GetMemoryResponse], error)
+	// The daemon's settings, and changing them.
 	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	SetSettings(context.Context, *connect.Request[v1.SetSettingsRequest]) (*connect.Response[v1.SetSettingsResponse], error)
 	// The settings file, User/settings.json in the data folder (ADR 0166):

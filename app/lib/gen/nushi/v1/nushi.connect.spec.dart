@@ -457,9 +457,8 @@ abstract final class NushiService {
     nushiv1nushi.WakeChatResponse.new,
   );
 
-  /// The daemon's settings, and changing them.
-  /// Says how much memory Nushi takes, as footprint (Activity Monitor's
-  /// Memory), in bytes: a few milliseconds' work.
+  /// Process footprints in bytes, and sizes of transcripts for agents that
+  /// share the daemon process (already included in the daemon footprint).
   static const getMemory = connect.Spec(
     '/$name/GetMemory',
     connect.StreamType.unary,
@@ -467,6 +466,7 @@ abstract final class NushiService {
     nushiv1nushi.GetMemoryResponse.new,
   );
 
+  /// The daemon's settings, and changing them.
   static const getSettings = connect.Spec(
     '/$name/GetSettings',
     connect.StreamType.unary,

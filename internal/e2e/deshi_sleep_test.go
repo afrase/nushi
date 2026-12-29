@@ -14,6 +14,12 @@ import (
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
+// memory reads the sidebar's figures, by chat and for the whole daemon.
+func (a *app) memory() *nushiv1.GetMemoryResponse {
+	a.t.Helper()
+	return must(a.c.GetMemory(a.t.Context(), connect.NewRequest(&nushiv1.GetMemoryRequest{})))
+}
+
 // Deshi closes just the sleeping chat, not the shared harness. Reading
 // doesn't wake it, Wake sends nothing, and a message resumes its history.
 func TestDeshiSleep(t *testing.T) {
@@ -27,9 +33,15 @@ func TestDeshiSleep(t *testing.T) {
 	if !before.Status.CanSleep {
 		t.Fatalf("no Sleep: %v", before.Status)
 	}
+	if m := a.memory(); len(m.Chats) != 0 || len(m.Transcripts) != 2 || m.Transcripts[id] <= 0 || m.Transcripts[other] != 0 {
+		t.Fatalf("two Deshi chats, one empty: %v", m)
+	}
 	sleep := func() {
 		t.Helper()
 		must(a.c.SleepChat(t.Context(), connect.NewRequest(&nushiv1.SleepChatRequest{ChatId: id})))
+		if m := a.memory(); len(m.Transcripts) != 1 || m.Transcripts[other] != 0 {
+			t.Fatalf("only the empty chat should remain: %v", m)
+		}
 		got := a.get(id)
 		if !got.Status.Asleep || got.Status.CanSleep || transcript(got.Items) != transcript(before.Items) || !a.get(other).Status.CanSleep {
 			t.Fatalf("after sleep: %v, %s", got.Status, transcript(got.Items))
@@ -38,6 +50,9 @@ func TestDeshiSleep(t *testing.T) {
 	sleep()
 	testcheck.NoErr(t, wake(t.Context(), a, id))
 	until(t, "the chat to wake", func() bool { return a.get(id).Status.CanSleep })
+	if m := a.memory(); len(m.Transcripts) != 2 || m.Transcripts[id] <= 0 {
+		t.Fatalf("after waking Deshi: %v", m)
+	}
 	if got := a.get(id); got.Chat.SessionId != before.Chat.SessionId || transcript(got.Items) != transcript(before.Items) || len(modelRequests(server)) != 1 {
 		t.Fatalf("after Wake: %v, %s", got.Status, transcript(got.Items))
 	}

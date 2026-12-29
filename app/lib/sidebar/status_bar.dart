@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectrpc/connect.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_menu.dart';
@@ -13,6 +14,7 @@ import 'package:nushi/daemon/restart_daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/native.dart';
+import 'package:nushi/settings/history_table.dart' show diskSize;
 import 'package:nushi/settings/remote.dart';
 import 'package:nushi/sidebar/status_spend.dart';
 import 'package:nushi/theme/theme.dart';
@@ -162,7 +164,7 @@ class _StatusBarState extends State<StatusBar> {
   }
 }
 
-/// The whole of [m]: the agents', Nushi's and the rest.
+/// The process total. The in-process transcripts are already in the daemon.
 int _total(GetMemoryResponse m) =>
     m.chats.values.fold(0, (a, n) => a + n.toInt()) +
     (m.daemon + m.app + m.other).toInt();
@@ -172,13 +174,17 @@ String _shows(GetMemoryResponse m) => [
   bytes(_total(m)),
   for (final id in m.chats.keys.toList()..sort())
     '$id ${bytes(m.chats[id]!.toInt())}',
+  for (final id in m.transcripts.keys.toList()..sort())
+    'transcript $id ${diskSize(m.transcripts[id]!.toInt())}',
   for (final n in [m.daemon, m.app, m.other]) bytes(n.toInt()),
 ].join(', ');
 
-/// "1.2 GB", or "240 MB".
-String bytes(int n) => n >= 1000 << 20
-    ? '${(n / (1 << 30)).toStringAsFixed(1)} GB'
-    : '${(n / (1 << 20)).round()} MB';
+/// "1.2 GB", "240 MB", or less than a megabyte for a small command.
+String bytes(int n) => switch (n) {
+  < 1 << 20 => diskSize(n),
+  < 1000 << 20 => '${(n / (1 << 20)).round()} MB',
+  _ => '${(n / (1 << 30)).toStringAsFixed(1)} GB',
+};
 
 /// Every label the memory menu's buttons can show at rest, and the one
 /// shown after a spinner while the daemon restarts: each button keeps
@@ -203,10 +209,16 @@ class _MemoryButton extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final total = _total(m);
-    final chats = [
-      for (final e in m.chats.entries)
-        if (daemon.chats[e.key] case final c?) (c, e.value.toInt()),
+    // A sleep can reach the app before the next memory reading.
+    List<(ChatState, int)> awake(Map<String, Int64> sizes) => [
+      for (final e in sizes.entries)
+        if (daemon.chats[e.key] case final c? when !c.asleep && !c.archived)
+          (c, e.value.toInt()),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
+    // A built-in agent's command processes go under its transcript.
+    final chats = awake(m.chats)
+      ..removeWhere((e) => m.transcripts.containsKey(e.$1.id));
+    final transcripts = awake(m.transcripts);
     final asleep = daemon.chats.values
         .where((c) => c.asleep && !c.archived)
         .length;
@@ -216,7 +228,8 @@ class _MemoryButton extends StatelessWidget {
     // any row has one, a row without keeps the column empty, so the
     // numbers line up; when none has, the numbers end at the menu's edge.
     final restarts = native.install.restartsDaemon;
-    final anyAction = restarts || chats.any((e) => e.$1.canSleep);
+    final anyAction =
+        restarts || chats.followedBy(transcripts).any((e) => e.$1.canSleep);
     Widget button(
       String label,
       VoidCallback? onPressed, {
@@ -228,7 +241,7 @@ class _MemoryButton extends StatelessWidget {
       running: running,
       onPressed: onPressed,
     );
-    Widget row(Widget name, int n, {ChatState? chat, Widget? action}) {
+    Widget row(Widget name, String amount, {ChatState? chat, Widget? action}) {
       final act =
           action ??
           (chat != null && chat.canSleep
@@ -249,7 +262,8 @@ class _MemoryButton extends StatelessWidget {
                 const SizedBox(width: 6),
               ],
               Expanded(child: name),
-              Text(bytes(n), style: theme.ui(t.textSecondary, size: 12)),
+              const SizedBox(width: 8),
+              Text(amount, style: theme.ui(t.textSecondary, size: 12)),
               if (act != null || anyAction) const SizedBox(width: 12),
               if (act != null)
                 act
@@ -278,17 +292,43 @@ class _MemoryButton extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
+    Widget caption(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
+      child: Text(text, style: theme.ui(t.textMuted, size: 12)),
+    );
     return MenuAnchor(
       alignmentOffset: const Offset(0, Menu.gap),
       menuChildren: [
         for (final w in <Widget>[
-          for (final (c, n) in chats) row(label(c.shownTitle), n, chat: c),
-          if (chats.isNotEmpty) const Divider(height: 9),
+          for (final (c, n) in chats)
+            row(label(c.shownTitle), bytes(n), chat: c),
+          if (transcripts.isNotEmpty) ...[
+            tooltip(
+              context,
+              'These chats share the daemon process. The size beside each '
+              'chat covers its transcript in memory, including side chats. '
+              'Commands run in separate processes.',
+              caption('Transcripts included in Nushi daemon'),
+            ),
+            for (final (c, n) in transcripts) ...[
+              row(label(c.shownTitle), diskSize(n), chat: c),
+              if (m.chats[c.id] case final size? when size > 0)
+                row(
+                  Padding(
+                    padding: const EdgeInsets.only(left: 18),
+                    child: label('Command processes'),
+                  ),
+                  bytes(size.toInt()),
+                ),
+            ],
+          ],
+          if (chats.isNotEmpty || transcripts.isNotEmpty)
+            const Divider(height: 9),
           // Apart: one large number for both read as the daemon's.
-          if (m.app > 0) row(label('Nushi app'), m.app.toInt()),
+          if (m.app > 0) row(label('Nushi app'), bytes(m.app.toInt())),
           row(
             label('Nushi daemon'),
-            m.daemon.toInt(),
+            bytes(m.daemon.toInt()),
             action: restarts
                 ? button(
                     'Restart',
@@ -299,15 +339,9 @@ class _MemoryButton extends StatelessWidget {
                   )
                 : null,
           ),
-          if (m.other > 0) row(label('Terminals and other'), m.other.toInt()),
-          if (asleep > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
-              child: Text(
-                '$asleep asleep',
-                style: theme.ui(t.textMuted, size: 12),
-              ),
-            ),
+          if (m.other > 0)
+            row(label('Terminals and other'), bytes(m.other.toInt())),
+          if (asleep > 0) caption('$asleep asleep'),
         ])
           // A menu's row: compact (ADR 0122).
           ControlScale.compact(child: w),

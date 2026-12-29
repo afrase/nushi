@@ -8,6 +8,8 @@ Before your first chat, recent folders come from Claude sessions. Hover at the l
 
 The sidebar shows the cost of turns completed since midnight. Click it for **Settings › Usage** or select memory to compare awake chats. **⌘J** opens Jira even before setup.
 
+Deshi chats share the **Nushi daemon** process. The number beside each awake Deshi chat is the size of its transcript in memory, including side chats. It’s already part of the daemon total. **Command processes** shows memory used by that chat’s running commands and their children, counted separately. The system can’t tell how much of the daemon’s memory belongs to just one chat or how much **Sleep** will free.
+
 **Usage** uses the amount an agent reports, even if it’s zero. When an agent such as Codex reports tokens without a price, Nushi can use the [models.dev list](agent-setup.md#deshi) to estimate what those tokens would cost through the API. On a subscription this isn’t a bill.
 
 **≈** marks any amount that includes an estimate. The totals show **Reported cost** and **Estimated API cost** separately when both contribute. Hover over a marked amount in a row or the sidebar for the breakdown. **Unknown** means neither amount is available. Positive amounts under one cent appear as `<$0.01` for USD. If the period has no positive cost, the chart shows tokens.

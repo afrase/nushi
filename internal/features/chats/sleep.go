@@ -228,18 +228,3 @@ func (s *Service) awakeChat(ctx context.Context, id string) (*chat, error) {
 	}
 	return c, nil
 }
-
-// AgentPids returns the process of each chat's running agent, by chat id
-// (side chats share their chat's).
-func (s *Service) AgentPids() map[string]int {
-	open := s.openChats()
-	pids := map[string]int{}
-	for _, c := range open {
-		c.mu.Lock()
-		if c.agent != nil && c.parent == nil && c.agent.Pid() > 0 {
-			pids[c.id] = c.agent.Pid()
-		}
-		c.mu.Unlock()
-	}
-	return pids
-}
