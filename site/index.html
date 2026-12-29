@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#090a0d">
 <link rel="icon" href="brand/icon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="horizon.webp">
+<link rel="preload" as="image" href="planets.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
@@ -52,7 +53,8 @@
 
 <main id="main">
   <section class="intro" aria-labelledby="headline">
-    <div class="sky" aria-hidden="true"><canvas></canvas></div>
+    <div class="sky" aria-hidden="true"></div>
+    <canvas class="stars" aria-hidden="true"></canvas>
     <h1 id="headline">Every coding agent.<br><span>One window.</span></h1>
     <p class="lede">Run Claude, Codex, Pi and more side by side. Review changes and merge pull requests right next to your chat.</p>
     <div class="actions">
@@ -64,6 +66,10 @@
       </div>
     </div>
     <p class="fine">Free and open source <span>·</span> <a href="#install">macOS and Linux</a></p>
+    <div class="orrery" role="group" aria-label="Agent planets. Drag to spin or use the arrow keys to explore. Select a planet to hold it in place." hidden>
+      <span class="orbit-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12h20M7 7l-5 5 5 5m10-10 5 5-5 5"/></svg>Drag to spin</span>
+      <button type="button" class="sun" aria-label="Reset orbits" title="Reset orbits"></button>
+    </div>
     <button type="button" aria-label="Pause animation" class="pause" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12M16 6v12"/><path d="m7 5 11 7-11 7Z"/></svg>
     </button>

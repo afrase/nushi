@@ -66,13 +66,10 @@ main { overflow: clip; }
   padding: clamp(32px, 4.75svh, 72px) 4% clamp(88px, 7.05vw, 112px);
 }
 .sky {
-  position: absolute; z-index: -1; pointer-events: none;
+  position: absolute; z-index: -2; pointer-events: none;
   left: 0; width: 100%; top: 100%; transform: translateY(-64.4444%);
   height: clamp(770px, 62.5vw, 960px); background: url(horizon.webp) center / 100% 100% no-repeat;
 }
-.sky canvas {
-  width: 100%; height: 100%; display: block;
-  mask-image: linear-gradient(to right, black 8%, transparent 26%, transparent 74%, black 92%); }
 h1 {
   font-size: clamp(38px, min(7vw, 10svh), 96px);
   line-height: 1.01; letter-spacing: -.068em;
@@ -111,8 +108,64 @@ h1 span {
 .fine { margin-top: 12px; color: #b9b4b3; font-size: 13px; }
 .fine span { margin-inline: 5px; color: #8d8580; }
 .fine a:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Centre the sun on the rim in horizon.webp. Without JS, the ordinary
+   sunrise still sits just above the app. */
+.intro:has(.orrery:not([hidden])) {
+  --plane: clamp(164px, min(16vw, 22svh), 224px);
+  padding-bottom: 0;
+}
+.intro:has(.orrery:not([hidden])) .sky {
+  top: calc(100% - var(--plane) / 2); transform: translateY(-58.667%);
+}
+.orrery {
+  position: relative; width: 100vw; margin-left: calc(50% - 50vw); height: var(--plane);
+  touch-action: pan-y pinch-zoom; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.stars {
+  position: absolute; z-index: -1; top: 0; left: 50%; transform: translateX(-50%);
+  width: 100vw; height: 100%; pointer-events: none;
+}
+.orbit-hint {
+  position: absolute; left: 3%; bottom: calc(100% - 8px); line-height: 36px;
+  color: #c0b7b1; font-size: 12px; letter-spacing: .01em;
+}
+.orbit-hint svg { margin-right: 6px; }
+.sun, .planet {
+  position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; touch-action: pan-y pinch-zoom;
+}
+.sun {
+  transform: translate(-50%, -50%); width: clamp(34px, min(4vw, var(--plane) * .22), 48px); height: auto; aspect-ratio: 1;
+  background: #ffbc58 url(planets.webp) right center / 500% 100% no-repeat;
+  box-shadow: 0 0 5px #fff2a0, 0 0 22px #ffb03e, 0 0 70px #ff861599;
+}
+.sun:hover, .sun:focus-visible { filter: brightness(1.15); }
+.planet i {
+  width: var(--size); aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+  background: var(--tint) url(planets.webp) var(--sprite) center / 500% 100% no-repeat;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--tint) 36%, transparent);
+}
+.planet span {
+  position: absolute; bottom: calc(100% + 5px); padding: 3px 10px; border-radius: 16px;
+  font: 500 12px/1.55 var(--sans); white-space: nowrap;
+  color: var(--white); background: #0d0d11ed; border: 1px solid #ffffff38;
+  opacity: 0; pointer-events: none; transform: translate(var(--shift), 4px);
+}
+.planet.high span { top: calc(100% + 5px); bottom: auto; }
+.planet[aria-pressed=true] span { border-color: var(--tint); }
+.planet.lit { z-index: 2; }
+.planet.lit span { opacity: 1; transform: translate(var(--shift), 0); }
+.planet.lit i { box-shadow: 0 0 0 3px #100d0b, 0 0 0 4px var(--tint), 0 0 24px var(--tint); }
+/* The top half of the ring passes behind the planet, the bottom in front. */
+.ringed::before, .ringed::after {
+  content: ''; position: absolute; width: calc(var(--size) * 1.9); height: calc(var(--size) * .5);
+  border: 2px solid #ffdb9aa8; border-radius: 50%; box-shadow: 0 0 0 1px #ffce7e42;
+  transform: rotate(-24deg); pointer-events: none;
+}
+.ringed::after { clip-path: inset(50% -3px -3px); }
+.orrery.dragging, .orrery.dragging button { cursor: grabbing; }
 .pause {
-  position: absolute; right: 3%; bottom: 22px; width: 36px; height: 36px;
+  position: absolute; right: 3%; bottom: calc(var(--plane) - 8px); width: 36px; height: 36px;
   border-radius: 50%; background: #090a0d88; border: 1px solid #ffffff47;
 }
 .pause svg { stroke-width: 2.5; width: 16px; height: 16px; vertical-align: -2px; }
@@ -216,7 +269,6 @@ footer .brand { margin-right: auto; font-size: 20px; }
   .feature { grid-template-columns: minmax(0, 1fr); max-width: 540px; gap: 50px; }
   .system a { white-space: nowrap; }
   .sky { background-size: 840px 100%; }
-  .sky canvas { mask-image: linear-gradient(to right, black 4%, transparent 16%, transparent 84%, black 96%); }
 }
 @media (max-width: 640px) {
   .actions .brew { display: none; }
@@ -226,7 +278,10 @@ footer .brand { margin-right: auto; font-size: 20px; }
   .fine { font-size: 12px; text-wrap: balance; }
   .fine span { margin-inline: 1px; }
   .sky { height: 650px; background-size: 720px 100%; }
-  .pause { bottom: 10px; }
+  .orbit-hint { bottom: auto; top: 0; font-size: 11px; }
+  .orbit-hint svg { width: 15px; margin-right: 4px; }
+  .pause { bottom: calc(var(--plane) - 36px); }
+  .planet { width: 32px; height: 32px; }
   .system a { gap: 6px; font-size: 13px; }
   .ways code { font-size: clamp(11px, 2.8vw, 13px); }
   .ways .brew { gap: 0; padding: 8px 0 8px 10px; }
@@ -235,6 +290,8 @@ footer .brand { margin-right: auto; font-size: 20px; }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .bar, a, button { transition: color .18s, background-color .2s, border-color .2s, transform .24s var(--ease); }
+  .orrery button { transition: none; }
+  .planet span { transition: opacity .15s, transform .2s var(--ease); }
   .more svg, .system img { transition: transform .4s var(--ease); }
   .more:hover svg { transform: translateX(3px); }
   .system a:is(:hover,:focus-visible) { transform: translateY(-3px); }
