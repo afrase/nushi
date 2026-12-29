@@ -71,7 +71,7 @@
 
 ### Usage database
 
-- **Reads:** The daemon uses the agent's end-of-turn report. For missing amounts, it can look up API rates locally in the [public model list](running-agents.md#deshis-connections). It stores no prompts, answers or tool text.
+- **Reads:** The daemon uses the agent's end-of-turn report. For Pi and PiG the bridge takes the session price from `get_session_stats` when present. For missing amounts, it can look up API rates locally in the [public model list](running-agents.md#deshis-connections). It stores no prompts, answers or tool text.
 - **Writes:** Each turn adds one row to `nushi.db` through `modernc.org/sqlite`.
   - The daemon creates the file with mode 0600 in the 0700 data folder before SQLite opens it. The `-wal` and `-shm` files inherit its permissions.
   - Rows contain end time, chat ID, agent, model, project folder, four token counts, reported cost and currency, and a separate USD estimate when available. Worktrees use the repository folder.

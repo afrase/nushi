@@ -112,7 +112,7 @@ func (b *bridge) usage(s *session) {
 	ctx, cancel := context.WithTimeout(b.ctx, 10*time.Second)
 	defer cancel()
 	var st struct {
-		Cost    float64 `json:"cost"`
+		Cost    *float64 `json:"cost"`
 		Context struct {
 			Tokens *int64 `json:"tokens"`
 			Window int64  `json:"contextWindow"`
@@ -129,8 +129,11 @@ func (b *bridge) usage(s *session) {
 	} else if used == 0 {
 		return
 	}
-	b.update(s.id, acp.SessionUpdate{SessionUpdate: "usage_update", UsageUpdate: &acp.UsageUpdate{
-		Used: uint64(max(used, 0)), Size: uint64(max(st.Context.Window, 0)), Cost: &acp.Cost{Amount: st.Cost, Currency: "USD"}}})
+	u := &acp.UsageUpdate{Used: uint64(max(used, 0)), Size: uint64(max(st.Context.Window, 0))}
+	if st.Cost != nil { // an omitted price allows an estimate; a reported zero doesn't
+		u.Cost = &acp.Cost{Amount: *st.Cost, Currency: "USD"}
+	}
+	b.update(s.id, acp.SessionUpdate{SessionUpdate: "usage_update", UsageUpdate: u})
 }
 
 // commands tells the client the session's slash commands: the bridge's
