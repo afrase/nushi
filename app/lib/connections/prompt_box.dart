@@ -1,3 +1,5 @@
+import 'package:nushi/completion/completion_float.dart';
+import 'package:nushi/connections/template_completions.dart';
 import 'package:nushi/connections/template_syntax.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -78,6 +80,7 @@ class _PromptBoxState extends State<PromptBox> {
     ..fields = widget.fields
     ..text = _drafts[widget.setting] ?? _kept;
   final _focus = FocusNode();
+  late final _suggestions = TemplateCompletions(_text, _focus);
 
   /// Whether the text was saved here, and not changed since.
   bool _saved = false;
@@ -116,6 +119,7 @@ class _PromptBoxState extends State<PromptBox> {
   @override
   void dispose() {
     _file.removeListener(_read);
+    _suggestions.dispose();
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -192,11 +196,16 @@ class _PromptBoxState extends State<PromptBox> {
             ),
           )
         else if (widget.editing)
-          SpellField(
-            _text,
-            focus: _focus,
-            builder: (context, focus, menu) =>
-                _box(focus: focus, onTap: menu.tapped, toolbar: menu.toolbar),
+          CompletionFloat(
+            completions: _suggestions,
+            focusNode: _focus,
+            showKeys: true,
+            child: SpellField(
+              _text,
+              focus: _focus,
+              builder: (context, focus, menu) =>
+                  _box(focus: focus, onTap: menu.tapped, toolbar: menu.toolbar),
+            ),
           )
         else
           _box(),
@@ -262,7 +271,12 @@ class _PromptBoxState extends State<PromptBox> {
               ],
             ),
             false => Text(
-              widget.advice,
+              widget.fields.isEmpty
+                  ? widget.advice
+                  : [
+                      if (widget.advice.isNotEmpty) widget.advice,
+                      'Type {{ or press Ctrl+Space for suggestions.',
+                    ].join(' '),
               style: theme.ui(t.textMuted, size: 12),
             ),
           },

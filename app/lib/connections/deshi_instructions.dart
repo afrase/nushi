@@ -1,4 +1,6 @@
+import 'package:nushi/completion/completion_float.dart';
 import 'package:nushi/connections/prompt_box.dart';
+import 'package:nushi/connections/template_completions.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -53,10 +55,18 @@ class DeshiInstructions extends StatelessWidget {
         'original instructions.',
     actions: [
       if (_templates(daemon))
-        Button(
-          label: 'Template fields',
-          kind: ButtonKind.quiet,
-          onPressed: () => _showFields(context),
+        TextFieldTapRegion(
+          child: Button(
+            label: 'Template fields',
+            kind: ButtonKind.quiet,
+            onPressed: () async {
+              final field = FocusManager.instance.primaryFocus?.context
+                  ?.findAncestorWidgetOfExactType<CompletionFloat>();
+              final menu = field?.completions;
+              if (menu is TemplateCompletions && menu.openFields()) return;
+              await _showFields(context);
+            },
+          ),
         ),
     ],
     children: [
