@@ -109,14 +109,9 @@ jobs:
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      # CI has usually checked this commit already; only a commit without a passing CI run of every job (one
-      # cancelled by a newer push, or one whose change let CI skip jobs, ADR 0129) is checked here, by the ci job,
-      # which runs them all. A run of ci.yml that completed and succeeded, listed under this very commit: a push's, or
-      # a pull request's (a beta's, cut from its branch, ADR 0108). A pull request's run tested its head merged into
-      # the base as it then was, so it counts only for a pull request into main (not one stacked on another branch's)
-      # while main is an ancestor of the commit: then main then was too, and the merge's files are the commit's; any
-      # other runs the ci job. CI's Mac app build and its signing skipped don't count: the app and sign jobs here are
-      # those.
+      # Accept a complete run for this SHA, never a path-filtered run or Mac CI alone.
+      # A PR must target main and include it so the merge tested exactly the tag's files.
+      # Otherwise call CI; our own build and isolated signing replace its test package.
       - id: ci
         env:
           GH_TOKEN: ${{ github.token }}
@@ -133,9 +128,11 @@ jobs:
                 echo "CI run $id ($event) isn't a pull request's into main."; continue
               fi
             fi
-            skipped=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "skipped" and .name != "App build (macOS)" and (.name | startswith("App signing (macOS)") | not))] | length')
-            if [ "$skipped" = 0 ]; then echo "CI passed on $SHA, every job run ($id, $event)."; echo "checked=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-            echo "CI run $id skipped $skipped jobs."
+            complete=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '
+              (.total_count == (.jobs | length)) and any(.jobs[]; .name == "Mac checks") and
+              all(.jobs[]; .conclusion == "success")') || complete=false
+            if [ "$complete" = true ]; then echo "CI passed on $SHA, every job run ($id, $event)."; echo "checked=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "CI run $id has no complete set of passing jobs."
           done
           echo "No passing CI run of every job for $SHA; the ci job checks it."
           echo "checked=false" >> "$GITHUB_OUTPUT"
@@ -145,6 +142,7 @@ jobs:
     if: needs.tag.outputs.checked != 'true'
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ needs.tag.outputs.sha }}
@@ -176,7 +174,7 @@ jobs:
           flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
           cache: true
       # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock, as CI's
-      # macos-app keeps it.
+      # the Mac checks job keeps it.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/nushi/mermaid

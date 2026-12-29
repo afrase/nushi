@@ -1,0 +1,19 @@
+# Run the same Mac job as a PR, independent of path selection and prior checks.
+name: Mac CI
+
+on:
+  schedule:
+    - cron: '37 17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  mac:
+    if: github.event_name != 'schedule' || github.repository == 'afrase/nushi'
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ github.sha }}
+      mac_only: true

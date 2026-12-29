@@ -1,12 +1,53 @@
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'flutter_test_config.dart';
 import 'golden_tolerance.dart';
+import 'harness.dart' show tempDir;
 
-// What CI lets a golden differ by (golden_tolerance.dart).
+// Which goldens each set compares, and how far Mac CI can differ.
 
 void main() {
+  final key = Uri.parse('goldens/sample.png');
+  final dark = File('test/goldens/control_fields_dark.png').readAsBytesSync();
+  LocalFileComparator local() =>
+      LocalFileComparator(tempDir('goldens-').uri.resolve('sample_test.dart'));
+
+  test('a regular Linux shard rejects a missed golden on any host', () {
+    final shard = comparatorForSet('linux', local());
+    expect(() => shard.compare(dark, key), throwsFlutterError);
+    expect(() => shard.update(key, dark), throwsFlutterError);
+  });
+
+  if (Abi.current() == Abi.linuxX64) {
+    test('Linux compares and updates only its own baseline', () async {
+      final mac = local();
+      final light = File('test/goldens/control_fields_light.png')
+          .readAsBytesSync();
+      await mac.update(key, dark);
+      final linux = comparatorForSet('linux-goldens', mac);
+      // Even a matching Mac image cannot stand in for a missing Linux one.
+      await expectLater(linux.compare(dark, key), throwsA(isA<TestFailure>()));
+      await linux.update(key, light);
+      final file = File.fromUri(
+        mac.basedir.resolve('goldens/linux/sample.png'),
+      );
+      expect(file.readAsBytesSync(), light);
+      expect(await linux.compare(light, key), isTrue);
+      await expectLater(linux.compare(dark, key), throwsFlutterError);
+      expect(await mac.compare(dark, key), isTrue);
+    });
+  } else {
+    test('linux-goldens fails on the wrong host instead of skipping', () {
+      expect(
+        () => comparatorForSet('linux-goldens', local()),
+        throwsFlutterError,
+      );
+    });
+  }
+
   test('a small golden passes a few pixels of text drawn apart', () {
     // The restart banner, 5,500 pixels: 57 differed on CI (1.03%).
     expect(goldenWithin(57, 5500), isTrue);
@@ -26,7 +67,6 @@ void main() {
   });
 
   test('a PNG’s pixels from its header', () {
-    final png = File('test/goldens/control_fields_dark.png').readAsBytesSync();
-    expect(pngPixels(png), 600 * 152);
+    expect(pngPixels(dark), 600 * 152);
   });
 }

@@ -19,10 +19,14 @@ import (
 	"slices"
 )
 
-// systems are the GOOS values the type pass checks each package for, so a
-// file built for one only (foo_windows.go) is checked too. One not the
-// host's is built without cgo, as make lint-linux and lint-windows do.
-var systems = []string{"darwin", "linux", "windows"}
+// systems lists the targets the type pass can build. Darwin needs cgo and
+// the Mac SDK for internal/keychain. The syntax pass still sees every file.
+func systems(host string) []string {
+	if host == "darwin" {
+		return []string{"darwin", "linux", "windows"}
+	}
+	return []string{"linux", "windows"}
+}
 
 // listed is what go list says of a package.
 type listed struct {

@@ -52,7 +52,7 @@ MACOS_CGO := -O2 -g -mmacosx-version-min=$(MACOS_MIN)
 # start the daemon and the app on the real data folder. make run does.
 .DEFAULT_GOAL := help
 
-.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go test-go-ci stress stress-all stress-timings twins test-packages test-app test-timings test-web lint lint-go lint-dart lint-linux lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
+.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go test-go-ci stress stress-all stress-timings twins test-packages test-app test-timings test-web lint lint-go lint-portable lint-dart lint-linux lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
 
 help:
 	@echo "make run starts the daemon and the app; make check runs every check. Targets:"
@@ -230,12 +230,15 @@ $(GOVULNCHECK): tools/lint/go.mod tools/lint/go.sum
 lint: lint-go lint-dart lint-linux lint-windows
 	tools/ci-changes.sh --self-test
 
-# Go's: on macOS (the keychain's cgo needs its SDK). tools/go-rules first:
-# no map[string]any, by any name, outside tools/go-rules/open-maps.txt, no
-# Main or os.Exit outside package main (docs/agents/conventions.md's Go).
-lint-go: $(GOLANGCI) $(GOVULNCHECK)
-	$(CI_TIMER) go run ./tools/go-rules
+# Mac CI includes the native lint. Linux CI already runs golangci-lint for
+# both architectures, so it needs only the rules and vulnerability checks.
+lint-go: lint-portable $(GOLANGCI)
 	$(CI_TIMER) $(GOLANGCI) run ./...
+
+# go-rules checks declarations on every OS and types where the code builds
+# (the Mac keychain needs cgo and the SDK). govulncheck checks the host.
+lint-portable: $(GOVULNCHECK)
+	$(CI_TIMER) go run ./tools/go-rules
 	$(CI_TIMER) $(GOVULNCHECK) ./...
 	GOWORK=off $(CI_TIMER) $(GOVULNCHECK) -C tools/lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint golang.org/x/vuln/cmd/govulncheck
 
@@ -367,8 +370,9 @@ endif
 	cd packages/find && dart test
 
 # The app's widget tests and goldens, the files tools/test-shards gives
-# (ADR 0129): SET=macos the files that need a Mac (goldens), SET=linux the
-# rest, all of them by default; SHARD=i/n the ith of n shards split by
+# (ADR 0129): SET=macos the goldens and Mac-only files, SET=linux the rest,
+# all of them by default. SET=linux-goldens repeats just the comparisons
+# with Linux baselines. SHARD=i/n the ith of n shards split by
 # app/test/timings.tsv, as CI's jobs run them. Each shard's files go
 # slowest first, so none is left running at the end. NUSHI_TEST_SET
 # tells the tests their set: a golden in the Linux set's fails

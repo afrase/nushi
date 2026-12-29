@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -31,11 +32,8 @@ import 'fake_desktop.dart';
 import 'golden_tolerance.dart';
 import 'harness.dart';
 
-/// Goldens are drawn on macOS only (on Linux about a third differ by 1–4%):
-/// elsewhere they aren't compared or written, and in a run of the Linux
-/// set's files (`NUSHI_TEST_SET=linux`) one fails. On CI (GitHub's macOS image
-/// draws text a few pixels differently from a Mac), a golden may differ
-/// by what `golden_tolerance.dart` allows; here it must match. Every
+/// macOS compares goldens by default. Linux x64 compares its own images
+/// only for `NUSHI_TEST_SET=linux-goldens` (see [comparatorForSet]). Every
 /// shine stands still, its band before the text, and so does every loop on
 /// the shared clock that reads `loopPhase` (a pull request's running ring,
 /// a streaming reply's caret), so goldens are one frame and pumpAndSettle
@@ -55,6 +53,10 @@ import 'harness.dart';
 /// holds the process's `XDG_CONFIG_HOME` too, where enchant makes its
 /// folder, so no test writes in the user's.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  goldenFileComparator = comparatorForSet(
+    Platform.environment['NUSHI_TEST_SET'],
+    goldenFileComparator,
+  );
   Shine.stopAt = 0;
   if (Platform.isLinux) configHomeAt('$dataDir/config');
   // re_editor asks which platform it is on once, when its first editor is
@@ -70,17 +72,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // A tap or a drag that lands on nothing, or on another widget, fails its
   // test: one that misses checks nothing after it.
   WidgetController.hitTestWarningShouldBeFatal = true;
-  final local = goldenFileComparator;
-  if (Platform.environment['NUSHI_TEST_SET'] == 'linux') {
-    goldenFileComparator = _NotInSet();
-  } else if (!Platform.isMacOS) {
-    goldenFileComparator = _NotHere();
-  } else if (Platform.environment['CI'] == 'true' &&
-      local is LocalFileComparator) {
-    goldenFileComparator = _Tolerant(
-      local.basedir.resolve('flutter_test_config.dart'),
-    );
-  }
   setUp(startAfresh);
   tearDownAll(() {
     final dir = Directory(dataDir);
@@ -163,14 +154,56 @@ void startAfresh() {
   }
 }
 
-/// Off macOS: every golden passes unseen, and none is written.
+/// The regular Linux shards must fail on a missed comparison, even on a
+/// Mac. The opt-in run must never silently skip a golden or refresh it
+/// with the wrong host's text rendering.
+GoldenFileComparator comparatorForSet(String? set, GoldenFileComparator local) {
+  if (set == 'linux') return _NotInSet();
+  if (set == 'linux-goldens') {
+    if (Abi.current() != Abi.linuxX64 || local is! LocalFileComparator) {
+      throw FlutterError('SET=linux-goldens needs flutter test on Linux x64.');
+    }
+    return _LinuxGoldens(local);
+  }
+  if (!Platform.isMacOS) return _NotHere();
+  if (Platform.environment['CI'] == 'true' && local is LocalFileComparator) {
+    return _Tolerant(local.basedir.resolve('flutter_test_config.dart'));
+  }
+  return local;
+}
+
+/// Keep Flutter's exact comparison and failure reports. Redirect both
+/// reads and writes so neither can fall back to the Mac image.
+class _LinuxGoldens extends GoldenFileComparator {
+  new(this.local);
+
+  final LocalFileComparator local;
+
+  Uri _path(Uri golden) {
+    if (golden.pathSegments case ['goldens', final name]) {
+      return Uri(pathSegments: ['goldens', 'linux', name]);
+    }
+    throw FlutterError('Expected a golden under goldens/: $golden');
+  }
+
+  @override
+  Future<bool> compare(Uint8List imageBytes, Uri golden) =>
+      local.compare(imageBytes, _path(golden));
+
+  @override
+  Future<void> update(Uri golden, Uint8List imageBytes) =>
+      local.update(_path(golden), imageBytes);
+}
+
+/// Off macOS without an explicit golden run: no comparison or update.
 class _NotHere extends GoldenFileComparator {
   @override
   Future<bool> compare(Uint8List imageBytes, Uri golden) async => true;
 
   @override
-  Future<void> update(Uri golden, Uint8List imageBytes) =>
-      throw FlutterError('Goldens are drawn on macOS only: $golden');
+  Future<void> update(Uri golden, Uint8List imageBytes) => throw FlutterError(
+    'Update goldens on macOS or with SET=linux-goldens on Linux x64: $golden',
+  );
 }
 
 /// A run of the Linux set's files (tools/test-shards, `NUSHI_TEST_SET`):
@@ -179,9 +212,9 @@ class _NotHere extends GoldenFileComparator {
 class _NotInSet extends GoldenFileComparator {
   @override
   Future<bool> compare(Uint8List imageBytes, Uri golden) => throw FlutterError(
-    'This file compares goldens, which CI draws only in the macOS set: '
-    'tools/test-shards must put it there (it looks for '
-    'matchesGoldenFile( in the test file itself): $golden',
+    'A golden in the regular Linux shards: $golden. '
+    'Put matchesGoldenFile( in the test file itself so tools/test-shards '
+    'selects it for macos and linux-goldens.',
   );
 
   @override
@@ -189,7 +222,7 @@ class _NotInSet extends GoldenFileComparator {
       compare(imageBytes, golden);
 }
 
-/// CI's comparator: a golden within `goldenWithin` passes. Each that
+/// Mac CI's comparator: a golden within `goldenWithin` passes. Each that
 /// isn't exact prints its numbers, passed or not, so how near a golden is
 /// to failing shows in CI's log before it fails.
 class _Tolerant extends LocalFileComparator {

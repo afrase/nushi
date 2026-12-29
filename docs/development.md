@@ -64,7 +64,7 @@ Use focused checks locally or let GitHub Actions run them. Agents run `make chec
 
 `make lint` builds golangci-lint and govulncheck from `tools/lint/go.mod` into `bin/`. `.golangci.yml` explains each disabled linter. Format with `bin/golangci-lint fmt ./...`.
 
-`make lint-go` starts with `tools/go-rules`. It checks handwritten code on all three platforms, including aliases, named types and generic instances. It skips tests, listed `helpers`, `testdata`, generated files and the app.
+`make lint-go` starts with `make lint-portable` (`tools/go-rules` and govulncheck). The rules check the syntax of all handwritten Go and check types, including aliases, named types and generic instances, for Linux and Windows. A Mac also checks Darwin types, which need cgo and the Mac SDK. `go-rules` skips tests, listed `helpers`, `testdata`, generated files and the app.
 
 - Document maps from strings to `any` in `tools/go-rules/open-maps.txt` by declaration or `*` for a file. Give the reason. Remove stale entries. Other code can pass an approved type through. Only listed declarations can use literals, `make`, conversions, indexing, ranges, `delete` or `clear` on it.
 - Keep `Main`, `os.Exit`, `os.Args`, `os.Stdin` and `log.Fatal` in package `main`. See [Go conventions](agents/conventions.md).
@@ -85,7 +85,7 @@ Use focused checks locally or let GitHub Actions run them. Agents run `make chec
 Use radius tokens instead of `Radius.circular(6)` or `radius: 6` (ADR 0110). Explain other geometry with `// not a corner: <why>`. Put `// design: <why>` on the exception or directly above it. Checks for durations, corners and type sizes also cover `controls*.dart`. See the design guide for `theme/` and control rules.
 
 - `tools/flutter-ui -check` flags direct Material and Cupertino imports. Use the package’s `flutter_ui.dart`. Run `go run ./tools/flutter-ui` to rewrite imports.
-- `tools/test-shards -check` verifies assignments and `app/test/timings.tsv`. Every test file must appear once. Keep Go builds and Linux tests outside the macOS set.
+- `tools/test-shards -check` verifies assignments and `app/test/timings.tsv`. Each file must belong to exactly one primary set. Linux also runs the pixel comparisons on its own baselines. Keep Go builds and Linux tests outside the macOS set.
 - Run `buf lint`, `buf breaking` and `buf format`. WIRE checks require reserving field numbers after removal or renumbering (ADR 0004). The base defaults to `git merge-base HEAD origin/main`. Override it with `BREAKING_BASE=<ref>`.
 - `flutter analyze` and `dart format` cover the workspace. Each package keeps its `analysis_options.yaml`.
 
@@ -124,31 +124,37 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 `.github/workflows/ci.yml` splits checks by platform (ADR 0129). `tools/ci-changes.sh` compares a pull request with its merge base or examines the commits in a push. Pushes to `main` do not cancel earlier runs.
 
 - Docs (`docs/`, root Markdown, `LICENSE`) and `site/` run Changes and Twins without build or test jobs.
-- Go and Dart paths select the corresponding jobs. Shared fixtures can trigger both. Mac packaging also depends on `app/macos`, `pubspec.yaml` files, `pubspec.lock` and `cmd/`.
-- Unknown paths, workflow files, `tools/`, `packaging/`, the Makefile and protos trigger all jobs. Check the rules with `tools/ci-changes.sh --self-test`.
+- Go and Dart paths select the corresponding Linux and Windows jobs. Shared fixtures can trigger both. Ordinary UI, portable Go and Linux- or Windows-only changes do not request a Mac.
+- Mac checks cover `app/macos/`, native wiring, plugins, dependencies, Mac images, font tests and their setup. They also run for packages with Darwin-specific Go files, build constraints, cgo or known runtime differences. A shared file or fixture in such a package counts.
+- Workflow files, packaging, the Makefile, build tools and unknown paths request a Mac. Missing history or an unreadable diff runs everything. Deleting or renaming a Go source or app test can remove its only platform marker, so CI requests a Mac unless the path is platform-specific elsewhere.
+- Run `tools/ci-changes.sh --self-test` to check the rules. From the checked-out branch, use `tools/ci-changes.sh pull_request origin/main HEAD` to see the job flags. A PR checks the branch, not just its latest commit.
+
+For a single merge pushed to `main`, `tools/ci-mac-reuse.sh` checks whether the same repository's PR into `main` passed CI with a successful **Mac checks** job on the exact merged Git tree. If so, the push skips the Mac job. Other checks still run. An API error, an older workflow or a different tree means no reuse. Test with `tools/ci-mac-reuse-test.sh`.
 
 `make twins` (`tools/twins`) checks every push and pull request on Linux. A partial change to a group in `tools/twins/twins.txt` requires a `Twins:` line. Stale entries also fail. See [Twins](agents/conventions.md#twins).
 
 ### Platform jobs
 
-- macOS runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate.
-- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
+- One **Mac checks** job runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate. The release workflow supplies its own build and signing.
+- **Actions → Mac CI → Run workflow** runs just that job on the selected branch or tag. It also runs on `main` daily at 17:37 UTC, outside forks. Neither run depends on which files changed.
+- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-portable`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
+- **App goldens (Linux)** compares Linux x64 images on app changes. It keeps failed comparisons and, if rendering succeeds, suggested replacements for seven days. It never commits them or changes a failed result.
 - Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
 - Windows builds the daemon and runs selected tests. Go and app changes also build the installer with `tools/release.sh 0.0.0-ci windows`, which compiles the C++ runner with the pinned WebView2 SDK (ADR 0125). `tools/windows-installer-smoke.ps1` then installs it for the runner's account, upgrades it and uninstalls it with a daemon running, without launching the app (ADR 0177). The job keeps the installer as the `windows-installer` artifact. The job also runs the registry and browser tab tests (ADRs 0180 and 0176).
 
 ### CI caches
 
-Only pushes to `main` save caches in `ci.yml`. PRs restore shared entries and build or download missing dependencies on the runner. This keeps private PR copies from displacing shared caches.
+Pushes to `main` and the nightly Mac run save caches in `ci.yml`. PRs restore shared entries and build or download missing dependencies on the runner. This keeps private PR copies from displacing shared caches.
 
-Mac goldens and packaging share one complete Flutter SDK. Keep the Dart package cache tied to the workspace lockfile. The proto job keys its Go cache on the Buf and Go generator pins. Ordinary Go builds, lint and race tests use separate keys. Keep the race key in sync with `stress.yml`.
+Mac goldens and packaging share one complete Flutter SDK and the Go lint cache. Keep the Dart package cache tied to the workspace lockfile. The proto job keys its Go cache on the Buf and Go generator pins. Ordinary Go builds, lint and race tests use separate keys. Keep the race key in sync with `stress.yml`.
 
 ### Test distribution and replay
 
-Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List shared packages with runtime-only Mac behavior in `tools/ci-go.sh`.
+Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List packages with runtime-only Mac behavior in `mac_runtime` in `tools/ci-changes.sh`. The Mac test job reads the same list.
 
 The job log and summary show the 25 slowest top-level tests. Download `go-test-times-Linux` or `go-test-times-macOS` within 14 days for every test and subtest (seconds, package, name, result, tab-separated). Parent times include subtests. Parallel tests overlap.
 
-`tools/test-shards` assigns files containing `matchesGoldenFile(`, `Platform.isMacOS` or `/System/Library/` to macOS. Put golden calls in the test file itself. A missed golden fails on Linux. Linux assigns the slowest remaining file to the lightest shard, then runs slow files first.
+`tools/test-shards` assigns files containing `matchesGoldenFile(`, `Platform.isMacOS` or `/System/Library/` to macOS. Files with `matchesGoldenFile(` also run in `SET=linux-goldens` on Ubuntu 24.04 x64. Put golden calls in the test file itself. A golden in the ordinary Linux shards fails. Only the primary sets upload timing reports. Linux assigns the slowest remaining file to the lightest shard, then runs slow files first.
 
 CI shuffles Go tests and tests within each app file (`--test-randomize-ordering-seed=random`). Replay an app failure with `make test-app FLUTTER_TEST_FLAGS=--test-randomize-ordering-seed=<seed>` using the seed at the start of the log.
 
@@ -225,7 +231,7 @@ Publishing `vX.Y.Z` runs `.github/workflows/release.yml` (ADR 0055, about five m
 
 1. `draft` hides the release until its files and casks are ready.
 2. Parallel jobs build the Mac app, Linux packages (`nushi-X.Y.Z-linux-<arch>.tar.gz`), the Windows installer (`nushi-X.Y.Z-windows-amd64-setup.exe`, ADR 0177) and relays with the web app (ADR 0113). Ubuntu 22.04 builds each architecture natively since Flutter cannot cross-build. Run `tools/release.sh X.Y.Z <part>` for one part. Without a part, the script writes local builds to `dist/`.
-3. The workflow requires successful CI for the commit. Only the Mac package job may be absent because the release builds it again. A pull request run qualifies if it targets `main` and the commit contains the current base. Otherwise the workflow runs full CI.
+3. The workflow requires successful CI for the commit, including **Mac checks**, with no skipped jobs. A pull request run qualifies if it targets `main` and the commit contains the current base. Otherwise the workflow runs full CI.
 4. A separate job signs the app. The workflow attaches files and writes casks before `undraft` restores publication. Prereleases retain their status. The tap update uses `packaging/homebrew/nushi.rb`, `afrase/homebrew-tap` and `HOMEBREW_TAP_TOKEN`.
 
 On failure or cancellation, `withdraw` leaves a draft. Fix the failure before **Re-run failed jobs**. A code fix requires deleting the draft and using a new tag. Republishing a draft rebuilds everything. Manual builds and reruns of complete releases preserve publication state.
@@ -294,11 +300,17 @@ Settings › Logs opens `nushid.log` in the data folder. Older logs `.1` and `.2
 
 ## Goldens and renders
 
-Keep light and dark comparisons in `app/test/goldens`. This lets interaction tests run on Linux.
+Keep light and dark comparisons in dedicated test files.
 
 - `main_views_test.dart` covers chat at 1700 and 720, sidebar, Changes, Pull request, General settings, Today, Memory, GitHub, Jira and phone chats and questions.
 - `controls_golden_test.dart` checks shared control states. `gallery_test.dart` compares the gallery sheets.
 - For other states, test behaviour and layout. `checkView` verifies a finite, nonempty widget size and saves an image during `make renders`.
+
+`make test-app SET=macos` checks the Mac images in `app/test/goldens` and Apple Color Emoji. On Linux x64 with Flutter 3.50.1, `make test-app SET=linux-goldens` compares only the images, pixel for pixel, against `app/test/goldens/linux`. The regular Linux shards reject golden comparisons.
+
+Add `FLUTTER_TEST_FLAGS=--update-goldens` to each host’s command to refresh its images. From a Mac, run the Linux command in a separate checkout in a Linux x64 VM or container (Docker `--platform linux/amd64`) with Go and Flutter installed. Copy back only `app/test/goldens/linux`.
+
+If the Linux comparison fails on CI, download candidates with `gh run download <run> -n linux-golden-candidates -D <empty-directory>`. Inspect them before copying any intended changes into `app/test/goldens/linux`. Review both sets with `make golden-diff` before committing.
 
 Use renders for full-size inspection. Do not commit or compare them as goldens. Inspect shadows in renders because `debugDisableShadows` replaces them with solid blocks in goldens.
 

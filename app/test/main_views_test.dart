@@ -1,5 +1,5 @@
-// Only the pixel comparisons need macOS. The fixtures' interaction tests
-// run in their own files on Linux.
+// Keep pixel comparisons in their own set. The fixtures' interaction
+// tests run in the regular Linux shards.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/main.dart';

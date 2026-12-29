@@ -27,7 +27,7 @@ func TestSplitCoversTheAppsTests(t *testing.T) {
 	if len(found.macos) == 0 || len(found.linux) == 0 {
 		t.Fatalf("a set is empty: %d on macOS, %d on Linux", len(found.macos), len(found.linux))
 	}
-	for _, set := range []string{"macos", "linux", "all"} {
+	for _, set := range []string{"macos", "linux", "linux-goldens", "all"} {
 		files, _ := found.set(set)
 		for n := 1; n <= 6; n++ {
 			if err := covers(files, split(files, table, n)); err != nil {
@@ -62,6 +62,9 @@ func TestSets(t *testing.T) {
 	testcheck.NoErr(t, err)
 	if want := []string{"test/font_test.dart", "test/golden_test.dart", "test/mac_test.dart"}; !slices.Equal(found.macos, want) {
 		t.Errorf("macOS set %q, want %q", found.macos, want)
+	}
+	if got, ok := found.set("linux-goldens"); !ok || !slices.Equal(got, []string{"test/golden_test.dart"}) {
+		t.Errorf("linux-goldens set %q, want only the golden test", got)
 	}
 	if want := []string{"test/deep/nested_test.dart", "test/plain_test.dart"}; !slices.Equal(found.linux, want) {
 		t.Errorf("Linux set %q, want %q", found.linux, want)

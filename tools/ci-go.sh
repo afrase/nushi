@@ -16,12 +16,11 @@ macOS)
     }
     inputs > "$RUNNER_TEMP/darwin-files"
     GOOS=linux CGO_ENABLED=1 inputs > "$RUNNER_TEMP/linux-files"
-    # Runtime branches (Claude's /private/tmp and the sleep clock) and
-    # integrations with the Mac's process tree and file watcher.
+    # Share runtime-only packages with the changes job.
     packages=$(
         {
             comm -23 "$RUNNER_TEMP/darwin-files" "$RUNNER_TEMP/linux-files" | cut -d ' ' -f 1
-            printf '%s\n' github.com/afrase/nushi/internal/{claude,features/schedule,agentproc,features/servers}
+            tools/ci-changes.sh --mac-runtime | sed 's|^|github.com/afrase/nushi/|'
         } | sort -u
     )
     set --

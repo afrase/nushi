@@ -13,7 +13,7 @@
 Publishing a release runs the tagged commit's `.github/workflows/release.yml`. The tag author controls job steps and permissions, including on a [beta branch](../adr/0108-beta-versions.md). A manual run from `main` uses that branch's workflow against the selected tag.
 
 - **Runs:**
-  - `tag` reads the commit and CI results. If no complete passing run exists, `ci` calls the CI workflow on that commit for the checks in `make check`.
+  - `tag` reads the commit and CI results. If a job was skipped or Mac checks did not pass, `ci` runs the full checks on that commit.
   - `app`, `linux`, `windows` and `relay` build the tagged code with `tools/release.sh`. `publish` attaches artifacts for both manual and published runs.
   - When you manually rebuild a tag that predates the Windows installer, the workflow rebuilds only the artifacts that tag supported.
   - If a checksum tool fails or returns an invalid SHA-256 digest, the build stops before upload.
@@ -32,6 +32,21 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
   - Separate jobs prevent code on a runner with sudo from surviving into a later step and reading its environment.
 - **Not covered:** The tag still controls the cask text and the app.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), `.github/workflows/release.yml`, `tools/cask.sh`, `packaging/homebrew/nushi.rb`.
+
+### Linux golden images
+
+- **Runs:** The Linux x64 comparison job renders the views again on failure. Its repository token is read-only.
+- **Writes:** CI uploads comparison failures and candidate images for seven days. It never accepts or commits images from a PR. Review them before updating the baselines.
+- **See:** [Goldens and renders](../development.md#goldens-and-renders), `.github/workflows/ci.yml`.
+
+### Mac CI
+
+- **Reads:** On a merge to `main`, the Changes job uses `actions: read` to find a successful Mac job on the same tree in this repository’s PR checks.
+- **Limits:** CI reuses only a check result, never a PR artifact or cache. A skipped Mac job cannot qualify the push for release.
+- **Runs:** `.github/workflows/mac.yml` calls CI’s Mac job nightly on `main` outside forks, or on a branch or tag selected by someone with write access.
+- **Writes:** Nightly runs can save dependency caches for `main`. Manual runs only restore them.
+- **Limits:** The job has read-only repository access. It tests signing with a disposable certificate. It cannot use the release signing secrets.
+- **See:** [ADR 0129](../adr/0129-ci-runs-goldens-alone-on-macos-and-skips-what-a-change-cant-touch.md), `.github/workflows/ci.yml`.
 
 ### The nightly stress workflow's issues (`stress.yml`)
 
