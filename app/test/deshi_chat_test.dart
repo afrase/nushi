@@ -234,6 +234,24 @@ void main() {
     variant: onMac,
   );
 
+  testWidgets('model IDs wait for a full second of hover', (tester) async {
+    final d = await openApp(tester, _fake(_model('bakery/rye-small')));
+    await tester.tap(find.byType(MenuField).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('bakery').last);
+    await tester.pumpAndSettle();
+
+    final mouse = await addMouse(tester);
+    await mouse.moveTo(tester.getCenter(find.text('Rye Large')));
+    final id = find.text('bakery/rye-large', findRichText: true);
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(id, findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    expect(id, findsOne);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('browse and back stay in the menu without making a pick', (
     tester,
   ) async {

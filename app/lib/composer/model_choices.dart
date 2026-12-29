@@ -164,6 +164,9 @@ class _ModelChoicesState extends State<_ModelChoices> {
       (widget.top.length + groups.length + 2) * height,
     );
     final recent = home && choices.isNotEmpty;
+    // Give people time to scan the next row before the model ID covers it.
+    final modelTips = TooltipTheme.of(context)
+        .copyWith(waitDuration: const Duration(seconds: 1));
 
     Widget heading(String text, {bool line = false}) => Container(
       decoration: line
@@ -196,12 +199,15 @@ class _ModelChoicesState extends State<_ModelChoices> {
       final lit = i == at && (_at != null || !home);
       if (i < choices.length) {
         final v = choices[i];
-        return _modelRow(
-          theme,
-          v,
-          lit: lit,
-          provider: provider == null,
-          digit: home ? i + 1 : null,
+        return TooltipTheme(
+          data: modelTips,
+          child: _modelRow(
+            theme,
+            v,
+            lit: lit,
+            provider: provider == null,
+            digit: home ? i + 1 : null,
+          ),
         );
       }
       final name = rows.providers[i - choices.length];
