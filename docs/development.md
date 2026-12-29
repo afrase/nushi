@@ -131,16 +131,17 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 
 ### Platform jobs
 
-- macOS runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate.
+- One **Mac checks** job runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate. The release workflow supplies its own build and signing.
+- **Actions → Mac CI → Run workflow** runs just that job on the selected branch or tag. It also runs on `main` daily at 17:37 UTC, outside forks. Neither run depends on which files changed.
 - Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-portable`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
 - Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
 - Windows builds the daemon and runs selected tests. Go and app changes also build the installer with `tools/release.sh 0.0.0-ci windows`, which compiles the C++ runner with the pinned WebView2 SDK (ADR 0125). `tools/windows-installer-smoke.ps1` then installs it for the runner's account, upgrades it and uninstalls it with a daemon running, without launching the app (ADR 0177). The job keeps the installer as the `windows-installer` artifact. The job also runs the registry and browser tab tests (ADRs 0180 and 0176).
 
 ### CI caches
 
-Only pushes to `main` save caches in `ci.yml`. PRs restore shared entries and build or download missing dependencies on the runner. This keeps private PR copies from displacing shared caches.
+Pushes to `main` and the nightly Mac run save caches in `ci.yml`. PRs restore shared entries and build or download missing dependencies on the runner. This keeps private PR copies from displacing shared caches.
 
-Mac goldens and packaging share one complete Flutter SDK. Keep the Dart package cache tied to the workspace lockfile. The proto job keys its Go cache on the Buf and Go generator pins. Ordinary Go builds, lint and race tests use separate keys. Keep the race key in sync with `stress.yml`.
+Mac goldens and packaging share one complete Flutter SDK and the Go lint cache. Keep the Dart package cache tied to the workspace lockfile. The proto job keys its Go cache on the Buf and Go generator pins. Ordinary Go builds, lint and race tests use separate keys. Keep the race key in sync with `stress.yml`.
 
 ### Test distribution and replay
 
@@ -225,7 +226,7 @@ Publishing `vX.Y.Z` runs `.github/workflows/release.yml` (ADR 0055, about five m
 
 1. `draft` hides the release until its files and casks are ready.
 2. Parallel jobs build the Mac app, Linux packages (`nushi-X.Y.Z-linux-<arch>.tar.gz`), the Windows installer (`nushi-X.Y.Z-windows-amd64-setup.exe`, ADR 0177) and relays with the web app (ADR 0113). Ubuntu 22.04 builds each architecture natively since Flutter cannot cross-build. Run `tools/release.sh X.Y.Z <part>` for one part. Without a part, the script writes local builds to `dist/`.
-3. The workflow requires successful CI for the commit. Only the Mac package job may be absent because the release builds it again. A pull request run qualifies if it targets `main` and the commit contains the current base. Otherwise the workflow runs full CI.
+3. The workflow requires successful CI for the commit, including **Mac checks**, with no skipped jobs. A pull request run qualifies if it targets `main` and the commit contains the current base. Otherwise the workflow runs full CI.
 4. A separate job signs the app. The workflow attaches files and writes casks before `undraft` restores publication. Prereleases retain their status. The tap update uses `packaging/homebrew/nushi.rb`, `afrase/homebrew-tap` and `HOMEBREW_TAP_TOKEN`.
 
 On failure or cancellation, `withdraw` leaves a draft. Fix the failure before **Re-run failed jobs**. A code fix requires deleting the draft and using a new tag. Republishing a draft rebuilds everything. Manual builds and reruns of complete releases preserve publication state.

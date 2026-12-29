@@ -1,45 +1,29 @@
-# What make check runs, as parallel jobs. Two Mac jobs for a change to both Go and the app: the daemon
-# (proc_info, sandbox-exec, launchd, the keychain's cgo) with the Swift checks, and the main views' and shared
-# controls' goldens with the Apple emoji font test. A third Mac packages and test-signs the app only when the
-# change touches its inputs (macos-app). Linux for the
-# rest: the protos' and Dart's lint, the Dart packages' tests, the web app's end-to-end test (nushid with Chrome) and
-# the relays with the web app built in, as the release builds them (tools/release.sh's relay part), and
-# the daemon on Linux (ADR 0101): every Go package with -race, its lint without cgo for Linux (golangci-lint type-checks
-# and vets), and its lint for Windows the same way, and the Go tests the change touches, many times (make stress);
-# and the Linux app (ADR 0104): every other app test file, in five shards, and its package built on each
-# architecture as the release builds it (tools/release.sh's linux part, on the oldest Ubuntu it supports, for the glibc
-# it needs), installed and started on a virtual display (tools/linux-smoke.sh), with the runner's channels tested for
-# real on amd64 (tools/linux-channels.sh); Windows for the daemon's Windows-only tests and the Windows app's build
-# (its C++ runner compiled, ADR 0125), packaged as its installer and that installed and uninstalled (ADR 0177).
-# tools/test-shards says which app test files are whose and splits the Linux set by app/test/timings.tsv, slowest
-# first (ADR 0129). The ACP library, github.com/afrase/acp-go, has its own CI. Actions are pinned by commit.
+# CI runs the checks in make check, split across platforms (ADR 0129).
+# Linux runs the Go race suite, stress, portable lint, Dart and proto checks,
+# Flutter shards, Chrome, relay builds and both Linux packages. Windows runs
+# its daemon tests and builds and smoke-tests its installer. Changes selects
+# jobs by path; Twins checks every PR and push. Actions are pinned by commit.
 #
-# Every push and pull request also runs the twins check (make twins, tools/twins) on Linux, in seconds.
-#
-# A push or a pull request runs only the jobs its change can affect (the changes job, tools/ci-changes.sh): a docs-only
-# change none, a Go-only one all but the goldens job, an app-only one all but Go's five
-# jobs; the Mac app's build runs only for what it reads (app/macos, the app's plugins, cmd/, and what runs everything).
-# Anything else, and any path it can't place, runs everything; the release counts only a run that skipped nothing but
-# the Mac app's build, which it does itself (release.yml).
-#
-# Each job's timeout is two to three times its longest recent run with warm caches (2026-11-16: Go's tests on macOS 4.1
-# minutes, the web 2.4 on Linux, Linux's Go 3), room for a cold cache's downloads and builds: a hung test ends there, not
-# at GitHub's six hours on a scarce macOS runner. The app's shards: 15, over twice their longest by time (5.7 minutes,
-# 2026-11-16). Windows', the Linux package's and the Windows app's (a cold Flutter build) are as they were, or as the
-# nearest job's.
+# A single Mac runs the Darwin checks, Apple font and image comparisons and
+# a test-signed build. mac.yml also calls this job nightly and on demand.
+# A release calls all platforms when it lacks a complete green CI run. The
+# real Mac build and signing run separately. CI gets no release secrets.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-  # The release's check, on a tag no CI run passed on.
   workflow_call:
     inputs:
       ref:
         description: The commit to check
         type: string
         required: true
+      mac_only:
+        description: Run only Mac checks, including packaging, for Mac CI
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,14 +39,15 @@ env:
   # The Flutter every job builds with; release.yml names the same one (the release builds with CI's, ADR 0055).
   NUSHI_FLUTTER_VERSION: 3.50.1
   # PR caches are private to the merge ref but consume the same quota as main.
-  # Only a push to main may register cache saves, including setup actions' post steps.
-  WRITE_CACHE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+  # Nightly Mac checks refresh caches even when main rarely needs a Mac.
+  WRITE_CACHE: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' }}
 
 jobs:
   # What the change can affect (tools/ci-changes.sh, ADR 0129): the other jobs run only for it. A pull request's whole
   # branch, a push's own commits; any other event (the release's call) runs everything.
   changes:
     name: Changes
+    if: ${{ !inputs.mac_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -123,12 +108,16 @@ jobs:
           fi
           go run ./tools/twins -base "$base" -head "$head" -summary "$GITHUB_STEP_SUMMARY"
 
-  go:
-    name: Go lint and tests (macOS)
+  mac:
+    name: Mac checks
     needs: changes
-    if: needs.changes.outputs.go == 'true'
+    # Mac CI skips Changes. Both callers supply a ref and always need a Mac.
+    if: ${{ !cancelled() && (inputs.ref || needs.changes.outputs.code == 'true') }}
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
+    env:
+      # Release builds its own app, then signs it on an isolated runner.
+      TEST_PACKAGE: ${{ !inputs.ref || inputs.mac_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -168,7 +157,7 @@ jobs:
       # make goes by modification times, and the checkout's go.sum is newer than the cached binaries.
       - if: steps.lint-tools.outputs.cache-hit == 'true'
         run: touch bin/golangci-lint bin/govulncheck
-      # golangci-lint's results per package: one entry a week, saved by main's pushes only (one under each commit
+      # golangci-lint's results per package: one entry a week, saved on main only (one under each commit
       # filled the repository's 10 GB of caches and pushed out Flutter's SDKs). The week's key, or the newest before.
       - id: week
         run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
@@ -178,6 +167,37 @@ jobs:
           path: ~/Library/Caches/golangci-lint
           key: golangci-lint-${{ runner.os }}-${{ hashFiles('tools/lint/go.sum', '.golangci.yml') }}-${{ steps.week.outputs.week }}
           restore-keys: golangci-lint-${{ runner.os }}-${{ hashFiles('tools/lint/go.sum', '.golangci.yml') }}-
+      # The action reports the same paths and keys it uses on main. On a
+      # miss, installation and pub still fetch whatever the runner needs.
+      # Linux arm64 uses a git checkout instead of a Flutter archive.
+      - &flutter-info
+        id: flutter-info
+        if: env.WRITE_CACHE != 'true' && (runner.os != 'Linux' || runner.arch != 'ARM64')
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
+          dry-run: true
+      - &restore-flutter
+        if: steps.flutter-info.outcome == 'success'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.flutter-info.outputs.CACHE-PATH }}
+          key: ${{ steps.flutter-info.outputs.CACHE-KEY }}
+      - &restore-pub
+        if: steps.flutter-info.outcome == 'success'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.flutter-info.outputs.PUB-CACHE-PATH }}
+          key: ${{ steps.flutter-info.outputs.PUB-CACHE-KEY }}-${{ hashFiles('pubspec.lock') }}
+      - &flutter
+        id: flutter
+        if: runner.os != 'Linux' || runner.arch != 'ARM64'
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
+          cache: ${{ env.WRITE_CACHE == 'true' }}
       # The lint beside the tests (they wait on processes and timers much of their time), its output after theirs
       # (macOS's make 3.81 can't keep two jobs' output apart); then the window's placement maths. Each runs whatever
       # the others did, to see every failure.
@@ -216,6 +236,76 @@ jobs:
         with:
           path: ~/Library/Caches/golangci-lint
           key: ${{ steps.lint-cache.outputs.cache-primary-key }}
+      - name: Mac goldens and Apple Color Emoji
+        if: ${{ !cancelled() && steps.flutter.outcome == 'success' }}
+        env:
+          FLUTTER_TEST_FLAGS: --concurrency 3 --test-randomize-ordering-seed=random --file-reporter json:build/test-times.json
+        run: make test-app SET=macos
+      # Each file's times, for make test-timings RUN=<this run> (app/test/timings.tsv).
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-times-macos-1
+          path: app/build/test-times.json
+          if-no-files-found: ignore
+          retention-days: 30
+      # A golden that differs on the runner: its images, to see why.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-failures
+          path: app/test/failures/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock.
+      - if: ${{ env.TEST_PACKAGE == 'true' && env.WRITE_CACHE != 'true' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &mermaid-mac
+          path: ~/Library/Caches/nushi/mermaid
+          key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
+      - if: ${{ env.TEST_PACKAGE == 'true' && env.WRITE_CACHE == 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *mermaid-mac
+      - name: Package the Mac app
+        id: package
+        if: env.TEST_PACKAGE == 'true'
+        run: tools/release.sh 0.0.0-ci app
+      # Exercise the release scripts here with a disposable identity. Only the release needs a fresh
+      # runner for signing, because its certificate must stay out of reach of the build.
+      - name: Make a certificate for this run
+        id: cert
+        if: steps.package.outcome == 'success'
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/test-cert"
+          openssl rand -hex 24 > "$RUNNER_TEMP/test-cert/password"
+          tools/make-signing-cert.sh "$RUNNER_TEMP/test-cert/sign.p12" "$RUNNER_TEMP/test-cert/sha256" \
+            < "$RUNNER_TEMP/test-cert/password"
+      - name: Import the test certificate
+        id: import
+        if: steps.cert.outcome == 'success'
+        run: |
+          NUSHI_SIGN_P12=$(base64 -i "$RUNNER_TEMP/test-cert/sign.p12")
+          NUSHI_SIGN_P12_PASSWORD=$(cat "$RUNNER_TEMP/test-cert/password")
+          export NUSHI_SIGN_P12 NUSHI_SIGN_P12_PASSWORD
+          rm "$RUNNER_TEMP/test-cert/sign.p12" "$RUNNER_TEMP/test-cert/password"
+          tools/sign-keychain.sh import "$RUNNER_TEMP/nushi-signing.keychain-db" >> "$GITHUB_OUTPUT"
+      - name: Sign with the certificate
+        if: steps.import.outcome == 'success'
+        env:
+          NUSHI_SIGN: ${{ steps.import.outputs.sha1 }}
+          NUSHI_SIGN_SHA256: ${{ steps.import.outputs.sha256 }}
+        run: |
+          export NUSHI_SIGN_KEYCHAIN="$RUNNER_TEMP/nushi-signing.keychain-db"
+          export NUSHI_SIGN_FINGERPRINT="$RUNNER_TEMP/test-cert/sha256"
+          tools/sign-release.sh 0.0.0-ci dist
+      # Right after signing, and whatever happened: locked and deleted.
+      - name: Delete the signing keychain
+        if: always() && steps.cert.outcome != 'skipped'
+        run: |
+          tools/sign-keychain.sh delete "$RUNNER_TEMP/nushi-signing.keychain-db"
+          rm -rf "$RUNNER_TEMP/test-cert"
 
   lint:
     name: Proto and Dart lint (Linux)
@@ -246,36 +336,10 @@ jobs:
       - if: env.WRITE_CACHE == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: *go-proto
-      # The action reports the same paths and keys it uses on main. On a
-      # miss, installation and pub still fetch whatever the runner needs.
-      # Linux arm64 uses a git checkout instead of a Flutter archive.
-      - &flutter-info
-        id: flutter-info
-        if: env.WRITE_CACHE != 'true' && (runner.os != 'Linux' || runner.arch != 'ARM64')
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          dry-run: true
-      - &restore-flutter
-        if: steps.flutter-info.outcome == 'success'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.flutter-info.outputs.CACHE-PATH }}
-          key: ${{ steps.flutter-info.outputs.CACHE-KEY }}
-      - &restore-pub
-        if: steps.flutter-info.outcome == 'success'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.flutter-info.outputs.PUB-CACHE-PATH }}
-          key: ${{ steps.flutter-info.outputs.PUB-CACHE-KEY }}-${{ hashFiles('pubspec.lock') }}
-      - &flutter
-        if: runner.os != 'Linux' || runner.arch != 'ARM64'
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: ${{ env.WRITE_CACHE == 'true' }}
+      - *flutter-info
+      - *restore-flutter
+      - *restore-pub
+      - *flutter
       # buf breaking compares the protos with the change's base (a pull request's base, a push's before), fetched
       # alone; with none (the release's call, a new branch) it is skipped.
       - env:
@@ -318,48 +382,6 @@ jobs:
       - *restore-pub
       - *flutter
       - run: make test-packages PARTS=${{ matrix.part }}
-
-  goldens:
-    name: App goldens and fonts (macOS)
-    needs: changes
-    if: needs.changes.outputs.app == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 15
-    # Three test files at once: the runner has three cores, and flutter test takes half of them (one). Each file's
-    # tests in a random order, as Go's are (-shuffle=on): a test that passes only after another fails here; flutter
-    # test prints the seed first, for make test-app FLUTTER_TEST_FLAGS=--test-randomize-ordering-seed=<seed>.
-    env:
-      SET: macos
-      FLUTTER_TEST_FLAGS: --concurrency 3 --test-randomize-ordering-seed=random --file-reporter json:build/test-times.json
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      # Go only for tools/test-shards, so no cache to fetch: no file of this set builds Go (test-shards -check).
-      - *setup-go
-      # Goldens and the Mac build share the complete SDK, including release engines.
-      - *flutter-info
-      - *restore-flutter
-      - *restore-pub
-      - *flutter
-      - run: make test-app
-      # Each file's times, for make test-timings RUN=<this run> (app/test/timings.tsv).
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-times-macos-1
-          path: app/build/test-times.json
-          if-no-files-found: ignore
-          retention-days: 30
-      # A golden that differs on the runner: its images, to see why.
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: golden-failures
-          path: app/test/failures/
-          if-no-files-found: ignore
-          retention-days: 7
 
   # On Linux: nushid runs there (ADR 0101) and the image has Chrome, which frees a macOS runner. Then the relays with
   # the web app built in, as the release's relay job builds them (tools/release.sh's relay part, into dist/, published
@@ -698,74 +720,6 @@ jobs:
           cmake -S app/windows/runner/test -B build/runner-test
           cmake --build build/runner-test --config Release
           ctest --test-dir build/runner-test -C Release --output-on-failure
-
-  # The Mac app packaged as a release packages it (tools/release.sh's app part, make package: every Runner Swift file,
-  # the plugins, the bundle, signed ad hoc and checked by tools/check-bundle.sh), then signed again with a test identity.
-  # Only when the change touches what that build reads beyond the Dart and Go the other
-  # jobs compile (app/macos, the app's plugins, cmd/, the Makefile, tools/, packaging/; tools/ci-changes.sh), and not
-  # in the release's call, whose own app job builds it the same way. As long as the release's app job (20): about 5
-  # minutes warm.
-  macos-app:
-    name: App build (macOS)
-    needs: changes
-    if: needs.changes.outputs.mac == 'true' && !inputs.ref
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - *setup-go
-      - *go-platform
-      - *restore-go-build
-      - *cache-go-build
-      - *flutter-info
-      - *restore-flutter
-      - *restore-pub
-      - *flutter
-      # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock.
-      - if: ${{ env.WRITE_CACHE != 'true' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: &mermaid-mac
-          path: ~/Library/Caches/nushi/mermaid
-          key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
-      - if: ${{ env.WRITE_CACHE == 'true' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: *mermaid-mac
-      - run: tools/release.sh 0.0.0-ci app
-      # Exercise the release scripts here with a disposable identity. Only the release needs a fresh
-      # runner for signing, because its certificate must stay out of reach of the build.
-      - name: Make a certificate for this run
-        id: cert
-        run: |
-          umask 077
-          mkdir "$RUNNER_TEMP/test-cert"
-          openssl rand -hex 24 > "$RUNNER_TEMP/test-cert/password"
-          tools/make-signing-cert.sh "$RUNNER_TEMP/test-cert/sign.p12" "$RUNNER_TEMP/test-cert/sha256" \
-            < "$RUNNER_TEMP/test-cert/password"
-      - name: Import the test certificate
-        id: import
-        run: |
-          NUSHI_SIGN_P12=$(base64 -i "$RUNNER_TEMP/test-cert/sign.p12")
-          NUSHI_SIGN_P12_PASSWORD=$(cat "$RUNNER_TEMP/test-cert/password")
-          export NUSHI_SIGN_P12 NUSHI_SIGN_P12_PASSWORD
-          rm "$RUNNER_TEMP/test-cert/sign.p12" "$RUNNER_TEMP/test-cert/password"
-          tools/sign-keychain.sh import "$RUNNER_TEMP/nushi-signing.keychain-db" >> "$GITHUB_OUTPUT"
-      - name: Sign with the certificate
-        env:
-          NUSHI_SIGN: ${{ steps.import.outputs.sha1 }}
-          NUSHI_SIGN_SHA256: ${{ steps.import.outputs.sha256 }}
-        run: |
-          export NUSHI_SIGN_KEYCHAIN="$RUNNER_TEMP/nushi-signing.keychain-db"
-          export NUSHI_SIGN_FINGERPRINT="$RUNNER_TEMP/test-cert/sha256"
-          tools/sign-release.sh 0.0.0-ci dist
-      # Right after signing, and whatever happened: locked and deleted.
-      - name: Delete the signing keychain
-        if: always() && steps.cert.outcome != 'skipped'
-        run: |
-          tools/sign-keychain.sh delete "$RUNNER_TEMP/nushi-signing.keychain-db"
-          rm -rf "$RUNNER_TEMP/test-cert"
 
   linux-app:
     name: App tests (Linux, ${{ matrix.shard }}/${{ strategy.job-total }})
