@@ -41,7 +41,7 @@ class PromptText extends ComposerText {
       ? const []
       : syntax.paint(NushiTheme.of(context).t, {
           for (final f in fields) f.name,
-        });
+        }, caret: selection.extentOffset);
 }
 
 /// Only lex enough to colour an unfinished action and find a word at the
@@ -84,6 +84,8 @@ class TemplateSyntax {
     _tokens.add((open, start, Capture.declaration));
     var at = start;
     while (at < text.length) {
+      // While typing before another action, its }} belongs to it.
+      if (text.startsWith('{{', at)) break;
       final token = _token.matchAsPrefix(text, at)![0]!;
       var end = at + token.length;
       if (token.endsWith('}}')) {
@@ -169,7 +171,7 @@ class TemplateSyntax {
         : null;
   }
 
-  List<SpanPaint> paint(Tokens t, Set<String> names) {
+  List<SpanPaint> paint(Tokens t, Set<String> names, {int? caret}) {
     final colours = <Capture, TextStyle>{};
     final unknown = TextStyle(
       color: t.crashed,
@@ -185,7 +187,7 @@ class TemplateSyntax {
       final bad =
           field &&
           !names.contains(name) &&
-          (end != text.length ||
+          (end != caret ||
               !names.any(
                 (n) => n.toLowerCase().startsWith(name.toLowerCase()),
               ));

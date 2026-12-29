@@ -71,6 +71,7 @@ void main() {
       expect(insert('{{if .Pr', '}}.'), '{{if .ProjectName}}.');
       expect(insert('{{.Pr', ' | print}}.'), '{{.ProjectName | print}}.');
       expect(insert('{{.Pr', '.'), '{{.ProjectName}}.');
+      expect(insert('{{.Pr', '\n{{end}}'), '{{.ProjectName}}\n{{end}}');
       expect(insert(r'{{$.Pr', '}}'), r'{{$.ProjectName}}');
     },
   );
