@@ -70,6 +70,8 @@ Codex did not retry a 400 `request_too_large`. It tried a 413 six times. Native 
 
 Codex 0.163.0 sent `thread/tokenUsage/updated` before `turn/completed`. Without model metadata the window was 258,400 tokens. The warning could precede the `turn/start` response. ACP reports uncached input as `inputTokens − cachedInputTokens − cacheWriteInputTokens` and counts cache tokens separately.
 
+`thread/tokenUsage/updated` gives token counts but no price. When Nushi knows the model and all the rates it needs, it uses these counts to estimate API cost locally, including on a subscription. It does not read the Codex login.
+
 One provider on 0.172.0 repeated reasoning as `item/reasoning/textDelta` and `summaryTextDelta`. Since v0.3.5 the agent uses the first kind it receives.
 
 A fake provider omitted `total_tokens` from `response.completed` on 2026-12-24. Codex 0.172.0 made six requests in about 6 s, repeating the text each time. The five retries used `willRetry: true` with the reason in `additionalDetails`. Each model request had its own retry count. One successful response let the turn continue. Exhaustion produced `willRetry: false`, `systemError` and a failed `turn/completed`. The thread still accepted the next prompt.

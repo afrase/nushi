@@ -14,20 +14,85 @@ String tokens(int n) => switch (n) {
 String _short(double v) =>
     v >= 100 || v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 
-/// The session's cost so far, as the agent reports it ("$0.19"), or ''.
-/// Nothing for a cost of 0: a login that isn't paid by the token (a
-/// subscription) reports 0, and some agents (oh-my-pi) send nothing then.
-String cost(Usage u) =>
-    u.currency.isEmpty || u.cost == 0 ? '' : money(u.cost, u.currency);
+/// The agent supplies a currency with a reported cost, including zero.
+String cost(Usage u) => u.currency.isEmpty ? '' : money(u.cost, u.currency);
 
-/// A reported amount. Keep sub-cent spend distinct from a reported zero.
-String money(double amount, String currency) {
+/// In the side chat's one line, combine costs as Settings › Usage does.
+UsageTotals chatCosts(Usage u) => UsageTotals(
+  cost: [
+    if (u.currency.isNotEmpty) UsageCost(currency: u.currency, amount: u.cost),
+  ],
+  estimatedUsd: u.hasEstimatedUsd() ? u.estimatedUsd : null,
+);
+
+/// A cost at API prices, not a subscription charge.
+const estimatedApiCost = 'Estimated API cost';
+
+/// The two parts of a cost that includes an estimate.
+String costBreakdown(String reported, double estimate) => [
+  if (reported.isNotEmpty) 'Reported cost: $reported',
+  '$estimatedApiCost: ${money(estimate, 'USD')}',
+].join('. ');
+
+/// Keep sub-cent amounts distinct from zero. Mark totals that include
+/// estimates as well as estimates on their own.
+String money(double amount, String currency, {bool estimated = false}) {
+  if (estimated) return '≈${money(amount, currency)}';
   if (amount > 0 && amount < 0.01) {
     return currency == 'USD' ? r'<$0.01' : '<0.01 $currency';
   }
   final digits = amount.toStringAsFixed(2);
   return currency == 'USD' ? '\$$digits' : '$digits $currency';
 }
+
+/// GetUsage keeps reported and estimated costs separate. Only dollars
+/// can include an estimate. No entry means unknown, not zero.
+extension UsageAmounts on UsageTotals {
+  Map<String, double> get amounts {
+    final sums = {
+      for (final c in this.cost)
+        if (c.currency.isNotEmpty) c.currency: c.amount,
+    };
+    if (hasEstimatedUsd()) sums['USD'] = (sums['USD'] ?? 0) + estimatedUsd;
+    return sums;
+  }
+
+  /// Rank by the largest amount, breaking ties by currency code, as the
+  /// daemon does for the costliest chats.
+  MapEntry<String, double>? get leadingCost {
+    final entries = amounts.entries.toList()
+      ..sort(
+        (a, b) => a.value == b.value
+            ? a.key.compareTo(b.key)
+            : b.value.compareTo(a.value),
+      );
+    return entries.firstOrNull;
+  }
+
+  String formatCost(String currency, double amount) => money(
+    amount,
+    currency,
+    estimated: currency == 'USD' && hasEstimatedUsd(),
+  );
+
+  /// One amount per currency. Narrow columns give each its own line.
+  List<String> get costLines => [
+    for (final c in amounts.entries) formatCost(c.key, c.value),
+  ];
+
+  String? get breakdown => hasEstimatedUsd()
+      ? costBreakdown(
+          [
+            for (final c in this.cost)
+              if (c.currency.isNotEmpty) money(c.amount, c.currency),
+          ].join(', '),
+          estimatedUsd,
+        )
+      : null;
+}
+
+/// Each currency separately ("≈$3.10, 2.00 EUR"); empty when unknown.
+String spendOf(UsageTotals t) => t.costLines.join(', ');
 
 /// The last turn's tokens ("950 in, 210 out"), or ''.
 String lastTurn(Usage u) => [

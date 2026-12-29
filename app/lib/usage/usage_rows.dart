@@ -13,13 +13,6 @@ import 'package:nushi/usage/usage.dart';
 TextStyle tabular(TextStyle s) =>
     s.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
-/// The spend in [t], each currency as the agent reported it ("$12.40",
-/// "$3.10, 2.00 EUR"); '' when no turn reported a cost.
-String spendOf(UsageTotals t) => [
-  for (final c in t.cost)
-    if (c.currency.isNotEmpty) money(c.amount, c.currency),
-].join(', ');
-
 /// The tokens counted as used: what went in and came out, not what the
 /// cache read or wrote (shown apart, never folded in).
 int tokensOf(UsageTotals t) => (t.inputTokens + t.outputTokens).toInt();
@@ -39,21 +32,31 @@ String cachedShare(UsageTotals t) {
   };
 }
 
-/// What the page measures by: the spend in [currency] (the one most was
-/// spent in), or tokens when the range has no positive spend.
+/// Rank and chart by the leading currency, or tokens if no cost is positive.
 final class UsageMeasure {
-  const new(this.currency, {this.cached = false});
+  const new(
+    this.currency, {
+    this.cached = false,
+    this.estimates = false,
+    this.zeroOnly = false,
+  });
 
-  /// By the currency most of [t] was spent in, or tokens; a Cached column
-  /// when anything in [t] was read from the cache.
+  /// Include a Cached column when any input came from the cache.
   factory mostSpent(UsageTotals t) {
-    final paid = [...t.cost.where((c) => c.amount > 0 && c.currency.isNotEmpty)]
-      ..sort((a, b) => b.amount.compareTo(a.amount));
+    final leading = t.leadingCost;
     return UsageMeasure(
-      paid.firstOrNull?.currency,
+      leading != null && leading.value > 0 ? leading.key : null,
       cached: t.cacheReadTokens > 0,
+      estimates: t.hasEstimatedUsd(),
+      zeroOnly: leading?.value == 0,
     );
   }
+
+  /// A zero-only range still shows its amounts, but ranks by tokens.
+  final bool zeroOnly;
+  final bool estimates;
+  String get costLabel => estimates ? 'Cost' : 'Spend';
+  bool get showCosts => costs || zeroOnly;
 
   /// The currency spend is measured in; null: tokens instead.
   final String? currency;
@@ -65,23 +68,26 @@ final class UsageMeasure {
   /// the cache: a group whose rows read nothing has no blank column.
   UsageMeasure forRows(Iterable<UsageTotals> rows) => UsageMeasure(
     currency,
+    estimates: estimates,
+    zeroOnly: zeroOnly,
     cached: cached && rows.any((t) => t.cacheReadTokens > 0),
   );
 
   /// Whether the range has positive spend in a known currency.
   bool get costs => currency != null;
 
-  /// A missing amount has no bar. A reported zero has an empty one.
-  double? reported(UsageTotals t) => switch (currency) {
-    final c? => t.cost.where((x) => x.currency == c).firstOrNull?.amount,
+  /// A missing amount has no bar. A known zero has an empty one.
+  double? amount(UsageTotals t) => switch (currency) {
+    final c? => t.amounts[c],
     null => tokensOf(t).toDouble(),
   };
 
   /// For sorting and scaling, missing spend ranks with zero.
-  double of(UsageTotals t) => reported(t) ?? 0;
+  double of(UsageTotals t) => amount(t) ?? 0;
 
   /// [v] as written: money or a token count.
-  String write(double v) => switch (currency) {
+  String write(double v, {UsageTotals? totals}) => switch (currency) {
+    final c? when totals != null => totals.formatCost(c, v),
     final c? => v == 0 ? '0' : money(v, c),
     null => tokens(v.round()),
   };
@@ -91,32 +97,30 @@ final class UsageMeasure {
 /// and what was read from the cache (if the span read any; blank for a
 /// row that read none), at fixed widths so they line up down a group.
 List<Widget> usageColumns(
-  NushiTheme theme,
+  BuildContext context,
   UsageTotals t,
   UsageMeasure measure, {
   required String agentWords,
 }) {
+  final theme = NushiTheme.of(context);
   final tt = theme.t;
   final style = tabular(theme.ui(tt.text, weight: FontWeight.w500));
   final muted = tabular(theme.ui(tt.textMuted, size: 12));
-  final spent = spendOf(t);
+  final spent = t.costLines;
+  Widget cost = Text(
+    spent.isEmpty ? 'Unknown' : spent.join('\n'),
+    key: spent.isEmpty ? const ValueKey('usage-no-cost') : null,
+    textAlign: TextAlign.right,
+    maxLines: spent.isEmpty ? 1 : spent.length,
+    overflow: TextOverflow.ellipsis,
+    style: spent.isEmpty ? muted : style,
+    semanticsLabel: spent.isEmpty ? '$agentWords, cost unknown' : null,
+  );
+  if (t.breakdown case final note?) cost = tooltip(context, note, cost);
   return [
-    if (measure.costs) ...[
+    if (measure.showCosts) ...[
       const SizedBox(width: 12),
-      SizedBox(
-        width: UsageBarRow.spendWidth,
-        child: Text(
-          spent.isEmpty ? 'Not reported' : spent,
-          key: spent.isEmpty ? const ValueKey('usage-no-cost') : null,
-          textAlign: TextAlign.right,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: spent.isEmpty ? muted : style,
-          semanticsLabel: spent.isEmpty
-              ? '$agentWords, spend not reported'
-              : null,
-        ),
-      ),
+      SizedBox(width: UsageBarRow.spendWidth, child: cost),
     ],
     const SizedBox(width: 12),
     SizedBox(
@@ -164,7 +168,7 @@ class UsageColumnsHead extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (measure.costs) head('Spend', UsageBarRow.spendWidth),
+        if (measure.showCosts) head(measure.costLabel, UsageBarRow.spendWidth),
         const SizedBox(width: 12),
         head('Tokens', UsageBarRow.tokensWidth),
         if (measure.cached) ...[
@@ -193,7 +197,7 @@ class UsageBarRow extends StatelessWidget {
     this.muted = false,
   });
 
-  /// Room for the spend or “Not reported”.
+  /// Room for the cost or “Unknown”.
   static const spendWidth = 80.0;
 
   /// The tokens column's width: "123.4M".
@@ -225,7 +229,7 @@ class UsageBarRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final amount = measure.reported(totals);
+    final amount = measure.amount(totals);
     Widget name = Text.rich(
       TextSpan(
         children: [
@@ -292,7 +296,7 @@ class UsageBarRow extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(flex: 5, child: bar ?? const SizedBox.shrink()),
               ],
-              ...usageColumns(theme, totals, measure, agentWords: label),
+              ...usageColumns(context, totals, measure, agentWords: label),
             ],
           ),
         );
@@ -373,7 +377,12 @@ class UsageChatRow extends StatelessWidget {
           SizedBox(width: 16, child: Center(child: AgentMark(chat.agent))),
           const SizedBox(width: 10),
           Expanded(child: title),
-          ...usageColumns(theme, chat.totals, measure, agentWords: chat.title),
+          ...usageColumns(
+            context,
+            chat.totals,
+            measure,
+            agentWords: chat.title,
+          ),
         ],
       ),
     );

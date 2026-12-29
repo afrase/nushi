@@ -38,6 +38,11 @@ type Host struct {
 	open  map[*session]string
 	tests map[*test]struct{} // of connections, that run
 
+	// The same catalog as the library's, ready to price other agents'
+	// turns without reading a file while their chats are locked.
+	prices        func(model string, input, output, cacheRead, cacheWrite int64) (float64, bool)
+	loadingPrices bool
+
 	// changing is held while a connection is saved or deleted, and while a
 	// test starts, so that no test begins in the middle of a change. It is
 	// taken before mu.
@@ -127,6 +132,7 @@ func (h *Host) UseNushi(t Tools, w Wishes) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if w.Catalog != h.wishes.Catalog {
+		h.prices = nil
 		h.lib = nil // it takes the address as it is made; no chat is open yet
 	}
 	h.nushi, h.wishes = t, w
@@ -152,6 +158,8 @@ func (h *Host) LookUp() {
 		defer cancel()
 		if err := lib.RefreshCatalog(ctx); err != nil {
 			slog.Info("models.dev can't be read", "agent", "deshi", "err", err)
+		} else {
+			h.keepPrices(lib)
 		}
 		h.relist()
 	}()
@@ -212,7 +220,7 @@ func (h *Host) harness() (*harness.Harness, error) {
 	if err != nil {
 		return nil, err
 	}
-	h.home, h.lib = home, lib
+	h.home, h.lib, h.prices = home, lib, nil
 	return lib, nil
 }
 

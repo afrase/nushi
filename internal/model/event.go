@@ -96,14 +96,13 @@ type TerminalOutput struct {
 	Cleared int64
 }
 
-// Usage is what the agent last reported of a chat's usage; what it hasn't
-// reported is zero. Nushi keeps it only while the agent runs.
+// Usage is the chat’s latest usage, kept with its last turn.
 type Usage struct {
 	// Context tokens in use, and the context window's size.
 	Used, Size int64
 	// The session's cost so far.
 	Cost     float64
-	Estimate float64 `json:",omitempty"` // USD estimate for requests with no reported cost
+	Estimate *float64 `json:",omitempty"` // USD estimate for requests with no reported cost
 	Currency string
 	// The last turn's tokens.
 	Input, Output, CachedRead, CachedWrite int64

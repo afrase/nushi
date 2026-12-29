@@ -30,7 +30,7 @@ type Harness struct{}
 // folder, which the library tells the model.
 func (Harness) Info() model.HarnessInfo {
 	return model.HarnessInfo{Name: "deshi", Title: "Deshi", ClientMCP: true, Moves: true, SteerAtOnce: true, Continues: true, RewindsInPlace: true,
-		QuestionTool: questionTool, OtherSuffix: otherSuffix, OtherNotes: model.NotesOnOne}
+		PricesRequests: true, QuestionTool: questionTool, OtherSuffix: otherSuffix, OtherNotes: model.NotesOnOne}
 }
 
 // questionTool is the one of Nushi's tools that asks the user (askTool).

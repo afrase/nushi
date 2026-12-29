@@ -143,6 +143,45 @@ void main() {
     }, variant: onMac);
   }
 
+  testWidgets('a chat with only an estimate and a mixed side chat', (
+    tester,
+  ) async {
+    final (d, fake, _) = await _app(tester, reported: false);
+    fake
+      ..emit(
+        EventsResponse(
+          chatId: 'c',
+          seq: Int64.ONE,
+          usage: Usage(estimatedUsd: 1.25),
+        ),
+      )
+      ..emit(
+        EventsResponse(
+          chatId: 's',
+          seq: Int64(2),
+          usage: Usage(currency: 'USD', cost: 0.3, estimatedUsd: 0.25),
+        ),
+      );
+    await tester.pumpAndSettle();
+    expect(find.text('Estimated API cost'), findsOne);
+    expect(find.text(r'$1.25'), findsOne);
+    expect(_says(r'≈$0.55'), findsOne);
+    expect(
+      find.byTooltip(r'Reported cost: $0.30. Estimated API cost: $0.25'),
+      findsOne,
+    );
+    await render(tester, _context, 'side-estimated');
+
+    // The Context card must not collapse to “Not reported yet” even
+    // without a context, token count or side chat to keep it open.
+    await d.closeSide(d.chats['c']!);
+    await tester.pumpAndSettle();
+    expect(find.text('Estimated API cost'), findsOne);
+    expect(find.text(r'$1.25'), findsOne);
+    expect(_label, findsNothing);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets("it follows the side chat's usage live", (tester) async {
     final (d, fake, _) = await _app(tester);
     await _report(tester, fake, 1, 24000, 0.03);

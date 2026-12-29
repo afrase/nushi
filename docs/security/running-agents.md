@@ -55,6 +55,17 @@ Nushi no longer uses `npm ci` to install Node adapters.
   - Since acp-go v0.4.0, missing required properties at any depth trigger the same handling. Requests get Invalid params.
   - The API rejects requests over 32 MB after decompression and before decoding (`api.MaxRequest`).
 
+### Model choices
+
+Different providers can offer the same model. Check the provider before sending a chat to it.
+
+- **Reads:** Pi and PiG supply provider names with each model in `get_available_models`. The shared bridge groups those models without another request.
+- **Writes:** The app keeps the last 20 distinct model values picked successfully in `recentModels`, including any provider names in those values.
+- **Sends:** Picking a Pi or PiG model sends the same provider and model ID to `set_model` whether the list has one provider or several.
+  - Browsing and search use the agent's list locally. The app sends the original model value to the daemon, never a shortened label or the search text.
+  - **Manage usage** opens the web address supplied with the active model's note only when you select the link.
+- **See:** `internal/pi/config.go`, `app/lib/composer/pickers.dart`.
+
 ### Images and links in an agent's Markdown
 
 - **Reads:** Chat Markdown can load any regular local image up to 20 MB. Relative paths start in the chat folder and `..` can leave it. Absolute paths can reach any file.
@@ -435,9 +446,9 @@ Settings › Model providers pairs each server address with a key. A wrong addre
   - The key goes to the chat destination as `Authorization: Bearer` or `X-Api-Key`. After rejection, Deshi retries once with the other header at the same scheme, host and port. Custom headers replace matching names.
   - Each chat request includes `X-Session-Id` so gateways can group records. For missing context windows or effort levels, Deshi sends the key to `/v1/model/info` and `/model_group/info` at the same origin.
   - A ChatGPT sign-in goes to `auth.openai.com` under Deshi's own name, as do its renewals and the sign-out. Its token goes only to `https://api.openai.com/v1`, with the chat.
-  - Unless `deshi.modelsDev` is off, opening a chat, checking a provider or enabling the setting can request `https://models.dev/api.json` once daily.
-  - The request includes User-Agent `deshi` and the cached etag. models.dev sees the computer's address but receives no key, cookie, provider, model or name.
-- **Limits:** The public list supplies only efforts, sizes and API preference. It cannot choose destinations or key storage.
+  - With `deshi.modelsDev` on (the default), starting a turn with any agent can request `https://models.dev/api.json`, even without a Deshi connection. Opening a Deshi chat, checking a provider or enabling the setting can also start the download. Deshi checks once a day and waits at least ten minutes after a failure.
+  - The request includes User-Agent `deshi` and the cached etag. models.dev sees the computer's address but receives no key, cookie, provider, model, name or usage data.
+- **Limits:** The public list supplies efforts, sizes, API preference and prices. Rates can affect [usage estimates](logs-and-kept-data.md#usage-database). The list cannot choose destinations or key storage. Turning the setting off also stops lookups in the cached list.
   - A wrong entry can cause a refused request. Deshi requires HTTPS including redirects, short plain effort names, at most 32 MiB and 50,000 models.
   - Responses reveal only whether a key exists. Deshi strips it from server messages and omits rejected input because any field could contain a key.
   - No ChatGPT token reaches Nushi's own code, the app or a log. The app gets the email address, over the local socket only. Nushi never reads the sign-in of Codex or of any other program.

@@ -137,6 +137,47 @@ void main() {
     }
   }
 
+  testWidgets('a search across providers keeps its field over the keyboard', (
+    tester,
+  ) async {
+    final (phone, fake) = await openFern(
+      tester,
+      c: fernChat(status: fernIdle()),
+      insets: iPhones['390']!.insets,
+    );
+    final options = _config();
+    for (final v in options.last.values) {
+      v.group = v.value.startsWith('seed-') ? 'market' : 'garden';
+    }
+    await says(tester, fake, config: options);
+    await tester.tap(find.textContaining('Fern Large, garden'));
+    await settled(tester);
+    final finder = find.ancestor(
+      of: find.text('Search models or providers'),
+      matching: find.byType(TextField),
+    );
+    expectTextInside(tester, 390);
+    expect(find.text('market').last.hitTestable(), findsOne);
+    final field = tester.widget<TextField>(finder);
+    expect(field.focusNode!.hasFocus, isFalse);
+    await tester.tap(finder);
+    await settled(tester);
+    await _keyboard(tester, phone, 302);
+    expect(field.focusNode!.hasFocus, isTrue);
+    tester.testTextInput.enterText('market 37');
+    await settled(tester);
+    expectTextInside(tester, 390);
+    final result = find.text('Seed 37');
+    expect(tester.getRect(result).bottom, lessThanOrEqualTo(844 - 302));
+    await tester.tap(result);
+    await settled(tester);
+    expect(
+      fake.calls.whereType<SetConfigOptionRequest>().single.value,
+      'seed-37',
+    );
+    await endPhone(tester, phone);
+  });
+
   testWidgets('a new chat’s worktrees narrow over the keyboard too, which '
       'folds their row away', (tester) async {
     const repo = '/Users/me/fernery';

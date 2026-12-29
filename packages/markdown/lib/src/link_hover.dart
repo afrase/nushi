@@ -1,13 +1,42 @@
 part of 'streaming_markdown.dart';
 
-/// [child], a Markdown body, with a tooltip over the link the pointer
-/// rests on, in the theme's look and after its wait ([TooltipTheme]): the
-/// words [tip] gives for the link's destination, below the line of the
-/// link where the pointer is. Nothing in the body moves: the tooltip's
-/// anchor sits over the line, in a stack that passes the body's room on,
-/// and takes no pointer, so a click, a right-click or a drag across the
-/// link is the body's. A press, the pointer leaving the link, a scroll
-/// and new text take it away.
+/// Returned by [StreamingMarkdown.linkBuilder] for a link with controls
+/// of its own instead of a tooltip. The words stay in the paragraph.
+/// [child] sits over the link and can show a hover card or open a menu.
+/// The region is transparent so clicks and drags go through to the text.
+class LinkAnchor extends MouseRegion {
+  /// An anchor for [child], which draws nothing in the line itself.
+  const new({
+    required Widget super.child,
+    required this.onSecondaryTap,
+    super.key,
+  }) : super(opaque: false);
+
+  /// A right-click, relative to the box containing the whole link.
+  final ValueChanged<Offset> onSecondaryTap;
+}
+
+/// The recognizer survives the Markdown body's merging of text spans.
+class _AnchorTap extends TapGestureRecognizer {
+  new(BuildContext context, this.anchor) {
+    onSecondaryTapUp = (d) {
+      if (context.mounted) {
+        context.findAncestorStateOfType<_LinkHoverState>()?._menu(
+          this,
+          d.globalPosition,
+        );
+      }
+    };
+  }
+
+  final LinkAnchor anchor;
+}
+
+/// [child], a Markdown body, with a [LinkAnchor] or a tooltip over the
+/// hovered link. The stack passes the body's room on, so nothing moves.
+/// A tooltip shows [tip] below the line under the pointer after the
+/// theme's wait. A press, the pointer leaving the link, a scroll and new
+/// text take it away. A custom anchor manages its own wait and dismissal.
 class _LinkHover extends StatefulWidget {
   const new({
     required this.text,
@@ -19,7 +48,7 @@ class _LinkHover extends StatefulWidget {
   /// The Markdown [child] shows: the tooltip goes when it changes.
   final String text;
 
-  final String Function(String href) tip;
+  final String Function(String href)? tip;
 
   /// The destination a link's recognizer opens, or null for none.
   final String? Function(GestureRecognizer recognizer) hrefOf;
@@ -35,8 +64,12 @@ class _LinkHoverState extends State<_LinkHover> {
   final GlobalKey<TooltipState> _anchor = GlobalKey();
 
   // The link under the pointer: its recognizer, its destination and the
-  // box of its line there, in the stack's coordinates.
+  // box for its anchor in the stack's coordinates.
   ({GestureRecognizer link, String href, Rect box})? _over;
+
+  // Keep the last custom anchor mounted when the pointer leaves the line
+  // for its card or menu, but listen there only while over that link.
+  ({_AnchorTap link, Rect box})? _custom;
   Timer? _wait;
   ScrollPosition? _scroll;
 
@@ -57,6 +90,7 @@ class _LinkHoverState extends State<_LinkHover> {
       // The box may be another's; this build follows.
       _wait?.cancel();
       _over = null;
+      _custom = null;
     }
   }
 
@@ -80,22 +114,46 @@ class _LinkHoverState extends State<_LinkHover> {
     }
   }
 
+  /// A link with its own controls never also gets a tooltip.
+  String Function(String)? get _tip =>
+      _over?.link is _AnchorTap ? null : widget.tip;
+
   void _hover(PointerHoverEvent e) {
     final at = _linkAt(e.position);
     if (at == null) return _hide();
-    if (at.link == _over?.link && at.box == _over?.box) return;
+    if (at == _over) return;
     _wait?.cancel();
-    setState(() => _over = at);
+    setState(() {
+      _over = at;
+      if (at.link case final _AnchorTap tap) {
+        _custom = (link: tap, box: at.box);
+      }
+    });
+    if (_tip == null) return;
     _wait = Timer(
       TooltipTheme.of(context).waitDuration ?? Duration.zero,
       _show,
     );
   }
 
+  /// A right-click can arrive without a preceding hover. Give the menu
+  /// an anchor over the link before opening it.
+  void _menu(_AnchorTap link, Offset global) {
+    final at = _linkAt(global);
+    if (at == null || at.link != link) return;
+    final stack = context.findRenderObject()! as RenderBox;
+    final point = stack.globalToLocal(global) - at.box.topLeft;
+    final next = (link: link, box: at.box);
+    setState(() => _custom = next);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _custom == next) link.anchor.onSecondaryTap(point);
+    });
+  }
+
   /// Shows the tooltip of the link the pointer rests on, once its anchor
   /// is built.
   void _show() {
-    if (!mounted || _over == null) return;
+    if (!mounted || _over == null || _tip == null) return;
     if (_anchor.currentState case final tip?) {
       tip.ensureTooltipVisible();
     } else {
@@ -103,8 +161,8 @@ class _LinkHoverState extends State<_LinkHover> {
     }
   }
 
-  /// The link of the body's text at [global], and the box of its line
-  /// there; null over anything else (a chip, a file's name, plain text).
+  /// The link in the body's text at [global] and its anchor box; null
+  /// over anything else (a chip, a file's name, plain text).
   ({GestureRecognizer link, String href, Rect box})? _linkAt(Offset global) {
     final body = _body.currentContext?.findRenderObject();
     final stack = context.findRenderObject();
@@ -120,11 +178,14 @@ class _LinkHoverState extends State<_LinkHover> {
         case final TextSpan s when s.recognizer != null:
           span = s;
         case final RenderParagraph p when span != null:
-          final href = widget.hrefOf(span.recognizer!);
-          final box = href == null ? null : _lineBox(p, span, global);
-          if (href == null || box == null) return null;
+          final link = span.recognizer!;
+          if (link is! _AnchorTap && widget.tip == null) return null;
+          final href = widget.hrefOf(link);
+          if (href == null) return null;
+          final box = _anchorBox(p, span, global);
+          if (box == null) return null;
           return (
-            link: span.recognizer!,
+            link: link,
             href: href,
             box: MatrixUtils.transformRect(p.getTransformTo(stack), box),
           );
@@ -133,9 +194,9 @@ class _LinkHoverState extends State<_LinkHover> {
     return null;
   }
 
-  /// The box [span] takes in [p] on the line at [global]: the span may
-  /// wrap, and the tooltip goes under the part the pointer is on.
-  Rect? _lineBox(RenderParagraph p, TextSpan span, Offset global) {
+  /// A tooltip goes under the line at [global]. A hover card stays clear
+  /// of the whole link so the pointer can follow it onto the next line.
+  Rect? _anchorBox(RenderParagraph p, TextSpan span, Offset global) {
     var start = -1;
     var at = 0;
     p.text.visitChildren((s) {
@@ -148,23 +209,30 @@ class _LinkHoverState extends State<_LinkHover> {
       return true;
     });
     if (start < 0) return null;
-    final local = p.globalToLocal(global);
     final boxes = p.getBoxesForSelection(
       TextSelection(
         baseOffset: start,
         extentOffset: start + (span.text?.length ?? 0),
       ),
     );
+    if (boxes.isEmpty) return null;
+    if (span.recognizer is _AnchorTap) {
+      return boxes
+          .map((b) => b.toRect())
+          .reduce((a, b) => a.expandToInclude(b));
+    }
+    final local = p.globalToLocal(global);
     for (final b in boxes) {
       final r = b.toRect();
       if (local.dy >= r.top && local.dy <= r.bottom) return r;
     }
-    return boxes.isEmpty ? null : boxes.first.toRect();
+    return boxes.first.toRect();
   }
 
   @override
   Widget build(BuildContext context) {
     final over = _over;
+    final tip = _tip;
     return Listener(
       onPointerDown: (_) => _hide(),
       child: MouseRegion(
@@ -176,13 +244,22 @@ class _LinkHoverState extends State<_LinkHover> {
           clipBehavior: Clip.none,
           children: [
             KeyedSubtree(key: _body, child: widget.child),
-            if (over != null)
+            if (_custom case final custom?)
+              Positioned.fromRect(
+                key: ObjectKey(custom.link),
+                rect: custom.box,
+                child: IgnorePointer(
+                  ignoring: over?.link != custom.link,
+                  child: custom.link.anchor,
+                ),
+              ),
+            if (over != null && tip != null)
               Positioned.fromRect(
                 rect: over.box,
                 child: IgnorePointer(
                   child: Tooltip(
                     key: _anchor,
-                    message: widget.tip(over.href),
+                    message: tip(over.href),
                     excludeFromSemantics: true,
                     child: const SizedBox.expand(),
                   ),

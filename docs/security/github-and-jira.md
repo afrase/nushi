@@ -66,7 +66,7 @@ Hidden characters could make the app and agent interpret text differently.
 - **Sends:** The daemon passes only HTTP and HTTPS addresses from GitHub. The app checks them again with `webLink`.
 - **Limits:** If Markdown text names a different host from its destination, a dialog identifies the actual host before opening. This covers GitHub, Jira and agent text.
   - Examples include `[https://github.com/…](https://evil.example)`, `[github.com](…)` and addresses inside `<>` or backticks. File names such as `README.md` do not qualify.
-- **Not covered:** Markdown spans lack individual hover behavior, so hovering cannot reveal the target.
+  - Hovering over a Markdown link shows its destination or, for a recognized issue or pull request in a message, the GitHub card.
 - **See:** `app/lib/markdown/markdown.dart`
 
 ## GitHub links and a chat's pull requests
@@ -77,7 +77,7 @@ Issue and pull request links in user or agent messages can trigger GitHub reques
 
 - **Sends:** `GetGitHubItems` groups up to 50 items per host in a GraphQL query. Repository names must pass GitHub character checks before use as variables alongside item numbers.
   - Requests stay on github.com, hosts that gh recognizes or hosts with tokens in Settings. Other links trigger no request.
-- **Limits:** A chip requests data on creation and again on hover after a minute. It never polls.
+- **Limits:** A chip requests item data when it appears. A custom link requests it only on hover. Both refresh on hover after a minute and never poll.
   - The daemon caches up to 1,000 answers in memory. Open items last 30 s, merged, closed or unseen items 10 minutes. Removing the host token clears them.
   - Titles use one line of plain text up to 1 KiB without control or format characters. Chips never render titles as Markdown or send them to agents.
   - Only valid logins appear. Since 2026-11-24 the inbox and detail pages share the same title and author fragments.

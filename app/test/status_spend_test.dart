@@ -14,15 +14,17 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 
 /// A day's usage: [usd] spent over [turns] turns.
-GetUsageResponse _day(double usd, {int turns = 14}) => GetUsageResponse(
-  earliest: msAgo(const Duration(days: 3)),
-  totals: UsageTotals(
-    cost: [if (usd > 0) UsageCost(currency: 'USD', amount: usd)],
-    inputTokens: Int64(120000),
-    outputTokens: Int64(9000),
-    turns: Int64(turns),
-  ),
-);
+GetUsageResponse _day(double? usd, {double? estimate, int turns = 14}) =>
+    GetUsageResponse(
+      earliest: msAgo(const Duration(days: 3)),
+      totals: UsageTotals(
+        cost: [if (usd != null) UsageCost(currency: 'USD', amount: usd)],
+        estimatedUsd: estimate,
+        inputTokens: Int64(120000),
+        outputTokens: Int64(9000),
+        turns: Int64(turns),
+      ),
+    );
 
 /// The card's spend of [amount], with its word.
 Finder _spend(String amount) => find.text('$amount today', findRichText: true);
@@ -75,9 +77,8 @@ void main() {
     await closeView(tester, d);
   });
 
-  testWidgets('no cost today (nothing spent, or an agent that reports '
-      r'none): no spend at all, not $0.00', (tester) async {
-    final fake = FakeDaemon([])..usage = _day(0, turns: 6);
+  testWidgets(r'no known cost today: no amount, not $0.00', (tester) async {
+    final fake = FakeDaemon([])..usage = _day(null, turns: 6);
     final d = await _card(tester, fake);
     expect(_asked(fake), hasLength(1));
     expect(find.textContaining(r'$'), findsNothing);
@@ -85,6 +86,39 @@ void main() {
     // The memory still shows, at the card's end where it always is.
     expect(find.text('438 MB'), findsOne);
     expect(tester.getRect(find.text('438 MB')).right, greaterThan(220));
+    await closeView(tester, d);
+  });
+
+  testWidgets('today distinguishes reported, estimated and mixed costs', (
+    tester,
+  ) async {
+    final fake = FakeDaemon([])..usage = _day(0);
+    final d = await _card(tester, fake, width: Sidebar.minWidth);
+    expect(_spend(r'$0.00'), findsOne);
+    fake.usage = _day(null, estimate: 0);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(_spend(r'≈$0.00'), findsOne);
+    expect(
+      find.byTooltip(
+        'Today, 14 turns\n'
+        r'Estimated API cost: $0.00',
+      ),
+      findsOne,
+    );
+    fake.usage = _day(10, estimate: 2.50);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(_spend(r'≈$12.50'), findsOne);
+    expect(
+      find.byTooltip(
+        'Today, 14 turns\n'
+        r'Reported cost: $10.00. Estimated API cost: $2.50',
+      ),
+      findsOne,
+    );
+    expectTextInside(tester, Sidebar.minWidth);
+    await render(tester, find.byType(MaterialApp), 'status-estimated');
     await closeView(tester, d);
   });
 
@@ -99,7 +133,7 @@ void main() {
   testWidgets("the remote's mark stays beside the memory, and neither "
       'moves as a spend comes', (tester) async {
     final fake = FakeDaemon([])
-      ..usage = _day(0)
+      ..usage = _day(null)
       ..remote = Remote(on: true, state: 'connected');
     final d = await _card(tester, fake);
     final memory = find.text('438 MB');
@@ -257,8 +291,8 @@ void main() {
     ('dark', Tokens.dark),
     ('light', Tokens.light),
   ]) {
-    for (final usd in [12.4, 0.0]) {
-      final which = usd > 0 ? 'spend' : 'no_spend';
+    for (final usd in [12.4, null]) {
+      final which = usd != null ? 'spend' : 'no_spend';
       testWidgets('the card, $which ($name)', (tester) async {
         final fake = FakeDaemon([
           chat('a', 'claude', 'A', status: ChatStatus(busy: true)),

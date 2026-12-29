@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:markdown_view/markdown_view.dart' show LinkAnchor;
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/hover_card.dart';
@@ -53,13 +54,12 @@ bool mayHoldGitHubLinks(String text) =>
 
 /// A message's link as a chip or as words with the hover card, when it's
 /// a pull request's or an issue's address on a host Nushi knows and a
-/// [GitHubLinks] is above; else null (a link as any). [style] is the
-/// text's where the link is; [typed] says it's in the user's bubble.
+/// [GitHubLinks] is above; else null (a link as any). [typed] says it's
+/// in the user's bubble.
 Widget? githubLink(
   BuildContext context,
   String href,
-  String text,
-  TextStyle style, {
+  String text, {
   required bool typed,
   required void Function() onOpen,
 }) {
@@ -67,9 +67,16 @@ Widget? githubLink(
   final a = githubAddress(href);
   if (scope == null || a == null) return null;
   if (!GitHubItems.of(scope.daemon).knows(a.host)) return null;
-  return namesItem(text, a, href)
-      ? GitHubLinkChip(a, typed: typed, onOpen: onOpen)
-      : GitHubLinkWords(a, text: text, style: style, onOpen: onOpen);
+  if (namesItem(text, a, href)) {
+    return GitHubLinkChip(a, typed: typed, onOpen: onOpen);
+  }
+  // A title can run to several lines. Leave its layout and tap to the
+  // paragraph and give the card and menu an anchor over the words.
+  final menu = MenuController();
+  return LinkAnchor(
+    onSecondaryTap: (at) => menu.open(position: at),
+    child: GitHubLinkWords(a, menu: menu, onOpen: onOpen),
+  );
 }
 
 /// The right-click menu of an item's chip or link: Open on GitHub, Copy
@@ -208,41 +215,32 @@ class _GitHubLinkChipState extends State<GitHubLinkChip> {
   }
 }
 
-/// A link to a pull request or an issue with words of its own: the words
-/// as a link, with the item's hover card.
+/// A hover card and right-click menu over the words of a GitHub link.
 class GitHubLinkWords extends StatelessWidget {
   const new(
     this.address, {
-    required this.text,
-    required this.style,
+    required this.menu,
     required this.onOpen,
     super.key,
   });
 
   final GitHubAddress address;
-  final String text;
-  final TextStyle style;
+  final MenuController menu;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final scope = GitHubLinks.of(context)!;
-    final items = GitHubItems.of(scope.daemon);
     return _cardMenu(
       scope,
       address,
-      items.look(address),
+      GitHubItems.of(scope.daemon).look(address),
       onOpen,
-      (open) => MouseRegion(
+      (_) => const MouseRegion(
         cursor: SystemMouseCursors.click,
-        // A press kept by hand from before Tap: no tint, no focus.
-        // design: to move onto Tap
-        child: GestureDetector(
-          onTap: onOpen,
-          onSecondaryTapUp: (d) => open(d.localPosition),
-          child: Text(text, style: style),
-        ),
+        child: SizedBox.expand(),
       ),
+      menu: menu,
     );
   }
 }
@@ -255,10 +253,12 @@ Widget _cardMenu(
   GitHubAddress a,
   GitHubLook look,
   VoidCallback onOpen,
-  Widget Function(OpenMenu open) child,
-) {
+  Widget Function(OpenMenu open) child, {
+  MenuController? menu,
+}) {
   final items = GitHubItems.of(scope.daemon);
   return Menu(
+    controller: menu,
     filter: false,
     entries: githubLinkMenu(scope, a, look, onOpen),
     builder: (context, open) => HoverCard(

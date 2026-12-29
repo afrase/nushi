@@ -25,7 +25,7 @@ Calls in one message can run concurrently. PiG has no permission prompts or mode
 `get_commands` lists extension commands, templates and `/skill:<name>` entries. Terminal commands sent as plain prompts can reach the model literally. The bridge implements `/name <name>` and `/compact [what to keep]` through RPC.
 
 - `get_available_models` lists models with credentials. Thinking levels depend on the model. The session retains model and thinking changes. New sessions use the defaults in `<agent dir>/settings.json`.
-- `get_session_stats` reports session totals, including summary costs. Context tokens and percentage can be null after compaction until another model response. The bridge counts `compaction` entries on the active branch.
+- `get_session_stats` reports session totals, including summary costs. The Pi and PiG bridge passes on a reported zero but leaves an absent price out of `usage_update` so Nushi can estimate it. Context tokens and percentage can be null after compaction until another model response. The bridge counts `compaction` entries on the active branch.
 - Manual `compact` aborts a running prompt first. Automatic compaction defaults to a reserve of 16,384 tokens and keeps 20,000 recent tokens. `set_auto_compaction` changes global settings, as do the steering and follow-up mode commands. Nushi avoids these writes (see [the archive](../history/decisions-2026-10.md)).
 - A reply that reaches the model limit can remain visible while `context_edit` removes it from future model input. Overflow compaction can follow before settlement.
 - PiG has no native todo tool. Extensions can supply plans in `details.todos` or a custom `entry_appended` event.

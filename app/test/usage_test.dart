@@ -27,6 +27,7 @@ void main() {
   // by agent and by day; models and projects carry none).
   for (final (name, usage) in [
     ('busy', busyUsage),
+    ('estimated', estimatedUsage),
     ('cached', cachedUsage),
     ('nocost', noCostUsage),
     ('two-currency', twoCurrencyUsage),
@@ -36,6 +37,7 @@ void main() {
       String sum(List<UsageGroup> groups, {required bool turns}) {
         var (input, output, read, written, n) = (0, 0, 0, 0, 0);
         final cost = <String, int>{};
+        var estimate = 0;
         for (final g in groups) {
           final t = g.totals;
           input += t.inputTokens.toInt();
@@ -43,13 +45,14 @@ void main() {
           read += t.cacheReadTokens.toInt();
           written += t.cacheWriteTokens.toInt();
           n += t.turns.toInt();
+          estimate += (t.estimatedUsd * 100).round();
           for (final c in t.cost) {
             cost[c.currency] =
                 (cost[c.currency] ?? 0) + (c.amount * 100).round();
           }
         }
         return '$input in, $output out, $read read, $written written, '
-            '${turns ? n : '-'} turns, $cost';
+            '${turns ? n : '-'} turns, $cost, $estimate estimated';
       }
 
       final want = sum([UsageGroup(totals: r.totals)], turns: true);
@@ -61,11 +64,17 @@ void main() {
     });
   }
 
-  test('a cost shows as the agent reports it, and 0 shows nothing', () {
+  test('a currency identifies a reported chat cost, including zero', () {
     expect(cost(Usage(cost: 0.19, currency: 'USD')), r'$0.19');
     expect(cost(Usage(cost: 1.5, currency: 'EUR')), '1.50 EUR');
-    expect(cost(Usage(cost: 0, currency: 'USD')), '');
+    expect(cost(Usage(cost: 0, currency: 'USD')), r'$0.00');
     expect(cost(Usage(cost: 0.19)), '');
+  });
+
+  test('a zero API estimate survives a chat update', () {
+    final u = Usage.fromBuffer(Usage(estimatedUsd: 0).writeToBuffer());
+    expect(spendOf(chatCosts(u)), r'≈$0.00');
+    expect(spendOf(chatCosts(Usage())), '');
   });
 
   test('usage totals distinguish missing, zero and sub-cent spend', () {
@@ -78,7 +87,27 @@ void main() {
     expect(UsageMeasure.mostSpent(usageTotals(usd: 0)).costs, isFalse);
   });
 
-  testWidgets('only a reported zero gets an empty spend track', (tester) async {
+  test('only USD includes estimates, even when another currency leads', () {
+    final totals = usageTotals(usd: 1.5, estimate: 2)
+      ..cost.add(UsageCost(currency: 'EUR', amount: 3));
+    expect(spendOf(totals), r'≈$3.50, 3.00 EUR');
+    final usd = UsageMeasure.mostSpent(totals);
+    expect(usd.currency, 'USD');
+    expect(usd.of(totals), 3.5);
+    expect(usd.amount(usageTotals(estimate: 0)), 0);
+    expect(usd.amount(usageTotals()), isNull);
+    totals.estimatedUsd = 1.5; // tie: currency code decides
+    expect(UsageMeasure.mostSpent(totals).currency, 'EUR');
+    totals.estimatedUsd = 2;
+    totals.cost.removeAt(0);
+    final eur = UsageMeasure.mostSpent(totals);
+    expect(eur.currency, 'EUR');
+    expect(eur.write(eur.of(totals), totals: totals), '3.00 EUR');
+    expect(spendOf(totals), r'3.00 EUR, ≈$2.00');
+    expect(spendOf(usageTotals(estimate: 0.003)), r'≈<$0.01');
+  });
+
+  testWidgets('only a known zero gets an empty cost track', (tester) async {
     for (final width in [360.0, 660.0]) {
       Future<void> show(double? usd) => tester.pumpWidget(
         themed(
@@ -98,10 +127,10 @@ void main() {
       await show(null);
       final row = find.byType(UsageBarRow);
       final height = tester.getSize(row).height;
-      final missing = find.text('Not reported');
+      final missing = find.text('Unknown');
       expect(
         tester.widget<Text>(missing).semanticsLabel,
-        'Grove, spend not reported',
+        'Grove, cost unknown',
       );
       expect(
         tester.getCenter(find.text('Grove')).dy,

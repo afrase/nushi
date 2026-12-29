@@ -6,11 +6,9 @@ import (
 )
 
 // Clone is s sharing nothing with it: a record kept, changed or handed
-// out can't be changed through another copy's slice, map or pointer. The
-// elements of its slices and maps, and what its pointers point to, hold
-// no references of their own but for TakenOut's files, so one level of
-// copying is all of it
-// (TestCloneSharesNothing walks the type to keep it so).
+// out can't be changed through another copy's slice, map or pointer.
+// TakenOut's files and the last turn's estimate need a second copy.
+// TestCloneSharesNothing walks the type to check for shared references.
 func (s ChatRecord) Clone() ChatRecord {
 	s.Earlier = slices.Clone(s.Earlier)
 	s.Worktree = copyOf(s.Worktree)
@@ -35,6 +33,9 @@ func (s ChatRecord) Clone() ChatRecord {
 	s.Took = copyOf(s.Took)
 	s.Unfinished = slices.Clone(s.Unfinished)
 	s.Last = copyOf(s.Last)
+	if s.Last != nil {
+		s.Last.Usage.Estimate = copyOf(s.Last.Usage.Estimate)
+	}
 	return s
 }
 

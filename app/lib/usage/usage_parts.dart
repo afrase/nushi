@@ -33,12 +33,9 @@ class UsageNote extends StatelessWidget {
   }
 }
 
-/// The span's totals: what was spent (in each currency), the tokens in
-/// and out, what was read back from the cache (its share of the input,
-/// and what was written to it), and the turns. With no cost reported at
-/// all the tokens lead and no spend shows; the agents that reported none
-/// are named on a line of their own under the figures, either way. Too
-/// narrow for them side by side, the figures go two to a row.
+/// The range's costs by currency, tokens, cache use and turns. With
+/// no costs the tokens lead. Name the agents with no prices below.
+/// Too narrow for them side by side, the figures go two to a row.
 class UsageTotalsCard extends StatelessWidget {
   const new(this.r, this.measure, {super.key});
 
@@ -58,12 +55,17 @@ class UsageTotalsCard extends StatelessWidget {
     final u = r.totals;
     final none = r.noCost.isEmpty
         ? null
-        : 'Spend not reported by ${andList(r.noCost.map(agentTitle))}';
+        : 'Cost unknown for ${andList(r.noCost.map(agentTitle))}';
+    final note = theme.ui(theme.t.textMuted, size: 12);
     final read = u.cacheReadTokens.toInt();
     final written = u.cacheWriteTokens.toInt();
     final figures = [
-      if (measure.costs)
-        _Figure('Spend', spendOf(u), key: const ValueKey('usage-spend')),
+      if (measure.showCosts)
+        _Figure(
+          u.cost.isEmpty ? estimatedApiCost : measure.costLabel,
+          spendOf(u),
+          key: const ValueKey('usage-spend'),
+        ),
       _Figure(
         'Tokens',
         tokens(tokensOf(u)),
@@ -118,11 +120,22 @@ class UsageTotalsCard extends StatelessWidget {
                           ),
                       ],
                     ),
+                  if (u.breakdown case final split?)
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        if (u.cost.isNotEmpty) Text('$split.', style: note),
+                        Text(
+                          '≈ marks amounts that include estimates.',
+                          style: note,
+                        ),
+                      ],
+                    ),
                   if (none != null)
                     Text(
                       none,
                       key: const ValueKey('usage-no-cost-note'),
-                      style: theme.ui(theme.t.textMuted, size: 12),
+                      style: note,
                     ),
                 ],
               );
@@ -210,6 +223,7 @@ class UsageFootnote extends StatelessWidget {
   const new(
     this.earliest, {
     required this.costs,
+    required this.estimates,
     this.cached = false,
     super.key,
   });
@@ -217,8 +231,9 @@ class UsageFootnote extends StatelessWidget {
   /// When the first turn kept ended.
   final DateTime earliest;
 
-  /// Whether a cost was reported: then what spend is, said first.
+  /// Whether the page shows costs, and whether any are estimates.
   final bool costs;
+  final bool estimates;
 
   /// Whether the Cached figure shows (anything read from or written to
   /// the cache): then what it is.
@@ -230,11 +245,15 @@ class UsageFootnote extends StatelessWidget {
     final since =
         '${months[earliest.month - 1].substring(0, 3)} ${earliest.day}, '
         '${earliest.year}';
+    final costNote = estimates
+        ? 'Estimates use token counts and model prices. On a subscription, '
+              'API cost isn’t what you pay. '
+        : 'Spend is what the agent reports, which on a subscription '
+              'is what the API would charge. ';
     return Padding(
       padding: const EdgeInsets.only(left: 2),
       child: Text(
-        '${costs ? 'Spend is what the agent reports, which on a subscription '
-                  'is what the API would charge. ' : ''}'
+        '${costs ? costNote : ''}'
         '${cached ? 'Cached is what the agent read back from its cache, '
                   'apart from the tokens. ' : ''}'
         'Usage starts with the first turn this version recorded ($since). It '

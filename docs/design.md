@@ -235,7 +235,7 @@ A distinct `runningLabel` such as "Saving…" appears immediately after a small 
 | `SettingsSwitch` | On/off setting backed by `Toggle`. Use `run` for a call. | |
 | `nushiDialog` (`widgets.dart`) | Dialog with 460-wide content and large actions at the right. Set `width` for forms. `onClose` adds ×. `tight` lets the title scroll with the rest, for a phone with little height. | Avoid a local `AlertDialog`. |
 | `confirm` | Yes or no. With `destructive`, focus Cancel. | |
-| `askText` (`ask_text.dart`) | One text field and an optional note. `check` keeps the dialog open on error. | |
+| `askText` (`ask_text.dart`) | One text field and an optional note. `check` keeps the dialog open on error. On the phone, Rename uses a [visible browser input](adr/0175-the-phone-edits-plain-text.md) inside the Flutter field border. | |
 | `cardBox`, `floatBox`, `framed` (`theme.dart`) | Card, floating surface and image frame respectively | Avoid outlines on ordinary boxes. |
 | `PhasePill`, `NeedsYou`, `StatePill`/`ItemStatePill` | Chat state, pending answer and pull request state respectively | Keep colour on the pill. |
 | `NotePill` | Short state text. `NoteTone` supports quiet, accent, done, needs, crashed and `githubGood`. Use `solid` with `onAccent` for **From** on message bubbles (ADR [0170](adr/0170-agents-start-chats-and-message-other-chats.md)). `body` sets height 24. | `onTap` adds a button action. Use `trailing` for a destination and `icon` for a leading mark. |
@@ -256,6 +256,8 @@ Use `nushiDialog` with a direct title such as "Delete this chat?". Put Cancel fi
 Give management lists × and Done. Measure both views of a switching dialog before showing one. Keep actions in place. Esc cancels. `actsNow` (`app_actions.dart`) checks the top route and blocks unrelated shortcuts and menu actions except Quit and system items.
 
 Open one picker at a time (`picker.dart`). Its shortcut closes it. Another picker replaces it. Use `PickBox` (`palette.dart`) for the field and lazy list. Keep the highlighted row visible with ↑↓. Enter or a click selects it. Esc closes the picker. Use `pickKey` for separate filters and `matchesWords` for word matching.
+
+With several model providers, put search over **Quick picks** and **Browse by provider**. Align provider names and marks beside the quick picks and search results. Browse in place. Keep Effort, the active model's note and its link outside the filtered list.
 
 ### Menus and toasts
 

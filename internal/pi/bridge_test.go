@@ -107,6 +107,16 @@ func options(opts []acp.SessionConfigOption) string {
 	return strings.Join(out, " ")
 }
 
+func TestUsageWithoutPrice(t *testing.T) {
+	c := start(t, &pitest.Store{Sessions: t.TempDir(), NoCost: true}, io.Discard)
+	s := openNew(t, c, t.TempDir())
+	r := c.Turn(t, s.SessionID, "hello")
+	u := c.Find(t, s.SessionID, "usage_update", nil).UsageUpdate
+	if u.Cost != nil || u.Size != 1000 || r.Usage == nil || r.Usage.TotalTokens != 15 {
+		t.Errorf("want tokens and no price: %+v, %+v", u, r.Usage)
+	}
+}
+
 // A turn: the model's text streams under the message's id, its tool call
 // shows with its output, a thought that didn't stream comes with the
 // message's end, the usage follows; a failed model call fails the turn.

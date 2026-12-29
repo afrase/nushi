@@ -21,6 +21,35 @@ type state struct {
 	ThinkingLevel string `json:"thinkingLevel"`
 }
 
+// availableModel is one entry in Pi's or PiG's get_available_models reply.
+type availableModel struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Provider string `json:"provider"`
+}
+
+// modelChoices keeps provider/id as the value setOption expects. Only a
+// catalog with several providers needs groups. Keep first-seen order.
+func modelChoices(models []availableModel) acp.SessionConfigSelectOptions {
+	var groups []acp.SessionConfigSelectGroup
+	index := make(map[string]int)
+	for _, m := range models {
+		i, ok := index[m.Provider]
+		if !ok {
+			i = len(groups)
+			index[m.Provider] = i
+			groups = append(groups, acp.SessionConfigSelectGroup{Group: acp.SessionConfigGroupID(m.Provider), Name: m.Provider})
+		}
+		groups[i].Options = append(groups[i].Options, acp.SessionConfigSelectOption{
+			Value: acp.SessionConfigValueID(m.Provider + "/" + m.ID), Name: m.Name,
+		})
+	}
+	if len(groups) == 1 {
+		return acp.SessionConfigSelectOptions{Ungrouped: groups[0].Options}
+	}
+	return acp.SessionConfigSelectOptions{Grouped: groups}
+}
+
 // options are the session's model (every model pi has a key for, as
 // provider/id) and thinking level (the model's levels), as pi has them
 // now; st is pi's state if the caller has it.
@@ -32,11 +61,7 @@ func (s *session) options(ctx context.Context, st *state) ([]acp.SessionConfigOp
 		}
 	}
 	var models struct {
-		Models []struct {
-			ID       string `json:"id"`
-			Name     string `json:"name"`
-			Provider string `json:"provider"`
-		} `json:"models"`
+		Models []availableModel `json:"models"`
 	}
 	var levels struct {
 		Levels []string `json:"levels"`
@@ -48,24 +73,20 @@ func (s *session) options(ctx context.Context, st *state) ([]acp.SessionConfigOp
 		return nil, err
 	}
 	type value = acp.SessionConfigSelectOption
-	option := func(id, name, category, current string, values []value) acp.SessionConfigOption {
+	option := func(id, name, category, current string, choices acp.SessionConfigSelectOptions) acp.SessionConfigOption {
 		return acp.SessionConfigOption{ID: acp.SessionConfigID(id), Name: name, Category: acp.SessionConfigOptionCategory(category),
-			Select: &acp.SessionConfigSelect{CurrentValue: acp.SessionConfigValueID(current), Options: acp.SessionConfigSelectOptions{Ungrouped: values}}}
+			Select: &acp.SessionConfigSelect{CurrentValue: acp.SessionConfigValueID(current), Options: choices}}
 	}
 	var out []acp.SessionConfigOption
 	if len(models.Models) > 0 && st.Model != nil {
-		var values []value
-		for _, m := range models.Models {
-			values = append(values, value{Value: acp.SessionConfigValueID(m.Provider + "/" + m.ID), Name: m.Name})
-		}
-		out = append(out, option("model", "Model", "model", st.Model.Provider+"/"+st.Model.ID, values))
+		out = append(out, option("model", "Model", "model", st.Model.Provider+"/"+st.Model.ID, modelChoices(models.Models)))
 	}
 	if len(levels.Levels) > 1 {
 		var values []value
 		for _, l := range levels.Levels {
 			values = append(values, value{Value: acp.SessionConfigValueID(l), Name: l})
 		}
-		out = append(out, option("thinking", "Thinking", "thought_level", st.ThinkingLevel, values))
+		out = append(out, option("thinking", "Thinking", "thought_level", st.ThinkingLevel, acp.SessionConfigSelectOptions{Ungrouped: values}))
 	}
 	return out, nil
 }
@@ -112,7 +133,7 @@ func (b *bridge) usage(s *session) {
 	ctx, cancel := context.WithTimeout(b.ctx, 10*time.Second)
 	defer cancel()
 	var st struct {
-		Cost    float64 `json:"cost"`
+		Cost    *float64 `json:"cost"`
 		Context struct {
 			Tokens *int64 `json:"tokens"`
 			Window int64  `json:"contextWindow"`
@@ -129,8 +150,11 @@ func (b *bridge) usage(s *session) {
 	} else if used == 0 {
 		return
 	}
-	b.update(s.id, acp.SessionUpdate{SessionUpdate: "usage_update", UsageUpdate: &acp.UsageUpdate{
-		Used: uint64(max(used, 0)), Size: uint64(max(st.Context.Window, 0)), Cost: &acp.Cost{Amount: st.Cost, Currency: "USD"}}})
+	u := &acp.UsageUpdate{Used: uint64(max(used, 0)), Size: uint64(max(st.Context.Window, 0))}
+	if st.Cost != nil { // an omitted price allows an estimate; a reported zero doesn't
+		u.Cost = &acp.Cost{Amount: *st.Cost, Currency: "USD"}
+	}
+	b.update(s.id, acp.SessionUpdate{SessionUpdate: "usage_update", UsageUpdate: u})
 }
 
 // commands tells the client the session's slash commands: the bridge's

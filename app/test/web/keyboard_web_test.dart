@@ -59,7 +59,7 @@ void main() {
 
   test('no field of Flutter’s is so small that iOS zooms in on it', () async {
     final css = await spawnHybridCode(_css).stream.first as String;
-    final rule = RegExp(r'#app input, [^{]*\{[^}]*\}').firstMatch(css)![0]!;
+    final rule = RegExp(r'#app input:not[^{}]*\{[^}]*\}').firstMatch(css)![0]!;
     // Chrome skips it where it stands, in a condition only iOS meets.
     final sheet = web.HTMLStyleElement()..textContent = rule;
     web.document.head!.append(sheet);
@@ -75,6 +75,7 @@ void main() {
 
     expect(size(web.HTMLInputElement()), '16px');
     expect(size(web.HTMLTextAreaElement()), '16px');
+    expect(size(web.HTMLInputElement()..className = 'line'), '13px');
     expect(size(web.HTMLTextAreaElement()..className = 'draft'), '13px');
   });
 }

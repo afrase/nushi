@@ -162,6 +162,11 @@ touch-tap: what makes a touch on the phone a tap rather than a scroll: alone, an
   reply: app/lib/transcript/transcript_selection_touch.dart _Touch
   menu: app/lib/controls/menu_rows.dart _InTapState _Lift
 
+usage-currency: the costliest chats and Usage chart rank by the largest currency total, with estimates in USD only
+  seen: the chart compared one currency but the database added them all when estimates joined reported amounts (ADR 0136, 2026-12-29)
+  daemon: internal/database/usage.go leadingCurrency DB.costliest
+  app: app/lib/usage/usage.dart UsageAmounts
+
 relay-socket: a refused WebSocket fails as soon as the socket reports it, and only an expired deadline gives TimeoutException
   seen: on a refused upgrade the browser waited for the timer, while dart:io turned a real timeout into SocketException (phone connection review, 2026-12-29)
   browser: packages/daemon_transport/lib/src/websocket_web.dart RelaySocket

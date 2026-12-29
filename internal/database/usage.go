@@ -1,13 +1,11 @@
 package database
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
 	"math"
-	"slices"
 	"sync"
 	"time"
 
@@ -23,15 +21,15 @@ func (d *DB) AddUsage(ctx context.Context, rows []model.UsageRow) error {
 		return fmt.Errorf("keeping usage: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	st, err := tx.PrepareContext(ctx, `INSERT INTO turns (at, chat, side, agent, model, folder, ending, input, output, cache_read, cache_write, cost, currency, costed, total)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	st, err := tx.PrepareContext(ctx, `INSERT INTO turns (at, chat, side, agent, model, folder, ending, input, output, cache_read, cache_write, cost, currency, costed, total, estimated_usd)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return fmt.Errorf("keeping usage: %w", err)
 	}
 	defer func() { _ = st.Close() }()
 	for _, r := range rows {
 		if _, err := st.ExecContext(ctx, r.At.UnixMilli(), r.Chat, r.Side, r.Agent, r.Model, r.Folder, string(r.End),
-			r.Input, r.Output, r.CacheRead, r.CacheWrite, r.Cost, r.Currency, r.Costed, r.Total); err != nil {
+			r.Input, r.Output, r.CacheRead, r.CacheWrite, r.Cost, r.Currency, r.Costed, r.Total, r.Estimate); err != nil {
 			return fmt.Errorf("keeping usage: %w", err)
 		}
 	}
@@ -80,7 +78,7 @@ func (d *DB) SetLimits(ctx context.Context, limits []model.Limit) error {
 
 // Usage sums the turns that ended in [from, to) (a zero time leaves that
 // side open): in all, by day in loc, by agent, model and folder, and the
-// top costliest chats; with the agents that reported no cost, the first
+// top costliest chats; with the agents with no known cost, the first
 // turn kept and the latest limits. Chats' titles are left to the caller.
 // loc is a time zone database's zone, or time.Local, whose name is "Local".
 func (d *DB) Usage(ctx context.Context, from, to time.Time, loc *time.Location, top int) (model.UsageReport, error) {
@@ -111,7 +109,7 @@ func (d *DB) Usage(ctx context.Context, from, to time.Time, loc *time.Location, 
 	if r.Folders, err = d.groups(ctx, `folder`, fromMs, toMs); err != nil {
 		return r, err
 	}
-	if r.Chats, err = d.costliest(ctx, fromMs, toMs, top); err != nil {
+	if r.Chats, err = d.costliest(ctx, fromMs, toMs, top, leadingCurrency(r.Totals)); err != nil {
 		return r, err
 	}
 	if r.NoCost, err = d.noCost(ctx, fromMs, toMs); err != nil {
@@ -129,7 +127,7 @@ func (d *DB) Usage(ctx context.Context, from, to time.Time, loc *time.Location, 
 }
 
 // sums is the columns a group's totals are read from, by currency.
-const sums = `currency, SUM(cost), MAX(costed), SUM(input), SUM(output), SUM(cache_read), SUM(cache_write), SUM(ending != 'held')`
+const sums = `currency, SUM(cost), MAX(costed), SUM(estimated_usd), SUM(input), SUM(output), SUM(cache_read), SUM(cache_write), SUM(ending != 'held')`
 
 // groups sums the turns in [from, to) by key, an SQL expression of ours
 // (keyArgs its parameters), ordered by key.
@@ -159,14 +157,18 @@ func (d *DB) groups(ctx context.Context, key string, fromMs, toMs int64, keyArgs
 	return out, nil
 }
 
-// costliest sums the top chats in [from, to) that cost most (then used the
-// most tokens, input and output), most first.
-func (d *DB) costliest(ctx context.Context, fromMs, toMs int64, top int) ([]model.UsageChat, error) {
+// costliest ranks chats in the same currency as the chart. Return all
+// amounts for each of the top chats, without adding different currencies.
+func (d *DB) costliest(ctx context.Context, fromMs, toMs int64, top int, currency string) ([]model.UsageChat, error) {
 	rows, err := d.db.QueryContext(ctx, `WITH top AS (
-			SELECT chat FROM turns WHERE at >= ? AND at < ? GROUP BY chat
-			ORDER BY SUM(cost) DESC, SUM(input + output) DESC, chat LIMIT ?)
-		SELECT chat, MAX(agent), `+sums+` FROM turns WHERE at >= ? AND at < ? AND chat IN top GROUP BY chat, currency ORDER BY chat`,
-		fromMs, toMs, top, fromMs, toMs)
+			SELECT chat, SUM(CASE WHEN currency = ? THEN cost ELSE 0 END)
+				+ CASE WHEN ? = 'USD' THEN COALESCE(SUM(estimated_usd), 0) ELSE 0 END AS amount,
+				SUM(input + output) AS tokens
+			FROM turns WHERE at >= ? AND at < ? GROUP BY chat
+			ORDER BY amount DESC, tokens DESC, chat LIMIT ?)
+		SELECT chat, MAX(agent), `+sums+` FROM turns JOIN top USING(chat)
+		WHERE at >= ? AND at < ? GROUP BY chat, currency ORDER BY top.amount DESC, top.tokens DESC, chat`,
+		currency, currency, fromMs, toMs, top, fromMs, toMs)
 	if err != nil {
 		return nil, fmt.Errorf("reading usage: %w", err)
 	}
@@ -187,15 +189,12 @@ func (d *DB) costliest(ctx context.Context, fromMs, toMs int64, top int) ([]mode
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("reading usage: %w", err)
 	}
-	slices.SortStableFunc(out, func(a, b model.UsageChat) int {
-		return cmp.Or(cmp.Compare(costOf(b.UsageTotals), costOf(a.UsageTotals)), cmp.Compare(tokensOf(b.UsageTotals), tokensOf(a.UsageTotals)))
-	})
 	return out, nil
 }
 
-// noCost lists the agents whose turns in [from, to) never reported a cost.
+// noCost lists agents with neither a reported nor an estimated cost.
 func (d *DB) noCost(ctx context.Context, fromMs, toMs int64) ([]string, error) {
-	rows, err := d.db.QueryContext(ctx, `SELECT agent FROM turns WHERE at >= ? AND at < ? GROUP BY agent HAVING MAX(costed) = 0 ORDER BY agent`, fromMs, toMs)
+	rows, err := d.db.QueryContext(ctx, `SELECT agent FROM turns WHERE at >= ? AND at < ? GROUP BY agent HAVING MAX(costed) = 0 AND COUNT(estimated_usd) = 0 ORDER BY agent`, fromMs, toMs)
 	if err != nil {
 		return nil, fmt.Errorf("reading usage: %w", err)
 	}
@@ -251,7 +250,7 @@ func scanSums(rows *sql.Rows, key *string, t *model.UsageTotals, more ...any) er
 	var cost float64
 	var costed bool
 	dest := append([]any{key}, more...)
-	dest = append(dest, &currency, &cost, &costed, &t.Input, &t.Output, &t.CacheRead, &t.CacheWrite, &t.Turns)
+	dest = append(dest, &currency, &cost, &costed, &t.Estimate, &t.Input, &t.Output, &t.CacheRead, &t.CacheWrite, &t.Turns)
 	if err := rows.Scan(dest...); err != nil {
 		return fmt.Errorf("reading usage: %w", err)
 	}
@@ -268,6 +267,9 @@ func add(t *model.UsageTotals, u model.UsageTotals) {
 	t.CacheRead += u.CacheRead
 	t.CacheWrite += u.CacheWrite
 	t.Turns += u.Turns
+	if u.Estimate != nil {
+		t.Estimate = model.AddEstimate(t.Estimate, *u.Estimate)
+	}
 	for c, v := range u.Cost {
 		if t.Cost == nil {
 			t.Cost = map[string]float64{}
@@ -276,19 +278,21 @@ func add(t *model.UsageTotals, u model.UsageTotals) {
 	}
 }
 
-// costOf is a group's cost in all currencies, for ordering: an agent
-// reports one currency, USD so far.
-func costOf(t model.UsageTotals) float64 {
-	var sum float64
-	for _, v := range t.Cost {
-		sum += v
+// leadingCurrency matches UsageAmounts.leadingCost: use the largest total,
+// including estimates only for USD. Break ties by currency code. With no
+// positive cost the amounts are all zero and tokens decide the order.
+func leadingCurrency(t model.UsageTotals) string {
+	currency, best := "USD", t.Cost["USD"]
+	if t.Estimate != nil {
+		best += *t.Estimate
 	}
-	return sum
+	for c, amount := range t.Cost {
+		if amount > best || amount == best && c < currency {
+			currency, best = c, amount
+		}
+	}
+	return currency
 }
-
-// tokensOf is a group's tokens as the page counts them: input and output,
-// the cache's apart (ADR 0136).
-func tokensOf(t model.UsageTotals) int64 { return t.Input + t.Output }
 
 // zones are the time zones nushi_day has loaded, by name.
 var zones sync.Map

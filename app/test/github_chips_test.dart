@@ -180,7 +180,10 @@ void main() {
           // 218 twice, 221, 201, acme/infra#88; pgx#1893 as words, asked
           // for only on hover.
           expect(find.byType(GitHubLinkChip), findsNWidgets(5));
-          expect(find.byType(GitHubLinkWords), findsOneWidget);
+          expect(
+            find.textContaining('pgx had the same bug', findRichText: true),
+            findsOneWidget,
+          );
           final asked = fake.calls.whereType<GetGitHubItemsRequest>().toList();
           expect(asked, hasLength(1));
           expect(

@@ -1,3 +1,5 @@
+import 'package:nushi/controls/browser_line_stub.dart'
+    if (dart.library.js_interop) 'package:nushi/controls/browser_line_web.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
@@ -80,7 +82,7 @@ class _AskTextState extends State<_AskText> {
   late final _field = TextEditingController(text: widget.initial)
     ..selection = widget.pickInitial
         ? TextSelection(baseOffset: 0, extentOffset: widget.initial.length)
-        : const TextSelection.collapsed(offset: -1);
+        : TextSelection.collapsed(offset: widget.initial.length);
   String? _error;
   bool _checking = false;
 
@@ -131,10 +133,43 @@ class _AskTextState extends State<_AskText> {
     });
   }
 
+  Widget _input(NushiTheme theme) {
+    void changed() {
+      // Rename's button is always available. Typing a title needn't
+      // rebuild the dialog unless the action or an error can change.
+      if (!widget.allowEmpty || _error != null) setState(() => _error = null);
+    }
+
+    if (TouchTargets.of(context) && !widget.code) {
+      final field = browserLine(
+        _field,
+        label: widget.title,
+        hint: widget.hint,
+        style: theme
+            .ui(theme.t.text, size: ControlSize.touch.text)
+            .merge(widget.style),
+        onChanged: changed,
+        onSubmitted: _submit,
+      );
+      if (field != null) return field;
+    }
+    return TextField(
+      controller: _field,
+      autofocus: true,
+      autocorrect: !widget.code,
+      enableSuggestions: !widget.code,
+      style: widget.code ? theme.code(theme.t.text) : widget.style,
+      decoration: InputDecoration(hintText: widget.hint),
+      onChanged: (_) => changed(),
+      onSubmitted: (_) => _submit(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
+    final phone = TouchTargets.of(context);
     final dialog = nushiDialog(
       widget.title,
       Column(
@@ -142,16 +177,7 @@ class _AskTextState extends State<_AskText> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          TextField(
-            controller: _field,
-            autofocus: true,
-            autocorrect: !widget.code,
-            enableSuggestions: !widget.code,
-            style: widget.code ? theme.code(t.text) : widget.style,
-            decoration: InputDecoration(hintText: widget.hint),
-            onChanged: (_) => setState(() => _error = null),
-            onSubmitted: (_) => _submit(),
-          ),
+          _input(theme),
           if (_error case final e?)
             Text(e, style: theme.ui(t.crashed, size: 12)),
           if (widget.note case final note?)
@@ -173,9 +199,28 @@ class _AskTextState extends State<_AskText> {
           onPressed: _can ? _submit : null,
         ),
       ],
+      // Keep the same scrollable layout when the phone rotates so the
+      // browser keeps its input, focus and selection.
+      tight: phone,
     );
     // Esc and a click outside wait for the check too: closed meanwhile,
     // the dialog would say nothing happened while the daemon did it.
-    return PopScope(canPop: !_checking, child: dialog);
+    return PopScope(
+      canPop: !_checking,
+      // The browser already reports the keyboard as it moves. Animating
+      // from its old height on rotation can squeeze the dialog to nothing.
+      child: phone
+          ? Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: MediaQuery.removeViewInsets(
+                context: context,
+                removeBottom: true,
+                child: dialog,
+              ),
+            )
+          : dialog,
+    );
   }
 }

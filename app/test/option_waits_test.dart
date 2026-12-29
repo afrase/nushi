@@ -146,6 +146,31 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a queued model outside quick picks marks its provider, '
+      'then its own row without moving the check', (tester) async {
+    final option = _model()
+      ..current = 'mill/one'
+      ..pending = 'bakery/seven'
+      ..values.clear();
+    option.values.addAll([
+      for (final name in ['one', 'two', 'three', 'four'])
+        ConfigValue(name: name, value: 'mill/$name', group: 'mill'),
+      ConfigValue(name: 'seven', value: 'bakery/seven', group: 'bakery'),
+    ]);
+    final box = _Box([option]);
+    await tester.pumpWidget(box.view);
+    await tester.tap(_pill);
+    await tester.pumpAndSettle();
+    expect(find.text(waitingPill), findsOne);
+    expect(find.byIcon(Icons.check), findsOne);
+    await tester.tap(find.text('bakery'));
+    await tester.pumpAndSettle();
+    expect(find.text('seven'), findsOne);
+    expect(find.text(waitingPill), findsOne);
+    expect(find.byIcon(Icons.check), findsNothing);
+    expect(box.calls, isEmpty);
+  });
+
   testWidgets('a waiting model under More models marks that row, and only '
       'that one', (tester) async {
     ConfigOption grains(String pending) => ConfigOption(

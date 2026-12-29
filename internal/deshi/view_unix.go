@@ -47,18 +47,21 @@ type view struct {
 
 	api harness.API // over which the model is asked
 
-	turn           int    // the last that started
-	program        string // the one that runs it
-	compact        bool   // it is to make the chat shorter
-	over           bool   // and it has ended
-	how            string // how, and why it failed
-	why            *harness.Error
-	end            int64 // the event that says so
-	window         int64 // of the model that is asked; 0: unknown
-	used           int64
-	cost, estimate float64
-	costed         bool
-	before         float64 // reported cost before the current turn
+	turn         int    // the last that started
+	program      string // the one that runs it
+	compact      bool   // it is to make the chat shorter
+	over         bool   // and it has ended
+	how          string // how, and why it failed
+	why          *harness.Error
+	end          int64 // the event that says so
+	window       int64 // of the model that is asked; 0: unknown
+	used         int64
+	cost         float64
+	estimate     *float64
+	costed       bool
+	before       float64  // reported cost before the current turn
+	turnReported bool     // even a reported zero in this turn
+	turnEstimate *float64 // this turn only, including an estimated zero
 }
 
 func newView(tell func(model.AgentEvent)) *view {
@@ -100,7 +103,7 @@ func (v *view) take(e harness.Event) {
 			v.line(v.id("o", e.N), "The server rejected "+effortName(b.Refused)+" effort. This chat now uses "+now+".")
 		}
 	case harness.TurnStarted:
-		v.before = v.cost
+		v.before, v.turnEstimate, v.turnReported = v.cost, nil, false
 		v.turn, v.program, v.compact, v.over = b.Turn, b.Program, b.Cause == causeCompact, false
 	case harness.Input:
 		v.sent(e.N, b)
@@ -245,14 +248,21 @@ func (v *view) tellLines() {
 func (v *view) meter(used int64) {
 	v.used = used
 	before := v.before
-	v.tell(model.UsageTold{Used: used, Size: v.window, Costed: v.costed, Cost: v.cost, Estimate: v.estimate, Currency: "USD", Before: &before})
+	v.tell(model.UsageTold{Used: used, Size: v.window, Costed: v.costed, Cost: v.cost, Estimate: v.estimate,
+		TurnEstimate: v.turnEstimate, TurnReported: v.turnReported, Currency: "USD", Before: &before})
 }
 
-// count adds to what the chat has cost, for a server that says it.
+// count adds estimates per request. A turn can mix reported and estimated
+// prices, for example when a retry reaches a different model.
 func (v *view) count(u *harness.Usage) {
 	if u != nil {
 		v.cost += u.Cost
-		v.estimate += u.Estimate
-		v.costed = v.costed || u.Cost > 0 || u.Free
+		if u.PriceSource != "" {
+			v.estimate = model.AddEstimate(v.estimate, u.Estimate)
+			v.turnEstimate = model.AddEstimate(v.turnEstimate, u.Estimate)
+		}
+		if u.Cost > 0 || u.Free {
+			v.costed, v.turnReported = true, true
+		}
 	}
 }

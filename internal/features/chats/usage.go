@@ -1,6 +1,7 @@
 package chats
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"time"
@@ -16,6 +17,26 @@ import (
 type Meter interface {
 	Turn(model.TurnUsage)
 	Limits(agent string, limits []model.Limit)
+}
+
+// Prices shares the public model catalog across agents. RefreshPrices
+// may read the disk or network. Estimate uses only a snapshot in memory
+// under the chat lock. It must respect the user's current opt-out.
+type Prices interface {
+	RefreshPrices(ctx context.Context)
+	Estimate(model string, input, output, cacheRead, cacheWrite int64) (usd float64, ok bool)
+}
+
+// UsePrices sets the shared catalog at startup, before Run.
+func (s *Service) UsePrices(p Prices) { s.prices = p }
+
+// beginUsageLocked leaves the last amounts on display. Only a cost
+// reported for this turn, including zero, rules out a new estimate.
+func (c *chat) beginUsageLocked() {
+	c.turnReported, c.turnEstimate = false, nil
+	if p := c.svc.prices; p != nil && !c.kind.PricesRequests {
+		c.svc.later(func() { p.RefreshPrices(c.svc.ctx) })
+	}
 }
 
 // usageTold is what a usage report says, and its _meta: what the session
@@ -41,9 +62,14 @@ func (c *chat) usageToldLocked(e model.UsageTold) {
 	// Between turns the agent's items have settled. During one of
 	// Nushi's, which ends with the prompt's answer, a model call's.
 	c.copyLocked(c.started.IsZero())
-	c.usage.Used, c.usage.Size, c.usage.Estimate = e.Used, e.Size, e.Estimate
+	c.usage.Used, c.usage.Size = e.Used, e.Size
+	if c.kind.PricesRequests {
+		c.usage.Estimate, c.turnEstimate = e.Estimate, e.TurnEstimate
+	}
 	if e.Costed {
-		c.usage.Cost, c.usage.Currency, c.costed = e.Cost, e.Currency, true
+		c.usage.Cost, c.usage.Currency = e.Cost, e.Currency
+		c.costed = true
+		c.turnReported = !c.kind.PricesRequests || e.TurnReported
 	}
 	if e.Before != nil {
 		c.spentBefore = e.Before
@@ -64,6 +90,14 @@ func (c *chat) usageToldLocked(e model.UsageTold) {
 // turnUsageLocked keeps the last turn's tokens.
 func (c *chat) turnUsageLocked(input, output, cacheRead, cacheWrite int64) {
 	c.usage.Input, c.usage.Output, c.usage.CachedRead, c.usage.CachedWrite = input, output, cacheRead, cacheWrite
+	// These are already normalized: cache reads and writes are not in
+	// input, and reasoning is part of output. Price only this turn.
+	if p := c.svc.prices; p != nil && !c.kind.PricesRequests && !c.turnReported {
+		if usd, ok := p.Estimate(c.modelLocked(), input, output, cacheRead, cacheWrite); ok {
+			c.turnEstimate = &usd
+			c.usage.Estimate = model.AddEstimate(c.usage.Estimate, usd)
+		}
+	}
 	c.usageChangedLocked()
 }
 
@@ -72,14 +106,21 @@ func (c *chat) turnUsageLocked(input, output, cacheRead, cacheWrite int64) {
 // a held turn's work), and the session's cost as the agent last reported
 // it. A side chat's turns count toward its chat.
 func (c *chat) meterLocked(end model.UsageEnd, u *acp.Usage) {
+	estimate := c.turnEstimate
+	c.turnEstimate = nil
 	m := c.svc.meter
 	if m == nil {
 		return
 	}
 	t := model.TurnUsage{At: time.Now(), Chat: c.id, Meter: c.id, From: c.costFrom, Began: c.record.Created, Agent: c.kind.Name,
-		Model: c.modelLocked(), Folder: c.record.ProjectFolder(), End: end, Total: c.usage.Cost, Currency: c.usage.Currency, Costed: c.costed, Before: c.spentBefore}
+		Model: c.modelLocked(), Folder: c.record.ProjectFolder(), End: end, Total: c.usage.Cost, Currency: c.usage.Currency, Costed: c.costed, Before: c.spentBefore, Estimate: estimate}
 	if c.parent != nil {
 		t.Chat, t.Side, t.Folder = c.parent.id, true, c.project
+	}
+	// A context-only update can still carry forward the last reported
+	// session total. Don't present it as a zero price for new tokens.
+	if c.kind.PricesRequests || u != nil && !noTokens(u) {
+		t.Costed = c.turnReported
 	}
 	if u != nil {
 		t.Input, t.Output = int64(u.InputTokens), int64(u.OutputTokens) //nolint:gosec // token counts, far below the limits

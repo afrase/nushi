@@ -11,6 +11,7 @@ import 'harness.dart';
 /// cache's, and how many turns.
 UsageTotals usageTotals({
   double? usd,
+  double? estimate,
   int input = 0,
   int output = 0,
   int read = 0,
@@ -18,6 +19,7 @@ UsageTotals usageTotals({
   int turns = 0,
 }) => UsageTotals(
   cost: [if (usd != null) UsageCost(currency: 'USD', amount: usd)],
+  estimatedUsd: estimate,
   inputTokens: Int64(input),
   outputTokens: Int64(output),
   cacheReadTokens: Int64(read),
@@ -205,6 +207,25 @@ GetUsageResponse busyUsage() => GetUsageResponse(
     ),
   ],
 );
+
+/// [busyUsage] with an estimated API cost for Codex today. Its chat
+/// moves ahead of the chats with reported costs.
+GetUsageResponse estimatedUsage() {
+  final r = busyUsage()..noCost.remove('codex');
+  final chat = r.chats.removeLast();
+  r.chats.insert(0, chat);
+  for (final t in [
+    r.totals,
+    r.days.last.totals,
+    r.agents.firstWhere((g) => g.key == 'codex').totals,
+    r.models.last.totals,
+    r.folders.last.totals,
+    chat.totals,
+  ]) {
+    t.estimatedUsd = 120.50;
+  }
+  return r;
+}
 
 /// [busyUsage] with PiG's turns in Release notes also spending 2.00 EUR:
 /// two currencies, each written as the agent reported it.

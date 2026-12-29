@@ -32,6 +32,11 @@ func (Trust) Key(string) string { return "" }
 // LookUp does nothing for the same reason.
 func (*Host) LookUp() {}
 
+// RefreshPrices does nothing without the Unix-only catalog.
+func (*Host) RefreshPrices(context.Context) {}
+
+func (*Host) Estimate(string, int64, int64, int64, int64) (float64, bool) { return 0, false }
+
 // SkillsChanged has no chat to tell.
 func (*Host) SkillsChanged() {}
 

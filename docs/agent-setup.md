@@ -64,7 +64,7 @@ For any ACP agent that offers browser login, Nushi uses the agent's own sign-in 
 
 The `nushid ante-acp` bridge runs `ante serve --stdio` per session ([ADR 0030](adr/0030-our-own-bridge-for-ante.md)). Ante uses `~/.ante` or `$ANTE_HOME` and your default model. For Ante 0.4, use Nushi 0.60 or later to avoid stalled MCP checks, blank errors and stalled `/compact` requests.
 
-With Ante 0.3 or later, the model menu groups models by provider. Choosing another provider's model switches providers on your next message. Providers that need no key appear automatically. For others, use one of these methods.
+With Ante 0.3 or later, you can [browse models by provider](chats.md#pick-a-model). Choosing another provider's model switches providers on your next message. Providers that need no key appear automatically. For others, use one of these methods.
 
 - Export the key, such as `FIREWORKS_API_KEY`.
 - Store it with `ante auth add <provider>`.
@@ -96,6 +96,8 @@ OpenCode 2.4 runs subagents in the background. Expand a subagent's description f
 ### Pi
 
 [Pi](https://pi.dev) and PiG share a [bridge](adr/0078-pi-and-pig-share-a-bridge.md). **Pi runs tools without permission prompts.** Run `/trust` in a terminal Pi session before loading project settings, extensions and MCP servers.
+
+When Pi or PiG offers models from several providers, you can [browse them by provider](chats.md#pick-a-model).
 
 Nushi runs `pi --mode rpc` through `nushid pi-acp`. Pi reads `~/.pi/agent` or `$PI_CODING_AGENT_DIR` and the trusted folder's `.pi` settings.
 
@@ -148,7 +150,7 @@ Nushi restores your model, thinking level and mode (Default, Accept edits or Pla
 2. Choose **OpenAI**, **Anthropic** or **Gateway or other server**. A gateway or other server, local ones included, must support Responses, Messages or Chat Completions. Enter its base URL in **Address**. A trailing `/v1` works. **An `http` address sends your key and chats without encryption.**
 3. Paste your key for storage in the system key store. Alternatively, enter a login shell variable name under **More options › Variable**.
 4. Click **Add**. Nushi requests the model list and shows **Connected** or the server error.
-5. Pick a model before sending the first message. The menu groups models by connection.
+5. Pick a model before sending the first message. The [model menu](chats.md#pick-a-model) lets you browse by connection.
 
 Opening the page checks each provider once at no charge. Use **⋯** to check again, edit or delete a connection. Changing the scheme, host or port clears the stored key. To replace an OpenAI or Anthropic entry with a gateway, add the gateway first, then delete the old entry.
 
@@ -156,7 +158,7 @@ Nushi finds the API of each model with your first message. The chat says so when
 
 Under **More options › Models**, **Choose a model** sets the API, context and reply limits of a listed model. The choice appears once the provider has listed its models. Use **Add an id** for an unlisted model. The limits are in tokens and optional. Nushi checks LiteLLM proxy metadata for missing context sizes. Without a size, the chat has no context meter.
 
-**Look up models on models.dev** fills in effort levels and sizes that a provider doesn't list. It downloads a public list and sends nothing about you or your models. Turn it off under the list of providers.
+**Look up models on models.dev** fills in effort levels and sizes that a provider doesn't list. Nushi also uses the list to estimate API costs for any agent, including Codex on a subscription. It downloads the whole list without sending model names or usage. Turn it off under **Settings › Model providers** to stop downloads and lookups in the cached list.
 
 #### Use a ChatGPT plan
 

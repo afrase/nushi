@@ -109,6 +109,12 @@ The phone checks the connection while the app is visible. A slow transfer can de
 - **Limits:** Automatic retries wait 1, 2, 4, 8, 16, then 30 seconds. Returning to the app or coming back online starts the sequence over.
 - **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md), `app/lib/phone/link.dart`, `packages/daemon_transport/lib/remote_transport.dart`.
 
+### Renaming a chat on the phone
+
+- **Reads:** The browser edits the current title in a single-line text field. Nushi allows keyboard autocorrection and asks the browser to disable spelling and form autocomplete.
+- **Sends:** **Rename** or Return sends the chat ID and trimmed title to the daemon with `RenameChat`. Cancel and blank titles send nothing.
+- **See:** `app/lib/phone/chat_sheet.dart`, `app/lib/controls/browser_line_web.dart`, [ADR 0175](../adr/0175-the-phone-edits-plain-text.md).
+
 ### Pinning and archiving chats on the phone
 
 Archiving a chat stops its agent and closes its terminals. Swiping left in the chat list only reveals the buttons.

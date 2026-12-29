@@ -61,7 +61,7 @@ void main() {
     expect(find.text(r'$145.80'), findsOneWidget);
     expect(find.text('5.8M'), findsWidgets); // in and out, not the cache
     expect(find.text('412'), findsOneWidget);
-    expect(find.text('Spend not reported by Ante and Codex'), findsOneWidget);
+    expect(find.text('Cost unknown for Ante and Codex'), findsOneWidget);
     // The cache read back is a figure of its own, its share of the input
     // under it; the old line apart from the tokens is gone.
     expect(find.text('4.1M in, 1.6M out'), findsOneWidget);
@@ -88,7 +88,7 @@ void main() {
     }
     expect(find.text('Spend by day'), findsOneWidget);
     expect(find.text('Costliest chats'), findsOneWidget);
-    expect(find.text('Not reported'), findsWidgets);
+    expect(find.text('Unknown'), findsWidgets);
     expect(find.text(r'$0.00'), findsNothing);
     // A project by the sidebar's name, its path under the pointer.
     expect(find.text('lumen-docs'), findsOneWidget);
@@ -104,6 +104,77 @@ void main() {
     );
     // Asked once, for the last 7 days (the default), in the daemon's zone.
     expect(_asked(fake), [GetUsageRequest(from: _int(DateTime(2026, 10, 23)))]);
+    d.dispose();
+  });
+
+  testWidgets('estimates count in the total, ranking, bars and days', (
+    tester,
+  ) async {
+    final (_, d) = await _open(
+      tester,
+      estimatedUsage(),
+      size: const Size(640, 2400),
+    );
+    expect(find.text(r'≈$266.30'), findsOne);
+    expect(
+      find.textContaining(
+        r'Reported cost: $145.80. Estimated API cost: $120.50',
+      ),
+      findsOne,
+    );
+    expect(find.textContaining('≈ marks'), findsOne);
+    expect(find.text('Cost unknown for Ante'), findsOne);
+    expect(find.text('Cost by day'), findsOne);
+    expect(find.textContaining('Spend'), findsNothing);
+    expect(find.text(r'$112.60'), findsOne);
+    expect(find.text(r'≈$120.50'), findsNWidgets(3)); // agent, model, chat
+    expect(find.text(r'≈$161.70'), findsOne); // project, mixed
+    expect(
+      find.byTooltip(r'Reported cost: $41.20. Estimated API cost: $120.50'),
+      findsOne,
+    );
+    final rows = tester.widgetList<UsageBarRow>(find.byType(UsageBarRow));
+    expect(rows.first.label, 'Codex');
+    final bars = tester.widgetList<ShareBar>(
+      find.descendant(
+        of: find.byType(UsageBarRow),
+        matching: find.byType(ShareBar),
+      ),
+    );
+    expect(bars.first.share, 1);
+    expect(bars.elementAt(1).share, closeTo(112.60 / 120.50, 1e-9));
+    expectTextInside(tester, 640);
+
+    final chart = find.byType(UsageDayChart);
+    expect(
+      find.descendant(of: chart, matching: find.text(r'≈$132.90')),
+      findsOne,
+    );
+    final box = tester.getRect(chart);
+    final mouse = await addMouse(tester);
+    await mouse.moveTo(Offset(box.right - 8, box.center.dy));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byType(UsageDayCard),
+        matching: find.text(r'≈$132.90'),
+      ),
+      findsOne,
+    );
+    d.dispose();
+  }, variant: onMac);
+
+  testWidgets('an estimated zero is visible, unknown amounts stay unknown', (
+    tester,
+  ) async {
+    final r = noCostUsage()..noCost.remove('codex');
+    r.totals.estimatedUsd = 0;
+    r.agents.last.totals.estimatedUsd = 0;
+    final (_, d) = await _open(tester, r);
+    expect(find.text('Estimated API cost'), findsOne);
+    expect(find.text(r'≈$0.00'), findsNWidgets(2));
+    expect(find.text('Unknown'), findsWidgets);
+    expect(find.text('Tokens by day'), findsOne);
     d.dispose();
   });
 
@@ -325,7 +396,7 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('several currencies: each as reported, a comma between', (
+  testWidgets('several currencies: a comma between, a line each in a column', (
     tester,
   ) async {
     final (_, d) = await _open(tester, twoCurrencyUsage());
@@ -341,7 +412,7 @@ void main() {
       matching: find.byType(UsageBarRow),
     );
     expect(
-      find.descendant(of: pig, matching: find.text(r'$21.30, 2.00 EUR')),
+      find.descendant(of: pig, matching: find.text('\$21.30\n2.00 EUR')),
       findsOneWidget,
     );
     await render(tester, find.byType(MaterialApp), 'usage-two-currency');
@@ -383,7 +454,7 @@ void main() {
     final (_, d) = await _open(tester, noCostUsage());
     expect(find.byKey(const ValueKey('usage-spend')), findsNothing);
     expect(find.textContaining(r'$'), findsNothing);
-    expect(find.text('Spend not reported by Ante and Codex'), findsOneWidget);
+    expect(find.text('Cost unknown for Ante and Codex'), findsOneWidget);
     expect(find.text('Tokens by day'), findsOneWidget);
     expect(find.text('Chats that used the most'), findsOneWidget);
     expect(find.text('11.4M'), findsOneWidget);
@@ -392,7 +463,7 @@ void main() {
 
   testWidgets('one agent with no cost is named on its own', (tester) async {
     final (_, d) = await _open(tester, busyUsage()..noCost.remove('ante'));
-    expect(find.text('Spend not reported by Codex'), findsOneWidget);
+    expect(find.text('Cost unknown for Codex'), findsOneWidget);
     d.dispose();
   });
 

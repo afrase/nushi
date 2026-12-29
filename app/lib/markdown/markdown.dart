@@ -343,11 +343,10 @@ class AgentMarkdown extends StatelessWidget {
           name: context.getInheritedWidgetOfExactType<Previews>()?.name,
         ),
         linkBuilder: chips && mayHoldGitHubLinks(text)
-            ? (context, href, text, style) => githubLink(
+            ? (context, href, text, _) => githubLink(
                 context,
                 href,
                 text,
-                style,
                 typed: typed,
                 onOpen: () => unawaited(_open(context, href, text)),
               )
