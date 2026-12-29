@@ -175,8 +175,8 @@ class StreamingMarkdown extends StatefulWidget {
 
   /// Draws a link in the line, once [text] has finished streaming: given
   /// its destination, its text and the link's style where it is, a widget
-  /// (a chip), or null for a link as any. Given, every link of the text is
-  /// built through it, and those it leaves are plain linked text.
+  /// (a one-line chip), [LinkAnchor] for controls over wrapping text, or
+  /// null for a plain link. Every link in the text goes through it.
   final Widget? Function(
     BuildContext context,
     String href,
@@ -254,7 +254,7 @@ class _StreamingMarkdownState extends State<StreamingMarkdown> {
   Widget build(BuildContext context) {
     final tip = widget.linkTip;
     final body = _build();
-    return tip == null
+    return tip == null && widget.linkBuilder == null
         ? body
         : _LinkHover(
             text: widget.text,
@@ -487,7 +487,9 @@ class _LinkBuilder extends MarkdownElementBuilder {
     final text = element.textContent;
     final style = (parentStyle ?? const TextStyle()).merge(preferredStyle);
     final built = build(context, href, text, style);
-    if (built != null) {
+    // The Markdown body forces every line to the same height. A widget
+    // that wraps would paint over the lines on either side of it.
+    if (built != null && built is! LinkAnchor) {
       return Text.rich(
         TextSpan(
           children: [
@@ -499,12 +501,14 @@ class _LinkBuilder extends MarkdownElementBuilder {
         ),
       );
     }
+    final tap = built is LinkAnchor
+        ? _AnchorTap(context, built)
+        : TapGestureRecognizer();
     return Text.rich(
       TextSpan(
         text: text,
         style: style,
-        recognizer: TapGestureRecognizer()
-          ..onTap = () => onTap?.call(href, text),
+        recognizer: tap..onTap = () => onTap?.call(href, text),
       ),
     );
   }
