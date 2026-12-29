@@ -84,7 +84,7 @@ Declare native interfaces beside their callers, for example `speller.dart`, `ale
 
 `packages/` contains streaming `markdown`, `noise` and `daemon_transport` (`remote_transport.dart` for the relay, `uds_transport.dart` for local sockets). `find` provides `Query` and incremental `Search` over a `Haystack` (ADR 0152). `diff_view` is a sibling pub package.
 
-`sumi` separates the web-compatible document model (`package:sumi/core.dart`), widget (`package:sumi/sumi.dart`) and test kit (`package:sumi/testing.dart`).
+The [sumi](https://pub.dev/packages/sumi) package separates the web-compatible document model (`package:sumi/core.dart`), widget (`package:sumi/sumi.dart`) and test kit (`package:sumi/testing.dart`).
 
 ### Tools and docs
 

@@ -660,6 +660,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  sumi:
+    dependency: transitive
+    description:
+      name: sumi
+      sha256: "7eb46e79faed17e79be34107fe4f613134376fef41ae92cd1104b8d551226c2c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
   sync_http:
     dependency: transitive
     description:
@@ -933,5 +941,5 @@ packages:
     source: hosted
     version: "0.0.6"
 sdks:
-  dart: ">=3.13.5 <4.0.0"
+  dart: ">=3.14.0 <4.0.0"
   flutter: ">=3.50.1"
