@@ -160,8 +160,9 @@ class _UsageSectionState extends State<UsageSection> {
       ];
     }
     final range = usageRange.value;
-    final used = r.totals.turns > 0 || tokensOf(r.totals) > 0;
     final measure = UsageMeasure.mostSpent(r.totals);
+    final used =
+        r.totals.turns > 0 || tokensOf(r.totals) > 0 || measure.showCosts;
     final now = clock();
     final today = DateTime(now.year, now.month, now.day);
     final earliest = DateTime.fromMillisecondsSinceEpoch(r.earliest.toInt());
@@ -178,7 +179,9 @@ class _UsageSectionState extends State<UsageSection> {
       if (r.limits.isNotEmpty) UsageLimits(r.limits),
       if (used) ...[
         SettingsGroup(
-          title: measure.costs ? 'Spend by day' : 'Tokens by day',
+          title: measure.costs
+              ? '${measure.costLabel} by day'
+              : 'Tokens by day',
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 14, 18, 8),
@@ -210,7 +213,8 @@ class _UsageSectionState extends State<UsageSection> {
       ],
       UsageFootnote(
         earliest,
-        costs: measure.costs,
+        costs: measure.showCosts,
+        estimates: measure.estimates,
         cached:
             used && r.totals.cacheReadTokens + r.totals.cacheWriteTokens > 0,
       ),

@@ -6,11 +6,13 @@ Each chat pairs one [agent](agent-setup.md) with one folder. Start with [New cha
 
 Before your first chat, recent folders come from Claude sessions. Hover at the left edge to peek at a hidden sidebar. **⌘K** works with the sidebar hidden. See [Themes](#themes) for layout and fonts.
 
-The sidebar's spend counts turns completed since midnight. Click it for **Settings › Usage** or select memory to compare awake chats. **⌘J** opens Jira even before setup.
+The sidebar shows the cost of turns completed since midnight. Click it for **Settings › Usage** or select memory to compare awake chats. **⌘J** opens Jira even before setup.
 
-**Usage** shows the amounts agents report. **Not reported** means the agent supplied no spend figure. A reported zero stays separate from a missing amount, and positive spend under one cent appears as `<$0.01` for USD. If the period has no positive spend, the page leads with tokens.
+**Usage** uses the amount an agent reports, even if it’s zero. When an agent such as Codex reports tokens without a price, Nushi can use the [models.dev list](agent-setup.md) to estimate what those tokens would cost through the API. On a subscription this isn’t a bill.
 
-**Settings › Usage › Deshi › View spending** groups all saved Deshi sessions by model provider and working folder, including command-line sessions. Each worktree has its own folder. Open **Skill and tool activity** for totals across those sessions. This report covers all dates and excludes deleted sessions. The regular Usage totals above it follow the selected date range and include only reported costs.
+**≈** marks any amount that includes an estimate. The totals show **Reported cost** and **Estimated API cost** separately when both contribute. Hover over a marked amount in a row or the sidebar for the breakdown. **Unknown** means neither amount is available. Positive amounts under one cent appear as `<$0.01` for USD. If the period has no positive cost, the chart shows tokens.
+
+**Settings › Usage › Deshi › View spending** groups all saved Deshi sessions by model provider and working folder, including command-line sessions. Each worktree has its own folder. Open **Skill and tool activity** for totals across those sessions. This report covers all dates and excludes deleted sessions. The regular Usage totals above it count turns observed by Nushi in the selected date range. Old turns don’t acquire estimates when prices become available.
 
 A restart restores tabs, panes, reading positions and navigation history. Find bars close.
 

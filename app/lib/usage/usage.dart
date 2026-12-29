@@ -20,14 +20,67 @@ String _short(double v) =>
 String cost(Usage u) =>
     u.currency.isEmpty || u.cost == 0 ? '' : money(u.cost, u.currency);
 
-/// A reported amount. Keep sub-cent spend distinct from a reported zero.
-String money(double amount, String currency) {
+/// A cost at API prices, not a subscription charge.
+const estimatedApiCost = 'Estimated API cost';
+
+/// The two parts of a cost that includes an estimate.
+String costBreakdown(String reported, double estimate) => [
+  if (reported.isNotEmpty) 'Reported cost: $reported',
+  '$estimatedApiCost: ${money(estimate, 'USD')}',
+].join('. ');
+
+/// Keep sub-cent amounts distinct from zero. Mark totals that include
+/// estimates as well as estimates on their own.
+String money(double amount, String currency, {bool estimated = false}) {
+  if (estimated) return '≈${money(amount, currency)}';
   if (amount > 0 && amount < 0.01) {
     return currency == 'USD' ? r'<$0.01' : '<0.01 $currency';
   }
   final digits = amount.toStringAsFixed(2);
   return currency == 'USD' ? '\$$digits' : '$digits $currency';
 }
+
+/// GetUsage keeps reported and estimated costs separate. Only dollars
+/// can include an estimate. No entry means unknown, not zero.
+extension UsageAmounts on UsageTotals {
+  Map<String, double> get amounts {
+    final sums = {
+      for (final c in this.cost)
+        if (c.currency.isNotEmpty) c.currency: c.amount,
+    };
+    if (hasEstimatedUsd()) sums['USD'] = (sums['USD'] ?? 0) + estimatedUsd;
+    return sums;
+  }
+
+  /// The currency for comparing amounts throughout a range or day.
+  MapEntry<String, double>? get leadingCost =>
+      (amounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+          .firstOrNull;
+
+  String formatCost(String currency, double amount) => money(
+    amount,
+    currency,
+    estimated: currency == 'USD' && hasEstimatedUsd(),
+  );
+
+  /// One amount per currency. Narrow columns give each its own line.
+  List<String> get costLines => [
+    for (final c in amounts.entries) formatCost(c.key, c.value),
+  ];
+
+  String? get breakdown => hasEstimatedUsd()
+      ? costBreakdown(
+          [
+            for (final c in this.cost)
+              if (c.currency.isNotEmpty) money(c.amount, c.currency),
+          ].join(', '),
+          estimatedUsd,
+        )
+      : null;
+}
+
+/// Each currency separately ("≈$3.10, 2.00 EUR"); empty when unknown.
+String spendOf(UsageTotals t) => t.costLines.join(', ');
 
 /// The last turn's tokens ("950 in, 210 out"), or ''.
 String lastTurn(Usage u) => [

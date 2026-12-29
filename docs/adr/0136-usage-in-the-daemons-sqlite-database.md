@@ -37,3 +37,5 @@ A reported amount, including zero, wins. When no price was reported, keep an API
 Deshi prices individual requests, including retries and compactions. Its session estimate belongs to the chat display. Only estimates from requests in the live turn go to the database, never the total restored from history. Do not price the whole turn again when some requests have no price.
 
 Other agents can use the same models.dev list, including on a subscription. Starting a turn refreshes the list in the background if needed. The chat uses a snapshot in memory, never waiting for a download. Turning off `deshi.modelsDev` blocks even cached public rates. No list, ambiguous model or missing rate for any tokens used means no estimate. Count cache reads and writes separately from input, and reasoning only once as part of output.
+
+The sidebar and Usage page mark amounts that include estimates with `≈` and show a breakdown. The comparison adds estimates to reported USD only. A zero-only range shows the amounts but still charts tokens. Subscription amounts represent API prices, not charges to the account.

@@ -18,6 +18,7 @@ void main() {
 
   for (final (name, usage) in <(String, GetUsageResponse Function())>[
     ('cached', cachedUsage),
+    ('estimated', estimatedUsage),
     ('nocost', noCostUsage),
   ]) {
     for (final (width, height) in const [(1700.0, 2300.0), (720.0, 2900.0)]) {
