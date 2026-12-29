@@ -144,6 +144,8 @@ Nushi restores your model, thinking level and mode (Default, Accept edits or Pla
 
 [Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **It runs shell commands with your permissions, without a sandbox or prompts.** Deshi reads the repository's `AGENTS.md` or, if absent, `CLAUDE.md`. It can use [Nushi's own tools](mcp-and-skills.md#nushis-tools) and ask you questions. It also uses [your MCP servers](mcp-and-skills.md#deshi), and a project's once you accept them on the trust card. Chats started before Nushi added these tools don't get them. [Skills](mcp-and-skills.md#skills-in-deshi) work in every chat. **A project's skills load without asking.**
 
+New Deshi chats can inspect screenshots and other local images with `view_image` if the model accepts images. It reads a PNG, JPEG, GIF or WebP file up to 16 MiB and sends the image to the model without opening a preview. No MCP server is needed. Older chats and their forks keep their original tools.
+
 #### Connect a model provider
 
 1. Open **Settings › Model providers**.

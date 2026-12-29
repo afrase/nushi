@@ -1,9 +1,9 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [`v0.1.0`](https://github.com/afrase/deshi/tree/v0.1.0) (2026-12-29), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [`v0.2.0`](https://github.com/afrase/deshi/tree/v0.2.0) (2026-12-30), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
-- A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. Two tools: a shell command, and `mcp`, which reaches the tools of the program around it (`ToolServer`). No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
+- A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
 - It speaks three APIs: OpenAI's Responses (`responses`), Anthropic's Messages (`messages`) and OpenAI's Chat Completions (`chat`).
 - Model capabilities come from the user, the server or the public list at models.dev, in that order. Deshi ranks familiar efforts but doesn't offer a level just because it knows its name.
 - `New` touches nothing. A chat can be open once in one harness, so the daemon has one (`deshi.Host`).
@@ -52,6 +52,12 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - Notes beside a message reach the model as `<note kind="...">`. Nushi's own notes and attached files' paths go that way, apart from the user's words (seen).
 - An image has to be PNG, JPEG, GIF or WebP, at most 2,000 pixels on its long edge and 5 MB in base64. The library sends what it gets, so Nushi scales it first (`imagefit`).
 - The library reads each `AGENTS.md`, or else `CLAUDE.md`, from the repository's top down to the chat's folder, 32 KB a file and 64 KB in all, through no link that leads out of the repository.
+
+## Local image reads (read, seen)
+
+- `view_image` takes a local `path`. The model receives image content, not a preview link. A regular file of up to 16 MiB goes through `Config.Fit`. Nushi decodes and shrinks it as for attachments. Deshi saves the fitted image for replay. A failed read or fit copies no file into the chat.
+- `CommandStarted` names the tool with no server or PID. Its result has the same images live and on reopen, even after deleting the source. Usage counts `view_image` separately from Bash and MCP.
+- New chats use log format 3. Older Deshi versions can read them but cannot run them. Existing chats and their forks retain their original tools.
 
 ## Tool servers (read, seen)
 - `Session.Serve` gives an open chat servers of the program's own: a name, a list of tools and a call. They last until the chat is closed. A fork and a chat opened again have none, so Nushi serves its own at each New, Load and Fork.

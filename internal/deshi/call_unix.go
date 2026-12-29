@@ -16,15 +16,23 @@ import (
 // toolServers is the library's one tool for the tools of all servers.
 const toolServers = "mcp"
 
-// toolCall is a call to anything but a command as the chat shows it: a tool of
-// a server by its server and name, with its own arguments as the input. A call
-// that only looks a tool up has neither, so that asking what show does isn't
-// taken for showing a file, and is a search, by which the app tells it from a
-// call.
+// toolCall shows an image read by its path and a server tool by its server
+// and name, with its own arguments as the input. A lookup is a search, so
+// asking what show does isn't taken for showing a file.
 func (v *view) toolCall(call harness.Call, at time.Time) *command {
 	c := &command{asked: true, item: model.Item{ID: call.Call + v.mark, Kind: model.ToolCall, Title: firstLine(call.Tool),
 		ToolKind: "other", Tool: call.Tool, Status: "pending", Started: at}}
 	v.commands[call.Call] = c
+	if call.Tool == "view_image" {
+		c.item.ToolKind, c.item.Input = "read", string(call.Input)
+		var args struct {
+			Path string `json:"path"`
+		}
+		if json.Unmarshal(call.Input, &args) == nil && args.Path != "" {
+			c.item.Title, c.item.Paths = firstLine("View image "+args.Path), []string{args.Path}
+		}
+		return c
+	}
 	server, tool, arguments := wanted(call.Input)
 	switch {
 	case call.Tool != toolServers || server == "":

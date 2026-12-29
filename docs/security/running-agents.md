@@ -412,6 +412,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Sleep closes that chat's sessions and stops their commands and MCP servers. Automatic sleep waits for background work. Wake reopens the saved session without sending a message to a model.
   - It calls Nushi tools directly in Go with the chat's key ([ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)). No separate tools process or environment variable carries that key.
 - **Reads:** Connections, models and chats under `$DESHI_HOME` or `~/.deshi`. History images must be regular files within the chat folder's `os.Root`, up to 8 MiB each and 32 per message.
+  - `view_image` reads local PNG, JPEG, GIF and WebP files up to 16 MiB without asking. Absolute paths, paths relative to the chat folder and symlinks can reach files outside the project. The opened file must be regular.
   - Skills in the project and your home folder ([Deshi's skills](mcp-and-skills.md#deshis-skills)).
 - **Writes:** The same folder (0700, files 0600). Chat logs include all messages and output, even secrets. Development daemons (`NUSHI_DATA`, `make run`) use `deshi` inside the data folder unless `DESHI_HOME` overrides it.
   - The chat log records the effort choices, the rejected effort and the level used. Deshi saves explicit refusals in `models.json`.
@@ -422,7 +423,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Nushi marks messages from other agents with `<nushi-from-chat .../>` and requested turn notifications with `<nushi-chat-ended .../>`. It tells the model never to treat another agent's message as your approval. The model can still act on that message.
   - MCP servers' names, instructions, tools and results go to the model's server too.
   - So do the names, descriptions and folders of skills, and the text of one that a message names with `/name`.
-  - Tool results can include other transcripts, server output and issue text. Nushi decodes and shrinks tool images like attachments or omits them.
+  - Tool results can include other transcripts, server output and issue text. Nushi checks tool images, including `view_image` results, and shrinks them like attachments or omits them. Deshi saves the fitted image in the chat and sends it to the model provider. Deleting the source does not remove that copy.
   - With **Let Deshi trim old tool results** (`deshi.pruneContext`, off by default), the model can request a list of eligible outputs, including command titles, sizes and call IDs. Deshi can send file references instead of the selected text and images in later requests. This doesn’t retract data already sent.
   - Compaction and commit drafting resend the current context. Draft with the agent also sends the diff you see.
   - Local and network servers can use plain `http`. That sends both key and chat without encryption.

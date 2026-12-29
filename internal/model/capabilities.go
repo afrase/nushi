@@ -38,7 +38,7 @@ type SkillActivity struct {
 	Loads, Tokens int64
 }
 
-// ToolActivity groups Bash, discovery and MCP calls separately.
+// ToolActivity groups native tools, discovery and MCP calls separately.
 type ToolActivity struct {
 	Kind, Server, Tool                                                                 string
 	Calls, Failed, Repeated, Truncated, ResultTokens, Bytes, WaitMS, Starts, StartupMS int64
