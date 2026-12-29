@@ -124,8 +124,10 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 `.github/workflows/ci.yml` splits checks by platform (ADR 0129). `tools/ci-changes.sh` compares a pull request with its merge base or examines the commits in a push. Pushes to `main` do not cancel earlier runs.
 
 - Docs (`docs/`, root Markdown, `LICENSE`) and `site/` run Changes and Twins without build or test jobs.
-- Go and Dart paths select the corresponding jobs. Shared fixtures can trigger both. Mac packaging also depends on `app/macos`, `pubspec.yaml` files, `pubspec.lock` and `cmd/`.
-- Unknown paths, workflow files, `tools/`, `packaging/`, the Makefile and protos trigger all jobs. Check the rules with `tools/ci-changes.sh --self-test`.
+- Go and Dart paths select the corresponding Linux and Windows jobs. Shared fixtures can trigger both. Ordinary UI, portable Go and Linux- or Windows-only changes do not request a Mac.
+- Mac checks cover `app/macos/`, native wiring, plugins, dependencies, Mac images, font tests and their setup. They also run for packages with Darwin-specific Go files, build constraints, cgo or known runtime differences. A shared file or fixture in such a package counts.
+- Workflow files, packaging, the Makefile, build tools and unknown paths request a Mac. Missing history or an unreadable diff runs everything. Deleting or renaming a Go source or app test can remove its only platform marker, so CI requests a Mac unless the path is platform-specific elsewhere.
+- Run `tools/ci-changes.sh --self-test` to check the rules. From the checked-out branch, use `tools/ci-changes.sh pull_request origin/main HEAD` to see the job flags. A PR checks the branch, not just its latest commit.
 
 For a single merge pushed to `main`, `tools/ci-mac-reuse.sh` checks whether the same repository's PR into `main` passed CI with a successful **Mac checks** job on the exact merged Git tree. If so, the push skips the Mac job. Other checks still run. An API error, an older workflow or a different tree means no reuse. Test with `tools/ci-mac-reuse-test.sh`.
 
@@ -148,7 +150,7 @@ Mac goldens and packaging share one complete Flutter SDK and the Go lint cache. 
 
 ### Test distribution and replay
 
-Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List shared packages with runtime-only Mac behavior in `tools/ci-go.sh`.
+Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List packages with runtime-only Mac behavior in `mac_runtime` in `tools/ci-changes.sh`. The Mac test job reads the same list.
 
 The job log and summary show the 25 slowest top-level tests. Download `go-test-times-Linux` or `go-test-times-macOS` within 14 days for every test and subtest (seconds, package, name, result, tab-separated). Parent times include subtests. Parallel tests overlap.
 

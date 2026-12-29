@@ -61,7 +61,8 @@ jobs:
       code: ${{ steps.paths.outputs.code }}
       mac: ${{ steps.paths.outputs.mac }}
     steps:
-      # The history without its files' contents: the diff needs only names.
+      # The diff needs only names and modes. Inspect native markers in the
+      # checked-out index, never in historical blobs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
@@ -84,7 +85,7 @@ jobs:
           set -o pipefail
           tools/ci-changes.sh "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
       - id: reuse
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.paths.outputs.code == 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.paths.outputs.mac == 'true'
         env:
           BEFORE: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
@@ -135,7 +136,7 @@ jobs:
     # Mac CI skips Changes. Both callers supply a ref and always need a Mac.
     if: >-
       !cancelled() && (inputs.ref ||
-        (needs.changes.outputs.code == 'true' && needs.changes.outputs.reused != 'true'))
+        (needs.changes.outputs.mac == 'true' && needs.changes.outputs.reused != 'true'))
     runs-on: macos-latest
     timeout-minutes: 45
     env:
