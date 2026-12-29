@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	harness "github.com/afrase/deshi"
+	templates "github.com/afrase/deshi/prompt"
 )
 
 // nushisPrompt is what a new chat's system prompt says of Nushi, after the
@@ -33,12 +34,22 @@ func (h *Host) prompt() string {
 	return harness.DefaultPrompt()
 }
 
-// system is what follows it from Nushi and the user. The chat keeps both for good.
-func (h *Host) system() string {
-	if own := wish(h.wished().Instructions); own != "" {
-		return nushisPrompt + "\n\n" + fromUser + "\n" + own
+// instructions uses the same facts as the first part. A condition can leave
+// the chat with no instructions of the user's, so add the heading last.
+func (h *Host) instructions(data templates.Data) (string, error) {
+	text := wish(h.wished().Instructions)
+	if text == "" {
+		return "", nil
 	}
-	return nushisPrompt
+	own, err := templates.Render(text, data)
+	if err != nil {
+		return "", err
+	}
+	own = strings.TrimSpace(own)
+	if own == "" {
+		return "", nil
+	}
+	return fromUser + "\n" + own, nil
 }
 
 // modelsDev says whether the library may use the public list of models now.

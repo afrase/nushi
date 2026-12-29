@@ -40,7 +40,7 @@ func (s *server) ListConnections(ctx context.Context, req *connect.Request[nushi
 	}
 	all, err := s.Connections.Connections()
 	deshis, nushis := s.Connections.Prompts()
-	out := &nushiv1.ListConnectionsResponse{DeshisPrompt: deshis, Prompt: nushis}
+	out := &nushiv1.ListConnectionsResponse{DeshisPrompt: deshis, Prompt: nushis, TemplateFields: templateFields()}
 	for _, c := range all {
 		out.Connections = append(out.Connections, connectionProto(c))
 	}

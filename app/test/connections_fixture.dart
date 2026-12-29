@@ -31,8 +31,8 @@ class FakeConnections {
 
   /// Deshi's own, with its places to fill in.
   String deshisPrompt =
-      'You are a coding agent working with a user in {folder}, on {system}. '
-      'This chat began on {date}.\n\n'
+      'You are a coding agent working with a user in {{.Folder}}, '
+      'on {{.System}}. This chat began on {{.Date}}.\n\n'
       '# While you work\n'
       'The user is watching. Before your first tool call, say in one sentence '
       'what you are about to do.\n\n'
@@ -76,7 +76,9 @@ class FakeConnections {
         problem: problem,
         prompt: prompt,
         deshisPrompt: deshisPrompt,
+        templateFields: sampleFields(),
       ),
+      PreviewDeshiPromptRequest() => PreviewDeshiPromptResponse(),
       final SaveConnectionRequest r => SaveConnectionResponse(
         connection: _save(r),
       ),
@@ -258,3 +260,36 @@ Finder saying(String provider, ProviderState? state) => find.descendant(
   of: find.byKey(ValueKey('provider-state-$provider')),
   matching: find.text(state?.words ?? 'Checking'),
 );
+
+/// Fields of an invented project for prompt editor tests.
+List<DeshiTemplateField> sampleFields() => [
+  for (final (name, about, git, plain) in const [
+    (
+      'Folder',
+      'Full path where the chat runs commands.',
+      '/work/atlas/web',
+      '/work/notes',
+    ),
+    ('FolderName', 'Name of the folder.', 'web', 'notes'),
+    (
+      'ProjectRoot',
+      'Path to the Git root, or the chat folder outside Git.',
+      '/work/atlas',
+      '/work/notes',
+    ),
+    ('ProjectName', 'Name of the project root folder.', 'atlas', 'notes'),
+    ('InGit', 'True in a Git repository.', 'true', 'false'),
+    (
+      'System',
+      'Operating system and architecture.',
+      'macOS (arm64)',
+      'Linux (amd64)',
+    ),
+    ('OS', 'Operating system.', 'darwin', 'linux'),
+    ('Arch', 'Processor architecture.', 'arm64', 'amd64'),
+    ('Date', 'Local date.', '2026-12-29', '2026-12-29'),
+    ('Weekday', 'Day of the week.', 'Tuesday', 'Tuesday'),
+    ('Program', 'The application that started the chat.', 'Nushi', 'Nushi'),
+  ])
+    DeshiTemplateField(name: name, description: about, git: git, plain: plain),
+];

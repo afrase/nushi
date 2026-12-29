@@ -747,6 +747,9 @@ service NushiService {
   // its own file. No answer has a key. This computer's only, as an address
   // says where a key goes. API 187.
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+  // Checks a draft or expands it with sample values. Local socket only.
+  // Never saves it or opens a chat. API 199.
+  rpc PreviewDeshiPrompt(PreviewDeshiPromptRequest) returns (PreviewDeshiPromptResponse);
   // Adds a connection, or changes the one of its name, and keeps its key in
   // the system's key store. On another server than before, the stored key
   // and the headers are dropped first. API 187.
@@ -1720,11 +1723,11 @@ message GetMemoryResponse {
   // (one deleting a session's history, one still starting).
   int64 other = 3;
   // Each agent's processes, including their children, by chat id. For an
-  // in-process agent these are its running command trees only. (API 198)
+  // in-process agent these are its running command trees only. (API 200)
   map<string, int64> chats = 4;
   // In-process agents only: the size of the transcript held in memory,
   // by awake chat id. A side chat counts with its parent. Not a process
-  // footprint: never add these numbers to the total. (API 198)
+  // footprint: never add these numbers to the total. (API 200)
   map<string, int64> transcripts = 5;
 }
 
@@ -5963,9 +5966,11 @@ message ListConnectionsResponse {
   // before the user's own (the setting deshi.instructions). API 189.
   string prompt = 3;
   // Deshi's own text, which comes first and which the user can replace (the
-  // setting deshi.prompt). {folder}, {system} and {date} in it are filled in
-  // when a chat begins. API 190.
+  // setting deshi.prompt). API 190. From API 198 both deshi.prompt and
+  // deshi.instructions accept Go text templates for new chats.
   string deshis_prompt = 4;
+  // Suggestions for the two editable templates, in display order. API 199.
+  repeated DeshiTemplateField template_fields = 5;
 }
 
 message SaveConnectionRequest {
@@ -6175,4 +6180,27 @@ message GetDeshiSpendingResponse {
   map<string, SessionSpend> providers = 2;
   map<string, SessionSpend> folders = 3;
   ActivityReport activity = 4;
+}
+
+message DeshiTemplateField {
+  string name = 1;
+  string description = 2;
+  // The same examples as PreviewDeshiPrompt, never actual chat data.
+  string git = 3;
+  string plain = 4;
+}
+
+message PreviewDeshiPromptRequest {
+  string text = 1;
+  // deshi.prompt, including the legacy placeholders, vs deshi.instructions.
+  bool system = 2;
+  // False while typing: only parse and check field names. Never execute.
+  bool render = 3;
+  // Linux outside Git instead of macOS in a Git repository.
+  bool plain = 4;
+}
+
+message PreviewDeshiPromptResponse {
+  string result = 1;
+  string problem = 2;
 }

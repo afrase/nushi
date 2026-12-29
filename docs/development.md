@@ -352,7 +352,7 @@ Claude and Codex use Go libraries in separate MIT repositories (ADRs 0066 and 01
 
 **Codex.** Update `github.com/afrase/codex-acp-go` with `go get github.com/afrase/codex-acp-go@<tag>`. Its `NOTICE` includes Apache-2.0 notices for Codex and codex-acp. `codexacp` and `appserver` use acp-go and the standard library. `appserver/appservertest` uses only the standard library. Nushi runs `nushid codex-acp`. Other clients use `cmd/codex-acp`. The library owns live tests.
 
-**Deshi.** `github.com/afrase/deshi` (MIT, ADR 0173) runs inside the daemon on macOS and Linux. Only `_unix.go` files import it. The current pin predates the first release and provides `Snapshot`, `AccountingAt`, `Spending` and `Capabilities` for session inspection. `CatalogEstimator` shares the cached models.dev prices with other agents. It shares `godbus/dbus/v5` and `golang.org/x/sys` with Nushi. Tests alone use `fake`. With `make run` or `NUSHI_DATA`, `DESHI_HOME` defaults to `<data>/deshi`.
+**Deshi.** `github.com/afrase/deshi` (MIT, ADR 0173) runs inside the daemon on macOS and Linux. Only Unix builds import the harness. The platform-independent `deshi/prompt` package checks the two prompt settings on all platforms. The current pin predates the first release and provides `Snapshot`, `AccountingAt`, `Spending` and `Capabilities` for session inspection. `CatalogEstimator` shares the cached models.dev prices with other agents. It shares `godbus/dbus/v5` and `golang.org/x/sys` with Nushi. Tests alone use `fake`. With `make run` or `NUSHI_DATA`, `DESHI_HOME` defaults to `<data>/deshi`.
 
 ### Dart
 

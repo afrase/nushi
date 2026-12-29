@@ -186,7 +186,7 @@ Menu choices can expose these values when you share dotfiles.
 | `jira.lists.assignee` | Jira host and the selected person's name and account ID |
 | `sidebar.projectSorts` | Project folder paths for custom sort orders |
 
-`deshi.prompt` (32,000 characters) and `deshi.instructions` (8,000 characters) supply system text for new Deshi chats. Deshi can run commands without asking.
+`deshi.prompt` (32,000 characters) and `deshi.instructions` (8,000 characters) store the templates, not their results. While editing, the app keeps drafts in memory and sends them to the local daemon for syntax checks and previews. Neither operation writes to the settings file or chat log. Only use settings you trust. [Deshi](running-agents.md#deshi-in-the-daemon) saves the expanded text in each new chat and sends it to the model provider. Deshi can run commands without asking.
 
 - **See:** [ADR 0166](../adr/0166-settings-in-one-json-file.md), [`internal/usersettings`](../../internal/usersettings/).
 

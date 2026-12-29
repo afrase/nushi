@@ -1921,6 +1921,15 @@ abstract final class NushiService {
     nushiv1nushi.ListConnectionsResponse.new,
   );
 
+  /// Checks a draft or expands it with sample values. Local socket only.
+  /// Never saves it or opens a chat. API 199.
+  static const previewDeshiPrompt = connect.Spec(
+    '/$name/PreviewDeshiPrompt',
+    connect.StreamType.unary,
+    nushiv1nushi.PreviewDeshiPromptRequest.new,
+    nushiv1nushi.PreviewDeshiPromptResponse.new,
+  );
+
   /// Adds a connection, or changes the one of its name, and keeps its key in
   /// the system's key store. On another server than before, the stored key
   /// and the headers are dropped first. API 187.
