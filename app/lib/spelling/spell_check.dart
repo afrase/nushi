@@ -144,6 +144,9 @@ class ComposerText extends TextEditingController with CodeBoxText {
     _boxes = codeBoxes(text, _markdown);
   }
 
+  /// Optional syntax for an editor that mixes code into prose.
+  List<SpanPaint> extraPaints(BuildContext context) => const [];
+
   @override
   TextSpan buildTextSpan({
     required BuildContext context,
@@ -152,7 +155,8 @@ class ComposerText extends TextEditingController with CodeBoxText {
   }) {
     if (commandMode) return commandSpan(context, text, style);
     final markdown = drawsMarkdown ? this.markdown : const <MarkSpan>[];
-    if (marks.isEmpty && markdown.isEmpty) {
+    final extra = extraPaints(context);
+    if (marks.isEmpty && markdown.isEmpty && extra.isEmpty) {
       return super.buildTextSpan(
         context: context,
         style: style,
@@ -194,6 +198,7 @@ class ComposerText extends TextEditingController with CodeBoxText {
             (m.start, m.end, flagged),
       ],
       boxPaints(text, boxes, base, theme),
+      if (extra.isNotEmpty) extra,
       if (composing != null)
         [
           (

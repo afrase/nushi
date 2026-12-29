@@ -1,10 +1,11 @@
+import 'package:nushi/connections/template_syntax.dart';
 import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show DeshiTemplateField;
 import 'package:nushi/settings/setting_info.dart';
 import 'package:nushi/settings/settings_file.dart';
-import 'package:nushi/spelling/spell_check.dart';
 import 'package:nushi/spelling/spell_field.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -22,6 +23,7 @@ class PromptBox extends StatefulWidget {
     this.daemon,
     this.setting, {
     required this.lines,
+    required this.fields,
     super.key,
     this.standard = '',
     this.hint,
@@ -35,6 +37,7 @@ class PromptBox extends StatefulWidget {
 
   /// The id of the setting that keeps it.
   final String setting;
+  final List<DeshiTemplateField> fields;
 
   /// How many lines it shows at least, and at most before it scrolls.
   final (int, int) lines;
@@ -71,7 +74,9 @@ class _PromptBoxState extends State<PromptBox> {
   late final SettingsFileLink _file = widget.daemon.settingsFile;
   late final Map<String, String> _drafts = _typed[widget.daemon] ??= {};
   late String _kept = _inFile;
-  late final _text = ComposerText()..text = _drafts[widget.setting] ?? _kept;
+  late final _text = PromptText(system: widget.setting == 'deshi.prompt')
+    ..fields = widget.fields
+    ..text = _drafts[widget.setting] ?? _kept;
   final _focus = FocusNode();
 
   /// Whether the text was saved here, and not changed since.
@@ -98,6 +103,7 @@ class _PromptBoxState extends State<PromptBox> {
   @override
   void didUpdateWidget(PromptBox old) {
     super.didUpdateWidget(old);
+    _text.fields = widget.fields;
     if (old.standard != widget.standard) _follow();
     if (old.editing == widget.editing) return;
     if (widget.editing) {
@@ -214,7 +220,9 @@ class _PromptBoxState extends State<PromptBox> {
       readOnly: !widget.editing,
       minLines: least,
       maxLines: most,
-      style: widget.code ? theme.code(t.text, size: 12) : theme.ui(t.text),
+      style: widget.code || widget.fields.isNotEmpty
+          ? theme.code(t.text, size: 12)
+          : theme.ui(t.text),
       onTap: onTap,
       contextMenuBuilder:
           toolbar ??

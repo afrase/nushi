@@ -2,7 +2,8 @@ import 'package:nushi/connections/prompt_box.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show SettingsFile;
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart'
+    show DeshiTemplateField, SettingsFile;
 import 'package:nushi/motion/disclosure.dart';
 import 'package:nushi/settings/setting_mark.dart';
 import 'package:nushi/settings/settings_file.dart';
@@ -28,6 +29,7 @@ class DeshiInstructions extends StatelessWidget {
     this.daemon, {
     required this.deshis,
     required this.nushis,
+    required this.fields,
     super.key,
   });
 
@@ -37,6 +39,11 @@ class DeshiInstructions extends StatelessWidget {
   /// before. [deshis] is null with a daemon that can't replace it.
   final String? deshis;
   final String nushis;
+  final List<DeshiTemplateField> fields;
+
+  /// API 199 supplies the fields and supports checks and sample previews.
+  List<DeshiTemplateField> get _fields =>
+      daemon.daemonApi >= 199 ? fields : const [];
 
   @override
   Widget build(BuildContext context) => SettingsGroup(
@@ -53,7 +60,7 @@ class DeshiInstructions extends StatelessWidget {
         ),
     ],
     children: [
-      if (deshis case final deshis?) _SystemPrompt(daemon, deshis),
+      if (deshis case final deshis?) _SystemPrompt(daemon, deshis, _fields),
       _Nushis(nushis),
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -66,6 +73,7 @@ class DeshiInstructions extends StatelessWidget {
           PromptBox(
             daemon,
             _own,
+            fields: _fields,
             lines: const (4, 14),
             hint: 'For example: Answer in British English.',
           ),
@@ -161,10 +169,11 @@ const _notHere = "Nushi's daemon hasn't sent it yet.";
 /// Deshi's own text, [deshis], or the user's in its place: Show unfolds it,
 /// Edit makes it editable where it is, and Reset brings Deshi's back.
 class _SystemPrompt extends StatefulWidget {
-  const new(this.daemon, this.deshis);
+  const new(this.daemon, this.deshis, this.fields);
 
   final Daemon daemon;
   final String deshis;
+  final List<DeshiTemplateField> fields;
 
   @override
   State<_SystemPrompt> createState() => _SystemPromptState();
@@ -256,6 +265,7 @@ class _SystemPromptState extends State<_SystemPrompt> {
             child: PromptBox(
               widget.daemon,
               _prompt,
+              fields: widget.fields,
               lines: const (8, 32),
               standard: widget.deshis,
               code: true,
