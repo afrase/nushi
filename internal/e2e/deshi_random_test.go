@@ -548,7 +548,7 @@ func (p *baker) restart() {
 	p.proving = nil // their commands end with the daemon
 	p.app = p.d.reopen(p.t)
 	for _, id := range p.chats {
-		until(p.t, "the chat to be back", func() bool { return len(p.get(id).Config) > 0 && !p.get(id).Status.Busy })
+		p.awaitReplay(id)
 		if got := p.settledItems(id); got != was[id] {
 			p.t.Errorf("after a restart chat %d shows\n%s\nwas\n%s", slices.Index(p.chats, id), got, was[id])
 		}
