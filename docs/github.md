@@ -91,7 +91,7 @@ From the merge status card, choose a chat for feedback if several exist. If none
 
 When a message finishes streaming, Nushi recognizes issue and pull request links for hosts where it supplies a token ([ADR 0117](adr/0117-github-links-as-chips-and-a-chats-pull-requests.md)). This works in your messages and the agent's replies. Nushi leaves code, code blocks and tool output alone.
 
-Nushi shows a chip if its text is the URL, `#n` or `owner/repo#n`. The chip shows GitHub's state icon, `owner/repo#n` and the title. A custom link keeps its wording.
+Nushi shows a chip if its text is the URL, `#n` or `owner/repo#n`. The chip shows GitHub's state icon, `owner/repo#n` and the title. A custom link keeps its wording and wraps with the surrounding text.
 
 Hover over either form for 400 ms to see the state, age, title and author. Pull requests include `+adds −dels` and files. Issues show comments. If the preview fails, the card explains whether you need to sign in, lack access or have a failed request.
 
