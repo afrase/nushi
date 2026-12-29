@@ -62,6 +62,7 @@ Different providers can offer the same model. Check the provider before sending 
 - **Reads:** Pi and PiG supply provider names with each model in `get_available_models`. The shared bridge groups those models without another request.
 - **Writes:** The app keeps the last 20 distinct model values picked successfully in `recentModels`, including any provider names in those values.
 - **Sends:** Picking a Pi or PiG model sends the same provider and model ID to `set_model` whether the list has one provider or several.
+  - Browsing and search use the agent's list locally. The app sends the original model value to the daemon, never a shortened label or the search text.
   - **Manage usage** opens the web address supplied with the active model's note only when you select the link.
 - **See:** `internal/pi/config.go`, `app/lib/composer/pickers.dart`.
 

@@ -1,5 +1,5 @@
 // A chat with Deshi, whose models come from the user's connections: nothing
-// goes out before a model is picked, the models under their connection's
+// goes out before a model is picked, the models beside their connection's
 // name, and the way to Settings › Model providers from where it is missed.
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +11,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/settings/settings.dart' show recentModels;
 import 'package:nushi/window/place.dart';
@@ -190,24 +191,29 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('the models stand under their connection, each named once, '
-      'and nothing else is among them', (tester) async {
+  testWidgets('quick picks keep recency and align the providers, and digits '
+      'pick in that order', (tester) async {
     recentModels.value = ['garden/tomato-large', 'bakery/rye-small'];
     addTearDown(() => recentModels.value = []);
-    final d = await openApp(tester, _fake(_model('bakery/rye-small')));
+    final fake = _fake(_model('bakery/rye-small'));
+    final d = await openApp(tester, fake);
     await tester.tap(find.byType(MenuField).first);
     await tester.pumpAndSettle();
-    double y(String s) => tester.getTopLeft(find.text(s).last).dy;
-    expect(find.text('bakery'), findsOne);
-    expect(find.text('garden'), findsOne);
-    final rows = [
-      'bakery',
-      'Rye Small',
-      'garden',
-      'tomato-large',
-    ].map(y).toList();
-    expect(rows, [...rows]..sort());
-    expect(find.textContaining('provider'), findsNothing);
+    Offset first(String s) => tester.getTopLeft(
+      find.descendant(of: find.byType(ListView), matching: find.text(s)).first,
+    );
+    expect(first('garden').dx, first('bakery').dx);
+    expect(first('tomato-large').dy, lessThan(first('Rye Small').dy));
+    expect(first('garden').dy, lessThan(first('bakery').dy));
+    expect(find.text('Browse by provider'), findsOne);
+    expect(find.text('More models'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1, character: '1');
+    await tester.pumpAndSettle();
+    expect(
+      fake.calls.whereType<SetConfigOptionRequest>().single.value,
+      'garden/tomato-large',
+    );
+    await tester.pump(Waits.handover);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -228,22 +234,101 @@ void main() {
     variant: onMac,
   );
 
-  testWidgets('in a list long enough for a filter each model says its '
-      'provider, which the filter finds', (tester) async {
-    final many = _model('bakery/rye-large')
-      ..values.addAll([
-        for (var i = 0; i < 12; i++)
-          ConfigValue(value: 'mill/$i', name: 'Oat $i', group: 'mill'),
-      ]);
-    final d = await openApp(tester, _fake(many));
+  testWidgets('browse and back stay in the menu without making a pick', (
+    tester,
+  ) async {
+    final fake = _fake(_twice('bakery/rye-small'));
+    final d = await openApp(tester, fake);
     await tester.tap(find.byType(MenuField).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('More models'));
+    await tester.tap(find.text('garden').last);
     await tester.pumpAndSettle();
-    expect(find.text('Oat 11   mill'), findsOne);
-    await tester.enterText(fieldHinted('Filter'), 'mill');
+    expect(find.byTooltip('bakery/rye-small'), findsNothing);
+    expect(find.text('Rye Large'), findsOne);
+    expect(fake.calls.whereType<SetConfigOptionRequest>(), isEmpty);
+    await tester.tap(find.byTooltip('Back to quick picks'));
     await tester.pumpAndSettle();
-    expect(find.text('Oat 11   mill'), findsOne);
+    expect(find.text('Rye Large'), findsNWidgets(2));
+    await tester.tap(find.text('garden').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rye Large'));
+    await tester.pumpAndSettle();
+    expect(_pill(tester), 'Rye Large, garden');
+    expect(recentModels.value.first, 'garden/rye');
+    await tester.pump(Waits.handover);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  for (final hover in [false, true]) {
+    testWidgets('quick pick shortcuts return after '
+        '${hover ? 'hovering Effort' : 'clearing a clicked search'}', (
+      tester,
+    ) async {
+      final fake = _fake(_twice('bakery/rye-large'), effort: _effort());
+      final d = await openApp(tester, fake);
+      await tester.tap(find.byType(MenuField).first);
+      await tester.pumpAndSettle();
+      if (hover) {
+        final mouse = await addMouse(tester);
+        await mouse.moveTo(tester.getCenter(find.text('Effort')));
+        await tester.pumpAndSettle();
+        expect(find.text('Low'), findsOne);
+      } else {
+        final field = fieldHinted('Search models or providers');
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit2, character: '2');
+        expect(fake.calls.whereType<SetConfigOptionRequest>(), isEmpty);
+        await tester.enterText(field, '2');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Clear search'));
+        await tester.pumpAndSettle();
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2, character: '2');
+      await tester.pumpAndSettle();
+      expect(
+        fake.calls.whereType<SetConfigOptionRequest>().single.value,
+        'bakery/rye-small',
+      );
+      await tester.pump(Waits.handover);
+      await closeView(tester, d);
+    }, variant: onMac);
+  }
+
+  testWidgets('the same filter searches providers, names and full IDs, '
+      'and Enter picks the exact value', (tester) async {
+    final many = _model('bakery/rye-large')
+      ..values.addAll([
+        for (var i = 0; i < 42; i++)
+          ConfigValue(value: 'mill/code-$i', name: 'Oat $i', group: 'mill'),
+      ]);
+    final fake = _fake(many);
+    final d = await openApp(tester, fake);
+    await tester.tap(find.byType(MenuField).first);
+    await tester.pumpAndSettle();
+    final field = fieldHinted('Search models or providers');
+    final y = tester.getTopLeft(field).dy;
+    await tester.enterText(field, 'mill oat 41');
+    await tester.pumpAndSettle();
+    expect(find.text('Oat 41'), findsOne);
+    expect(find.text('mill'), findsOne);
+    expect(tester.getTopLeft(field).dy, y);
+    await tester.enterText(field, 'missing');
+    await tester.pumpAndSettle();
+    expect(find.text('No match'), findsOne);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Quick picks'), findsOne);
+    // The next keys can arrive before the new results have been drawn.
+    tester.testTextInput.enterText('mill/code-3');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(
+      fake.calls.whereType<SetConfigOptionRequest>().single.value,
+      'mill/code-30',
+    );
+    await tester.pump(Waits.handover);
     await closeView(tester, d);
   }, variant: onMac);
 
@@ -397,6 +482,11 @@ void main() {
       await render(tester, find.byType(PhoneApp), 'model_phone_${b.name}');
       await tester.tap(find.byType(MenuField).first);
       await frames(tester, 12);
+      await render(
+        tester,
+        find.byType(PhoneApp),
+        'quick_picks_phone_${b.name}',
+      );
       await tester.tap(find.text('Effort'));
       await frames(tester, 12);
       expectTextInside(tester, 390);
@@ -439,6 +529,11 @@ void main() {
           );
           await tester.tap(find.byType(MenuField).first);
           await tester.pumpAndSettle();
+          await render(
+            tester,
+            find.byType(NushiApp),
+            'quick_picks_${name}_${sizeName}_${b.name}',
+          );
           await tester.tap(find.text('Effort'));
           await tester.pumpAndSettle();
           expectTextInside(tester, size.width);

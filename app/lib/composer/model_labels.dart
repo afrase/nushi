@@ -56,6 +56,9 @@ String _shortName(ConfigValue v) {
   return match[1] == 'routers' ? '${match[2]} (Router)' : match[2]!;
 }
 
+/// Deshi qualifies IDs with a slash; Ante uses a unit separator (ADR 0151).
+String _modelId(ConfigValue v) => v.value.replaceAll('\u001f', '/');
+
 Widget _modelLabel(
   NushiTheme theme,
   ConfigOption? model,

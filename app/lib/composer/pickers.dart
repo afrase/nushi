@@ -1,9 +1,12 @@
 import 'dart:math' show min;
 
+import 'package:flutter/services.dart';
+import 'package:nushi/actions/run_action.dart';
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/composer/config_menus.dart';
 import 'package:nushi/composer/config_picks.dart';
 import 'package:nushi/controls/menu.dart';
+import 'package:nushi/controls/picker.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -13,13 +16,15 @@ import 'package:nushi/text/fnv.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/web/web_page.dart' show openLinkOrSay;
 
+part 'model_choices.dart';
 part 'model_labels.dart';
 
 /// The agent's config options in the prompt box's row (ADR 0111), without
 /// labels, as in Claude Code, each a quiet pill with a ▾: the mode's value
 /// (`Auto`), then the model menu (`Opus 5.5  High`): four models, the ones
-/// picked last first, then the agent's first (1–4 pick them), Effort ▸,
-/// and More models ▸ with the rest; then a "⋯" menu with every option that
+/// picked last first, then the agent's first (1–4 pick them), and Effort ▸.
+/// With several providers, search or browse in place ([_ModelChoices]); else
+/// More models ▸ has the rest. Then a "⋯" menu with every option that
 /// isn't mode, model or effort (fast mode, agent, Ultracode, ...), and
 /// "Ultracode" while that is on. In a narrow row the two values are cut
 /// short before anything leaves it.
@@ -73,6 +78,13 @@ class Pickers extends StatelessWidget {
     final (:mode, :model, :effort, :rest) = ConfigMenus.pills(options);
     final ultracode = of('ultracode');
 
+    Future<void> choose(ConfigOption o, ConfigValue v) => picks.pick(
+      o.id,
+      v.value,
+      () => onPick(o.id, v.value),
+      model: o == model,
+    );
+
     List<MenuEntry> note(ConfigOption o) => [
       if (o.note.isNotEmpty) MenuEntry.note(o.note, detail: o.noteMore),
       if (webLink(o.notePage.id) case final page?)
@@ -115,12 +127,7 @@ class Pickers extends StatelessWidget {
             pill: v.value == o.pending ? waitingPill : '',
             pillTone: NoteTone.accent,
             checked: v.value == o.current,
-            onPick: () => picks.pick(
-              o.id,
-              v.value,
-              () => onPick(o.id, v.value),
-              model: o == model,
-            ),
+            onPick: () => choose(o, v),
             // The pill shows it at once: no toast.
             running: '',
           ),
@@ -153,21 +160,17 @@ class Pickers extends StatelessWidget {
       for (final r in recentModels.value)
         ?models.where((v) => v.value == r && !v.isDefault).firstOrNull,
     ];
-    var top = [
+    final top = [
       ...picked,
       ...models.where((v) => !v.isDefault && !picked.contains(v)),
     ].take(4).toList();
-    // Each group's together (a connection's), so it has one heading.
-    top = [
-      for (final group in {for (final v in models) v.group})
-        ...top.where((v) => v.group == group),
-    ];
     final catalog = models.any((v) => v.group != models.first.group)
         ? _ModelCatalog(models)
         : null;
     final more = [
-      for (final v in models)
-        if (!top.contains(v)) v,
+      if (catalog == null)
+        for (final v in models)
+          if (!top.contains(v)) v,
     ];
     return Row(
       children: [
@@ -200,10 +203,24 @@ class Pickers extends StatelessWidget {
                   if (o.waits) waitWords(o),
               ].join('\n').ifEmpty([?model?.name, ?effort?.name].join(', ')),
               onClose: onClose,
-              digits: true,
+              digits: catalog == null,
               controller: menus?.model,
               entries: [
-                if (model != null) ...rows(model, values: top, tips: true),
+                if (model != null && catalog != null)
+                  MenuEntry.row(
+                    (close) => _ModelChoices(
+                      model: model,
+                      catalog: catalog,
+                      top: top,
+                      onPick: (v) {
+                        final place = PressPlace.of(context);
+                        close();
+                        place.run(() => choose(model, v), running: '');
+                      },
+                    ),
+                  )
+                else if (model != null)
+                  ...rows(model, values: top, tips: true),
                 if (model != null && models.isEmpty && model.unpicked) ...[
                   const MenuEntry.note('No models yet'),
                   if (onConnections case final open?)

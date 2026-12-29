@@ -131,7 +131,11 @@ Press **⌘N** and Enter to reuse the last agent. Its [mark](user/agent-marks.md
 
 ### Pick a model
 
-When the agent lists several providers, the message box shows the chosen model and its provider.
+Open the model menu in the message box. Press **1** to **4** to choose a quick pick. Nushi shows your most recent choices first and fills any gaps from the agent's list.
+
+When the agent lists several providers, the message box and each quick pick show the provider. Choose a provider under **Browse by provider** to see its models in the same menu. **Esc** goes back. Browsing doesn't switch providers. Only picking a model does.
+
+Search across providers by name or full model ID. To start with a number, click the search field first. Hover over a model to see its ID. With one provider, use **More models** to see the remaining choices.
 
 When Deshi uses your ChatGPT plan, the menu says **Using ChatGPT plan**. Choose **Manage usage** to open the plan's usage page.
 

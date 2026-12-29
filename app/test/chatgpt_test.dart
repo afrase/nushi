@@ -262,6 +262,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Using ChatGPT plan'), findsOne);
     await render(tester, find.byType(NushiApp), 'chatgpt_models');
+    await tester.tap(find.text('orchard').last);
+    await tester.pumpAndSettle();
+    // Browsing doesn't switch accounts or change the usage link.
+    expect(find.text('Using ChatGPT plan'), findsOne);
+    expect(opened, hasLength(1));
     await tester.tap(find.text('Manage usage').last);
     await tester.pumpAndSettle();
     expect(opened, hasLength(2));
@@ -291,6 +296,25 @@ void main() {
       await endPhone(tester, phone);
     });
   }
+
+  testWidgets('a ChatGPT choice alone does not imply use of the plan', (
+    tester,
+  ) async {
+    final (phone, fake) = await openFern(tester);
+    final model = _model()
+      ..current = 'orchard/pippin'
+      ..clearNote()
+      ..clearNotePage();
+    await composer.says(tester, fake, config: [model]);
+    await tester.tap(find.byType(MenuField).first);
+    await composer.settled(tester);
+    await tester.tap(find.text('ChatGPT').last);
+    await composer.settled(tester);
+    expect(find.text('Baker'), findsOne);
+    expect(find.text('Using ChatGPT plan'), findsNothing);
+    expect(find.text('Manage usage'), findsNothing);
+    await endPhone(tester, phone);
+  });
 
   for (final (sizeName, size) in const [
     ('wide', Size(1700, 1000)),
