@@ -34,6 +34,7 @@ import (
 	"github.com/afrase/nushi/internal/codex"
 	nushid "github.com/afrase/nushi/internal/daemon"
 	"github.com/afrase/nushi/internal/daemon/daemontest"
+	"github.com/afrase/nushi/internal/deshi"
 	"github.com/afrase/nushi/internal/events"
 	"github.com/afrase/nushi/internal/features/chats"
 	"github.com/afrase/nushi/internal/features/restart"
@@ -65,6 +66,7 @@ type daemon struct {
 	lapsed   *atomic.Bool  // its ask lapsed, and it stopped looking
 	claudes  *claudes      // the fake claudes Claude's Go agent ran
 	codexes  *codexes      // the fake app-servers Codex's Go agent ran, and their threads
+	models   *deshi.Host   // Deshi's host and the shared catalog
 	tools    *tools.Service
 	hub      *events.Hub
 	settings *usersettings.File  // the settings file, for a look now
@@ -269,10 +271,12 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		"antigravity": fake("antigravity"),
 	}
 	kinds := []chats.Kind{{Harness: fakeHarness{}, Launch: fake("")}}
+	var models *deshi.Host
 	served := slices.Clone(known)           // and deshi's connections
 	for _, a := range knownagents.All("") { // no projects folder: Local isn't used
 		if a.Open != nil { // deshi, on a fake model server (deshi_test.go)
 			kinds = append(kinds, chats.Kind{Harness: a.Harness, Open: a.Open(deshiEnv), Ready: a.Agent.BuiltIn, MCP: a.MCP != nil})
+			models = a.Connections
 			served = append(served, knownagents.Agent{Agent: a.Agent, Skills: a.Skills, Trust: a.Trust, Connections: a.Connections, MCP: a.MCP})
 			continue
 		}
@@ -354,7 +358,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	}
 	t.Cleanup(stop)
 	return &daemon{url: srv.URL, devices: devices, stop: stop, chats: d.Chats, restart: d.Restart, looks: looks, lapsed: lapsed, claudes: cls, codexes: cxs,
-		tools: d.Tools, hub: d.Hub, settings: d.Settings, sent: sent, dataDir: dataDir, history: history, known: known, signIn: signIn, agyIn: agyIn,
+		models: models, tools: d.Tools, hub: d.Hub, settings: d.Settings, sent: sent, dataDir: dataDir, history: history, known: known, signIn: signIn, agyIn: agyIn,
 		clock: clock, awake: awake, kill: func() {
 			mu.Lock()
 			defer mu.Unlock()

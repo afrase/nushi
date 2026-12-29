@@ -29,21 +29,19 @@ func TestCodexUsageEstimate(t *testing.T) {
 }
 
 func checkCodexEstimate(t *testing.T, rates string, want float64) {
+	t.Helper()
 	t.Setenv("DESHI_HOME", t.TempDir())
 	catalog := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"mill":{"models":{"fake-model-2":{"cost":`+rates+`}}}}`)
 	}))
 	t.Cleanup(catalog.Close)
-	var host deshi.Host
-	t.Cleanup(host.Close)
 	d := startDaemon(t, t.TempDir(), &acptest.History{})
-	host.UseNushi(nil, deshi.Wishes{Catalog: catalog.URL, ModelsDev: d.settings.DeshiModelsDev})
-	d.chats.UsePrices(&host)
+	d.models.UseNushi(d.tools, deshi.Wishes{Catalog: catalog.URL, ModelsDev: d.settings.DeshiModelsDev})
 	a := open(t, d)
 	id := a.start(&nushiv1.StartChatRequest{Agent: "codex", Folder: t.TempDir()})
 	a.say(id, "preheat the oven") // starts a refresh; no tokens on this prompt
 	until(t, "catalog ready", func() bool {
-		_, ok := host.Estimate("fake-model-2", 1, 0, 0, 0)
+		_, ok := d.models.Estimate("fake-model-2", 1, 0, 0, 0)
 		return ok
 	})
 	a.say(id, "burn the loaf")
@@ -60,9 +58,14 @@ func checkCodexEstimate(t *testing.T, rates string, want float64) {
 	}
 	_, err := d.settings.Edit([]usersettings.Change{{ID: usersettings.DeshisModelsDev, Value: []byte("false")}})
 	testcheck.NoErr(t, err)
+	priced := id
 	id = a.start(&nushiv1.StartChatRequest{Agent: "codex", Folder: t.TempDir()})
 	a.say(id, "burn the next loaf")
 	if a.get(id).Usage.EstimatedUsd != nil || usage().Totals.GetEstimatedUsd() != want {
 		t.Fatal("turning off lookup should stop new estimates but keep past ones")
+	}
+	a = d.reopen(t)
+	if u := a.get(priced).Usage; u == nil || u.EstimatedUsd == nil || u.GetEstimatedUsd() != want {
+		t.Fatalf("lost the chat estimate on restart: %v", u)
 	}
 }
