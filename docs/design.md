@@ -80,7 +80,7 @@ Use `shadow` for ordinary shadows and `floatShadow` for floating surfaces. Doubl
 
 - Transcript colours include `userBand*`, `agentText`, `inlineCode`/`inlineCodeText`, `toolAccent`, `subagentTint`/`subagentAccent`, `findingsAccent` and `shine`/`shineBand`.
 - Use `selectionBar*` for the transcript, file source and Markdown selection toolbar. `SelectionFloat` follows the selection during paint. It keeps its side and stops at the visible edge. `FloatClear` reserves space for Jump to latest and Find.
-- Marks use `claude`, `ante`, `ompPlug`, `pi`, `pig`, `freehand`, `monogramText`, `gold` and `avatars`.
+- Marks use `claude`, `ante`, `ompPlug`, `pi`, `pig`, `freehand`, `monogramText`, `gold` and `avatars`. Deshi’s belt uses `avatars.teal`.
 - Code uses `syntax` by `Capture`, `terminal` for ANSI and `diff`. On tinted backgrounds, `codeOn` adjusts lightness to preserve the original contrast up to 3:1 (`codeOnTintContrast`, ADR [0086](adr/0086-color-themes.md)). Keep the hue. Nushi removed `EditorInk` on 2026-11-27 after Find froze on a Mac. The current renderer no longer uses `InkedSelection`.
 
 Give each new token a value in every built-in theme. Add it to `theme_file.dart` (ADR [0086](adr/0086-color-themes.md)).

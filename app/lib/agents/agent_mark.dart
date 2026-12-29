@@ -5,20 +5,17 @@
 import 'package:flutter/foundation.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/chats/chat_colors.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:path_parsing/path_parsing.dart';
 
-/// An agent's mark, [size] square: the agent's own icon where Nushi
-/// bundles one, in the agent's own color ([agentColor]; oh-my-pi's plug in
-/// its orange), and what has no color of its own (Codex's Blossom,
-/// oh-my-pi's π, OpenCode's O, Antigravity's arch, deshi's belt) in [ink], the
-/// secondary text's if not given; else its initial on a rounded square of
-/// [ink]. [color], when given, draws it all in that one color instead (an
-/// archived chat's, muted). One mark per agent wherever a chat's agent
-/// shows.
+/// An agent's mark, [size] square, wherever the app names its agent.
+/// The mark uses [agentColor] or, for a monochrome mark, [ink] (secondary
+/// text by default). An unknown agent gets its initial on a rounded square
+/// of [ink]. Set [color] to override the whole mark, as for archived chats.
 class AgentMark extends StatelessWidget {
   const new(this.agent, {super.key, this.size = 14, this.ink, this.color});
 
@@ -62,17 +59,16 @@ class AgentMark extends StatelessWidget {
   }
 }
 
-/// The color an agent's mark is drawn in, from its own logo, if it has
-/// one: Claude's is Anthropic's; Codex's Blossom is black or white in
-/// OpenAI's use, OpenCode's O in its own and Antigravity's arch in
-/// Google's one-color icon, so the text's color, as deshi's belt is;
-/// oh-my-pi's is its plug's alone.
+/// Deshi's belt uses the theme's teal. Other marks with a color use their
+/// agent's own. A null leaves the mark in the text color, except for
+/// oh-my-pi's orange plug.
 Color? agentColor(String agent, Tokens t) => switch (agent) {
   'claude' => t.claude,
   'ante' => t.ante,
   'pi' => t.pi,
   'pig' => t.pig,
   'freehand' => t.freehand,
+  'deshi' => ChatColor.teal.ink(t),
   _ => null,
 };
 
