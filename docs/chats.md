@@ -97,6 +97,7 @@ In an open Deshi chat on the desktop, choose **Context › Usage of this chat**.
   - A price reported by the provider takes priority, even on a subscription. Otherwise Deshi estimates from the prices you set, the prices the provider lists, or public prices, in that order. Missing prices stay unknown. Estimates can miss discounts or pricing tiers.
 - **Context** shows how full the window is, where Deshi compacts the chat and what fills it. Sizes are estimates. Open a row to see its largest parts first. **View** reads what Deshi kept, which may contain secrets. Under **Compacted**, **Show before** and **Show after** show what changed.
 - **Tools** shows the commands, MCP servers and skills this chat used, including work later rewound, then what is ready to use. Reading a skill's file with Bash counts only as Bash. Opening the tab leaves disconnected servers alone, so their list of tools can be old or missing.
+  - Open a server to see each tool’s call count, total wait and result tokens. Bars compare result sizes with the largest on that server. **Lookups** and **Refused attempts** appear separately and don’t count toward the call total.
 
 Claude's **Auto-compact at** sends `/autocompact` and saves the choice per model. Choose **Auto**, 1M, 500k, 400k or 300k. Environment overrides, disabled compaction or a smaller context window can prevent changes. A project override may keep a different size. Freehand usage comes from session files and depends on known model limits and prices.
 
