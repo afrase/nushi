@@ -1,9 +1,5 @@
-The test fonts (C.4.2). Both are OFL; the package's tests load them by
-path from test/vm (vm/support/fonts.dart), never the app's assets (C-D11).
-
-JetBrains Mono Regular (OFL, OFL-JetBrainsMono.txt): JetBrainsMono-Regular.ttf,
-a copy of the app's app/fonts/JetBrainsMono.ttf.
-  sha256: 48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda
+The Sumi golden tests and renders use this font for Japanese text.
+It is a test fixture, not an app asset.
 
 Noto Sans Mono CJK JP Regular (OFL, OFL-NotoSansCJK.txt), subset to
 chars.txt: NotoSansMonoCJKjp-subset.otf.
@@ -14,7 +10,3 @@ chars.txt: NotoSansMonoCJKjp-subset.otf.
     --text-file=chars.txt --output-file=NotoSansMonoCJKjp-subset.otf
   subset sha256: 2139ae5bd9ca1d2d72fca7374584f094242757e9755b72508cdff6567206414b
   target: under 200 KB (182,984 bytes as cut)
-
-chars.txt holds japaneseAlphabet (lib/src/testing/fixtures.dart), the text
-pool's CJK and every CJK literal in a test; regenerate it when a test adds
-one (vm/fonts_cover_test checks it from S2 on).

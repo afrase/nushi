@@ -8,7 +8,7 @@ GOLANGCI := bin/golangci-lint
 GOVULNCHECK := bin/govulncheck
 # The pub workspace's members (the root pubspec.yaml), with one
 # pubspec.lock at the root.
-DART_DIRS := app packages/noise packages/daemon_transport packages/markdown packages/find packages/sumi
+DART_DIRS := app packages/noise packages/daemon_transport packages/markdown packages/find
 # The machine make runs on: Darwin, or Linux (ADR 0101, 0104).
 OS := $(shell uname -s)
 # NUSHI_DATA=<folder> runs a second daemon and app beside the usual ones;
@@ -352,40 +352,19 @@ stress-timings:
 	$(GOTESTCONFIG) $(GOTESTENV) go test -race -count=1 -json ./... > bin/stress-times.json
 	go run ./tools/stress -timings bin/stress-times.json
 
-# sumi's widget test folders that also run in Chrome, those that exist:
-# flutter test in Chrome compiles every file it is given into one bundle
-# before any @TestOn is read, so it is given these by path. The core's
-# tests (test/core) run in Chrome once, compiled by dart2js through
-# test/core_web.dart: the same files file by file through flutter test
-# took 7 minutes and tested nothing more. test/vm reads files and starts
-# isolates and never runs there. Without Chrome only the VM runs.
-SUMI_WEB_DIRS = $(patsubst packages/sumi/%,%,$(wildcard $(addprefix packages/sumi/test/,layout render view highlight input gestures a11y widget)))
-
 # The packages run anywhere with Go (daemon_transport's interop builds a
 # Go peer), and in Chrome where there's one. One flutter pub get resolves
 # the whole workspace first, so each package's dart test finds it current
-# and runs no pub get of its own. PARTS picks what runs: other (every
-# package but sumi), sumi-vm and sumi-web; all three unless given. CI
-# gives each its own job, since sumi's tests are most of the time.
-PARTS ?= other sumi-vm sumi-web
+# and runs no pub get of its own.
 test-packages:
+ifeq ($(CHROME),)
+	@if [ -n "$$CI" ]; then echo "test-packages: no Chrome on CI"; exit 1; fi
+endif
 	flutter pub get
-ifneq ($(filter other,$(PARTS)),)
 	cd packages/noise && dart test $(if $(CHROME),&& dart test -p chrome)
 	cd packages/daemon_transport && dart test $(if $(CHROME),&& dart test -p chrome test/gzip_web_test.dart test/websocket_open_test.dart)
 	cd packages/markdown && flutter test --no-pub
 	cd packages/find && dart test
-endif
-ifneq ($(filter sumi-vm,$(PARTS)),)
-	cd packages/sumi && flutter test --no-pub --test-randomize-ordering-seed=random
-endif
-ifneq ($(filter sumi-web,$(PARTS)),)
-ifeq ($(CHROME),)
-	@if [ -n "$$CI" ]; then echo "test-packages: no Chrome on CI"; exit 1; fi; echo "test-packages: sumi-web skipped: no Chrome"
-else
-	cd packages/sumi && $(if $(SUMI_WEB_DIRS),flutter test --no-pub --platform chrome $(SUMI_WEB_DIRS) &&) dart test -p chrome --test-randomize-ordering-seed=random test/core_web.dart
-endif
-endif
 
 # The app's widget tests and goldens, the files tools/test-shards gives
 # (ADR 0129): SET=macos the files that need a Mac (goldens), SET=linux the

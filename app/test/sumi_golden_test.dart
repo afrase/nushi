@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/editor/blame_gutter.dart' show BlameShown;
 import 'package:nushi/editor/sumi_theme.dart' show codeTextTheme;
@@ -23,7 +25,7 @@ import 'shown_source.dart';
 // guides; 9 Blame and change marks; each light and dark. B-PAINT-5:
 // code on a find's fills and the selection in Tokyo Night. B-HL-9:
 // today's colours in every built-in theme, Go's parameters among them.
-// Japanese draws in sumi's CJK test subset, loaded by path.
+// Japanese draws in the CJK test subset, loaded by path.
 
 const ValueKey<String> _key = ValueKey('sumi');
 
@@ -121,6 +123,21 @@ const _languages = {
 void main() {
   setUpAll(loadFonts);
   setUp(cjkFallback);
+
+  test('the CJK subset covers Sumi test literals', () {
+    final chars = File('test/fonts/chars.txt').readAsStringSync().runes.toSet();
+    final cjk = RegExp(r'[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]');
+    for (final file in Directory('test').listSync().whereType<File>()) {
+      final name = file.uri.pathSegments.last;
+      if (!name.startsWith('sumi_') || !name.endsWith('.dart')) continue;
+      final missing = cjk
+          .allMatches(file.readAsStringSync())
+          .map((m) => m[0]!)
+          .where((char) => !chars.contains(char.codeUnitAt(0)))
+          .toSet();
+      expect(missing, isEmpty, reason: name);
+    }
+  });
 
   for (final (name, tokens) in [
     ('light', Tokens.light),

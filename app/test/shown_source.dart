@@ -266,18 +266,17 @@ Future<void> flushWork(WidgetTester tester) async {
   }
 }
 
-/// The family the package's CJK test subset is loaded as.
+/// The family the CJK test subset is loaded as.
 const cjkTestFamily = 'Noto Sans Mono CJK JP (sumi test subset)';
 
-/// Loads sumi's CJK test subset by path (the VM only; spec C.4.2), once
+/// Loads the CJK test subset by path (the VM only; spec C.4.2), once
 /// a test process, and has code fall back to it: a test has no system
 /// fallback, so Japanese would draw as boxes. `startAfresh` takes the
 /// fallback away again after each test.
 Future<void> cjkFallback() async {
   if (!_cjkLoaded) {
-    final bytes = File(
-      '../packages/sumi/test/fonts/NotoSansMonoCJKjp-subset.otf',
-    ).readAsBytesSync();
+    final bytes = File('test/fonts/NotoSansMonoCJKjp-subset.otf')
+        .readAsBytesSync();
     final loader = FontLoader(cjkTestFamily)
       ..addFont(Future.value(ByteData.sublistView(bytes)));
     await loader.load();

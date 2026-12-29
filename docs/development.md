@@ -368,6 +368,7 @@ The root `pubspec.yaml` and `pubspec.lock` cover the entire workspace. In a fres
 | `async`, `integration_test` | Tests, including Linux runner channels |
 | `webview_flutter_wkwebview`, `webview_flutter_platform_interface` | Mac previews without Android support (Flutter, BSD-3) |
 | `xterm2` | Terminal (MIT). Includes `xterm2_core`, `zmodem`, `quiver`, `equatable` and `convert`. |
+| `sumi` 0.1.0 | Desktop code viewer and editor (MIT, ADR 0156). Maintained in [afrase/sumi](https://github.com/afrase/sumi). |
 | `re_editor` 0.10.0 | Editor (Reqable, MIT, ADR 0096). Nushi handles highlighting without the isolates in `isolate_manager` and `isolate_contactor` (MIT). |
 | `flutter_svg` 2.5 | Script-free SVG in Markdown (Flutter, MIT). Includes `vector_graphics`, `vector_graphics_codec`, `vector_graphics_compiler` and `path_parsing`. |
 | `path_parsing`, `xml` | Agent marks (`agent_mark.dart`) and SVG checks (`svg_image.dart`, issue #69). Both MIT. |
