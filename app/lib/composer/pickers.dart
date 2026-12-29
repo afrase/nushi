@@ -1,3 +1,6 @@
+import 'dart:math' show min;
+
+import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/composer/config_menus.dart';
 import 'package:nushi/composer/config_picks.dart';
 import 'package:nushi/controls/menu.dart';
@@ -6,8 +9,11 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/markdown/markdown.dart' show webLink;
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/text/fnv.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/web/web_page.dart' show openLinkOrSay;
+
+part 'model_labels.dart';
 
 /// The agent's config options in the prompt box's row (ADR 0111), without
 /// labels, as in Claude Code, each a quiet pill with a ▾: the mode's value
@@ -29,8 +35,8 @@ import 'package:nushi/web/web_page.dart' show openLinkOrSay;
 /// With no model picked yet the model's pill says so in the accent's ink
 /// ([pickAModel]); [menus] opens the pills' menus from elsewhere. An agent
 /// whose models come from connections has the way there while it has none
-/// ([onConnections]). A model of the same name as another provider's has its
-/// provider after it. What an option's menu has to say of its values
+/// ([onConnections]). With several providers the pill names the chosen
+/// one. What an option's menu has to say of its values
 /// ([ConfigOption.note]) is at its foot, with the page that goes with it.
 class Pickers extends StatelessWidget {
   const new({
@@ -156,6 +162,9 @@ class Pickers extends StatelessWidget {
       for (final group in {for (final v in models) v.group})
         ...top.where((v) => v.group == group),
     ];
+    final catalog = models.any((v) => v.group != models.first.group)
+        ? _ModelCatalog(models)
+        : null;
     final more = [
       for (final v in models)
         if (!top.contains(v)) v,
@@ -206,35 +215,16 @@ class Pickers extends StatelessWidget {
                   submenu('More models', model, more),
                 if (model != null && model.note.isNotEmpty) ...[
                   MenuEntry.divider,
-                  ...note(model),
+                  if (webLink(model.notePage.id) case final page?
+                      when model.noteMore.isEmpty)
+                    MenuEntry.row(
+                      (close) => _modelNote(context, model, page, close),
+                    )
+                  else
+                    ...note(model),
                 ],
               ],
-              label: Text.rich(
-                TextSpan(
-                  children: [
-                    if (model != null)
-                      TextSpan(
-                        text: model.unpicked ? pickAModel : model.shownName,
-                        style: model.waits || model.unpicked
-                            ? theme.ui(t.accentInk, size: 13)
-                            : null,
-                      ),
-                    if (model != null && model.shownGroup.isNotEmpty)
-                      TextSpan(
-                        text: ', ${model.shownGroup}',
-                        style: theme.ui(t.textMuted, size: 13),
-                      ),
-                    if (effort != null)
-                      TextSpan(
-                        text: '${model == null ? '' : '  '}${effort.shownName}',
-                        style: theme.ui(
-                          effort.waits ? t.accentInk : t.textMuted,
-                          size: 12,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+              label: _modelLabel(theme, model, effort, catalog),
             ),
           ),
         if (rest.isNotEmpty)
@@ -358,17 +348,6 @@ extension ConfigNames on ConfigOption {
 
   /// The name its pill shows: the waiting value's, else the current's.
   String get shownName => nameOf(waits ? pending : current);
-
-  /// The group of the value its pill shows, a model's provider, when another
-  /// group has one of the same name; else empty.
-  String get shownGroup {
-    final value = waits ? pending : current;
-    final v = values.where((v) => v.value == value).firstOrNull;
-    return v != null &&
-            values.any((o) => o.name == v.name && o.group != v.group)
-        ? v.group
-        : '';
-  }
 }
 
 extension on String {

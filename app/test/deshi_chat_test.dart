@@ -211,19 +211,22 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets("a model has its provider's name only while another provider has "
-      'one of the same name', (tester) async {
-    final fake = _fake(_twice('bakery/rye-large'), effort: _effort());
-    final d = await openApp(tester, fake);
-    expect(_pill(tester), 'Rye Large, bakery  High');
-    await tester.tap(find.byType(MenuField).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('tomato-large'));
-    await tester.pumpAndSettle();
-    expect(_pill(tester), 'tomato-large  High');
-    await tester.pump(const Duration(seconds: 1)); // the pick's pill
-    await closeView(tester, d);
-  }, variant: onMac);
+  testWidgets(
+    'the pill keeps the provider visible for unique and shared names',
+    (tester) async {
+      final fake = _fake(_twice('bakery/rye-large'), effort: _effort());
+      final d = await openApp(tester, fake);
+      expect(_pill(tester), 'Rye Large, bakery  High');
+      await tester.tap(find.byType(MenuField).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('tomato-large'));
+      await tester.pumpAndSettle();
+      expect(_pill(tester), 'tomato-large, garden  High');
+      await tester.pump(const Duration(seconds: 1)); // the pick's pill
+      await closeView(tester, d);
+    },
+    variant: onMac,
+  );
 
   testWidgets('in a list long enough for a filter each model says its '
       'provider, which the filter finds', (tester) async {

@@ -129,6 +129,12 @@ Press **⌘N** and Enter to reuse the last agent. Its [mark](user/agent-marks.md
 
 **Check the trust card before starting.** It lists hooks, MCP servers and extensions that can run in the folder. For pull requests, Nushi checks the head after checkout and asks every time for a fork. Leaving the prompt declines it.
 
+### Pick a model
+
+When the agent lists several providers, the message box shows the chosen model and its provider.
+
+When Deshi uses your ChatGPT plan, the menu says **Using ChatGPT plan**. Choose **Manage usage** to open the plan's usage page.
+
 ### Changes while the agent works
 
 A picker applies supported changes immediately. A clock and **Queued** mean the change must wait for a turn, reopen or move. Ultracode also waits for background tasks and side chats ([ADR 0060](adr/0060-a-chat-keeps-its-picks.md)).

@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/composer/composer_plus.dart';
 import 'package:nushi/connections/chatgpt.dart';
 import 'package:nushi/connections/connections_page.dart';
 import 'package:nushi/connections/provider_choices.dart';
@@ -19,6 +20,8 @@ import 'connections_fixture.dart';
 import 'fake_daemon.dart';
 import 'fake_web_views.dart';
 import 'harness.dart';
+import 'phone_chat_fixture.dart';
+import 'phone_composer_fixture.dart' as composer;
 import 'settings_harness.dart';
 
 const _usage = 'https://usage.example/plan';
@@ -96,7 +99,7 @@ final Item _atLimit = Item(
   options: [Option(id: _usage, name: 'Manage usage', kind: 'link')],
 );
 
-ConfigOption _model() => ConfigOption(
+ConfigOption _model({bool several = true}) => ConfigOption(
   id: 'model',
   category: 'model',
   name: 'Model',
@@ -104,6 +107,8 @@ ConfigOption _model() => ConfigOption(
   note: 'Using ChatGPT plan',
   notePage: Option(id: _usage, name: 'Manage usage', kind: 'link'),
   values: [
+    if (several)
+      ConfigValue(value: 'orchard/pippin', name: 'Pippin', group: 'orchard'),
     for (final n in ['Baker', 'Gardener', 'Cellar', 'Miller', 'Cooper'])
       ConfigValue(
         value: 'chatgpt/${n.toLowerCase()}-1',
@@ -262,6 +267,30 @@ void main() {
     expect(opened, hasLength(2));
     await closeView(tester, d);
   }, variant: onMac);
+
+  for (final several in [false, true]) {
+    testWidgets('plan and link fit a small phone at double text size, '
+        'multiple providers: $several', (tester) async {
+      final (phone, fake) = await openFern(
+        tester,
+        size: const Size(320, 568),
+        scale: 2,
+        insets: const EdgeInsets.only(top: 20),
+      );
+      await composer.says(tester, fake, config: [_model(several: several)]);
+      await tester.tap(find.byType(PlusButton));
+      await composer.settled(tester);
+      final row = find.textContaining(RegExp('^Model '));
+      await tester.ensureVisible(row);
+      await composer.settled(tester);
+      await tester.tap(row);
+      await composer.settled(tester);
+      expect(find.text('Using ChatGPT plan').hitTestable(), findsOne);
+      expect(find.text('Manage usage').hitTestable(), findsOne);
+      expectTextInside(tester, 320);
+      await endPhone(tester, phone);
+    });
+  }
 
   for (final (sizeName, size) in const [
     ('wide', Size(1700, 1000)),
