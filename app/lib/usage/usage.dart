@@ -57,10 +57,17 @@ extension UsageAmounts on UsageTotals {
     return sums;
   }
 
-  /// The currency for comparing amounts throughout a range or day.
-  MapEntry<String, double>? get leadingCost =>
-      (amounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
-          .firstOrNull;
+  /// Rank by the largest amount, breaking ties by currency code, as the
+  /// daemon does for the costliest chats.
+  MapEntry<String, double>? get leadingCost {
+    final entries = amounts.entries.toList()
+      ..sort(
+        (a, b) => a.value == b.value
+            ? a.key.compareTo(b.key)
+            : b.value.compareTo(a.value),
+      );
+    return entries.firstOrNull;
+  }
 
   String formatCost(String currency, double amount) => money(
     amount,

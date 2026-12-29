@@ -1,13 +1,11 @@
 package database
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
 	"math"
-	"slices"
 	"sync"
 	"time"
 
@@ -111,7 +109,7 @@ func (d *DB) Usage(ctx context.Context, from, to time.Time, loc *time.Location, 
 	if r.Folders, err = d.groups(ctx, `folder`, fromMs, toMs); err != nil {
 		return r, err
 	}
-	if r.Chats, err = d.costliest(ctx, fromMs, toMs, top); err != nil {
+	if r.Chats, err = d.costliest(ctx, fromMs, toMs, top, leadingCurrency(r.Totals)); err != nil {
 		return r, err
 	}
 	if r.NoCost, err = d.noCost(ctx, fromMs, toMs); err != nil {
@@ -159,14 +157,18 @@ func (d *DB) groups(ctx context.Context, key string, fromMs, toMs int64, keyArgs
 	return out, nil
 }
 
-// costliest sums the top chats in [from, to) that cost most (then used the
-// most tokens, input and output), most first.
-func (d *DB) costliest(ctx context.Context, fromMs, toMs int64, top int) ([]model.UsageChat, error) {
+// costliest ranks chats in the same currency as the chart. Return all
+// amounts for each of the top chats, without adding different currencies.
+func (d *DB) costliest(ctx context.Context, fromMs, toMs int64, top int, currency string) ([]model.UsageChat, error) {
 	rows, err := d.db.QueryContext(ctx, `WITH top AS (
-			SELECT chat FROM turns WHERE at >= ? AND at < ? GROUP BY chat
-			ORDER BY SUM(cost + COALESCE(estimated_usd, 0)) DESC, SUM(input + output) DESC, chat LIMIT ?)
-		SELECT chat, MAX(agent), `+sums+` FROM turns WHERE at >= ? AND at < ? AND chat IN top GROUP BY chat, currency ORDER BY chat`,
-		fromMs, toMs, top, fromMs, toMs)
+			SELECT chat, SUM(CASE WHEN currency = ? THEN cost ELSE 0 END)
+				+ CASE WHEN ? = 'USD' THEN COALESCE(SUM(estimated_usd), 0) ELSE 0 END AS amount,
+				SUM(input + output) AS tokens
+			FROM turns WHERE at >= ? AND at < ? GROUP BY chat
+			ORDER BY amount DESC, tokens DESC, chat LIMIT ?)
+		SELECT chat, MAX(agent), `+sums+` FROM turns JOIN top USING(chat)
+		WHERE at >= ? AND at < ? GROUP BY chat, currency ORDER BY top.amount DESC, top.tokens DESC, chat`,
+		currency, currency, fromMs, toMs, top, fromMs, toMs)
 	if err != nil {
 		return nil, fmt.Errorf("reading usage: %w", err)
 	}
@@ -187,9 +189,6 @@ func (d *DB) costliest(ctx context.Context, fromMs, toMs int64, top int) ([]mode
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("reading usage: %w", err)
 	}
-	slices.SortStableFunc(out, func(a, b model.UsageChat) int {
-		return cmp.Or(cmp.Compare(costOf(b.UsageTotals), costOf(a.UsageTotals)), cmp.Compare(tokensOf(b.UsageTotals), tokensOf(a.UsageTotals)))
-	})
 	return out, nil
 }
 
@@ -269,10 +268,7 @@ func add(t *model.UsageTotals, u model.UsageTotals) {
 	t.CacheWrite += u.CacheWrite
 	t.Turns += u.Turns
 	if u.Estimate != nil {
-		if t.Estimate == nil {
-			t.Estimate = new(float64)
-		}
-		*t.Estimate += *u.Estimate
+		t.Estimate = model.AddEstimate(t.Estimate, *u.Estimate)
 	}
 	for c, v := range u.Cost {
 		if t.Cost == nil {
@@ -282,22 +278,21 @@ func add(t *model.UsageTotals, u model.UsageTotals) {
 	}
 }
 
-// costOf is a group's cost in all currencies, for ordering: an agent
-// reports one currency, USD so far.
-func costOf(t model.UsageTotals) float64 {
-	var sum float64
+// leadingCurrency matches UsageAmounts.leadingCost: use the largest total,
+// including estimates only for USD. Break ties by currency code. With no
+// positive cost the amounts are all zero and tokens decide the order.
+func leadingCurrency(t model.UsageTotals) string {
+	currency, best := "USD", t.Cost["USD"]
 	if t.Estimate != nil {
-		sum = *t.Estimate
+		best += *t.Estimate
 	}
-	for _, v := range t.Cost {
-		sum += v
+	for c, amount := range t.Cost {
+		if amount > best || amount == best && c < currency {
+			currency, best = c, amount
+		}
 	}
-	return sum
+	return currency
 }
-
-// tokensOf is a group's tokens as the page counts them: input and output,
-// the cache's apart (ADR 0136).
-func tokensOf(t model.UsageTotals) int64 { return t.Input + t.Output }
 
 // zones are the time zones nushi_day has loaded, by name.
 var zones sync.Map

@@ -96,6 +96,9 @@ void main() {
     expect(usd.of(totals), 3.5);
     expect(usd.amount(usageTotals(estimate: 0)), 0);
     expect(usd.amount(usageTotals()), isNull);
+    totals.estimatedUsd = 1.5; // tie: currency code decides
+    expect(UsageMeasure.mostSpent(totals).currency, 'EUR');
+    totals.estimatedUsd = 2;
     totals.cost.removeAt(0);
     final eur = UsageMeasure.mostSpent(totals);
     expect(eur.currency, 'EUR');

@@ -66,3 +66,28 @@ func TestUsageEstimates(t *testing.T) {
 		}
 	}
 }
+
+func TestCostliestDoesNotAddDifferentCurrencies(t *testing.T) {
+	d, _ := open(t)
+	ctx := t.Context()
+	at := time.Now()
+	other := row(at, "mixed", "mill", 4, 1)
+	other.Currency = "EUR"
+	also := row(at, "mixed", "mill", 0, 1)
+	also.Estimate = new(3.0)
+	usd := row(at, "usd", "oven", 5, 1)
+	testcheck.NoErr(t, d.AddUsage(ctx, []model.UsageRow{other, also, usd}))
+	check := func(first string) {
+		t.Helper()
+		for _, top := range []int{1, 2} {
+			r, err := d.Usage(ctx, time.Time{}, time.Time{}, time.UTC, top)
+			testcheck.NoErr(t, err)
+			if len(r.Chats) != top || r.Chats[0].ID != first {
+				t.Errorf("top %d: %s, want %s first", top, testcheck.JSON(t, r.Chats), first)
+			}
+		}
+	}
+	check("usd") // 5 USD outranks 3 USD, not 3 USD plus 4 EUR
+	testcheck.NoErr(t, d.AddUsage(ctx, []model.UsageRow{other}))
+	check("mixed") // both totals are 8, EUR sorts first
+}
