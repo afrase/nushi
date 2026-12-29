@@ -68,6 +68,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Ultracode** | Claude Code’s standing multi-agent workflows for a chat. Off by default. | `ChatRecord.Ultracode`, `ultracodeID` | |
 | **Fast** | Claude’s fast mode in the agent options menu. | `ConfigOption` id `fast` | |
 | **Slash command** | A `/` command from the agent or Nushi. The app handles `/copy` and the daemon handles Claude’s `/plan`. | `Command`, `ChatCommands`, `TerminalCommands` | 0075, 0088 |
+| **Let Deshi trim old tool results** | Allow the model to leave large tool outputs out of future requests. The transcript keeps the originals. | `deshi.pruneContext` | 0173 |
 | **Context** | What occupies the agent’s context window. The Context widget shows the breakdown. | `GetContextUsage`, `ContextUsage` | 0017 |
 | **Auto-compact at** | Claude’s per-model window for automatic summaries. The widget sends `/autocompact`. | `AutoCompact`, `AutoCompactRow`, `auto_compact.dart` | 0092 |
 | **Findings** | The transcript card with results from `/code-review`. | `Findings`, `Finding`, `FindingsCard` | |

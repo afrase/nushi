@@ -108,3 +108,9 @@ A connection can use the user's ChatGPT plan in place of a key. The library sign
 - **It works only on the computer that runs the daemon**, as OpenAI sends the browser back to `127.0.0.1`. The phone doesn't offer it.
 
 Turned down: the sign-in of Codex, which is another program's; a general way for accounts of other vendors, as there is no second one.
+
+## Amended 2026-12-29: model-directed context pruning
+
+The model may know that it no longer needs a large tool result. Omitting it can save input tokens but can also invalidate a cached prompt. The user opts in with **Let Deshi trim old tool results**. The adapter offers Deshi’s `PruneContextTool()` through the existing `nushi` server. Changing the switch leaves the chat’s fixed tool definitions alone.
+
+Deshi, not Nushi, validates each selection and records the change in its log. It handles provider requirements such as signed thinking. Nushi shows a notice for `ShrinkByModel` instead of reporting a refused request. Neither the transcript nor the original files are edited.

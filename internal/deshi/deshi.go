@@ -57,6 +57,7 @@ type Tools interface {
 type Wishes struct {
 	Prompt       func() string // in place of Deshi's own text; blank is Deshi's
 	Instructions func() string // after it and Nushi's part
+	PruneContext func() bool   // whether the model may omit old tool outputs
 	ModelsDev    func() bool   // whether models are looked up on models.dev
 	Catalog      string        // the address of that list (ModelsDev); "" for none
 }

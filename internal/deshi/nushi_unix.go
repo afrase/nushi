@@ -21,6 +21,7 @@ type nushi struct {
 	tools Tools
 	id    acp.SessionID
 	ask   Ask
+	prune func() bool
 	// shown gets the id of a call to ask's row once the chat shows it.
 	shown <-chan string
 }
@@ -35,7 +36,10 @@ func (s *session) serve(id acp.SessionID, ask Ask, entries []acp.MCPServer) {
 			continue
 		}
 		if i := slices.IndexFunc(e.Stdio.Env, func(v acp.EnvVariable) bool { return v.Name == mcpserver.KeyEnv }); i >= 0 {
-			s.chat.Serve(nushi{name: e.Stdio.Name, key: e.Stdio.Env[i].Value, tools: from, id: id, ask: ask, shown: s.asks})
+			s.chat.Serve(nushi{
+				name: e.Stdio.Name, key: e.Stdio.Env[i].Value, tools: from, id: id, ask: ask, shown: s.asks,
+				prune: s.host.wished().PruneContext,
+			})
 			return
 		}
 	}
@@ -43,7 +47,8 @@ func (s *session) serve(id acp.SessionID, ask Ask, entries []acp.MCPServer) {
 
 func (n nushi) Name() string { return n.name }
 
-// Tools are those the key grants, and ask where a person can answer.
+// Tools also offers ask where a person can answer. Deshi checks this list
+// before each message and call, so an open chat follows the pruning switch.
 func (n nushi) Tools(context.Context) (string, []harness.Tool, error) {
 	granted, about, err := n.tools.List(n.key)
 	if err != nil {
@@ -52,6 +57,9 @@ func (n nushi) Tools(context.Context) (string, []harness.Tool, error) {
 	var out []harness.Tool
 	if n.tools.Seen(n.key) {
 		out = append(out, askTool)
+	}
+	if n.prune != nil && n.prune() {
+		out = append(out, harness.PruneContextTool())
 	}
 	for _, t := range granted {
 		out = append(out, harness.Tool{Name: t.Name, Description: t.Description, Schema: t.InputSchema})
