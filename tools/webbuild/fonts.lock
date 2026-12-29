@@ -2,7 +2,7 @@
 # app (tools/webbuild/fonts.go): the engine's revision, then each font's
 # sha256, size and path under https://fonts.gstatic.com/s/.
 # Written by make web-fonts; a build with another engine stops.
-engine 4d35714800b9266b6693a58e1225ecd7e9e45ed7
+engine 9cd60c2018612c4602571f959abc20236181c996
 1ea085e149cb9e5f1ac086f0580f7dc10d6cc06cb2e29caa8a7360064a7eadd6 709628 notocoloremoji/v39/Yq6P-KqIXTD0t4D9z1ESnKM3-HpFabsE4tq3luCC7p-aXxcn.0.woff2
 c87e948953bc90e38ba25d711f65377a62aef4e4a7cce272e1c6d8c315e4da41 14812 notocoloremoji/v39/Yq6P-KqIXTD0t4D9z1ESnKM3-HpFabsE4tq3luCC7p-aXxcn.1.woff2
 d500497beb107cb122df6b65452c8bd9699c9078b9ae5f35bb82696a8cce6f60 64244 notocoloremoji/v39/Yq6P-KqIXTD0t4D9z1ESnKM3-HpFabsE4tq3luCC7p-aXxcn.2.woff2

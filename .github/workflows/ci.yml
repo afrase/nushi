@@ -37,7 +37,7 @@ concurrency:
 
 env:
   # The Flutter every job builds with; release.yml names the same one (the release builds with CI's, ADR 0055).
-  NUSHI_FLUTTER_VERSION: 3.50.1
+  NUSHI_FLUTTER_VERSION: 3.50.4
   # PR caches are private to the merge ref but consume the same quota as main.
   # Nightly Mac checks refresh caches even when main rarely needs a Mac.
   WRITE_CACHE: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' }}

@@ -4,7 +4,7 @@ See [AGENTS.md](../AGENTS.md) and [contributor guides](agents/) for repository r
 
 ## What you need
 
-- Put Go and Flutter 3.50.1 on `PATH`. Use the `go` version in `go.mod`. CI sets `NUSHI_FLUTTER_VERSION` and `pubspec.yaml` enforces the minimum. Run `make web-fonts` after a Flutter upgrade.
+- Put Go and Flutter 3.50.4 on `PATH`. Use the `go` version in `go.mod`. CI sets `NUSHI_FLUTTER_VERSION` and `pubspec.yaml` enforces the minimum. Run `make web-fonts` after a Flutter upgrade.
 - Install Xcode command-line tools for cgo on Mac. The Linux daemon builds without cgo.
 - `make gen-tools` installs pinned tools. `make gen` activates the pinned Dart protoc plugins and runs buf through `go run`.
 
@@ -306,7 +306,7 @@ Keep light and dark comparisons in dedicated test files.
 - `controls_golden_test.dart` checks shared control states. `gallery_test.dart` compares the gallery sheets.
 - For other states, test behaviour and layout. `checkView` verifies a finite, nonempty widget size and saves an image during `make renders`.
 
-`make test-app SET=macos` checks the Mac images in `app/test/goldens` and Apple Color Emoji. On Linux x64 with Flutter 3.50.1, `make test-app SET=linux-goldens` compares only the images, pixel for pixel, against `app/test/goldens/linux`. The regular Linux shards reject golden comparisons.
+`make test-app SET=macos` checks the Mac images in `app/test/goldens` and Apple Color Emoji. On Linux x64 with Flutter 3.50.4, `make test-app SET=linux-goldens` compares only the images, pixel for pixel, against `app/test/goldens/linux`. The regular Linux shards reject golden comparisons.
 
 Add `FLUTTER_TEST_FLAGS=--update-goldens` to each host’s command to refresh its images. From a Mac, run the Linux command in a separate checkout in a Linux x64 VM or container (Docker `--platform linux/amd64`) with Go and Flutter installed. Copy back only `app/test/goldens/linux`.
 
