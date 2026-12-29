@@ -58,10 +58,7 @@ func efforts(options []acp.SessionConfigOption) string {
 	return strings.Join(out, " ")
 }
 
-const (
-	allEfforts  = " Server’s default Low High Xhigh Max"
-	withoutLine = "N This model doesn't take the effort Xhigh. It goes on with the server's default."
-)
+const allEfforts = " Server’s default Low High Xhigh Max"
 
 // A model is offered with the efforts that its server or the user names. One of
 // which nobody names any has no such option, as one that takes none. A pick stays
@@ -140,28 +137,28 @@ func TestThinkingThatBreaksTheConnection(t *testing.T) {
 	g.want("Look at the beds.|A Moss.|A Two.|N " + withoutThinking)
 }
 
-// An effort that the server refuses goes back to its default and isn't
-// offered again until the connection is tested. A line below the reply says
-// so: live, read again and in a fork. A rewind takes it back with its turn.
+// The server turns down Max and Xhigh. The chat reports only the original
+// choice and the level it kept. The notice survives a reload and a fork.
 func TestARefusedEffort(t *testing.T) {
 	g := newGarden(t, fake.Reply{fake.Text("Moss.")}, fake.Reply{fake.Text("Stones.")})
 	g.quiet()
 	sid := g.chat()
 	g.pick(sid, modelOption, "shed/moss-1")
-	g.pick(sid, effortOption, "xhigh")
+	g.pick(sid, effortOption, "max")
 	g.clear()
 	if _, err := g.ask(sid, "m-1", "What grows here?"); err != nil {
 		t.Fatal(err)
 	}
-	g.want("A Moss.|" + withoutLine)
-	const left = "default: Server’s default Low High Max"
-	g.until("the effort's end", func(e model.AgentEvent) bool {
+	const lower = "N The server rejected Max effort. This chat now uses High."
+	g.want("A Moss.|" + lower)
+	const left = "high: Server’s default Low High"
+	g.until("the lower effort", func(e model.AgentEvent) bool {
 		o, ok := e.(model.OptionsListed)
 		return ok && efforts(asACP(o.Options)) == left
 	})
 
-	id := g.find("doesn't take")
-	const shown = "U What grows here?|A Moss.|" + withoutLine
+	id := g.find("rejected Max")
+	const shown = "U What grows here?|A Moss.|" + lower
 	load := func() []acp.SessionConfigOption {
 		t.Helper()
 		g.clear()
@@ -175,7 +172,7 @@ func TestARefusedEffort(t *testing.T) {
 		t.Errorf("opened again its effort is %q", got)
 	}
 	g.want(shown)
-	if got := g.find("doesn't take"); got != id {
+	if got := g.find("rejected Max"); got != id {
 		t.Errorf("the line is %s, was %s", got, id)
 	}
 	g.fork(g.Agent, sid, "")
@@ -193,7 +190,19 @@ func TestARefusedEffort(t *testing.T) {
 	g.want(line + "|U And beside it?|A Stones.")
 
 	g.quiet()
-	if got := efforts(load()); got != "default:"+allEfforts {
+	if got := efforts(load()); got != "high:"+allEfforts {
 		t.Errorf("after a test its effort is %q", got)
 	}
+}
+
+// When no lower level remains, the notice names the default instead.
+func TestRefusedLowestEffort(t *testing.T) {
+	g := newGarden(t, fake.HTTPError{Status: 400, Body: "invalid effort: low"}, fake.Reply{fake.Text("Moss.")})
+	sid := g.chat()
+	g.pick(sid, modelOption, "shed/rose-1")
+	g.pick(sid, effortOption, "low")
+	g.clear()
+	_, err := g.ask(sid, "m-1", "What grows here?")
+	testcheck.NoErr(t, err)
+	g.want("A Moss.|N The server rejected Low effort. This chat now uses the server's default.")
 }
