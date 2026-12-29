@@ -98,7 +98,12 @@ void main() {
     expect(find.text('Choose Change… to paste another key.'), findsOne);
     final before = _row(tester, 'bakery');
     c.says.clear();
-    await pickMore(tester, 'bakery', 'Check again');
+    // Both controls are in view. pickMore's ensureVisible scrolls even a
+    // visible row to the top when the Instructions below it are tall enough.
+    await tester.tap(find.byKey(const ValueKey('provider-more-bakery')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check again'));
+    await tester.pumpAndSettle();
     // The answer is there at once, but a press is seen to do something.
     expect(saying('bakery', null), findsOne);
     expect(find.textContaining('no such key'), findsOne);
