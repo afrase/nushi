@@ -1,13 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/draft_cards.dart';
-import 'package:nushi/composer/file_cards.dart';
-import 'package:nushi/composer/reply_cards.dart';
+import 'package:nushi/composer/draft_strip.dart';
+import 'package:nushi/composer/replies.dart' show Reply;
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/images/images.dart';
 import 'package:nushi/images/removable.dart';
-import 'package:nushi/phone/phone_app.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -47,53 +45,86 @@ void main() {
     ('390', Size(390, 844), 1.0),
     ('320 at 2', Size(320, 568), 2.0),
   ]) {
-    testWidgets('a small picture opens wherever it’s tapped, its × beside '
-        'it: $name', (tester) async {
+    testWidgets('a picture is named, not drawn, and a tap anywhere but on '
+        'its × shows it large: $name', (tester) async {
       final (phone, _) = await openFern(tester, size: size, scale: scale);
       final images = [
-        await picture(tester, 64, 64), // square
-        await picture(tester, 24, 96), // a narrow one, on its end
+        await picture(tester, 64, 64),
+        await picture(tester, 24, 96),
         await picture(tester, 160, 60),
       ];
       await attachImages(tester, phone, images);
-      final cards = find.byType(Removable);
-      expect(cards, findsNWidgets(3));
-      if (scale == 1) {
-        await render(tester, find.byType(PhoneApp), 'chat_box_pictures_390');
-      }
+      expect(find.byType(Image), findsNothing);
       for (var i = 0; i < 3; i++) {
-        final shown = find.descendant(
-          of: cards.at(i),
-          matching: find.byType(ClickableImage),
-        );
-        await tester.ensureVisible(shown);
+        final label = find.text('Image ${i + 1}');
+        final card = find.ancestor(of: label, matching: find.byType(DraftChip));
+        await tester.ensureVisible(card);
         await tester.pumpAndSettle();
-        final r = tester.getRect(shown);
-        expect(r.width, greaterThanOrEqualTo(44));
-        expect(r.height, greaterThanOrEqualTo(44));
-        _expectApart(tester, cards.at(i), r);
+        _expectApart(tester, card, tester.getRect(label));
         for (final at in [
-          r.center,
-          r.centerLeft + const Offset(1, 0),
-          r.centerRight - const Offset(1, 0),
+          tester.getRect(card).centerLeft + const Offset(1, 0),
+          _target(tester, card).centerLeft - const Offset(1, 0),
         ]) {
           await tester.tapAt(at);
           await tester.pumpAndSettle();
-          expect(find.byType(Dialog, skipOffstage: false), findsNothing);
-          expect(
-            find.byType(Image, skipOffstage: false),
-            findsNWidgets(4),
-            reason: 'picture $i at $at of $r: large, over the three',
-          );
+          expect(find.byType(Image), findsOne, reason: 'picture $i, large');
           await tester.tapAt(const Offset(10, 10));
           await tester.pumpAndSettle();
+          expect(find.byType(Image), findsNothing);
           expect(fernState(phone).draft.images.value, images);
         }
       }
-      await tester.tap(_x(cards.at(1)));
+      final second = find.ancestor(
+        of: find.text('Image 2'),
+        matching: find.byType(DraftChip),
+      );
+      await tester.ensureVisible(second);
+      await tester.pumpAndSettle();
+      await tester.tap(_x(second));
       await settled(tester);
       expect(fernState(phone).draft.images.value, [images.first, images.last]);
-      expect(find.byType(Image), findsNWidgets(2), reason: 'none opened');
+      expect(find.byType(Image), findsNothing, reason: 'none opened');
+      await endPhone(tester, phone);
+    });
+
+    testWidgets('many cards take one row, and one that comes shows: $name', (
+      tester,
+    ) async {
+      final (phone, _) = await openFern(tester, size: size, scale: scale);
+      final draft = fernState(phone).draft;
+      Reply reply(int i) => (quote: 'Bed $i', text: 'water bed $i', from: '');
+      draft.replies.value = [reply(1)];
+      await settled(tester);
+      final one = tester.getSize(find.byType(DraftCards)).height;
+      expect(tester.getSize(find.byType(DraftChip)).height, 44);
+      // Two that say the same are two.
+      draft.replies.value = [for (var i = 1; i <= 6; i++) reply(i), reply(6)];
+      await settled(tester);
+      if (scale == 1) {
+        final first = find.byType(DraftChip).at(0);
+        expect(tester.getSize(first).width, lessThan(210));
+        expect(
+          tester.getRect(find.byType(DraftChip).at(1)).left -
+              tester.getRect(first).right,
+          DraftStrip.gap,
+        );
+      }
+      draft.files.value = [
+        const AttachedFile(name: 'watering-log.txt', size: 2048),
+      ];
+      await settled(tester);
+      expect(tester.getSize(find.byType(DraftCards)).height, one);
+      Rect at(String label) => tester.getRect(
+        find.ancestor(of: find.text(label), matching: find.byType(DraftChip)),
+      );
+      bool shows(String label) =>
+          at(label).left >= 0 && at(label).right <= size.width;
+      expect(shows('watering-log.txt'), isTrue);
+      expect(shows('water bed 1'), isFalse);
+      draft.replies.value = [...draft.replies.value, reply(8)];
+      await settled(tester);
+      expect(shows('water bed 8'), isTrue);
+      expect(tester.takeException(), isNull);
       await endPhone(tester, phone);
     });
 
@@ -123,8 +154,11 @@ void main() {
       ];
       await settled(tester);
       final reply = find.descendant(
-        of: find.byType(ReplyCards),
-        matching: find.byType(Removable),
+        of: find.byType(DraftCards),
+        matching: find.ancestor(
+          of: find.textContaining('Which four'),
+          matching: find.byType(DraftChip),
+        ),
       );
       await tester.ensureVisible(reply);
       await tester.pumpAndSettle();
@@ -144,8 +178,11 @@ void main() {
       expect(draft.replies.value, hasLength(1));
 
       final file = find.descendant(
-        of: find.byType(FileCard),
-        matching: find.byType(Removable),
+        of: find.byType(DraftCards),
+        matching: find.ancestor(
+          of: find.textContaining('watering-log'),
+          matching: find.byType(DraftChip),
+        ),
       );
       await tester.ensureVisible(file);
       await tester.pumpAndSettle();

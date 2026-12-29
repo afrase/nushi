@@ -4,6 +4,7 @@ import 'package:nushi/composer/completions.dart';
 import 'package:nushi/composer/draft_cards.dart';
 import 'package:nushi/composer/queue.dart';
 import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/flutter_ui.dart' show Scrollable;
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/transcript/transcript.dart';
 
@@ -59,10 +60,7 @@ void main() {
         await write(tester, 'Check this please');
         final files = fernState(phone).draft.files
           ..value = [
-            const AttachedFile(
-              name: 'super-long-expedition-to-the-bottom-of-the-garden.txt',
-              size: 2023,
-            ),
+            const AttachedFile(name: 'a-walk-round-the-garden.txt', size: 2023),
           ];
         await settled(tester);
         final at = tester.getCenter(_remove);
@@ -83,6 +81,29 @@ void main() {
         await endPhone(tester, phone);
       });
     }
+
+    testWidgets('a card’s × tapped twice leaves the card that came to its '
+        'place in the row$motion', (tester) async {
+      final (phone, _) = await openFern(tester, still: still);
+      final files = fernState(phone).draft.files
+        ..value = [
+          for (final n in const ['a', 'b', 'c'])
+            AttachedFile(name: 'bed-$n.txt', size: 20),
+        ];
+      await settled(tester);
+      Scrollable.of(tester.element(_remove.first)).position.jumpTo(0);
+      await settled(tester);
+      final at = tester.getCenter(_remove.first);
+      await tester.tapAt(at);
+      await tester.pump(_step * 8);
+      await tester.tapAt(at);
+      await settled(tester);
+      expect([for (final f in files.value) f.name], ['bed-b.txt', 'bed-c.txt']);
+      await tester.tapAt(tester.getCenter(_remove.first));
+      await settled(tester);
+      expect(files.value, hasLength(1));
+      await endPhone(tester, phone);
+    });
 
     testWidgets('a command tapped twice sends no queued message, back in its '
         'place$motion', (tester) async {

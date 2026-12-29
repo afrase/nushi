@@ -76,7 +76,6 @@ class FileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final touch = TouchTargets.of(context);
     return Removable(
       onRemove: onRemove,
       fill: t.lifted,
@@ -89,7 +88,7 @@ class FileCard extends StatelessWidget {
             : plainPath(file.path),
         Container(
           constraints: const BoxConstraints(maxWidth: 240, minHeight: height),
-          padding: EdgeInsets.fromLTRB(6, 6, touch ? 2 : 12, 6),
+          padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
