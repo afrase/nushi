@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/motion.dart';
+import 'package:nushi/run_state.dart';
+import 'package:nushi/settings/settings.dart' show recentModels;
 
 /// The values picked in a chat's mode, model and effort pills whose call
 /// is still asked (ADR 0153): SetConfigOption answers nothing, so a pill
@@ -38,14 +40,31 @@ class ConfigPicks extends ChangeNotifier {
   final _picks = <String, _Pick>{};
   bool _disposed = false;
 
+  // Recents are shared by chats. Overlapping changes can finish in either
+  // order, so remember the order of the presses, but only after success.
+  static final ValueNotifier<int> _next = runValue(0);
+  static final Map<String, int> _confirmed = runMap();
+
+  static void _remember(String value, int order) {
+    if ((_confirmed[value] ?? 0) > order) return;
+    _confirmed[value] = order;
+    final others = recentModels.value.where((v) => v != value).toList();
+    final ahead = others.takeWhile((v) => (_confirmed[v] ?? 0) > order);
+    others.insert(ahead.length, value);
+    recentModels.value = others.take(20).toList();
+    _confirmed.removeWhere((v, _) => !recentModels.value.contains(v));
+  }
+
   /// Picks [value] of option [id] through [call]: shown at once, until the
   /// call returns and then as long as this class says; a failure takes it
   /// back and is [call]'s to show.
   Future<void> pick(
     String id,
     String value,
-    Future<void> Function() call,
-  ) async {
+    Future<void> Function() call, {
+    bool model = false,
+  }) async {
+    final order = model ? ++_next.value : null;
     _picks[id]?.wait?.cancel();
     final p = _picks[id] = _Pick(value);
     notifyListeners();
@@ -55,6 +74,7 @@ class ConfigPicks extends ChangeNotifier {
       _drop(id, p);
       rethrow;
     }
+    if (order != null) _remember(value, order);
     if (_disposed || _picks[id] != p) return;
     // Returned: it shows until the daemon's value moves from what it is
     // now, or the wait is over.

@@ -9,6 +9,62 @@ import 'package:nushi/settings/settings.dart';
 import 'harness.dart';
 
 void main() {
+  testWidgets('short labels keep providers and account paths distinct, '
+      'and a pick keeps Ante’s exact value', (tester) async {
+    ConfigValue grain(String group, String path) =>
+        ConfigValue(group: group, name: path, value: '$group\u001f$path');
+    const rye = 'accounts/mill/models/rye';
+    const other = 'accounts/farm/models/rye';
+    const route = 'accounts/mill/routers/oat';
+    final model = ConfigOption(
+      id: 'model',
+      category: 'model',
+      current: 'openai\u001f$rye',
+      values: [
+        grain('openai', rye),
+        grain('openai', other),
+        grain('openai', route),
+        grain('OpenAI', rye),
+      ],
+    );
+    final picks = ConfigPicks(() => [model]);
+    addTearDown(picks.dispose);
+    addTearDown(() => recentModels.value = []);
+    final chosen = <String>[];
+    await tester.pumpWidget(
+      themed(
+        Center(
+          child: Pickers(
+            options: [model],
+            picks: picks,
+            onPick: (id, value) async => chosen.add(value),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(MenuField));
+    await tester.pumpAndSettle();
+    expect(find.text('openai'), findsWidgets);
+    expect(find.text('OpenAI'), findsWidgets);
+    expect(find.text(rye), findsOne);
+    expect(find.text(other), findsOne);
+    expect(find.text('rye'), findsOne);
+    expect(find.text('oat (Router)'), findsOne);
+    expect(find.byTooltip('openai/$route'), findsOne);
+    await tester.enterText(find.byType(TextField), 'oat (Router)');
+    await tester.pumpAndSettle();
+    expect(find.text('oat (Router)').hitTestable(), findsWidgets);
+    expect(find.byTooltip('openai/$route'), findsOne);
+    await tester.enterText(find.byType(TextField), 'openai/$route');
+    await tester.pumpAndSettle();
+    expect(find.text('rye'), findsNothing);
+    await tester.tap(find.text('oat (Router)'));
+    await tester.pumpAndSettle();
+    expect(chosen, ['openai\u001f$route']);
+    expect(recentModels.value.first, chosen.single);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('Ultracode shows beside the pickers while on, and is in ⋯', (
     tester,
   ) async {

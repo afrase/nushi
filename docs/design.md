@@ -257,6 +257,8 @@ Give management lists × and Done. Measure both views of a switching dialog befo
 
 Open one picker at a time (`picker.dart`). Its shortcut closes it. Another picker replaces it. Use `PickBox` (`palette.dart`) for the field and lazy list. Keep the highlighted row visible with ↑↓. Enter or a click selects it. Esc closes the picker. Use `pickKey` for separate filters and `matchesWords` for word matching.
 
+With several model providers, put search over **Quick picks** and **Browse by provider**. Align provider names and marks beside the quick picks and search results. Browse in place. Keep Effort, the active model's note and its link outside the filtered list.
+
 ### Menus and toasts
 
 Leave `Menu.gap` (4) below or above the opener (`above`), including a custom `MenuAnchor`. Leave 8 above `aboveOf`. Open context menus at the pointer and submenus to the side. Capture `PressPlace` when the menu opens. Return the Future from `onPick` through `runAction`. For `row` or `controls` actions, use `guard:` or close the menu before starting work.
