@@ -391,8 +391,9 @@ endif
 endif
 
 # The app's widget tests and goldens, the files tools/test-shards gives
-# (ADR 0129): SET=macos the files that need a Mac (goldens), SET=linux the
-# rest, all of them by default; SHARD=i/n the ith of n shards split by
+# (ADR 0129): SET=macos the goldens and Mac-only files, SET=linux the rest,
+# all of them by default. SET=linux-goldens repeats just the comparisons
+# with Linux baselines. SHARD=i/n the ith of n shards split by
 # app/test/timings.tsv, as CI's jobs run them. Each shard's files go
 # slowest first, so none is left running at the end. NUSHI_TEST_SET
 # tells the tests their set: a golden in the Linux set's fails

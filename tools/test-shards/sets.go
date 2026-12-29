@@ -9,9 +9,8 @@ import (
 	"strings"
 )
 
-// macOnly marks a test file that needs a Mac: goldens are drawn with
-// macOS's text rendering, and the others read the Mac itself.
-var macOnly = []string{"matchesGoldenFile(", "Platform.isMacOS", "/System/Library/"}
+// macOnly marks a test file that reads the Mac itself.
+var macOnly = []string{"Platform.isMacOS", "/System/Library/"}
 
 // linuxOnly marks a test file whose tests run on Linux alone, so it
 // mustn't be in the macOS set, where every one would skip.
@@ -24,6 +23,7 @@ const buildsGo = "e2e_rig.dart"
 // tests are the app's test files, by set, each a path from the app's folder.
 type tests struct {
 	all, macos, linux []string
+	linuxGoldens      []string // The pixel comparisons from macos, run again on Linux.
 	text              map[string]string
 }
 
@@ -62,7 +62,11 @@ func readTests(app string) (tests, error) {
 	}
 	slices.Sort(t.all)
 	for _, f := range t.all {
-		if containsAny(t.text[f], macOnly) {
+		golden := strings.Contains(t.text[f], "matchesGoldenFile(")
+		if golden {
+			t.linuxGoldens = append(t.linuxGoldens, f)
+		}
+		if golden || containsAny(t.text[f], macOnly) {
 			t.macos = append(t.macos, f)
 		} else {
 			t.linux = append(t.linux, f)
@@ -78,6 +82,8 @@ func (t tests) set(name string) ([]string, bool) {
 		return t.macos, true
 	case "linux":
 		return t.linux, true
+	case "linux-goldens":
+		return t.linuxGoldens, true
 	case "all":
 		return t.all, true
 	}

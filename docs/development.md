@@ -297,11 +297,17 @@ Settings › Logs opens `nushid.log` in the data folder. Older logs `.1` and `.2
 
 ## Goldens and renders
 
-Keep light and dark comparisons in `app/test/goldens`. This lets interaction tests run on Linux.
+Keep light and dark comparisons in dedicated test files.
 
 - `main_views_test.dart` covers chat at 1700 and 720, sidebar, Changes, Pull request, General settings, Today, Memory, GitHub, Jira and phone chats and questions.
 - `controls_golden_test.dart` checks shared control states. `gallery_test.dart` compares the gallery sheets.
 - For other states, test behaviour and layout. `checkView` verifies a finite, nonempty widget size and saves an image during `make renders`.
+
+`make test-app SET=macos` checks the Mac images in `app/test/goldens` and Apple Color Emoji. On Linux x64 with Flutter 3.50.1, `make test-app SET=linux-goldens` compares only the images, pixel for pixel, against `app/test/goldens/linux`. The regular Linux shards reject golden comparisons.
+
+Add `FLUTTER_TEST_FLAGS=--update-goldens` to each host’s command to refresh its images. From a Mac, run the Linux command in a separate checkout in a Linux x64 VM or container (Docker `--platform linux/amd64`) with Go and Flutter installed. Copy back only `app/test/goldens/linux`.
+
+If the Linux comparison fails on CI, download candidates with `gh run download <run> -n linux-golden-candidates -D <empty-directory>`. Inspect them before copying any intended changes into `app/test/goldens/linux`. Review both sets with `make golden-diff` before committing.
 
 Use renders for full-size inspection. Do not commit or compare them as goldens. Inspect shadows in renders because `debugDisableShadows` replaces them with solid blocks in goldens.
 

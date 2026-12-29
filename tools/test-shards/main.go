@@ -3,10 +3,10 @@
 // (-shard i/n), each shard's files slowest first. CI's jobs and make
 // test-app run what it prints (ADR 0129).
 //
-// The macOS set is every file that needs a Mac: one that compares goldens
-// (drawn with macOS's text rendering) or reads the Mac itself
-// (Platform.isMacOS, a font under /System/Library). The Linux set is the
-// rest. app/test/timings.tsv weighs each file by its seconds; a file it
+// The macOS set compares goldens or reads the Mac itself (Platform.isMacOS,
+// a font under /System/Library). The Linux set is the rest. The optional
+// linux-goldens set repeats just the comparisons against Linux baselines.
+// app/test/timings.tsv weighs each file by its seconds; a file it
 // doesn't name weighs its median, so new files spread evenly. The split is
 // longest processing time first: each file, slowest first, goes to the
 // shard with the least time so far, ties to the lower shard and to the
@@ -49,7 +49,7 @@ func main() {
 func run(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("test-shards", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	set := flags.String("set", "all", "the files of `set`: macos, linux or all")
+	set := flags.String("set", "all", "the files of `set`: macos, linux, linux-goldens or all")
 	shard := flags.String("shard", "1/1", "shard `i/n` of the set")
 	check := flags.Bool("check", false, "check the sets, the split and the table")
 	timings := flags.Bool("timings", false, "rewrite the table from the flutter test JSON reports named after the flags")
@@ -63,7 +63,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if _, ok := (tests{}).set(*set); !ok {
-		_, _ = fmt.Fprintf(stderr, "test-shards: no set %q (macos, linux or all)\n", *set)
+		_, _ = fmt.Fprintf(stderr, "test-shards: no set %q (macos, linux, linux-goldens or all)\n", *set)
 		return 2
 	}
 	found, err := readTests(appDir)
@@ -118,7 +118,7 @@ func runCheck(t tests, stdout, stderr io.Writer) int {
 		return 1
 	}
 	problems = append(problems, t.misplaced()...)
-	for _, set := range []string{"macos", "linux", "all"} {
+	for _, set := range []string{"macos", "linux", "linux-goldens", "all"} {
 		files, _ := t.set(set)
 		for n := 1; n <= 6; n++ {
 			if err := covers(files, split(files, table, n)); err != nil {
