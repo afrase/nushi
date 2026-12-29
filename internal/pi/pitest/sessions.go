@@ -174,3 +174,17 @@ func (p *Program) compact(cmd map[string]any) {
 	p.emit(map[string]any{"type": "compaction_end", "reason": "manual", "result": result, "aborted": false, "willRetry": false})
 	p.respond(cmd, result, "")
 }
+
+// sessionStats is the reply to get_session_stats, with p.mu held.
+func (p *Program) sessionStats() map[string]any {
+	var tokens any = 100 * len(p.entries)
+	if n := len(p.entries); n > 0 && p.entries[n-1]["type"] == "compaction" {
+		tokens = nil // unknown until the model answers again
+	}
+	stats := map[string]any{"contextUsage": map[string]any{"tokens": tokens, "contextWindow": 1000},
+		"userMessages": 2, "assistantMessages": 3, "toolCalls": 1, "tokens": map[string]any{"input": 1500, "output": 250, "cacheRead": 64, "cacheWrite": 0}}
+	if !p.st.NoCost {
+		stats["cost"] = 0.25
+	}
+	return stats
+}
