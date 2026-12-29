@@ -6,6 +6,7 @@ import 'package:nushi/chats/chat_colors.dart';
 import 'package:nushi/chats/chat_menu.dart';
 import 'package:nushi/chats/phase_pill.dart';
 import 'package:nushi/chats/status.dart';
+import 'package:nushi/composer/model_names.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -30,8 +31,8 @@ import 'package:nushi/theme/theme.dart';
 /// ([project]: pinned, in a section, grouped otherwise) says its project
 /// after its title, muted, in the place of its branch or Jira key. What
 /// else it shows is the Arrange menu's Show ([sidebarShows]): its state's
-/// dot, its agent's mark, its branch, and [time] as an age. One that needs
-/// you says so in a pill at its end, in the place of its branch or
+/// dot, its agent's mark, its branch, [time] as an age, and its model on
+/// a second line. A pill says when it needs you, in place of its branch or
 /// project, where the row has the room (ADR 0111). A [tile] (a project's,
 /// for a chat pinned in a project other than the one the sidebar is
 /// narrowed to) goes before its title. A chat with a color has
@@ -142,10 +143,16 @@ class _SidebarRowState extends State<SidebarRow> {
                       sidebarGroupBy.value != GroupBy.status &&
                       room >=
                           (widget.project ? _pillAndProjectFrom : _pillFrom);
+                  final model = shows.contains(RowPart.model)
+                      ? modelAndProvider(chat.agent, chat.currentModel)
+                      : '';
                   return SizedBox(
-                    height: Sidebar.rowHeight,
-                    child: Row(
-                      children: [
+                    height: model.isEmpty
+                        ? Sidebar.rowHeight
+                        : Sidebar.modelRowHeight,
+                    child: _lines(
+                      model,
+                      leading: [
                         // Its state in a word on hover ("needs you"), which the
                         // row leaves to the dot so the title keeps its width.
                         if (shows.contains(RowPart.status)) ...[
@@ -175,6 +182,8 @@ class _SidebarRowState extends State<SidebarRow> {
                           tooltip(context, tildePath(chat.home), tile),
                           const SizedBox(width: 8),
                         ],
+                      ],
+                      title: [
                         _title(
                           room,
                           needs,
@@ -244,6 +253,48 @@ class _SidebarRowState extends State<SidebarRow> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Keep the marks beside the title. The model starts at the same edge
+  /// as the title but gets the space under the branch and end controls too.
+  Widget _lines(
+    String model, {
+    required List<Widget> leading,
+    required List<Widget> title,
+  }) {
+    if (model.isEmpty) return Row(children: [...leading, ...title]);
+    final theme = NushiTheme.of(context);
+    const line = 17.0;
+    return Row(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: line),
+          child: Row(mainAxisSize: MainAxisSize.min, children: leading),
+        ),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: title),
+              SizedBox(
+                height: line,
+                child: tooltip(
+                  context,
+                  model,
+                  Text(
+                    model,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.ui(theme.t.textMuted, size: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

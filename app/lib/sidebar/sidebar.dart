@@ -105,6 +105,7 @@ class Sidebar extends StatefulWidget {
   /// A chat's row: its height, the room between rows, and its padding
   /// inside its rounded fill.
   static const rowHeight = 34.0;
+  static const modelRowHeight = 48.0;
   static const rowGap = 2.0;
   static const rowPad = 10.0;
 

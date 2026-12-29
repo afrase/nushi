@@ -105,11 +105,12 @@ List<MenuEntry> arrangeEntries(BuildContext context, Daemon daemon) {
       'Show',
       submenu: [
         for (final p in RowPart.values)
-          MenuEntry(
-            p.label,
-            checked: shows.contains(p),
-            onPick: () => sidebarShows.toggle(p),
-          ),
+          if (p != RowPart.model || daemon.daemonApi >= sidebarModelApi)
+            MenuEntry(
+              p.label,
+              checked: shows.contains(p),
+              onPick: () => sidebarShows.toggle(p),
+            ),
       ],
     ),
     MenuEntry.divider,

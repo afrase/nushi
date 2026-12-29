@@ -85,20 +85,21 @@ class ProjectSort {
 /// What a sidebar row can show besides its title: its state's dot, its
 /// agent's mark, its branch (or Jira key), its project's name where its
 /// group doesn't say it (Pinned, a section, a grouping other than
-/// Project), and how long ago it was updated or made.
+/// Project), how long ago it was updated or made, and its model.
 enum RowPart {
   status('Status'),
   agent('Agent'),
   branch('Branch'),
   project('Project'),
-  time('Time');
+  time('Time'),
+  model('Model and provider');
 
   new(this.label);
 
   final String label;
 }
 
-/// What rows show unless picked otherwise: all but the time.
+/// What rows show unless picked otherwise: all but the time and model.
 const Set<RowPart> defaultRowParts = {
   RowPart.status,
   RowPart.agent,

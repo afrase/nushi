@@ -78,6 +78,31 @@ func (a *app) pick(id, option, value string) {
 	})
 }
 
+// The sidebar can name the current model without opening the chat. After
+// a restart only its saved pick is known, and listing it must not wake it.
+func TestDeshiListedModel(t *testing.T) {
+	deshiHome(t)
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	id := deshiChat(a, t.TempDir())
+	listed := func() *nushiv1.ChatStatus {
+		for _, c := range must(a.c.ListChats(t.Context(), connect.NewRequest(&nushiv1.ListChatsRequest{}))).Chats {
+			if c.Id == id {
+				return c.Status
+			}
+		}
+		t.Fatal("chat not listed")
+		return nil
+	}
+	if m := listed().CurrentModel; m.GetValue() != "oven/rye-1" || m.GetName() != "Rye" || m.GetGroup() != "oven" {
+		t.Errorf("live model: %v", m)
+	}
+	a = d.reopen(t)
+	if st := listed(); !st.Asleep || st.CurrentModel.GetValue() != "oven/rye-1" {
+		t.Errorf("after restart: %v", st)
+	}
+}
+
 // A chat of deshi's: a turn with a command, its tokens, the context's
 // size, the message the model gets; and the same after the daemon starts
 // again, where it goes on.

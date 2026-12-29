@@ -22485,6 +22485,7 @@ class ChatStatus extends $pb.GeneratedMessage {
     $fixnum.Int64? workingSince,
     $core.String? sideChat,
     $core.bool? quiet,
+    ConfigValue? currentModel,
   }) {
     final result = ChatStatus._();
     if (busy != null) result.busy = busy;
@@ -22509,6 +22510,7 @@ class ChatStatus extends $pb.GeneratedMessage {
     if (workingSince != null) result.workingSince = workingSince;
     if (sideChat != null) result.sideChat = sideChat;
     if (quiet != null) result.quiet = quiet;
+    if (currentModel != null) result.currentModel = currentModel;
     return result;
   }
 
@@ -22548,6 +22550,8 @@ class ChatStatus extends $pb.GeneratedMessage {
     ..aInt64(21, _omitFieldNames ? '' : 'workingSince')
     ..aOS(22, _omitFieldNames ? '' : 'sideChat')
     ..aOB(23, _omitFieldNames ? '' : 'quiet')
+    ..aOM<ConfigValue>(27, _omitFieldNames ? '' : 'currentModel',
+        subBuilder: ConfigValue.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -22813,6 +22817,20 @@ class ChatStatus extends $pb.GeneratedMessage {
   $core.bool hasQuiet() => $_has(21);
   @$pb.TagNumber(23)
   void clearQuiet() => $_clearField(23);
+
+  /// The current model option for the chat list, not a pending pick. Only
+  /// the value, display name and provider group. A sleeping chat may have
+  /// only a saved value. Unset when unknown. API 200.
+  @$pb.TagNumber(27)
+  ConfigValue get currentModel => $_getN(22);
+  @$pb.TagNumber(27)
+  set currentModel(ConfigValue value) => $_setField(27, value);
+  @$pb.TagNumber(27)
+  $core.bool hasCurrentModel() => $_has(22);
+  @$pb.TagNumber(27)
+  void clearCurrentModel() => $_clearField(27);
+  @$pb.TagNumber(27)
+  ConfigValue ensureCurrentModel() => $_ensure(22);
 }
 
 /// A shell the user runs beside a chat, in the daemon.

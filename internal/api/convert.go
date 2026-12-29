@@ -183,6 +183,9 @@ func statusProto(st model.Status) *nushiv1.ChatStatus {
 		McpChanged: st.MCPChanged, Started: unixMs(st.Started), CanAskContext: st.CanAskContext, Asleep: st.Asleep, CanSleep: st.CanSleep, ReopenFailed: st.ReopenFailed, SessionGone: st.SessionGone,
 		Background: int32(st.Background), Ended: turnEndProto[st.Ended], Failure: st.Failure, Workflows: int32(st.Workflows), OwnTurn: st.OwnTurn, SideChat: st.Side,
 		Quiet: st.Quiet}
+	if v := st.CurrentModel; v.Value != "" {
+		out.CurrentModel = &nushiv1.ConfigValue{Value: v.Value, Name: v.Name, Group: v.Group}
+	}
 	if st.Timed { // unset when not known, as the proto says
 		out.Worked, out.WorkingSince = new(st.Worked.Milliseconds()), unixMs(st.Working)
 	}

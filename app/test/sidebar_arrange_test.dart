@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/keys/chat_keys.dart';
@@ -330,12 +331,24 @@ void main() {
     await _pick(tester, ['Group by', 'Agent']);
     await _pick(tester, ['Sort by', 'Name']);
     await _pick(tester, ['Show', 'Status']);
+    await _pick(tester, ['Show', 'Model and provider']);
     d.dispose();
     final saved = readSaved();
     expect(saved['sidebarGroupBy'], 'agent');
     expect(saved['sidebarSort'], 'name');
     expect(saved['sidebarAscending'], true);
-    expect(saved['sidebarShows'], ['agent', 'branch', 'project']);
+    expect(saved['sidebarShows'], ['agent', 'branch', 'project', 'model']);
+  });
+
+  testWidgets('Show omits the model on a daemon that cannot save it', (
+    tester,
+  ) async {
+    final (d, _) = await arrangedSidebar(tester);
+    d.daemonApi = sidebarModelApi - 1;
+    await _pick(tester, ['Show']);
+    expect(menuRow('Time'), findsOne);
+    expect(menuRow('Model and provider'), findsNothing);
+    await closeView(tester, d);
   });
 
   testWidgets('the menu works from the keyboard', (tester) async {

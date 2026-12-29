@@ -115,7 +115,7 @@ Use 13 for editor code and 12 for transcript blocks and tool rows. On the phone,
 | `iconGap` | 2 | icon buttons, which carry their own padding |
 | `menuPad` | 5 | a menu's edge and its rows |
 
-Use 56 for `PaneHeader.height` and 44 for Changes. Use 36 for tool and shortcut rows and 34 for sidebar rows. Settings rows need at least 46. Menu rows use 30 and the composer row uses 32. Phone targets use 44 (`TouchTargets`).
+Use 56 for `PaneHeader.height` and 44 for Changes. Use 36 for tool and shortcut rows and 34 for sidebar rows. A sidebar row with **Model and provider** uses 48. Align the second line (12, `textMuted`) with the title and let it extend under the branch. Settings rows need at least 46. Menu rows use 30 and the composer row uses 32. Phone targets use 44 (`TouchTargets`).
 
 Limit the transcript to 800 (`chatWidth`). The details panel takes 320 between the transcript and full-height side panes. When space runs short (ADR [0123](adr/0123-side-panes-right-of-the-rail.md)), `besideFit` and `placedPanes` apply these rules.
 

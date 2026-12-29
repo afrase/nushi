@@ -7,7 +7,7 @@ class _ModelCatalog {
     final seen = <(String, String)>{};
     for (final v in models) {
       (groups[v.group] ??= []).add(v);
-      final key = (v.group, _shortName(v));
+      final key = (v.group, shortModelName(v.name));
       if (!seen.add(key)) _repeated.add(key);
     }
   }
@@ -16,20 +16,13 @@ class _ModelCatalog {
   final _repeated = <(String, String)>{};
 
   String modelName(ConfigValue v) {
-    final short = _shortName(v);
+    final short = shortModelName(v.name);
     return _repeated.contains((v.group, short)) ? v.name : short;
   }
 
   /// Group names come from the agent, not from billing information.
   String providerName(String group) {
-    final label = switch (group) {
-      'chatgpt' => 'ChatGPT',
-      'api.fireworks.ai' => 'Fireworks',
-      'openai' => 'OpenAI',
-      'anthropic' => 'Anthropic',
-      '' => 'Other models',
-      _ => group,
-    };
+    final label = group.isEmpty ? 'Other models' : providerLabel(group);
     return groups.containsKey(label) ? group : label;
   }
 }
@@ -45,16 +38,6 @@ Widget _mark(Tokens t, String group) => switch (group.toLowerCase()) {
     color: t.avatars[fnv1a32Units(group.codeUnits) % t.avatars.length],
   ),
 };
-
-/// Some catalogs only offer a path as the name. Keep the part that differs,
-/// including the router distinction, and leave supplied display names alone.
-final _account = RegExp(r'^accounts/[^/]+/(models|routers)/(.+)$');
-
-String _shortName(ConfigValue v) {
-  final match = _account.firstMatch(v.name);
-  if (match == null) return v.name;
-  return match[1] == 'routers' ? '${match[2]} (Router)' : match[2]!;
-}
 
 /// Deshi qualifies IDs with a slash; Ante uses a unit separator (ADR 0151).
 String _modelId(ConfigValue v) => v.value.replaceAll('\u001f', '/');

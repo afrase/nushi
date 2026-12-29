@@ -5,7 +5,7 @@ import 'package:nushi/chats/chat.dart';
 /// What a list of chats shows of [chat] (the sidebar's row and its menu,
 /// the phone's row, a collapsed group's dot, the sidebar's grouping and
 /// sort, the status bar's counts): its state, title, pin, color, times,
-/// folder, branch and links, and what its menu offers. It tells its
+/// folder, branch, model and links, and what its menu offers. It tells its
 /// listeners only when one of those changes, not at each item, usage or
 /// config event the chat notifies for; what lists the chat listens to this
 /// rather than to the chat.
@@ -31,6 +31,11 @@ class ChatLook extends ChangeNotifier {
     c.created,
     c.updated,
     c.agent,
+    // A config event can also carry the choice's description and default
+    // flag. Neither changes the row when it follows a list or status.
+    c.currentModel?.value,
+    c.currentModel?.name,
+    c.currentModel?.group,
     c.folder,
     c.scratch,
     c.worktree?.branch,

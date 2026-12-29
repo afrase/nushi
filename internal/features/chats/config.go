@@ -78,6 +78,23 @@ func configValue(v acp.SessionConfigSelectOption, group string) model.ConfigValu
 	return model.ConfigValue{Value: string(v.Value), Name: v.Name, Description: v.Description, Group: group}
 }
 
+// listedModel is the model in force, not a queued change or the one the
+// last turn used. The sidebar needs just this choice, not the whole catalog.
+// Before the session opens we may only have a saved pick, as in Service.Model.
+func listedModel(opts []model.ConfigOption, saved string) model.ConfigValue {
+	i := categoryIndex(opts, modelCategory)
+	if i < 0 {
+		return model.ConfigValue{Value: saved}
+	}
+	o := opts[i]
+	for _, v := range o.Values {
+		if v.Value == o.Current {
+			return model.ConfigValue{Value: v.Value, Name: v.Name, Group: v.Group}
+		}
+	}
+	return model.ConfigValue{Value: o.Current}
+}
+
 // configIndex is the index of option id in opts, or -1.
 func configIndex(opts []model.ConfigOption, id string) int {
 	return slices.IndexFunc(opts, func(o model.ConfigOption) bool { return o.ID == id })

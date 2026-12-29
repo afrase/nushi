@@ -342,6 +342,17 @@ class ChatState extends ChangeNotifier {
   final streamed = ValueNotifier<int>(0);
   List<ConfigOption> config = [];
 
+  /// The model in force, even for a chat whose snapshot we haven't asked
+  /// for. Keep just this choice from its config events, not the catalog.
+  ConfigValue? currentModel;
+
+  static ConfigValue? _modelOf(List<ConfigOption> options) {
+    final model = options.where((o) => o.category == 'model').firstOrNull;
+    if (model == null || model.current.isEmpty) return null;
+    return model.values.where((v) => v.value == model.current).firstOrNull ??
+        ConfigValue(value: model.current);
+  }
+
   /// Its config option of [category] ('model', 'mode', 'thought_level'),
   /// if the agent has one.
   ConfigOption? option(String category) =>
@@ -879,6 +890,7 @@ class ChatState extends ChangeNotifier {
     usage = s.usage;
     queue = s.queue.messages;
     status(s.status);
+    currentModel ??= _modelOf(config);
     // A side chat's record comes with its snapshot alone: a focus chat's
     // item and title (API 173).
     if (s.chat.todo.isNotEmpty) {
@@ -1043,6 +1055,9 @@ class ChatState extends ChangeNotifier {
     } else if (e.hasStatus()) {
       status(e.status); // for the sidebar
       notifyListeners();
+    } else if (e.hasConfig()) {
+      currentModel = _modelOf(e.config.options);
+      notifyListeners();
     }
   }
 
@@ -1110,6 +1125,7 @@ class ChatState extends ChangeNotifier {
     } else if (s.ended != TurnEnd.TURN_END_UNSPECIFIED) {
       ended = s.ended;
     }
+    currentModel = s.hasCurrentModel() ? s.currentModel : null;
     busy = s.busy;
     waiting = s.waiting;
     canFork = s.canFork;
@@ -1142,6 +1158,7 @@ class ChatState extends ChangeNotifier {
         return _applyItem(e.item);
       case EventsResponse_Kind.config:
         config = e.config.options;
+        currentModel = _modelOf(config);
       case EventsResponse_Kind.commands:
         commands = e.commands.commands;
       case EventsResponse_Kind.usage:

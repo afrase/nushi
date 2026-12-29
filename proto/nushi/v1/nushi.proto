@@ -3676,6 +3676,10 @@ message ChatStatus {
   // process, and a focus chat's Chat.todo has the note).
   reserved 24 to 26;
   reserved "turn_first", "turn_last", "side_todo";
+  // The current model option for the chat list, not a pending pick. Only
+  // the value, display name and provider group. A sleeping chat may have
+  // only a saved value. Unset when unknown. API 200.
+  ConfigValue current_model = 27;
 }
 
 // How a turn ended, as the daemon judged it (ChatStatus.ended).
