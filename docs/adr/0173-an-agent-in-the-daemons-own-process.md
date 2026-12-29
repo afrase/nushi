@@ -18,7 +18,7 @@ Every agent so far is a program of its own that speaks the Agent Client Protocol
 - **The transcript follows the history after each of these too.** After a compaction, a rewind, a fork or a move the agent tells its history again, with the ids that are gone, and the chat is what it says. Nothing is cut or copied by Nushi's own reckoning.
 - **`/compact` is a turn without a message** (`Compacter`). The chat puts it first in every list of commands the agent tells, in place of one of the agent's by that name. The line of the summary comes from the history. When a request fails in a way that may mean the chat is too long, the notice offers the way that asks no model.
 - **A commit message is one question** (`Asker`), with no fork, mode or session to delete.
-- **No sleep.** An idle chat holds no process and no history in memory, so there is nothing to save.
+- **Sleep closes the chat's sessions** (amended 2026-12-29). The shared harness stays open.
 - **When the daemon stops, a running turn isn't cancelled**, it is closed. The history then says it was interrupted, not that the user stopped it, and Continue is offered.
 - **It is built in**: always installed, ready once a connection to a model server exists. There is no path, version or update.
 
@@ -108,3 +108,9 @@ A connection can use the user's ChatGPT plan in place of a key. The library sign
 - **It works only on the computer that runs the daemon**, as OpenAI sends the browser back to `127.0.0.1`. The phone doesn't offer it.
 
 Turned down: the sign-in of Codex, which is another program's; a general way for accounts of other vendors, as there is no second one.
+
+## Amended 2026-12-29: sleep without a process
+
+An idle Deshi session releases its log records, but Nushi still holds the transcript and the adapter still holds session state. Exempting Deshi from [sleep](0032-idle-chats-sleep.md) kept both until the chat was archived or the daemon stopped.
+
+Sleep closes the agent for that chat only. Once it ends, the daemon drops the reference it kept to wait for the close. The chat can [release its transcript](0103-an-asleep-chat-lets-go-of-its-transcript.md) when the copy is complete. On wake, Deshi opens the same session and its history decides what to show, as after a restart.

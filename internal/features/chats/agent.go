@@ -369,6 +369,11 @@ func (s *Service) watch(c *chat, agent Agent) {
 	<-agent.Done()
 	why := agent.Why() // not under the lock: it can wait for the stderr's end
 	c.mu.Lock()
+	if c.retiring == agent {
+		// Don't hold a closed agent (including a built-in one's sessions
+		// and command output) for the whole time the chat sleeps.
+		c.retiring = nil
+	}
 	if c.agent != agent {
 		c.mu.Unlock()
 		return
@@ -453,10 +458,11 @@ func (c *chat) disconnectLocked() Agent {
 	return agent
 }
 
-// stopAgent stops agent (nil: none), as disconnectLocked left it: it has
-// StopGrace to end, and is then killed.
+// stopAgent waits up to StopGrace for agent (nil: none) to stop. An
+// external process can then be killed. A library session may still be
+// closing; the next open waits for Done either way (retire).
 func (c *chat) stopAgent(agent Agent) {
 	if agent != nil {
-		_ = agent.Stop(c.svc.timing.stopGrace()) // its process is gone either way
+		_ = agent.Stop(c.svc.timing.stopGrace())
 	}
 }

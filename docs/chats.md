@@ -712,6 +712,8 @@ A stopped or unfinished command adds no card. If a completed command has no card
 
 [Sleep](adr/0032-idle-chats-sleep.md) stops the agent. Send a message to resume the session or choose **Wake** to reopen it without a prompt. By default, a chat sleeps after 30 idle minutes if it can do so safely. You can change the interval in Settings.
 
+For Deshi, Sleep closes just that chat’s sessions. Other chats keep running. With **Keep transcripts** on, Nushi can release the transcript from memory once it has saved every item. Reading a sleeping chat doesn’t wake it.
+
 Sleep, Archive and Reload ask before stopping background tasks. When the chat reopens, a notice lists interrupted tasks and results the agent hadn’t handled. Claude Code tells its model on your next message.
 
 If the agent is still stopping after automatic sleep, your message waits. After manual sleep, wait for the agent to stop before sending.
