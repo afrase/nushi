@@ -600,7 +600,7 @@ const settingsList = <SettingInfo>[
     id: 'deshi.modelsDev',
     type: 'boolean',
     defaultJson: 'true',
-    description: 'Fills in effort levels and sizes that a provider doesn’t list. It downloads a public list and sends nothing about you or your models.',
+    description: 'Fills in missing model details for Deshi and estimates API costs for all agents. Downloads a public list without sending your model names or usage.',
     row: 'Model providers › Look up models on models.dev',
     program: 'daemon',
   ),

@@ -156,7 +156,7 @@ Nushi finds the API of each model with your first message. The chat says so when
 
 Under **More options › Models**, **Choose a model** sets the API, context and reply limits of a listed model. The choice appears once the provider has listed its models. Use **Add an id** for an unlisted model. The limits are in tokens and optional. Nushi checks LiteLLM proxy metadata for missing context sizes. Without a size, the chat has no context meter.
 
-**Look up models on models.dev** fills in effort levels and sizes that a provider doesn't list. It downloads a public list and sends nothing about you or your models. Turn it off under the list of providers.
+**Look up models on models.dev** fills in effort levels and sizes that a provider doesn't list. Nushi also uses the list to estimate API costs for any agent, including Codex on a subscription. It downloads the whole list without sending model names or usage. Turn it off under **Settings › Model providers** to stop downloads and lookups in the cached list.
 
 #### Use a ChatGPT plan
 

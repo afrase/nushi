@@ -316,6 +316,7 @@ func (c *chat) startTurnLocked(prompt []acp.ContentBlock, start turnStart) {
 	c.beginOpLocked(opTurn)
 	c.started, c.done, c.sent, c.heldBefore, c.held = time.Now(), done, sent, c.held, false
 	c.clock.start(c.started)
+	c.beginUsageLocked()
 	// The turn's first item is its prompt, just added.
 	c.turnFrom, c.stopped, c.stoppedBy, c.steerFailed = max(len(c.items)-1, 0), false, nil, false
 	c.promptTold, c.compacting, c.wish = true, false, nil

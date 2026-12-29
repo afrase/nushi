@@ -37,7 +37,7 @@ func (h *collector) take(e model.AgentEvent) {
 	case model.RequestLost: // no summary came
 		h.items = slices.DeleteFunc(h.items, func(it model.Item) bool { return slices.Contains(e.Drop, it.ID) })
 	case model.UsageTold:
-		e.TurnEstimate = nil // restore the display, not another billable turn
+		e.TurnEstimate, e.TurnReported = nil, false // restore the display, not another billable turn
 		h.usage = &e
 	}
 }

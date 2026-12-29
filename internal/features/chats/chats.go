@@ -49,6 +49,7 @@ type Service struct {
 	copyDays  func() int  // Options' CopyDays
 	timing    Timing      // Options'
 	meter     Meter       // Options', if usage is kept (usage.go)
+	prices    Prices      // optional public rates, set before Run
 	begun     time.Time   // when it was made: the daemon's start (dormant)
 	// chatMessages says agents may message other chats (ADR 0170):
 	// PromptFrom is refused while it says no.
@@ -344,6 +345,7 @@ type chat struct {
 	// first figure may carry; project is the project folder of a side
 	// chat's chat, its turns'.
 	costed                        bool
+	turnReported                  bool // a fresh price this turn, including a reported zero
 	spentBefore                   *float64
 	turnEstimate                  *float64 // the agent's per-request estimates for this turn, not the session
 	usageModel, costFrom, project string

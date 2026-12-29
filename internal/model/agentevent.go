@@ -77,6 +77,7 @@ type UsageTold struct {
 	Costed       bool
 	Cost         float64
 	Estimate     float64  `json:",omitempty"` // session estimate in USD, for PricesRequests
+	TurnReported bool     `json:",omitempty"` // for PricesRequests, a reported amount in this turn
 	TurnEstimate *float64 `json:",omitempty"` // just this turn's estimates so far, nil on replay
 	Currency     string
 	Before       *float64 // what the session had cost before the turn, when told (SpentBefore)

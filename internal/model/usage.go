@@ -39,7 +39,7 @@ type TurnUsage struct {
 	End                                  UsageEnd
 	Input, Output, CacheRead, CacheWrite int64
 	// Total is the session's cost so far, as the agent last reported it,
-	// in Currency; Costed says the agent has reported one at all.
+	// in Currency; Costed says to measure this turn against it.
 	Total    float64
 	Currency string
 	Costed   bool

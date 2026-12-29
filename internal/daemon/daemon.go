@@ -206,6 +206,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 	for _, a := range known {
 		if a.Connections != nil {
 			sv.Connections = a.Connections
+			chatSvc.UsePrices(a.Connections)
 			a.Connections.UseTrust(trustSvc)
 			a.Connections.UseNushi(toolSvc, deshi.Wishes{Prompt: set.DeshiPrompt, Instructions: set.DeshiInstructions, ModelsDev: set.DeshiModelsDev, Catalog: l.ModelsDev()})
 		}
