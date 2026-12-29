@@ -389,6 +389,56 @@ jobs:
           git diff --exit-code -- internal/gen app/lib/gen
           test -z "$(git status --porcelain -- internal/gen app/lib/gen)"
 
+  # Pixel comparisons for app changes on x64. Don't mix these duplicate test
+  # files with the timing reports from the ordinary shards and the Mac job.
+  linux-goldens:
+    name: App goldens (Linux)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - *setup-go
+      - *flutter-info
+      - *restore-flutter
+      - *restore-pub
+      - *flutter
+      - name: Compare Linux goldens
+        id: compare
+        env:
+          FLUTTER_TEST_FLAGS: --concurrency 3 --test-randomize-ordering-seed=random
+        run: |
+          # Manual rebuilds may predate Linux baselines. Mac comparisons still run.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && ! grep -q 'linux-goldens' tools/test-shards/sets.go; then
+            echo 'This tag has Mac goldens only.'
+            exit 0
+          fi
+          make test-app SET=linux-goldens
+      - if: failure() && steps.compare.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-golden-failures
+          path: app/test/failures/
+          if-no-files-found: ignore
+          retention-days: 7
+      # A developer on a Mac can inspect and copy the affected images. This
+      # never changes the comparison verdict or writes back to the branch.
+      - name: Render candidates for review
+        id: render
+        if: failure() && steps.compare.outcome == 'failure'
+        run: make test-app SET=linux-goldens FLUTTER_TEST_FLAGS='--no-pub --update-goldens'
+      - if: failure() && steps.render.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-golden-candidates
+          path: app/test/goldens/linux/*.png
+          if-no-files-found: error
+          retention-days: 7
+
   packages:
     name: Dart packages (Linux, ${{ matrix.part }})
     needs: changes

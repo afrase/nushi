@@ -33,6 +33,12 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
 - **Not covered:** The tag still controls the cask text and the app.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), `.github/workflows/release.yml`, `tools/cask.sh`, `packaging/homebrew/nushi.rb`.
 
+### Linux golden images
+
+- **Runs:** The Linux x64 comparison job renders the views again on failure. Its repository token is read-only.
+- **Writes:** CI uploads comparison failures and candidate images for seven days. It never accepts or commits images from a PR. Review them before updating the baselines.
+- **See:** [Goldens and renders](../development.md#goldens-and-renders), `.github/workflows/ci.yml`.
+
 ### Mac CI
 
 - **Reads:** On a merge to `main`, the Changes job uses `actions: read` to find a successful Mac job on the same tree in this repository’s PR checks.

@@ -85,7 +85,7 @@ Use focused checks locally or let GitHub Actions run them. Agents run `make chec
 Use radius tokens instead of `Radius.circular(6)` or `radius: 6` (ADR 0110). Explain other geometry with `// not a corner: <why>`. Put `// design: <why>` on the exception or directly above it. Checks for durations, corners and type sizes also cover `controls*.dart`. See the design guide for `theme/` and control rules.
 
 - `tools/flutter-ui -check` flags direct Material and Cupertino imports. Use the package’s `flutter_ui.dart`. Run `go run ./tools/flutter-ui` to rewrite imports.
-- `tools/test-shards -check` verifies assignments and `app/test/timings.tsv`. Every test file must appear once. Keep Go builds and Linux tests outside the macOS set.
+- `tools/test-shards -check` verifies assignments and `app/test/timings.tsv`. Each file must belong to exactly one primary set. Linux also runs the pixel comparisons on its own baselines. Keep Go builds and Linux tests outside the macOS set.
 - Run `buf lint`, `buf breaking` and `buf format`. WIRE checks require reserving field numbers after removal or renumbering (ADR 0004). The base defaults to `git merge-base HEAD origin/main`. Override it with `BREAKING_BASE=<ref>`.
 - `flutter analyze` and `dart format` cover the workspace. Each package keeps its `analysis_options.yaml`.
 
@@ -136,6 +136,7 @@ For a single merge pushed to `main`, `tools/ci-mac-reuse.sh` checks whether the 
 - One **Mac checks** job runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate. The release workflow supplies its own build and signing.
 - **Actions → Mac CI → Run workflow** runs just that job on the selected branch or tag. It also runs on `main` daily at 17:37 UTC, outside forks. Neither run depends on which files changed.
 - Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-portable`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
+- **App goldens (Linux)** compares Linux x64 images on app changes. It keeps failed comparisons and, if rendering succeeds, suggested replacements for seven days. It never commits them or changes a failed result.
 - Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
 - Windows builds the daemon and runs selected tests. Go and app changes also build the installer with `tools/release.sh 0.0.0-ci windows`, which compiles the C++ runner with the pinned WebView2 SDK (ADR 0125). `tools/windows-installer-smoke.ps1` then installs it for the runner's account, upgrades it and uninstalls it with a daemon running, without launching the app (ADR 0177). The job keeps the installer as the `windows-installer` artifact. The job also runs the registry and browser tab tests (ADRs 0180 and 0176).
 
@@ -151,7 +152,7 @@ Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-spe
 
 The job log and summary show the 25 slowest top-level tests. Download `go-test-times-Linux` or `go-test-times-macOS` within 14 days for every test and subtest (seconds, package, name, result, tab-separated). Parent times include subtests. Parallel tests overlap.
 
-`tools/test-shards` assigns files containing `matchesGoldenFile(`, `Platform.isMacOS` or `/System/Library/` to macOS. Put golden calls in the test file itself. A missed golden fails on Linux. Linux assigns the slowest remaining file to the lightest shard, then runs slow files first.
+`tools/test-shards` assigns files containing `matchesGoldenFile(`, `Platform.isMacOS` or `/System/Library/` to macOS. Files with `matchesGoldenFile(` also run in `SET=linux-goldens` on Ubuntu 24.04 x64. Put golden calls in the test file itself. A golden in the ordinary Linux shards fails. Only the primary sets upload timing reports. Linux assigns the slowest remaining file to the lightest shard, then runs slow files first.
 
 CI shuffles Go tests and tests within each app file (`--test-randomize-ordering-seed=random`). Replay an app failure with `make test-app FLUTTER_TEST_FLAGS=--test-randomize-ordering-seed=<seed>` using the seed at the start of the log.
 
