@@ -163,40 +163,31 @@ class Thumbnails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
-    final touch = TouchTargets.of(context);
     return Wrap(
       spacing: 6,
       runSpacing: 6,
       children: [
         for (final (i, img) in images.indexed)
           if (onRemove case final remove?)
-            Removable(
-              onRemove: () => remove(i),
-              child: _shown(t, img, wide: touch),
-            )
+            Removable(onRemove: () => remove(i), child: _shown(t, img))
           else
             _shown(t, img),
       ],
     );
   }
 
-  /// [img], [wide] enough for a finger however narrow it is.
-  Widget _shown(Tokens t, ImageData img, {bool wide = false}) => switch ((
-    refs,
-    isImageRef(img),
-  )) {
+  Widget _shown(Tokens t, ImageData img) => switch ((refs, isImageRef(img))) {
     (final refs?, true) => ImageRef(refs.images, refs.chatId, img, size: size),
-    _ => ClickableImage(
-      image: _provider[img] ??= MemoryImage(bytesOf(img.data)),
-      size: size,
-      least: wide ? TouchTargets.size : 0,
-      fill: t.raised,
-    ),
+    _ => ClickableImage(image: attachedImage(img), size: size, fill: t.raised),
   };
 }
 
 /// Each attachment's image, decoded once (the box rebuilds as replies stream).
 final _provider = Expando<ImageProvider>();
+
+/// The picture of an attachment that has its bytes.
+ImageProvider attachedImage(ImageData image) =>
+    _provider[image] ??= MemoryImage(bytesOf(image.data));
 
 /// An image that shows large when clicked, [size] tall at most.
 class ClickableImage extends StatelessWidget {
@@ -206,14 +197,10 @@ class ClickableImage extends StatelessWidget {
     super.key,
     this.fill,
     this.waiting,
-    this.least = 0,
   });
 
   final ImageProvider image;
   final double size;
-
-  /// How wide it is at least, a narrower picture in the middle.
-  final double least;
 
   /// What's behind it, where it is see-through: a card's fill in a
   /// transcript, where nothing outlines it (ADR 0111).
@@ -232,11 +219,7 @@ class ClickableImage extends StatelessWidget {
       child: GestureDetector(
         onTap: () => showImagePreview(context, image),
         child: Container(
-          constraints: BoxConstraints(
-            minWidth: least,
-            maxHeight: size,
-            maxWidth: size * 4,
-          ),
+          constraints: BoxConstraints(maxHeight: size, maxWidth: size * 4),
           decoration: BoxDecoration(
             color: fill,
             borderRadius: BorderRadius.circular(NushiTheme.control),

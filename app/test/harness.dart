@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/composer/draft_strip.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/slow_toast.dart' show RouteMoves;
 import 'package:nushi/controls/toast.dart';
@@ -333,6 +334,8 @@ void expectTextInside(WidgetTester tester, double width) {
   for (final e in find.byType(RichText).evaluate()) {
     final box = e.renderObject! as RenderBox;
     if (!box.hasSize) continue;
+    // The draft's cards go past it: their row moves sideways.
+    if (e.findAncestorWidgetOfExactType<DraftStrip>() != null) continue;
     final right = box.localToGlobal(Offset(box.size.width, 0)).dx;
     // An inline widget past its line's ellipsis is cut, and has no place.
     if (right.isNaN) continue;

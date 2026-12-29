@@ -1,3 +1,5 @@
+import 'package:markdown_view/markdown_view.dart' show markdownWords;
+import 'package:nushi/composer/draft_strip.dart';
 import 'package:nushi/composer/replies.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -8,9 +10,9 @@ import 'package:nushi/theme/theme.dart';
 
 /// The replies waiting in the composer, as small cards, numbered when
 /// there are two or more ([ReplyNumber]): a click opens one to edit its
-/// text, and hovering one shows a button that removes it, which a phone's
-/// always shows. [onDone] runs
-/// when the editing ends (the composer takes the focus back).
+/// text, and hovering one shows a button that removes it. [onDone] runs
+/// when the editing ends (the composer takes the focus back). On a phone
+/// each is a [chip].
 class ReplyCards extends StatelessWidget {
   const new(this.replies, {required this.onDone, super.key});
 
@@ -33,6 +35,27 @@ class ReplyCards extends StatelessWidget {
       );
   }
 
+  void _remove(int i) => replies.value = [...replies.value]..removeAt(i);
+
+  /// Reply [i] on a phone's draft: its number and what it says, or what it
+  /// quotes when it says nothing of its own.
+  Widget chip(BuildContext context, int i, {required bool alone}) {
+    final r = replies.value[i];
+    final own = r.text.trim().isNotEmpty;
+    final words = own ? r.text : markdownWords(r.quote, lineBreaks: true);
+    return DraftChip(
+      mark: ReplyNumber.numbered(replies.value.length)
+          ? ReplyNumber(i + 1)
+          : DraftChip.icon(context, Icons.reply),
+      label: words,
+      spoken: 'Reply: $words',
+      quiet: !own,
+      alone: alone,
+      onTap: () => _edit(context, i),
+      onRemove: () => _remove(i),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: 6,
@@ -45,7 +68,7 @@ class ReplyCards extends StatelessWidget {
           // message will be written ([withReplies]).
           number: ReplyNumber.numbered(replies.value.length) ? i + 1 : null,
           onTap: () => _edit(context, i),
-          onRemove: () => replies.value = [...replies.value]..removeAt(i),
+          onRemove: () => _remove(i),
         ),
     ],
   );
@@ -71,19 +94,17 @@ class _ReplyCard extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final r = reply;
-    final touch = TouchTargets.of(context);
     return Hover(
       builder: (context, {required hover}) => Removable(
         onRemove: onRemove,
         fill: t.lifted,
         hover: hover,
         child: SizedBox(
-          width: touch ? 156 : 168,
-          // Taller with the text (the phone's is 1.15 times the Mac's).
+          width: 168,
           height: MediaQuery.textScalerOf(context).scale(68),
           child: Tap(
             onTap: onTap,
-            padding: EdgeInsets.fromLTRB(8, 7, touch ? 2 : 8, 6),
+            padding: const EdgeInsets.fromLTRB(8, 7, 8, 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

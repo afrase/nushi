@@ -1,14 +1,19 @@
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/draft.dart';
+import 'package:nushi/composer/draft_strip.dart';
 import 'package:nushi/composer/file_cards.dart';
 import 'package:nushi/composer/output_card.dart';
 import 'package:nushi/composer/reply_cards.dart';
+import 'package:nushi/composer/run_text.dart' show RunOutput;
 import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ImageData;
 import 'package:nushi/images/images.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/tool_parts.dart' show plainPath;
 
 /// The cards over the box's text: the subagent it goes to, the replies,
 /// the outputs, the files and the images of [draft]. Shown only when
@@ -42,7 +47,7 @@ class DraftCards extends StatelessWidget {
     padding: inBox
         ? const EdgeInsets.fromLTRB(6, 8, 6, 4)
         : const EdgeInsets.only(bottom: 6),
-    child: TouchTargets.of(context) ? _settled(_cards()) : _cards(),
+    child: TouchTargets.of(context) ? _settled(_strip(context)) : _cards(),
   );
 
   /// [cards], whose ×s wait a moment as the cards after one gone take its
@@ -59,34 +64,88 @@ class DraftCards extends StatelessWidget {
     child: cards,
   );
 
+  /// A phone's: a line each, in one row.
+  Widget _strip(BuildContext context) {
+    final replies = ReplyCards(draft.replies, onDone: onDone);
+    final images = draft.images.value;
+    final alone =
+        [
+          draft.replies.value,
+          draft.outputs.value,
+          draft.files.value,
+          images,
+        ].fold(
+          draft.toSubagent.value == null ? 0 : 1,
+          (n, l) => n + l.length,
+        ) ==
+        1;
+    return DraftStrip([
+      if (draft.toSubagent.value case (_, final agent)?) ('to', _to(agent)),
+      for (final (i, r) in draft.replies.value.indexed)
+        (r, replies.chip(context, i, alone: alone)),
+      for (final o in draft.outputs.value) (o.key, _output(o)),
+      for (final f in draft.files.value)
+        (
+          f,
+          DraftChip(
+            mark: DraftChip.icon(context, fileKindIcon(f.name)),
+            label: plainPath(f.name),
+            spoken: '${plainPath(f.name)}, ${fileCardDetail(f)}',
+            alone: alone,
+            onRemove: () => _removeFile(f),
+          ),
+        ),
+      for (final (i, image) in images.indexed)
+        (
+          ObjectKey(image),
+          _image(
+            context,
+            image,
+            images.length == 1 ? 'Image' : 'Image ${i + 1}',
+            i,
+          ),
+        ),
+    ]);
+  }
+
+  /// An image by name, not drawn small: a tap shows it large.
+  Widget _image(BuildContext context, ImageData image, String name, int i) =>
+      DraftChip(
+        mark: DraftChip.icon(context, Icons.image_outlined),
+        label: name,
+        spoken: name,
+        onTap: () => showImagePreview(context, attachedImage(image)),
+        onRemove: () => draft.images.removeAt(i),
+      );
+
+  Widget _to(String agent) => _ToChip(
+    'To $agent, through ${chat.agentName}',
+    onRemove: () => draft.toSubagent.value = null,
+  );
+
+  Widget _output(RunOutput o) => OutputCard(
+    o,
+    chat: chat,
+    daemon: daemon,
+    onRemove: () =>
+        draft.outputs.value = [...draft.outputs.value.where((n) => n != o)],
+  );
+
+  void _removeFile(AttachedFile f) =>
+      draft.files.value = [...draft.files.value.where((n) => n != f)];
+
   Widget _cards() => Wrap(
     spacing: 6,
     runSpacing: 6,
     children: [
-      if (draft.toSubagent.value case (_, final agent)?)
-        _ToChip(
-          'To $agent, through ${chat.agentName}',
-          onRemove: () => draft.toSubagent.value = null,
-        ),
+      if (draft.toSubagent.value case (_, final agent)?) _to(agent),
       // Only when there are some: an empty one still takes a spacing,
       // which put the first row 6pt right of the rows wrapped under it.
       if (draft.replies.value.isNotEmpty)
         ReplyCards(draft.replies, onDone: onDone),
-      for (final o in draft.outputs.value)
-        OutputCard(
-          o,
-          chat: chat,
-          daemon: daemon,
-          onRemove: () => draft.outputs.value = [
-            ...draft.outputs.value.where((n) => n != o),
-          ],
-        ),
+      for (final o in draft.outputs.value) _output(o),
       for (final f in draft.files.value)
-        FileCard(
-          f,
-          onRemove: () =>
-              draft.files.value = [...draft.files.value.where((n) => n != f)],
-        ),
+        FileCard(f, onRemove: () => _removeFile(f)),
       if (draft.images.value.isNotEmpty)
         Thumbnails(draft.images.value, onRemove: draft.images.removeAt),
     ],

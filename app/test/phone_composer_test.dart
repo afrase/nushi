@@ -306,9 +306,11 @@ void main() {
       expect(size.width, greaterThanOrEqualTo(44));
       expect(size.height, greaterThanOrEqualTo(44));
     }
+    await tester.ensureVisible(remove.at(1));
     await _tap(tester, remove.at(1));
     expect(draft.files.value, isEmpty);
     expect(draft.replies.value, hasLength(1));
+    await tester.ensureVisible(remove.first);
     await _tap(tester, remove.first);
     expect(draft.replies.value, isEmpty);
     await _tap(tester, remove.first);

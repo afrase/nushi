@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/composer_plus.dart';
+import 'package:nushi/composer/draft_strip.dart';
 import 'package:nushi/composer/file_cards.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -146,7 +147,7 @@ void main() {
       await tester.pumpAndSettle();
       await _attach(tester, phone.daemon!);
       await tester.pumpAndSettle();
-      expect(find.byType(FileCard), findsNWidgets(2));
+      expect(find.byType(DraftChip), findsNWidgets(3));
       await render(tester, find.byType(PhoneApp), 'plus_files_phone_$name');
       await endPhone(tester, phone);
     });

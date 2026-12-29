@@ -8,8 +8,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/composer/draft_cards.dart';
 import 'package:nushi/composer/replies.dart';
-import 'package:nushi/composer/reply_cards.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/keyboard.dart';
@@ -135,6 +135,10 @@ Future<void> _scroll(WidgetTester tester, String word) async {
   await tester.pumpAndSettle();
 }
 
+/// The replies on the draft.
+List<Reply> _replies(WidgetTester tester) =>
+    tester.widget<DraftCards>(find.byType(DraftCards)).draft.replies.value;
+
 void main() {
   // The app's fonts: the test font's tall lines overflow a reply's card.
   setUpAll(loadFonts);
@@ -189,8 +193,7 @@ void main() {
       await tester.tap(send);
       await tester.pumpAndSettle();
       expect(find.byType(ReplyBox), findsNothing);
-      final cards = tester.widget<ReplyCards>(find.byType(ReplyCards));
-      expect(cards.replies.value, [
+      expect(_replies(tester), [
         (quote: 'socket', text: 'Can the fake clock bring it?', from: ''),
       ]);
       expect(tester.takeException(), isNull);
@@ -319,7 +322,7 @@ void main() {
     await tester.tap(find.byTooltip('Add to the message ⏎'));
     await tester.pumpAndSettle();
     expect(find.byType(ReplyBox), findsNothing);
-    expect(tester.widget<ReplyCards>(find.byType(ReplyCards)).replies.value, [
+    expect(_replies(tester), [
       (quote: 'reconnect', text: 'Where is it waited for?', from: ''),
     ]);
     await endPhone(tester, phone);
@@ -378,7 +381,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Add to the message ⏎'));
     await tester.pumpAndSettle();
-    expect(tester.widget<ReplyCards>(find.byType(ReplyCards)).replies.value, [
+    expect(_replies(tester), [
       (quote: 'socket', text: 'Why does it sleep?', from: ''),
     ]);
     await endPhone(tester, phone);

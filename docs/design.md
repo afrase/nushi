@@ -292,7 +292,8 @@ On the phone `SpeakerLine` names the agent once a turn, above its first entry af
 - The agent's options are under the box. When the keyboard is open or space is tight, move them to +. Each opens the same menu there. Long menus scroll above the keyboard. A menu stays open as the keyboard comes and the options fold away (`FoldedAway`). Its filter takes the focus with a tap, not as it opens. Send still opens the models when none is picked.
 - With little room large text on **Stop and send** and **Queue** is as large as fits one line. Never cut a label.
 - Queued messages are rows as wide as the box with **Send now** in words where it fits. Past two and a half rows they scroll.
-- A card on the draft always shows its ×, as a phone has no pointer (`Removable`). The × has `TouchTargets.size` of the card to itself, at its end. The rest of the card opens what it holds, to its edge. A narrow picture is as wide as a finger's target.
+- The draft's cards are in one row that moves sideways (`DraftStrip`), each one line and `TouchTargets.size` high (`DraftChip`): a reply's number and words, a file's or picture's name. A card that comes is brought in sight, and an end with more past it fades. A picture isn't drawn small: a tap shows it large.
+- A card on the draft always shows its ×, as a phone has no pointer (`Removable`). The × has `TouchTargets.size` of the card to itself, at its end. The rest of the card opens what it holds, to its edge.
 
 ### The phone's groups
 
