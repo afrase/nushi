@@ -45,10 +45,10 @@ class Link extends ChangeNotifier {
   /// How often it pings while connected.
   static const every = Duration(seconds: 15);
 
-  /// How long a ping on a live channel may take before the channel counts
-  /// as dead, unless it moved bytes meanwhile (then it waits on, [dial] in
-  /// all); one that has to dial first gets the dial's own limits.
+  /// How long to wait for an answer on a silent channel.
   static const answer = Duration(seconds: 8);
+
+  /// Opening a new channel: the socket's 20 s and the handshake's 30 s.
   static const dial = Duration(seconds: 50);
 
   /// Hidden longer than this, the channel is dropped on coming back.
@@ -64,7 +64,10 @@ class Link extends ChangeNotifier {
   /// Tries that failed in a row since the Mac last answered.
   int failures = 0;
 
-  /// Why the last try failed, when the relay said (null: it didn't).
+  /// Whether to show why the connection failed and offer Try again.
+  bool showFailure = false;
+
+  /// Why the last try failed, when known.
   Unreachable? why;
 
   /// The last failure as it came, for the details.
@@ -102,10 +105,9 @@ class Link extends ChangeNotifier {
     if (_disposed) return ok;
     if (ok) {
       answered = true;
-      failures = 0;
+      _quiet();
       why = null;
       error = null;
-      asked = false;
       seen = DateTime.now();
       onSeen?.call(seen!);
       _schedule(every);
@@ -114,8 +116,14 @@ class Link extends ChangeNotifier {
       error = daemon.pingError;
       why = switch (error) {
         connect.ConnectException(cause: final Unreachable u) => u,
+        TimeoutException() => Unreachable.timeout,
         _ => null,
       };
+      // A browser can refuse a socket immediately during a network
+      // change. Give it the short retries (1, 2, 4 s) before warning.
+      // Once shown, keep the explanation until the link comes back.
+      final warnAfter = why == Unreachable.relay ? 4 : 2;
+      if (failures >= warnAfter) showFailure = true;
       // Whatever the channel was, it's no use: drop it, and with it the
       // event stream, which subscribes again once the Mac answers.
       daemon.relink();
@@ -149,6 +157,13 @@ class Link extends ChangeNotifier {
     }
   }
 
+  /// Start the next run of failures with quiet retries and a short wait.
+  void _quiet() {
+    failures = 0;
+    showFailure = false;
+    asked = false;
+  }
+
   void _schedule(Duration d) {
     _timer?.cancel();
     if (_disposed) return;
@@ -161,8 +176,7 @@ class Link extends ChangeNotifier {
   }
 
   /// The page showed or hid. Coming back, it reconnects at once and
-  /// quietly: what failed while hidden doesn't count (at most
-  /// "Reconnecting…" shows until a try after coming back fails twice).
+  /// quietly: failures while hidden don't count toward the warning.
   /// Back after a while, the channel is dropped first (iOS freezes a
   /// hidden app, and its socket rarely survives), then dialled again.
   void visible({required bool shown}) {
@@ -174,8 +188,7 @@ class Link extends ChangeNotifier {
     }
     if (_visible) return;
     _visible = true;
-    failures = 0;
-    asked = false;
+    _quiet();
     final gone = DateTime.now().difference(_hidden ?? DateTime.now());
     if (gone >= away || !daemon.connected) {
       unawaited(_fresh());
@@ -190,13 +203,17 @@ class Link extends ChangeNotifier {
   void resume() {
     if (!_visible) return visible(shown: true);
     if (!daemon.connected && !trying) {
-      failures = 0;
+      _quiet();
       unawaited(_fresh());
     }
   }
 
   /// The network came back: try at once.
-  void online() => unawaited(daemon.connected ? check() : _fresh());
+  void online() {
+    if (!_visible) return;
+    _quiet();
+    unawaited(daemon.connected ? check() : _fresh());
+  }
 
   Future<void> _fresh() async {
     if (_try != null || _freshening) return;

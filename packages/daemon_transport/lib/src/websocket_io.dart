@@ -6,7 +6,7 @@ import 'package:daemon_transport/src/limits.dart';
 
 /// A relay's WebSocket on dart:io (the tests that run the phone's code):
 /// binary messages only, at most [maxMessage] bytes each. Its failures are
-/// [SocketException]s.
+/// [SocketException]s, apart from a dial that times out.
 final class RelaySocket {
   new _(this._ws) {
     _ws.listen(
@@ -58,6 +58,7 @@ final class RelaySocket {
     } on Object catch (e) {
       // A dial that timed out may still open: close it then.
       unawaited(dial.then((ws) => ws.close(), onError: (_) {}));
+      if (e is TimeoutException) rethrow;
       throw SocketException("couldn't reach the relay: $e");
     }
   }

@@ -73,7 +73,9 @@ Nushi skips alerts for the open chat and for turns stopped manually, by sleep or
 
 #### Connection and updates
 
-"Reconnecting…" means the app keeps trying. After a few attempts it shows a possible cause, the last response time and **Try again**. While you search chats with little room above the keyboard, it says only "Not connected".
+If the connection breaks, "Reconnecting…" means the phone is trying again. It retries as soon as the phone comes back online.
+
+After a few attempts, Nushi shows a possible cause, the last response time and **Try again**. A timeout alone doesn't mean the relay is down. If "Can’t reach the relay" persists, check the phone's connection and tap **Details** for the last error. While you search chats with little room above the keyboard, the bar says only "Not connected".
 
 The phone uses its cache after the first visit. Choose **Reload** when you see "Nushi was updated". Updating the relay changes the minimum daemon version its web app expects (ADR 0004).
 

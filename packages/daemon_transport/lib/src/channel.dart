@@ -65,7 +65,7 @@ final class Channel {
         psks: [?secret],
       );
       ws.send(await hs.writeMessage());
-      if (!await messages.moveNext().timeout(wait, onTimeout: () => false)) {
+      if (!await messages.moveNext().timeout(wait)) {
         throw NoiseException('no answer');
       }
       await hs.readMessage(messages.current);

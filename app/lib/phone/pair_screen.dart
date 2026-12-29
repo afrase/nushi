@@ -79,6 +79,8 @@ class _PairScreenState extends State<PairScreen> {
       _error = '$e.';
     } on FormatException {
       _error = 'Invalid pairing link. Copy the link again from your computer.';
+    } on TimeoutException {
+      _error = 'The connection timed out. Try pairing again.';
     } on PairingRefused {
       _error = 'Pairing was denied or timed out. Try again from your computer.';
     } on Object catch (e) {

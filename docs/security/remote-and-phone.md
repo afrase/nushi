@@ -97,6 +97,15 @@ Anyone holding a paired phone has full access to chats, permissions, terminals, 
 - **Not covered:** A phone can read the token through a terminal and make those calls locally, including pairing another device.
 - **See:** [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/api/api.go` (`macOnly`).
 
+### Reconnecting a paired phone
+
+The phone checks the connection while the app is visible. A slow transfer can delay the answer even when the connection still works.
+
+- **Sends:** The phone sends `Ping` 15 seconds after each answer. After reconnecting, it subscribes to events again and refreshes the chat list and open chat.
+- **Limits:** Opening a connection allows 20 seconds for the WebSocket and 30 seconds for the handshake. A ping that needs both has 50 seconds in all.
+- **Limits:** Automatic retries wait 1, 2, 4, 8, 16, then 30 seconds. Returning to the app or coming back online starts the sequence over.
+- **See:** [ADR 0054](../adr/0054-the-phone-is-a-web-app-with-web-push.md), `app/lib/phone/link.dart`, `packages/daemon_transport/lib/remote_transport.dart`.
+
 ### Pinning and archiving chats on the phone
 
 Archiving a chat stops its agent and closes its terminals. Swiping left in the chat list only reveals the buttons.

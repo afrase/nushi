@@ -161,3 +161,8 @@ touch-tap: what makes a touch on the phone a tap rather than a scroll: alone, an
   keyboard: app/lib/phone/touch_outside.dart _TouchOutsideState
   reply: app/lib/transcript/transcript_selection_touch.dart _Touch
   menu: app/lib/controls/menu_rows.dart _InTapState _Lift
+
+relay-socket: a refused WebSocket fails as soon as the socket reports it, and only an expired deadline gives TimeoutException
+  seen: on a refused upgrade the browser waited for the timer, while dart:io turned a real timeout into SocketException (phone connection review, 2026-12-29)
+  browser: packages/daemon_transport/lib/src/websocket_web.dart RelaySocket
+  io: packages/daemon_transport/lib/src/websocket_io.dart RelaySocket

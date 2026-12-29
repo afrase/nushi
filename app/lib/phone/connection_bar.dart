@@ -14,7 +14,7 @@ import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// How the link to the Mac stands, while it's down: a quiet
-/// "Reconnecting…" at first; after two failed tries, why it can't reach
+/// "Reconnecting…" at first; after a few tries, why it can't reach
 /// the Mac and when it was last seen, with Try again (a spinner, then the
 /// result). It keeps trying on its own meanwhile; the raw error is in
 /// Details.
@@ -37,7 +37,7 @@ class ConnectionBar extends StatelessWidget {
 
   Widget _bar(BuildContext context, Link link) {
     final t = NushiTheme.of(context).t;
-    final down = link.failures >= 2;
+    final down = link.showFailure;
     final small = phoneText(context, size: 14);
     final still = reduceMotion(context);
     // "Reconnecting…" and "Can't reach your Mac" crossfade, the bar easing
@@ -164,6 +164,7 @@ class ConnectionBar extends StatelessWidget {
 
 /// Why the Mac can't be reached, in a few words.
 String reason(Unreachable? why) => switch (why) {
+  Unreachable.timeout => 'The connection timed out. Nushi will keep trying.',
   Unreachable.mac => 'Check that it’s awake, online and has Remote access on.',
   Unreachable.relay => 'Can’t reach the relay. Check this phone’s connection.',
   Unreachable.answer =>
