@@ -391,7 +391,7 @@ The root `pubspec.yaml` and `pubspec.lock` cover the entire workspace. In a fres
 
 - Bundle IBM Plex Sans and JetBrains Mono (OFL), plus Symbols Nerd Font Mono 3.5.1 (MIT, individual icon licences apply).
 - Scan uses jsQR 1.4.0 (Apache-2.0) in `app/web/qr_worker.js`.
-- The build fetches mermaid.js 12.4.0 (MIT, ADR 0057). `tools/mermaid/mermaid.lock` pins `dist/mermaid.min.js` (5.7 MB). Keep its licence in `app/assets/mermaid/`.
+- The build fetches mermaid.js 12.4.1 (MIT, ADR 0057). `tools/mermaid/mermaid.lock` pins `dist/mermaid.min.js` (5.8 MB). The standalone 13.0.0 script needs a separate plugin to render math labels. Keep its licence in `app/assets/mermaid/`.
 
 Built-in themes adapt palette values only (ADR 0086).
 

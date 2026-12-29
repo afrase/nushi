@@ -13,8 +13,8 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 /// The app's mermaid.html in a WKWebView, its script the pinned
 /// mermaid.min.js beside it, and nothing else: any other navigation is
-/// refused (Mermaid's strict level has no links or clicks anyway), and
-/// like a file's preview it sends and keeps no cookies ([blockCookies]).
+/// refused, including links in the SVG. Like a file's preview it sends
+/// and keeps no cookies ([blockCookies]).
 /// Closed, it loads nothing more and its page stops: about:blank is the
 /// one navigation let through then.
 class WebKitDiagram implements DiagramHost {

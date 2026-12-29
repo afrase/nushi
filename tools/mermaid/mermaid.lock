@@ -2,6 +2,6 @@
 # Mac app and the phone's web app (tools/mermaid): the release, and the
 # file's sha256 and size: npm's package's dist/mermaid.min.js, from jsDelivr.
 # Written by go run ./tools/mermaid -lock <version>.
-version 12.4.0
-sha256 c0891e4c0413d0710ad193b431d8cbbe9d031636e51c467d11daa4721ba22094
-size 5756654
+version 12.4.1
+sha256 9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820
+size 5757583

@@ -308,7 +308,7 @@ The main frame stays on its file. As on the Mac, only one navigation or window p
 
 A hostile diagram can try to run scripts, open links or consume CPU.
 
-- **Runs:** mermaid.js uses strict mode with plain labels and no links or clicks. The hidden view accepts only Nushi's page and pinned script. Parse errors appear as plain text.
+- **Runs:** mermaid.js runs in strict mode. Its SVG can still contain links. Desktop previews refuse navigation away from the diagram, and the phone uses the preview sandbox. The hidden view accepts only Nushi's page and pinned script. Parse errors appear as plain text.
 - **Limits:** On Mac, one hidden WKWebView renders transcript blocks sequentially with a 10 s timeout per block. `Diagrams.swift` uses a separate in-memory store.
   - On timeout, Nushi discards the view and uses WebKit's private `_webProcessIdentifier` to stop its WebContent process.
   - `WebKitDiagram` file previews block cookies. Only closing permits `about:blank` to stop the preview.
