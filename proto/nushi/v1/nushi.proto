@@ -1110,8 +1110,7 @@ message GetChatItemsResponse {
   int32 older = 2;
 }
 
-// What the agent last reported of a chat's usage; what it hasn't reported
-// is zero. It starts empty when the daemon restarts.
+// The chat’s latest usage, kept with the last turn across restarts.
 message Usage {
   // Context tokens in use, and the context window's size (ACP
   // usage_update).
@@ -1125,8 +1124,9 @@ message Usage {
   int64 output_tokens = 6;
   int64 cached_read_tokens = 7;
   int64 cached_write_tokens = 8;
-  // USD estimate for requests without a reported cost.
-  double estimated_usd = 9;
+  // Running API estimate for requests without a reported cost. Absent
+  // when no estimate was available.
+  optional double estimated_usd = 9;
 }
 
 // A slash command the agent offers; it is sent as a prompt starting with

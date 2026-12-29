@@ -20,9 +20,18 @@ import (
 // The Go Codex agent reports tokens even on a failed prompt. A plain
 // model ID is enough, without any Deshi connection or ChatGPT login.
 func TestCodexUsageEstimate(t *testing.T) {
+	t.Run("API rates", func(t *testing.T) {
+		checkCodexEstimate(t, `{"input":2,"output":4,"cache_read":0.5}`, (60*2+40*0.5+5*4)/1e6)
+	})
+	t.Run("free", func(t *testing.T) {
+		checkCodexEstimate(t, `{"input":0,"output":0,"cache_read":0}`, 0)
+	})
+}
+
+func checkCodexEstimate(t *testing.T, rates string, want float64) {
 	t.Setenv("DESHI_HOME", t.TempDir())
 	catalog := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"mill":{"models":{"fake-model-2":{"cost":{"input":2,"output":4,"cache_read":0.5}}}}}`)
+		_, _ = io.WriteString(w, `{"mill":{"models":{"fake-model-2":{"cost":`+rates+`}}}}`)
 	}))
 	t.Cleanup(catalog.Close)
 	var host deshi.Host
@@ -38,15 +47,14 @@ func TestCodexUsageEstimate(t *testing.T) {
 		return ok
 	})
 	a.say(id, "burn the loaf")
-	const want = (60*2 + 40*0.5 + 5*4) / 1e6
-	if u := a.get(id).Usage; u.GetEstimatedUsd() != want || u.GetCurrency() != "" {
+	if u := a.get(id).Usage; u == nil || u.EstimatedUsd == nil || u.GetEstimatedUsd() != want || u.GetCurrency() != "" {
 		t.Fatalf("chat usage: %v", u)
 	}
 	usage := func() *nushiv1.GetUsageResponse {
 		return must(a.c.GetUsage(t.Context(), connect.NewRequest(&nushiv1.GetUsageRequest{})))
 	}
 	r := usage()
-	if len(r.NoCost) != 0 || len(r.GetTotals().Cost) != 0 || r.GetTotals().GetEstimatedUsd() != want ||
+	if len(r.NoCost) != 0 || len(r.GetTotals().Cost) != 0 || r.Totals.EstimatedUsd == nil || r.GetTotals().GetEstimatedUsd() != want ||
 		len(r.Models) != 1 || r.Models[0].Totals.GetEstimatedUsd() != want || r.Chats[0].Totals.GetEstimatedUsd() != want {
 		t.Fatalf("expected only the estimate: %v", r)
 	}
@@ -54,7 +62,7 @@ func TestCodexUsageEstimate(t *testing.T) {
 	testcheck.NoErr(t, err)
 	id = a.start(&nushiv1.StartChatRequest{Agent: "codex", Folder: t.TempDir()})
 	a.say(id, "burn the next loaf")
-	if a.get(id).Usage.GetEstimatedUsd() != 0 || usage().Totals.GetEstimatedUsd() != want {
+	if a.get(id).Usage.EstimatedUsd != nil || usage().Totals.GetEstimatedUsd() != want {
 		t.Fatal("turning off lookup should stop new estimates but keep past ones")
 	}
 }

@@ -52,6 +52,15 @@ type TurnUsage struct {
 	Estimate *float64 `json:",omitempty"`
 }
 
+// AddEstimate adds a known price, even zero, without changing the
+// snapshot held by earlier usage updates or the last saved turn.
+func AddEstimate(previous *float64, usd float64) *float64 {
+	if previous != nil {
+		usd += *previous
+	}
+	return &usd
+}
+
 // UsageRow is a turn as kept: as TurnUsage, with the turn's own cost.
 type UsageRow struct {
 	At                                   time.Time

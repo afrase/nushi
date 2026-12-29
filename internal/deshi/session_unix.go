@@ -137,7 +137,11 @@ func (s *session) read(ctx context.Context) (*collector, error) {
 			return nil, err
 		}
 		u := a.Total
-		v.cost, v.estimate, v.costed = u.Cost, u.Estimate, u.Requests > u.Unpriced+u.Estimated
+		v.cost, v.costed = u.Cost, u.Requests > u.Unpriced+u.Estimated
+		v.estimate = nil
+		if u.Estimated > 0 {
+			v.estimate = new(u.Estimate)
+		}
 		v.before = v.cost
 		v.meter(v.used)
 	}

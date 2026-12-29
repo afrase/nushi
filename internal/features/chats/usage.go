@@ -95,7 +95,7 @@ func (c *chat) turnUsageLocked(input, output, cacheRead, cacheWrite int64) {
 	if p := c.svc.prices; p != nil && !c.kind.PricesRequests && !c.turnReported {
 		if usd, ok := p.Estimate(c.modelLocked(), input, output, cacheRead, cacheWrite); ok {
 			c.turnEstimate = &usd
-			c.usage.Estimate += usd
+			c.usage.Estimate = model.AddEstimate(c.usage.Estimate, usd)
 		}
 	}
 	c.usageChangedLocked()

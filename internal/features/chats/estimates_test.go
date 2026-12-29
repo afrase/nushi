@@ -37,7 +37,7 @@ func TestEstimatesUseOnlyTheTurnsTokens(t *testing.T) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.usage.Estimate != 305 || c.usage.Cost != 0 || c.record.Last.Usage.Estimate != 305 {
+	if c.usage.Estimate == nil || *c.usage.Estimate != 305 || c.usage.Cost != 0 || c.record.Last.Usage.Estimate == nil || *c.record.Last.Usage.Estimate != 305 {
 		t.Errorf("wrong chat estimate: %+v", c.usage)
 	}
 }

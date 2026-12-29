@@ -47,20 +47,21 @@ type view struct {
 
 	api harness.API // over which the model is asked
 
-	turn           int    // the last that started
-	program        string // the one that runs it
-	compact        bool   // it is to make the chat shorter
-	over           bool   // and it has ended
-	how            string // how, and why it failed
-	why            *harness.Error
-	end            int64 // the event that says so
-	window         int64 // of the model that is asked; 0: unknown
-	used           int64
-	cost, estimate float64
-	costed         bool
-	before         float64  // reported cost before the current turn
-	turnReported   bool     // even a reported zero in this turn
-	turnEstimate   *float64 // this turn only, including an estimated zero
+	turn         int    // the last that started
+	program      string // the one that runs it
+	compact      bool   // it is to make the chat shorter
+	over         bool   // and it has ended
+	how          string // how, and why it failed
+	why          *harness.Error
+	end          int64 // the event that says so
+	window       int64 // of the model that is asked; 0: unknown
+	used         int64
+	cost         float64
+	estimate     *float64
+	costed       bool
+	before       float64  // reported cost before the current turn
+	turnReported bool     // even a reported zero in this turn
+	turnEstimate *float64 // this turn only, including an estimated zero
 }
 
 func newView(tell func(model.AgentEvent)) *view {
@@ -256,13 +257,9 @@ func (v *view) meter(used int64) {
 func (v *view) count(u *harness.Usage) {
 	if u != nil {
 		v.cost += u.Cost
-		v.estimate += u.Estimate
 		if u.PriceSource != "" {
-			amount := u.Estimate
-			if v.turnEstimate != nil {
-				amount += *v.turnEstimate
-			}
-			v.turnEstimate = &amount // earlier updates keep their own value
+			v.estimate = model.AddEstimate(v.estimate, u.Estimate)
+			v.turnEstimate = model.AddEstimate(v.turnEstimate, u.Estimate)
 		}
 		if u.Cost > 0 || u.Free {
 			v.costed, v.turnReported = true, true

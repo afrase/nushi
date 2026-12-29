@@ -2484,8 +2484,7 @@ class GetChatItemsResponse extends $pb.GeneratedMessage {
   void clearOlder() => $_clearField(2);
 }
 
-/// What the agent last reported of a chat's usage; what it hasn't reported
-/// is zero. It starts empty when the daemon restarts.
+/// The chat’s latest usage, kept with the last turn across restarts.
 class Usage extends $pb.GeneratedMessage {
   factory Usage({
     $fixnum.Int64? contextUsed,
@@ -2631,7 +2630,8 @@ class Usage extends $pb.GeneratedMessage {
   @$pb.TagNumber(8)
   void clearCachedWriteTokens() => $_clearField(8);
 
-  /// USD estimate for requests without a reported cost.
+  /// Running API estimate for requests without a reported cost. Absent
+  /// when no estimate was available.
   @$pb.TagNumber(9)
   $core.double get estimatedUsd => $_getN(8);
   @$pb.TagNumber(9)
