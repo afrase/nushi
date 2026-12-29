@@ -235,7 +235,7 @@ A distinct `runningLabel` such as "Saving…" appears immediately after a small 
 | `SettingsSwitch` | On/off setting backed by `Toggle`. Use `run` for a call. | |
 | `nushiDialog` (`widgets.dart`) | Dialog with 460-wide content and large actions at the right. Set `width` for forms. `onClose` adds ×. `tight` lets the title scroll with the rest, for a phone with little height. | Avoid a local `AlertDialog`. |
 | `confirm` | Yes or no. With `destructive`, focus Cancel. | |
-| `askText` (`ask_text.dart`) | One text field and an optional note. `check` keeps the dialog open on error. | |
+| `askText` (`ask_text.dart`) | One text field and an optional note. `check` keeps the dialog open on error. On the phone, Rename uses a [visible browser input](adr/0175-the-phone-edits-plain-text.md) inside the Flutter field border. | |
 | `cardBox`, `floatBox`, `framed` (`theme.dart`) | Card, floating surface and image frame respectively | Avoid outlines on ordinary boxes. |
 | `PhasePill`, `NeedsYou`, `StatePill`/`ItemStatePill` | Chat state, pending answer and pull request state respectively | Keep colour on the pill. |
 | `NotePill` | Short state text. `NoteTone` supports quiet, accent, done, needs, crashed and `githubGood`. Use `solid` with `onAccent` for **From** on message bubbles (ADR [0170](adr/0170-agents-start-chats-and-message-other-chats.md)). `body` sets height 24. | `onTap` adds a button action. Use `trailing` for a destination and `icon` for a leading mark. |
