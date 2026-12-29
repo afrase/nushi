@@ -139,6 +139,9 @@ func TestDeshiGoesOnAfterARestart(t *testing.T) {
 	id := deshiChat(a, t.TempDir())
 	a.send(id, "Bake")
 	until(t, "the command's output", func() bool { return strings.Contains(transcript(a.get(id).Items), "hot") })
+	if m := a.memory(); m.Chats[id] <= 0 || m.Transcripts[id] <= 0 {
+		t.Errorf("a foreground command: %v", m)
+	}
 	a = d.reopen(t)
 	until(t, "the end of the turn", func() bool {
 		items := a.get(id).Items
@@ -170,8 +173,14 @@ func TestDeshiStopsABackgroundCommand(t *testing.T) {
 	if row() == nil || a.get(id).Status.Background != 1 {
 		t.Fatalf("it runs as %v", a.get(id).Items)
 	}
+	if m := a.memory(); m.Chats[id] <= 0 || m.Transcripts[id] <= 0 {
+		t.Errorf("a background command: %v", m)
+	}
 	must(a.c.StopTask(t.Context(), connect.NewRequest(&nushiv1.StopTaskRequest{ChatId: id, CallId: row().Id})))
 	until(t, "its end", func() bool { return row().BackgroundCommand.State == "stopped" && a.get(id).Status.Background == 0 })
+	if m := a.memory(); len(m.Chats) != 0 || m.Transcripts[id] <= 0 {
+		t.Errorf("after Stop: %v", m)
+	}
 }
 
 // Without a connection no chat starts, and the app hears what to do.

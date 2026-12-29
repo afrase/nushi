@@ -217,7 +217,7 @@ func (c *chat) archivedByLocked(b *byAgent) {
 }
 
 // BringBack unarchives a chat for an agent. It comes back asleep where it can
-// (its transcript has a copy, and its agent a process that may stay ended),
+// (its transcript has a copy, and its agent can reopen the session),
 // so bringing back twenty chats starts no twenty agents. Else it reopens, as
 // the user's Unarchive has it. One that is open, and would go as its turn ends
 // (self_archive.go), stays.
@@ -248,7 +248,7 @@ func (s *Service) BringBack(chatID string) error {
 		return err
 	}
 	c.unarchiveLocked()
-	if copied && c.writesCopyLocked() && !c.kind.inProcess() && !c.kind.noLoad.Load() {
+	if copied && c.writesCopyLocked() && !c.kind.noLoad.Load() {
 		c.asleep = true
 		c.statusChangedLocked()
 		c.letGoLocked()

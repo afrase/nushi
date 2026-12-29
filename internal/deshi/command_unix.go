@@ -5,6 +5,7 @@ package deshi
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +16,21 @@ import (
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/toolcall"
 )
+
+// CommandProcesses identifies the commands to count in the memory menu,
+// including a side chat's. No command line or environment is needed.
+func (a *Agent) CommandProcesses() []model.Process {
+	a.mu.Lock()
+	open := slices.Collect(maps.Values(a.sessions))
+	a.mu.Unlock()
+	var ps []model.Process
+	for _, s := range open {
+		s.mu.Lock()
+		ps = slices.AppendSeq(ps, maps.Values(s.processes))
+		s.mu.Unlock()
+	}
+	return ps
+}
 
 // keptOutput is how much of the end of a running command's output is shown:
 // each piece sends the whole of it to every client.

@@ -15,7 +15,7 @@ import (
 // 0173): a Kind with Open in place of Launch. It tells the chat what happens
 // as Nushi's own events, whole and in order, so nothing of it is guessed:
 // its turns' ends are its word, its history has every message under the id
-// it was sent with, and it has no process to sleep, to quit or to sweep.
+// it was sent with. Sleep closes its sessions, not the daemon.
 
 // Open starts such an agent. tell takes what happens in one of its
 // sessions, and ask puts a question of one to the user. Both may be called
