@@ -394,9 +394,10 @@ class SyntaxLines implements DiffLineSource {
   void prefetch(PaneSide side, ModelSpan span) {}
 
   @override
-  Future<List<DiffLine>> load(PaneSide side, ModelSpan span) => Future.value([
-    for (var i = span.start; i < span.end; i++) lineAt(side, i)!,
-  ]);
+  Future<List<DiffLine>> load(PaneSide side, ModelSpan span) =>
+      Future.syncValue([
+        for (var i = span.start; i < span.end; i++) lineAt(side, i)!,
+      ]);
 
   @override
   void addListener(void Function() listener) => _listeners.add(listener);

@@ -19,7 +19,7 @@ void main() {
       (tester) async {
         final font = FontLoader('Apple Color Emoji')
           ..addFont(
-            Future.value(
+            Future.syncValue(
               ByteData.sublistView(File(_emojiFont).readAsBytesSync()),
             ),
           );

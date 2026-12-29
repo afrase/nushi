@@ -5,7 +5,7 @@ import 'package:markdown_view/src/tags.dart';
 
 part 'slot_walk.dart';
 
-// A body's parse read as flutter_markdown_plus 1.0.12 draws it
+// A body's parse read as flutter_markdown_plus 2.0.2 draws it
 // (`MarkdownBuilder`, builder.dart): what each laid-out paragraph will
 // show, in order, each character tied to the node it came from, and where
 // a thing that isn't prose sits. The builder's rules are followed one for

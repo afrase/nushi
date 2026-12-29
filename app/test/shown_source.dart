@@ -278,7 +278,7 @@ Future<void> cjkFallback() async {
     final bytes = File('test/fonts/NotoSansMonoCJKjp-subset.otf')
         .readAsBytesSync();
     final loader = FontLoader(cjkTestFamily)
-      ..addFont(Future.value(ByteData.sublistView(bytes)));
+      ..addFont(Future.syncValue(ByteData.sublistView(bytes)));
     await loader.load();
     _cjkLoaded = true;
   }

@@ -26,7 +26,7 @@ Future<bool> askToLeave(
   SettingsJson json, {
   bool quitting = false,
 }) {
-  if (!json.unsaved) return Future.value(true);
+  if (!json.unsaved) return Future.syncValue(true);
   return _asking.value ??= _ask(
     context,
     json,

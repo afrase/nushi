@@ -49,7 +49,7 @@ final class UdsTransport implements Http2ClientTransport {
 
   Future<http2.ClientTransportConnection> _connection() {
     final live = _conn.current;
-    if (live != null) return Future.value(live);
+    if (live != null) return Future.syncValue(live);
     return _dialing ??= _dial().whenComplete(() => _dialing = null);
   }
 

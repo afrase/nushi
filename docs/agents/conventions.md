@@ -92,7 +92,7 @@ Follow [Lint exclusions](../development.md#lint-exclusions) in [the development 
 
 Import Flutter controls through the package’s `flutter_ui.dart`. The app uses `package:nushi/flutter_ui.dart` and `packages/markdown` uses `package:markdown_view/flutter_ui.dart`. Only these exports can suppress Flutter 3.50 deprecations for `package:flutter/material.dart` and `cupertino.dart`.
 
-`go run ./tools/flutter-ui` rewrites direct imports. Its `-check` mode runs in `make lint-dart`. The replacement packages `material_ui` and `cupertino_ui` define distinct types. Wait for re_editor, xterm2, flutter_markdown_plus and diff_view to migrate. Then update the exports, switch to direct imports and remove the wrappers and `tools/flutter-ui`.
+`go run ./tools/flutter-ui` rewrites direct imports. Its `-check` mode runs in `make lint-dart`. The replacement packages `material_ui` and `cupertino_ui` define distinct types. Wait for re_editor, xterm2 and diff_view to migrate. Then update the exports, switch to direct imports and remove the wrappers and `tools/flutter-ui`.
 
 ## Docs
 

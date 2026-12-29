@@ -136,7 +136,7 @@ final class ChatChanges extends ChangeNotifier {
   /// The span as it stands: the last read's, unless the folder changed
   /// since; else [read].
   Future<ChangeSpan> current() => switch (_span) {
-    final s? when !_behind => Future.value(s),
+    final s? when !_behind => Future.syncValue(s),
     _ => read(),
   };
 

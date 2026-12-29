@@ -5,9 +5,9 @@
 // Flutter 3.50 deprecates package:flutter/material.dart and
 // package:flutter/cupertino.dart for the separate material_ui and
 // cupertino_ui packages, and make lint-dart fails on any info. Nushi can't
-// move yet: re_editor, xterm2, flutter_markdown_plus and diff_view still
+// move yet: re_editor, xterm2 and diff_view still
 // build on Flutter's own copies of the classes, which material_ui's are
-// not. Until all four move, every import goes through flutter_ui.dart, and
+// not. Until all three move, every import goes through flutter_ui.dart, and
 // when they have, that file's exports turn into the new packages' and this
 // command goes (docs/agents/conventions.md's Lint exclusions).
 //
