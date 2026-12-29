@@ -161,8 +161,10 @@ Deshi's library reads, changes, checks and signs in to servers inside the daemon
   - Your programs run in an empty temporary folder, a project's in the folder of its `.mcp.json`. An untrusted project's aren't started ([Deshi's trust](trust.md#deshi)).
   - A sign-in opens the server's page with Mac `open` or Linux `xdg-open`. The address must be `http` or `https` and goes as one argument, never through a shell.
 - **Sends:** Requests to a server's address carry its headers and sign-in token. Entries can take values from your environment with `${NAME}`.
+  - A tool can mark arguments with `x-mcp-header`. With MCP `2026-07-28`, Deshi also sends those values to that server in `Mcp-Param-*` HTTP headers.
   - Signing in registers with the server's authorization service and listens on a local port for up to five minutes.
 - **Limits:** The end of the app's request ends a check or sign-in. A check ends after three minutes at most, a sign-in after six and a sign-out after one.
+  - Deshi refuses redirects for HTTP tool calls. If the reply stream breaks, it can request the rest with `Last-Event-ID` without repeating the call.
   - Sign-ins go in the Mac login keychain or Linux Secret Service under `deshi`. If it refuses, the sign-in lasts until the daemon stops and the page says so.
   - Changing a server's address or removing it deletes its sign-in. A sign-in belongs to a name and an address, so other projects with the same server lose it too. It stays when your own file still has the server, or when you remove yours and the trusted project on the page has it.
   - The daemon masks all config values and check results, as [for every agent](#masking-secrets-in-mcp-config). Edits put back hidden values only if nothing else changed.
