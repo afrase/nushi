@@ -142,6 +142,7 @@ jobs:
     if: needs.tag.outputs.checked != 'true'
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ needs.tag.outputs.sha }}

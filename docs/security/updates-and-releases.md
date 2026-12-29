@@ -35,6 +35,8 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
 
 ### Mac CI
 
+- **Reads:** On a merge to `main`, the Changes job uses `actions: read` to find a successful Mac job on the same tree in this repository’s PR checks.
+- **Limits:** CI reuses only a check result, never a PR artifact or cache. A skipped Mac job cannot qualify the push for release.
 - **Runs:** `.github/workflows/mac.yml` calls CI’s Mac job nightly on `main` outside forks, or on a branch or tag selected by someone with write access.
 - **Writes:** Nightly runs can save dependency caches for `main`. Manual runs only restore them.
 - **Limits:** The job has read-only repository access. It tests signing with a disposable certificate. It cannot use the release signing secrets.

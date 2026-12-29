@@ -50,7 +50,12 @@ jobs:
     if: ${{ !inputs.mac_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      tree: ${{ steps.tree.outputs.id }}
+      reused: ${{ steps.reuse.outputs.mac }}
       go: ${{ steps.paths.outputs.go }}
       app: ${{ steps.paths.outputs.app }}
       code: ${{ steps.paths.outputs.code }}
@@ -63,6 +68,11 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - id: tree
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "id=$tree" >> "$GITHUB_OUTPUT"
       - id: paths
         env:
           EVENT: ${{ github.event_name }}
@@ -73,6 +83,17 @@ jobs:
         run: |
           set -o pipefail
           tools/ci-changes.sh "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+      - id: reuse
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.paths.outputs.code == 'true'
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if tools/ci-mac-reuse.sh "$BEFORE"; then
+            echo 'mac=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'No matching Mac result. Requesting a runner.'
+          fi
 
   # Whether a fix names its twins (make twins, tools/twins, ADR 0165). A pull request's merge commit from its first
   # parent (the branch's commits; the merge itself is never judged), so the list is read as main will have it; a push's
@@ -112,7 +133,9 @@ jobs:
     name: Mac checks
     needs: changes
     # Mac CI skips Changes. Both callers supply a ref and always need a Mac.
-    if: ${{ !cancelled() && (inputs.ref || needs.changes.outputs.code == 'true') }}
+    if: >-
+      !cancelled() && (inputs.ref ||
+        (needs.changes.outputs.code == 'true' && needs.changes.outputs.reused != 'true'))
     runs-on: macos-latest
     timeout-minutes: 45
     env:
@@ -123,6 +146,13 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # Record the actual merge tree for the main push. After merge, GitHub
+      # may no longer list a base branch on the PR's workflow run.
+      - name: PR tree ${{ needs.changes.outputs.tree }}
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          TREE: ${{ needs.changes.outputs.tree }}
+        run: test "$(git rev-parse 'HEAD^{tree}')" = "$TREE"
       - *setup-go
       # Match setup-go v7's platform prefix and path order so CI can reuse
       # existing caches and share them with stress and release builds.
@@ -350,6 +380,8 @@ jobs:
       # What the changes job says a change can affect, against its table.
       - if: ${{ !cancelled() }}
         run: tools/ci-changes.sh --self-test
+      - if: ${{ !cancelled() && (!inputs.ref || hashFiles('tools/ci-mac-reuse-test.sh') != '') }}
+        run: tools/ci-mac-reuse-test.sh
       # The committed API code is what make gen makes from the protos, with the plugins it pins.
       - if: ${{ !cancelled() }}
         run: |

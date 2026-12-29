@@ -127,6 +127,8 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 - Go and Dart paths select the corresponding jobs. Shared fixtures can trigger both. Mac packaging also depends on `app/macos`, `pubspec.yaml` files, `pubspec.lock` and `cmd/`.
 - Unknown paths, workflow files, `tools/`, `packaging/`, the Makefile and protos trigger all jobs. Check the rules with `tools/ci-changes.sh --self-test`.
 
+For a single merge pushed to `main`, `tools/ci-mac-reuse.sh` checks whether the same repository's PR into `main` passed CI with a successful **Mac checks** job on the exact merged Git tree. If so, the push skips the Mac job. Other checks still run. An API error, an older workflow or a different tree means no reuse. Test with `tools/ci-mac-reuse-test.sh`.
+
 `make twins` (`tools/twins`) checks every push and pull request on Linux. A partial change to a group in `tools/twins/twins.txt` requires a `Twins:` line. Stale entries also fail. See [Twins](agents/conventions.md#twins).
 
 ### Platform jobs
