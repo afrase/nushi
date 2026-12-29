@@ -8,7 +8,8 @@ import 'package:nushi/theme/theme.dart';
 
 /// The cards on a phone's draft, in one row that a finger moves sideways,
 /// however many there are: the chat keeps the screen. One that comes is
-/// brought in sight. Each of [cards] has what it is of, to know it by.
+/// brought in sight. Each of [cards] has what it is of, to know it by,
+/// looked up at each build: never a picture's bytes.
 class DraftStrip extends StatefulWidget {
   const new(this.cards, {super.key});
 
@@ -45,7 +46,8 @@ class _DraftStripState extends State<DraftStrip> {
   void didUpdateWidget(DraftStrip old) {
     super.didUpdateWidget(old);
     final came = _place();
-    if (came == null) return;
+    // One edited in its place stays there.
+    if (came == null || widget.cards.length <= old.cards.length) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final card = came.currentContext;
       if (!mounted || card == null) return;

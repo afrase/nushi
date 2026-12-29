@@ -97,7 +97,7 @@ class DraftCards extends StatelessWidget {
         ),
       for (final (i, image) in images.indexed)
         (
-          image,
+          ObjectKey(image),
           _image(
             context,
             image,

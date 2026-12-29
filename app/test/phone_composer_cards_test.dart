@@ -5,6 +5,7 @@ import 'package:nushi/composer/draft_strip.dart';
 import 'package:nushi/composer/replies.dart' show Reply;
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ImageData;
 import 'package:nushi/images/removable.dart';
 
 import 'fake_daemon.dart';
@@ -36,6 +37,30 @@ void _expectApart(WidgetTester tester, Finder card, Rect other) {
   expect((face.center - x.center).distance, lessThan(0.5));
   final all = tester.getRect(card);
   expect(all.expandToInclude(x), all);
+}
+
+/// A photo, whose hash reads all its bytes, as a message's does.
+class _Photo extends Fake implements ImageData {
+  int reads = 0;
+
+  @override
+  String get mimeType => 'image/png';
+
+  @override
+  List<int> get data => const [1];
+
+  @override
+  // A count for the test alone.
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) => identical(this, other);
+
+  @override
+  // A count for the test alone.
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode {
+    reads++;
+    return 1;
+  }
 }
 
 void main() {
@@ -84,6 +109,36 @@ void main() {
       await settled(tester);
       expect(fernState(phone).draft.images.value, [images.first, images.last]);
       expect(find.byType(Image), findsNothing, reason: 'none opened');
+      await endPhone(tester, phone);
+    });
+
+    testWidgets('typing reads no picture, and a reply edited stays where it '
+        'is: $name', (tester) async {
+      final (phone, _) = await openFern(tester, size: size, scale: scale);
+      final draft = fernState(phone).draft;
+      final photo = _Photo();
+      draft.images.value = [photo];
+      await settled(tester);
+      expect(find.text('Image'), findsOne);
+      await write(tester, 'Water');
+      await write(tester, 'Water bed 2');
+      expect(photo.reads, 0);
+      draft.images.value = const [];
+      Reply reply(int i) =>
+          (quote: 'Bed $i', text: 'please water bed $i', from: '');
+      draft.replies.value = [for (var i = 1; i <= 6; i++) reply(i)];
+      await settled(tester);
+      final row = Scrollable.of(
+        tester.element(find.byType(DraftChip).first),
+      ).position..jumpTo(60);
+      await settled(tester);
+      draft.replies.value = [
+        reply(1),
+        (quote: 'Bed 2', text: 'please leave bed 2', from: ''),
+        ...draft.replies.value.skip(2),
+      ];
+      await settled(tester);
+      expect(row.pixels, 60);
       await endPhone(tester, phone);
     });
 
