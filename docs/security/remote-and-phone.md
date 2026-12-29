@@ -101,7 +101,7 @@ Anyone holding a paired phone has full access to chats, permissions, terminals, 
 ### Search, menu filters and folder paths on the phone
 
 - **Reads:** The browser edits search terms, menu filters and the folder path in **New chat**. Nushi asks it to turn off autocorrection, spelling and form autocomplete for all three.
-- **Sends:** Search terms and filters stay on the phone. Starting a chat sends the chosen folder, including a path you typed, to the daemon.
+- **Sends:** Search terms and filters stay on the phone. In [model search](running-agents.md#model-choices), Return picks the highlighted result. Starting a chat sends the chosen folder, including a path you typed, to the daemon.
 - **See:** `app/lib/controls/browser_line_web.dart`, `app/lib/phone/new_chat_screen.dart`, [ADR 0175](../adr/0175-the-phone-edits-plain-text.md).
 
 ### Renaming a chat on the phone

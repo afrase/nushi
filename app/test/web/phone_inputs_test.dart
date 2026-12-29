@@ -3,11 +3,14 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/composer/config_picks.dart';
+import 'package:nushi/composer/pickers.dart';
 import 'package:nushi/controls/browser_line_web.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/inbox_parts.dart';
 import 'package:nushi/phone/new_chat_screen.dart';
 import 'package:nushi/phone/pair_screen.dart';
@@ -15,6 +18,7 @@ import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/platform.dart';
 import 'package:nushi/phone/start_bar.dart';
 import 'package:nushi/phone/ui.dart';
+import 'package:nushi/settings/settings.dart' show recentModels;
 import 'package:web/web.dart' as web;
 
 import '../fake_daemon.dart';
@@ -121,6 +125,71 @@ void main() {
       expect(find.byType(BrowserLine), findsNothing);
     },
   );
+
+  testWidgets('provider search takes digits and picks only a matching model', (
+    tester,
+  ) async {
+    final model = ConfigOption(
+      id: 'model',
+      category: 'model',
+      current: 'garden/sprout',
+      values: [
+        ConfigValue(group: 'garden', name: 'Sprout', value: 'garden/sprout'),
+        ConfigValue(group: 'grove', name: 'Sprout 2', value: 'grove/sprout-2'),
+      ],
+    );
+    final picks = ConfigPicks(() => [model]);
+    addTearDown(picks.dispose);
+    addTearDown(() => recentModels.value = []);
+    final chosen = <String>[];
+    await showPhonePage(
+      tester,
+      Scaffold(
+        body: Center(
+          child: Pickers(
+            options: [model],
+            picks: picks,
+            onPick: (id, value) async => chosen.add(value),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(MenuField));
+    await tester.pumpAndSettle();
+    final input = mountLine(tester);
+    expect(input.placeholder, 'Search models or providers');
+    expect(input.style.pointerEvents, 'auto');
+    expect(input.getAttribute('autocorrect'), 'off');
+    await focusEditor(tester, input);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1, character: '1');
+    input
+      ..value = '1'
+      ..dispatchEvent(web.Event('input'));
+    await tester.pumpAndSettle();
+    expect(find.text('No match'), findsOneWidget);
+    enterIn(input);
+    await tester.pumpAndSettle();
+    expect(chosen, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(input.value, isEmpty);
+    input
+      ..value = 'grove 2'
+      ..dispatchEvent(web.Event('input'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 302);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('Sprout 2')).bottom,
+      lessThanOrEqualTo(844 - 302),
+    );
+    enterIn(input, code: 229);
+    expect(chosen, isEmpty);
+    enterIn(input);
+    await tester.pumpAndSettle();
+    expect(chosen, ['grove/sprout-2']);
+    expect(find.byType(BrowserLine), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   testWidgets('a folder picked instead of the typed path clears the input', (
     tester,

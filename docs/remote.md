@@ -56,7 +56,7 @@ Press Return to start a new line. Tap **Send** to send your message. While the a
 - Select text in the chat and tap **Reply** to quote it. Return adds the reply to your draft. Tap its card to edit it, then tap **Save** or press Return. Neither action sends the message.
 - Tap **+ › Paste** to insert copied text at the cursor, replace a selection or attach a screenshot. Your browser may ask you to confirm. You can also touch and hold the message box for the phone’s own Paste menu.
 - Before the first message, dismiss the keyboard to see the folder and worktree choices below the box.
-- While the keyboard is open, tap **+** to change the model, access or other agent options. They also move there when space is tight.
+- While the keyboard is open, tap **+** to change the model, access or other agent options. They also move there when space is tight. In **Search models or providers**, numbers are part of your search. Return picks the highlighted result.
 - Tap the magnifying glass to find a chat by title, agent, project or path, such as `work/seeds`. It searches the listed chats on the phone, not their messages. **Recent** and **Pinned** each show how many matched.
 - The bar at the bottom shows whether your computer is connected. Tap it for **Settings**, or tap **New chat**.
 - Scroll up for older messages. Tap **↓** for the latest. A chat left scrolled up opens at the same line, or a little off it once the screen's width has changed and the text wraps anew. It opens at the latest instead when it needs you, when that part was rewound, or when it's further up than one request for older messages reaches (about 2,000 items). While the agent needs you it's amber, beside **Waiting for you**. Scrolling keeps the keyboard open. Tap the transcript to dismiss it.
