@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the API version reported by Ping. Bump it when methods are added.
-const Version = 198
+const Version = 199
 
 // Release is the version a release build stamps in (make package's
 // VERSION, through -ldflags -X), "" in a build that isn't packaged
@@ -223,10 +223,11 @@ var macOnly = map[string]bool{
 	nushiv1connect.NushiServiceLogoutMcpServerProcedure: true,
 	// A connection says where a key goes: a changed address would send it
 	// to another server.
-	nushiv1connect.NushiServiceListConnectionsProcedure:  true,
-	nushiv1connect.NushiServiceSaveConnectionProcedure:   true,
-	nushiv1connect.NushiServiceDeleteConnectionProcedure: true,
-	nushiv1connect.NushiServiceTestConnectionProcedure:   true,
+	nushiv1connect.NushiServiceListConnectionsProcedure:    true,
+	nushiv1connect.NushiServicePreviewDeshiPromptProcedure: true,
+	nushiv1connect.NushiServiceSaveConnectionProcedure:     true,
+	nushiv1connect.NushiServiceDeleteConnectionProcedure:   true,
+	nushiv1connect.NushiServiceTestConnectionProcedure:     true,
 	// The browser comes back to this computer.
 	nushiv1connect.NushiServiceSignInChatGPTProcedure:  true,
 	nushiv1connect.NushiServiceSignOutChatGPTProcedure: true,

@@ -747,6 +747,9 @@ service NushiService {
   // its own file. No answer has a key. This computer's only, as an address
   // says where a key goes. API 187.
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+  // Checks a draft or expands it with sample values. Local socket only.
+  // Never saves it or opens a chat. API 199.
+  rpc PreviewDeshiPrompt(PreviewDeshiPromptRequest) returns (PreviewDeshiPromptResponse);
   // Adds a connection, or changes the one of its name, and keeps its key in
   // the system's key store. On another server than before, the stored key
   // and the headers are dropped first. API 187.
@@ -5961,6 +5964,8 @@ message ListConnectionsResponse {
   // setting deshi.prompt). API 190. From API 198 both deshi.prompt and
   // deshi.instructions accept Go text templates for new chats.
   string deshis_prompt = 4;
+  // Suggestions for the two editable templates, in display order. API 199.
+  repeated DeshiTemplateField template_fields = 5;
 }
 
 message SaveConnectionRequest {
@@ -6170,4 +6175,27 @@ message GetDeshiSpendingResponse {
   map<string, SessionSpend> providers = 2;
   map<string, SessionSpend> folders = 3;
   ActivityReport activity = 4;
+}
+
+message DeshiTemplateField {
+  string name = 1;
+  string description = 2;
+  // The same examples as PreviewDeshiPrompt, never actual chat data.
+  string git = 3;
+  string plain = 4;
+}
+
+message PreviewDeshiPromptRequest {
+  string text = 1;
+  // deshi.prompt, including the legacy placeholders, vs deshi.instructions.
+  bool system = 2;
+  // False while typing: only parse and check field names. Never execute.
+  bool render = 3;
+  // Linux outside Git instead of macOS in a Git repository.
+  bool plain = 4;
+}
+
+message PreviewDeshiPromptResponse {
+  string result = 1;
+  string problem = 2;
 }
