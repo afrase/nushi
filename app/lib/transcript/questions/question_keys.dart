@@ -75,7 +75,8 @@ extension _QuestionKeys on _QuestionCardState {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
-    // Keys typed into a box on the card (an "Other" answer) are its own.
+    // The browser gets first refusal while an input method is composing.
+    if (_box.hasFocus) return _onBoxKey(e);
     if (e is KeyUpEvent || !_focus.hasPrimaryFocus) {
       return KeyEventResult.ignored;
     }
@@ -139,7 +140,7 @@ extension _QuestionKeys on _QuestionCardState {
   /// caret can't go that way move a one-choice question's pick, the keys
   /// staying in the box, or go to a many-choice question's last or first
   /// option.
-  KeyEventResult _onBoxKey(FocusNode _, KeyEvent e) {
+  KeyEventResult _onBoxKey(KeyEvent e) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;
     if (composingKey(e) case final ime?) return ime;
     final k = e.logicalKey;

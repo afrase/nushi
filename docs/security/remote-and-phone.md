@@ -126,9 +126,15 @@ Archiving a chat stops its agent and closes its terminals. Swiping left in the c
 
 ### Checking spelling on the phone
 
-- **Reads:** The browser edits the draft in a plain text area. Nushi enables spelling there and in other multiline fields that allow autocorrection. The pairing link has autocorrection and spelling turned off.
+- **Reads:** The browser edits the message draft in a plain text area with spelling enabled. Single-line fields, including answers to questions, have spelling off. The pairing link has autocorrection and spelling turned off.
 - **Limits:** The browser and keyboard control how they process the draft. Check their settings if you want to avoid online spelling services. Nushi makes no spelling request to the daemon or a dictionary service.
 - **See:** `app/lib/controls/browser_field_web.dart`, `app/lib/phone/keyboard_web.dart`, [ADR 0083](../adr/0083-spell-check-is-the-macs-own.md).
+
+### Question cards on the phone
+
+- **Reads:** The browser edits a free-text answer or a note on a choice. Nushi asks it to disable form autocomplete.
+- **Sends:** Submitting a question card sends the selected choices and included answers to the daemon with `AnswerQuestion`. In a single question, Return in the field submits the answer. With several questions, it advances to the next question or the review. Return to confirm a keyboard candidate does neither.
+- **See:** `app/lib/transcript/questions/`, [ADR 0175](../adr/0175-the-phone-edits-plain-text.md).
 
 ### Sending a message from the phone
 
