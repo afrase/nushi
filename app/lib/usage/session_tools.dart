@@ -159,15 +159,13 @@ String _skillState(String state) => switch (state) {
     if (t.kind == 'bash' || t.kind == 'call') failed += t.failed.toInt();
   }
   if (bash + calls == 0) return ('Nothing used', 'No command or tool ran.');
-  final what = calls == 0
-      ? 'All of them commands.'
-      : bash == 0
-      ? 'All of them tools of MCP servers.'
-      : '${counted(bash, 'command')} and '
-            '${counted(calls, 'call')} to MCP servers.';
+  final what = andList([
+    if (bash > 0) counted(bash, 'command'),
+    if (calls > 0) "${counted(calls, 'call')} to MCP servers",
+  ]);
   return (
     counted(bash + calls, 'use'),
-    '$what ${failed == 0 ? 'None failed.' : '$failed failed.'}',
+    '$what. ${failed == 0 ? 'None failed.' : '$failed failed.'}',
   );
 }
 
@@ -194,39 +192,28 @@ List<Widget> _used(ActivityReport a, String heading) {
           'rejected' => 'Calls that made no sense',
           _ => 'Looking up MCP tools',
         },
-        note: _times(t.calls),
+        toolIcon: switch (t.kind) {
+          'bash' => Icons.terminal_rounded,
+          'rejected' => Icons.block_rounded,
+          _ => Icons.search_rounded,
+        },
+        value: _times(t.calls),
         body: (_) => _Facts(_toolFacts(t)),
       ),
     for (final name in servers.keys.toList()..sort())
       _Fold(
         key: ValueKey(('used server', name)),
         title: plainName(name),
-        note: _serverUses(servers[name]!),
-        body: (_) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            for (final t in servers[name]!)
-              _Facts([
-                (
-                  switch (t.kind) {
-                    'list' => 'Listed its tools',
-                    'explain' => 'Read about ${plainName(t.tool)}',
-                    'rejected' => '${plainName(t.tool)}, refused',
-                    _ => plainName(t.tool),
-                  },
-                  _times(t.calls),
-                ),
-                ..._toolFacts(t),
-              ]),
-          ],
-        ),
+        toolIcon: Icons.dns_outlined,
+        value: _serverUses(servers[name]!),
+        body: (_) => _ServerActivity(servers[name]!),
       ),
     for (final s in skills)
       _Fold(
         key: ValueKey(('used skill', s.name, s.file)),
         title: 'Skill ${plainName(s.name)}',
-        note: _times(s.loads),
+        toolIcon: Icons.description_outlined,
+        value: _times(s.loads),
         body: (_) => _Facts([
           ('Added to the context', _tokens(s.tokens)),
           ('File', plainName(s.file)),
@@ -235,11 +222,29 @@ List<Widget> _used(ActivityReport a, String heading) {
   ];
 }
 
+/// Connect the name to its count. A long name may use the whole line.
+Widget _toolTitle(Widget title, IconData icon, Color color) => Row(
+  spacing: 10,
+  children: [
+    Icon(icon, size: 16, color: color),
+    Expanded(
+      child: LayoutBuilder(
+        builder: (_, box) => Row(
+          children: [
+            ConstrainedBox(constraints: box.loosen(), child: title),
+            const Expanded(child: Divider(indent: 12, thickness: 1)),
+          ],
+        ),
+      ),
+    ),
+  ],
+);
+
 String _serverUses(List<ToolActivity> tools) {
   final calls = tools
       .where((t) => t.kind == 'call')
       .fold(Int64.ZERO, (n, t) => n + t.calls);
-  if (calls > 0) return _times(calls);
+  if (calls > 0) return counted(calls.toInt(), 'call');
   return tools.any((t) => t.kind != 'rejected')
       ? 'Looked up, not used'
       : 'Tried, not used';

@@ -17,6 +17,7 @@ import 'package:nushi/usage/usage_rows.dart' show tabular;
 
 part 'inspector_rows.dart';
 part 'retained_context.dart';
+part 'server_activity.dart';
 part 'session_spend.dart';
 part 'session_tools.dart';
 part 'spending_totals.dart';

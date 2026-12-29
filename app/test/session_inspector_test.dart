@@ -41,10 +41,18 @@ ActivityReport _activity() => ActivityReport(
       waitMs: Int64(5),
     ),
     ToolActivity(
+      kind: 'explain',
+      server: 'pantry',
+      tool: 'weigh',
+      calls: Int64.ONE,
+      resultTokens: Int64(125),
+      waitMs: Int64(4),
+    ),
+    ToolActivity(
       kind: 'call',
       server: 'pantry',
       tool: 'weigh',
-      calls: Int64(3),
+      calls: Int64(2),
       resultTokens: Int64(3900),
       waitMs: Int64(198),
       repeated: Int64(1),
@@ -53,6 +61,14 @@ ActivityReport _activity() => ActivityReport(
       starts: Int64(1),
       startupMs: Int64(67),
       bytes: Int64(18200),
+    ),
+    ToolActivity(
+      kind: 'call',
+      server: 'pantry',
+      tool: 'check_stock',
+      calls: Int64.ONE,
+      resultTokens: Int64(1600),
+      waitMs: Int64(2100),
     ),
   ],
 );
@@ -143,7 +159,7 @@ InspectSessionResponse _report(InspectSessionRequest q) {
     ..missing = Int64(1)
     ..unpriced = Int64(1)
     ..shellMs = Int64(810)
-    ..mcpMs = Int64(203);
+    ..mcpMs = Int64(2307);
   final before = q.at == 19;
   return InspectSessionResponse(
     at: q.at == 0 ? Int64(24) : q.at,
@@ -391,6 +407,60 @@ void main() {
       expect(find.textContaining('1 failed'), findsOneWidget);
       expect(find.text('Needs trust'), findsOneWidget);
       await render(tester, find.byType(MaterialApp), 'tools-$width');
+      // The same server appears again under Ready to use.
+      final used = find.text('pantry').first;
+      await tester.tap(used);
+      await tester.pumpAndSettle();
+      expect(find.text('3 calls'), findsOneWidget);
+      expect(top('weigh'), top('3.9k'));
+      expect(top('weigh'), top('198 ms'));
+      expect(top('Listed tools'), top('290'));
+      expect(top('Read about weigh'), top('125'));
+      expect(top('Tool calls'), lessThan(top('weigh')));
+      expect(top('check_stock'), lessThan(top('Lookups')));
+      expect(top('Lookups'), lessThan(top('Listed tools')));
+      expect(find.text('1 failed'), findsOneWidget);
+      expect(find.text('1 repeated input'), findsOneWidget);
+      expect(find.text('1 result cut short'), findsOneWidget);
+      final server = find.byKey(
+        const ValueKey<Object>(('used server', 'pantry')),
+      );
+      final rules = find.descendant(of: server, matching: find.byType(Divider));
+      final leader = tester.getRect(rules.first);
+      expect(leader.left, greaterThanOrEqualTo(tester.getTopRight(used).dx));
+      expect(
+        leader.right,
+        lessThan(tester.getTopLeft(find.text('3 calls')).dx),
+      );
+      final rule = tester.getRect(rules.at(1));
+      expect(rule.left, tester.getTopLeft(find.text('weigh')).dx);
+      expect(rule.right, tester.getTopRight(find.text('3.9k')).dx);
+      expect(rule.top, greaterThan(top('weigh')));
+      expect(rule.bottom, lessThanOrEqualTo(top('check_stock')));
+      Future<void> renderServer(int size) => render(
+        tester,
+        find.byType(MaterialApp),
+        'tools-used-$size',
+        crop: tester.getRect(server),
+      );
+      await renderServer(width);
+      if (width == 720) {
+        tester.view.physicalSize = const Size(520, 860);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('2 times, waited 198 ms, 3.9k result tokens'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('1 time, waited 2s, 1.6k result tokens'),
+          findsOneWidget,
+        );
+        await renderServer(520);
+        tester.view.physicalSize = const Size(720, 860);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(used);
+      await tester.pumpAndSettle();
       await open('pantry');
       await open('View');
       expect(find.textContaining('{"type":"object"}'), findsOneWidget);
@@ -417,7 +487,9 @@ void main() {
     collapsedWidgets.value = {};
     var report = _report(InspectSessionRequest());
     report.turns.last.title = '';
-    report.activity.tools.removeWhere((t) => t.kind != 'call');
+    report.activity.tools.removeWhere(
+      (t) => t.kind != 'call' || t.tool != 'weigh',
+    );
     report.activity.tools.single.kind = 'rejected';
     final fake = FakeDaemon([chat('c', 'deshi', 'Bread')])
       ..on(
@@ -459,7 +531,11 @@ void main() {
     await open('Back to now');
     await open('Tools');
     expect(find.text('Tried, not used'), findsOneWidget);
-    await open('pantry');
+    await tester.tap(find.text('pantry').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Refused attempts'), findsOneWidget);
+    expect(find.text('Tool calls'), findsNothing);
+    expect(find.text('weigh'), findsOneWidget);
     await open('Cost');
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
     expect(

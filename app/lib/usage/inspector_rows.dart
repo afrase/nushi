@@ -79,6 +79,7 @@ class _Fold extends StatefulWidget {
     required ValueKey<Object> super.key,
     this.value = '',
     this.note,
+    this.toolIcon,
     this.share,
     this.color,
   });
@@ -86,6 +87,7 @@ class _Fold extends StatefulWidget {
   final String title;
   final String value;
   final String? note;
+  final IconData? toolIcon;
 
   /// How long its bar is beside those of the other rows; null: none.
   final double? share;
@@ -113,6 +115,12 @@ class _FoldState extends State<_Fold> {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final wide = MediaQuery.sizeOf(context).width >= 800;
+    final title = Text(
+      widget.title,
+      style: theme.ui(t.text, weight: _open ? FontWeight.w600 : null),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -139,12 +147,14 @@ class _FoldState extends State<_Fold> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 2,
                     children: [
-                      Text(
-                        widget.title,
-                        style: theme.ui(t.text),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      if (widget.toolIcon case final icon?)
+                        _toolTitle(
+                          title,
+                          icon,
+                          _open ? t.accentInk : t.textSecondary,
+                        )
+                      else
+                        title,
                       if (widget.note case final note?)
                         Text(
                           note,
@@ -245,6 +255,17 @@ class _Bar extends StatelessWidget {
   }
 }
 
+/// A rule across the whole row keeps a distant value with its label.
+Widget _ruled(List<Widget> rows) => Column(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
+    for (final (i, row) in rows.indexed) ...[
+      if (i > 0) const Divider(height: 13, thickness: 1),
+      row,
+    ],
+  ],
+);
+
 /// Names on the left and what each comes to on the right.
 class _Facts extends StatelessWidget {
   const new(this.facts, {this.note});
@@ -255,28 +276,24 @@ class _Facts extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 6,
-      children: [
-        for (final (name, value) in facts)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 24,
-            children: [
-              Expanded(child: Text(name, style: theme.ui(t.textSecondary))),
-              Expanded(
-                child: Text(
-                  value,
-                  textAlign: TextAlign.end,
-                  style: tabular(theme.ui(t.text)),
-                ),
+    return _ruled([
+      for (final (name, value) in facts)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 24,
+          children: [
+            Expanded(child: Text(name, style: theme.ui(t.textSecondary))),
+            Expanded(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: tabular(theme.ui(t.text)),
               ),
-            ],
-          ),
-        if (note case final note?) _Note(note),
-      ],
-    );
+            ),
+          ],
+        ),
+      if (note case final note?) _Note(note),
+    ]);
   }
 }
 
@@ -355,23 +372,17 @@ class _LinesState extends State<_Lines> {
   Widget build(BuildContext context) {
     final n = widget.count;
     final shown = _all || n <= _Lines.first ? n : _Lines.first;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < shown; i++) widget.line(i),
-        if (shown < n)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: LinkText(
-                'Show all $n',
-                onTap: () => setState(() => _all = true),
-              ),
-            ),
+    return _ruled([
+      for (var i = 0; i < shown; i++) widget.line(i),
+      if (shown < n)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: LinkText(
+            'Show all $n',
+            onTap: () => setState(() => _all = true),
           ),
-      ],
-    );
+        ),
+    ]);
   }
 }
 
