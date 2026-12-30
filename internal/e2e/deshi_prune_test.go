@@ -74,3 +74,31 @@ func TestDeshiPruneContext(t *testing.T) {
 		t.Error("the transcript changed on reopen")
 	}
 }
+
+// The model can ask for the next batch without waiting for a user message.
+func TestDeshiPruneAgainInOneTurn(t *testing.T) {
+	b := newBakery(t,
+		fake.Reply{fake.Command{Command: "cat flour"}, fake.Command{Command: "cat loaves"}},
+		fake.Reply{toNushi("prune_context", `{"calls":["c1"]}`)},
+		fake.Reply{toNushi("prune_context", `{}`)},
+		fake.Reply{toNushi("prune_context", `{"calls":["c2"]}`)},
+		fake.Reply{fake.Text("Counted.")})
+	flour, loaves := strings.Repeat("spelt ", 1000), strings.Repeat("loaf ", 1000)
+	testcheck.Write(t, filepath.Join(b.folder, "flour"), flour)
+	testcheck.Write(t, filepath.Join(b.folder, "loaves"), loaves)
+	b.allowPruning(true)
+	b.say(b.id, "Count both")
+	reqs := modelRequests(b.server)
+	if len(reqs) != 5 || !strings.Contains(string(reqs[3].Body), "1 of 1") {
+		t.Fatal("the second list should offer only the remaining output")
+	}
+	last := string(reqs[4].Body)
+	if strings.Contains(last, flour) || strings.Contains(last, loaves) ||
+		!strings.Contains(last, "$DESHI_CHAT/out/c1.txt") || !strings.Contains(last, "$DESHI_CHAT/out/c2.txt") {
+		t.Error("expected both batches to take effect during the same turn")
+	}
+	shown := transcript(b.get(b.id).Items)
+	if !strings.Contains(shown, flour) || !strings.Contains(shown, loaves) {
+		t.Error("the transcript should retain both results")
+	}
+}

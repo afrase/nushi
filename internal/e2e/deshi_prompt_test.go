@@ -5,7 +5,6 @@ package e2e
 import (
 	"encoding/json"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -19,8 +18,8 @@ import (
 )
 
 // opening checks the first user message, not the fixed tool definitions or
-// the system prompt. The provider gets a separate text block for each fact.
-func opening(t *testing.T, request fake.Request, folder, servers string) string {
+// the system prompt. Generated context and user text are separate parts.
+func opening(t *testing.T, request fake.Request, folder, servers, message string) string {
 	t.Helper()
 	var sent struct {
 		System   string
@@ -33,18 +32,19 @@ func opening(t *testing.T, request fake.Request, folder, servers string) string 
 	if len(sent.Messages) == 0 || sent.Messages[0].Role != "user" {
 		t.Fatal("expected a user message first")
 	}
-	var blocks []string
-	for _, block := range sent.Messages[0].Content {
-		blocks = append(blocks, block.Text)
+	parts := sent.Messages[0].Content
+	if len(parts) != 2 || parts[1].Text != message {
+		t.Fatal("expected one context part followed by the user’s message")
 	}
-	text := strings.Join(blocks, "\n")
-	if !strings.Contains(text, "<environment>\ncwd: "+folder+"\nsystem: ") ||
+	text := parts[0].Text
+	if !strings.HasPrefix(text, "<context>\n<environment>\ncwd: "+folder+"\nsystem: ") ||
+		!strings.HasSuffix(text, "\n</context>") || strings.Contains(text, "\n\n") ||
 		strings.Contains(sent.System, folder) || strings.Contains(sent.System, "<environment>") || strings.Contains(text, "<note ") {
 		t.Errorf("unexpected system prompt %q or context %q", sent.System, text)
 	}
 	want := "<mcp_servers>\n" + servers + "\n</mcp_servers>"
 	t.Logf("system: %d bytes; servers: %d bytes", len(sent.System), len(want))
-	if !slices.Contains(blocks, want) || strings.Count(text, "<mcp_servers>") != 1 {
+	if !strings.Contains(text, "</environment>\n"+want+"\n") || strings.Count(text, "<mcp_servers>") != 1 {
 		t.Errorf("expected just the server names %q in %q", want, text)
 	}
 	return text
@@ -52,8 +52,14 @@ func opening(t *testing.T, request fake.Request, folder, servers string) string 
 
 func TestDeshiOpeningNote(t *testing.T) {
 	b := newBakery(t, fake.Reply{fake.Text("Hello.")})
+	description := strings.Repeat("Check the dough. ", 5)
+	b.skill(b.folder, "proof", proof(description, proofSteps))
 	b.say(b.id, "Hello")
-	if got := opening(t, modelRequests(b.server)[0], b.folder, "- nushi"); strings.Contains(got, "<jira>") {
+	got := opening(t, modelRequests(b.server)[0], b.folder, "- nushi", "Hello")
+	if !strings.Contains(got, "- proof: "+description[:77]+"...\n</skills>") || strings.Contains(got, proofSteps) {
+		t.Error("expected an 80-character skill description without the instructions")
+	}
+	if strings.Contains(got, "<jira>") {
 		t.Errorf("unexpected issue in %s", got)
 	}
 }
@@ -101,7 +107,7 @@ func TestDeshiDiscoversNushisTools(t *testing.T) {
 	if len(requests) != 3 {
 		t.Fatalf("expected two lookups, got %d requests", len(requests))
 	}
-	note := opening(t, requests[0], b.folder, "- nushi")
+	note := opening(t, requests[0], b.folder, "- nushi", "Hello")
 	if !strings.Contains(note, "<jira>\n"+issue.Key+"\n</jira>") || strings.Contains(string(requests[0].Body), "prune_context") {
 		t.Errorf("expected only the linked issue key alongside the server list: %s", note)
 	}

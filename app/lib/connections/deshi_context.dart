@@ -60,7 +60,12 @@ class DeshiContext extends StatelessWidget {
           'Example context',
           SingleChildScrollView(
             child: SelectableText(
-              include ? '$_context\n$_instructions' : _context,
+              [
+                '<context>',
+                _blocks,
+                if (include) _instructions,
+                '</context>',
+              ].join('\n'),
               style: theme.code(theme.t.text, size: 12),
             ),
           ),
@@ -78,7 +83,7 @@ class DeshiContext extends StatelessWidget {
   }
 }
 
-const _context = '''
+const _blocks = '''
 <environment>
 cwd: /work/bakery
 system: Linux (amd64)

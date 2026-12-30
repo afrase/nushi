@@ -147,7 +147,7 @@ Claude needs a relative link. Choose **⋯ › Link for Claude…** to create `.
 If a worktree's root lacks `.agents/skills`, Deshi uses the main checkout's. Of two skills with one name, the first counts. The page says why Deshi can't use a skill, such as a broken file.
 
 - **Load a skill yourself.** Start a message with `/name`, for example `/proof the rye page`. Quotes and review comments can come first. The chat shows **Load skill: proof** below your message. If the skill is off or broken, Nushi sends nothing to the model and says why.
-- **Let the model choose.** The first message lists skill names, file locations and short descriptions. The model can read the file with Bash when useful. A very long list is shortened, your own skills first. The page marks skills that chats know only by name or not at all. `/name` still loads them.
+- **Let the model choose.** The first message lists skill names, file locations and descriptions of up to 80 characters each. The model can read the file with Bash when useful. A very long list is shortened, your own skills first. The page marks skills that chats know only by name or not at all. `/name` still loads them.
 - **Change a skill.** Open chats pick up changes with the next message, without a reload. A skill written during a turn joins the `/` menu when the turn ends. One added outside the chat works at once if you type its name.
 - **Turn a skill off.** The switch covers every skill of that name in all folders. Deshi keeps it in `~/.deshi/skills.json` or `$DESHI_HOME`, and `deshi skills` shares it. Skill files stay unchanged.
 

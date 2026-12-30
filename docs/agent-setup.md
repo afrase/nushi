@@ -164,7 +164,7 @@ Under **More options › Models**, **Choose a model** sets the API, context and 
 
 #### Context
 
-Deshi sends the chat folder, system and start date with your first message. It lists [MCP servers](mcp-and-skills.md#deshi) by name and [skills](mcp-and-skills.md#skills-in-deshi) by file and description. A chat linked to Jira includes a separate block with just the issue key. This context is separate from the system prompt.
+In a new chat, Deshi puts a `<context>` block before your first message, separate from the system prompt. It includes the chat folder, system, start date, [MCP server names](mcp-and-skills.md#deshi) and [skills](mcp-and-skills.md#skills-in-deshi) with short descriptions. A chat linked to Jira includes just the issue key in `<jira>`. Existing chats and their forks keep their original layout.
 
 In **Settings › Model providers › Context**, choose **Show example** to see the format with sample data. The example follows **Include project instructions**. It doesn't read project files or contact a model.
 
@@ -172,7 +172,7 @@ In **Settings › Model providers › Context**, choose **Show example** to see 
 
 In **Settings › Model providers › Context**, turn on **Let Deshi trim old tool results** to let the model make room in long chats. It’s off by default. The setting applies to open Deshi chats too.
 
-The model can replace large command outputs and tool images with file references in later requests. Deshi shows a notice and keeps the original results in your transcript. A shorter request can still cost more if the provider can’t reuse cached input.
+The model can replace large command outputs and tool images with file references in later requests. It can select up to 20 results at a time and repeat the selection in the same turn. Deshi shows a notice and keeps the original results in your transcript. A shorter request can still cost more if the provider can’t reuse cached input.
 
 Turning the switch off prevents further trimming by the model. It doesn’t restore earlier results to the model’s context. [Rewind](chats.md#rewind) to before the change to restore them. Automatic compaction works either way.
 
@@ -199,7 +199,7 @@ You can't sign in from the phone. Chats on the plan work there.
 
 Deshi sends the key as `Authorization: Bearer` or `X-Api-Key`, whichever the gateway takes.
 
-Gateways can group requests by the chat ID in `X-Session-Id`. To use another header, edit the entry's `headers` in `~/.deshi/connections.json`. For example, use `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
+Gateways can identify the app by `X-Title: Deshi` and group requests by the chat ID in `X-Session-Id`. To replace or remove either header, edit the provider’s `headers` in `~/.deshi/connections.json` or `$DESHI_HOME/connections.json`. For example, use `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
 
 #### System prompt
 

@@ -444,11 +444,14 @@ void main() {
       final text = tester
           .widget<SelectableText>(find.byType(SelectableText))
           .data!;
-      expect(text, contains('<environment>\ncwd: /work/bakery'));
+      expect(text, startsWith('<context>\n<environment>\ncwd: /work/bakery'));
+      expect(text, isNot(contains('\n\n')));
       expect(text, contains('<mcp_servers>\n- gopls\n- nushi\n</mcp_servers>'));
       expect(text, contains('<skills>'));
       expect(text, contains('<jira>\nLOAF-21\n</jira>'));
       expect(text.contains('AGENTS.md'), instructions);
+      final last = instructions ? '</instructions>' : '</jira>';
+      expect(text, endsWith('$last\n</context>'));
       await tapInSight(tester, buttonLabeled('Done'));
     }
 
