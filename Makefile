@@ -25,6 +25,8 @@ endif
 CHROME := $(if $(filter Linux,$(OS)),$(or $(CHROME_EXECUTABLE),$(shell command -v google-chrome 2>/dev/null)),yes)
 RELEASE := app/build/macos/Build/Products/Release/Nushi.app
 HELPER := $(RELEASE)/Contents/Helpers/Nushi Daemon.app
+# The daemon make package builds, until it moves into $(HELPER).
+PACKAGED := bin/package/nushid
 # local.mk (not committed) holds this machine's own settings (CLAUDE_SCHEMAS).
 -include local.mk
 # The identity package signs with: NUSHI_SIGN, else the first Apple Development
@@ -52,7 +54,7 @@ MACOS_CGO := -O2 -g -mmacosx-version-min=$(MACOS_MIN)
 # start the daemon and the app on the real data folder. make run does.
 .DEFAULT_GOAL := help
 
-.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go test-go-ci stress stress-all stress-timings twins test-packages test-app test-timings test-web lint lint-go lint-portable lint-dart lint-linux lint-darwin lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
+.PHONY: help run daemon stop app package package-app package-daemon package-mac sign package-linux install gen gen-tools test-go test-go-ci stress stress-all stress-timings twins test-packages test-app test-timings test-web lint lint-go lint-portable lint-dart lint-linux lint-darwin lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
 
 help:
 	@echo "make run starts the daemon and the app; make check runs every check. Targets:"
@@ -89,14 +91,28 @@ mermaid:
 # A release app with nushid inside, in a background-only helper app
 # (ADR 0036), signed with $(SIGN). The app starts it when no daemon is running,
 # and launchd at login through start-daemon when Start at login is on.
+# Flutter's build and the daemon's run side by side, and the app is put
+# together only once both succeed. It is make that runs them, not a shell's
+# &, whose job would outlive Ctrl-C. make package-mac runs one, then the other.
+package:
+	$(MAKE) --no-print-directory -j2 package-mac
+
+package-app: mermaid
+	cd app && flutter build macos --release --build-name "$(firstword $(subst -, ,$(VERSION)))" --build-number "$(BUILD)"
+	rm -rf "$(RELEASE)/Contents/MacOS/nushid" "$(RELEASE)/Contents/Helpers"
+
 # nushid alone is built for arm64 wherever this runs: an Intel Mac builds
 # a release's when no arm64 one is free (release.yml), and Go would build
 # for that Mac, and leave out cgo for another. The app is universal.
-package: mermaid
-	cd app && flutter build macos --release --build-name "$(firstword $(subst -, ,$(VERSION)))" --build-number "$(BUILD)"
-	rm -rf "$(RELEASE)/Contents/MacOS/nushid" "$(RELEASE)/Contents/Helpers"
+# Outside the app, which Xcode is writing, and not make daemon's bin/nushid,
+# which may be running. nice, as Flutter's build is the longer one.
+package-daemon:
+	rm -f $(PACKAGED)
+	CGO_ENABLED=1 GOARCH=arm64 CGO_CFLAGS="$(MACOS_CGO)" CGO_LDFLAGS="$(MACOS_CGO)" nice go build -ldflags "-X github.com/afrase/nushi/internal/api.Release=$(VERSION)" -o $(PACKAGED) ./cmd/nushid
+
+package-mac: package-app package-daemon
 	mkdir -p "$(HELPER)/Contents/MacOS" "$(HELPER)/Contents/Resources"
-	CGO_ENABLED=1 GOARCH=arm64 CGO_CFLAGS="$(MACOS_CGO)" CGO_LDFLAGS="$(MACOS_CGO)" go build -ldflags "-X github.com/afrase/nushi/internal/api.Release=$(VERSION)" -o "$(HELPER)/Contents/MacOS/nushid" ./cmd/nushid
+	mv $(PACKAGED) "$(HELPER)/Contents/MacOS/nushid"
 	cp app/macos/Daemon/Info.plist "$(HELPER)/Contents/"
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(RELEASE)/Contents/Info.plist"
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(HELPER)/Contents/Info.plist"

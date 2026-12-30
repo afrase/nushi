@@ -229,7 +229,7 @@ From the app directory, run `flutter test test/fonts_windows_test.dart test/shel
 
 ### Install locally
 
-On Mac, `make install` copies the release build to `~/Applications`. `make package` embeds the daemon in `Contents/Helpers/Nushi Daemon.app` and checks the bundle with `tools/check-bundle.sh`. It uses `NUSHI_SIGN` or the first "Apple Development" identity. Without either, ad hoc signing causes new permission prompts after each install.
+On Mac, `make install` copies the release build to `~/Applications`. `make package` builds the app and the daemon side by side. If either fails, it lets the other finish, then stops without packaging. To build one after the other, run `make package-mac`. Packaging embeds the daemon in `Contents/Helpers/Nushi Daemon.app` and checks the bundle with `tools/check-bundle.sh`. It uses `NUSHI_SIGN` or the first "Apple Development" identity. Without either, ad hoc signing causes new permission prompts after each install.
 
 The installed daemon keeps its old build until restart. From API 77, the app requests a restart when idle (ADR 0056). Only restart manually when no agent is running. Stop the installed daemon by PID. Run `open -n -g "$HOME/Applications/Nushi.app/Contents/Helpers/Nushi Daemon.app" --args -login`. Check `nushid.log` for `nushid started … api=<n>`.
 
