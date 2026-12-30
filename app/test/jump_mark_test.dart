@@ -251,6 +251,17 @@ void main() {
     final mouse = await addMouse(tester);
     await mouse.moveTo(face.center);
     await tester.pump();
+    await tester.pump(Motion.standard ~/ 2);
+    final mid = _painter(tester).arrow!.progress;
+    expect(mid, closeTo(0.5, 0.01));
+    await render(tester, _face, 'orbit-to-arrow');
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(_painter(tester).arrow!.progress, mid);
+    await tester.pump(Motion.standard ~/ 2);
+    expect(_painter(tester).arrow!.progress, lessThan(mid));
+    await mouse.moveTo(face.center);
+    await tester.pumpAndSettle();
     expect(_logo, findsNothing);
     expect(_arrow, findsOneWidget);
     expect(tester.getRect(_face), face);
@@ -259,12 +270,12 @@ void main() {
     expect(jumped, 1);
 
     await mouse.moveTo(Offset.zero);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(_logo, findsOneWidget);
 
     // From the keyboard: focused, the arrow; Enter jumps.
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(_arrow, findsOneWidget);
     expect(_logo, findsNothing);
     expect(tester.getRect(_face), face);
@@ -293,8 +304,58 @@ void main() {
 
     // Under the pointer the arrow, in the idle arrow's ink.
     await addMouse(tester, tester.getCenter(_face));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(tester.widget<Icon>(_arrow).color, t.text);
+  });
+
+  testWidgets('Reduce Motion goes straight to the arrow', (tester) async {
+    await tester.pumpWidget(themed(_one(), still: true));
+    await addMouse(tester, tester.getCenter(_face));
+    await tester.pump();
+    expect(_logo, findsNothing);
+    expect(_arrow, findsOne);
+  });
+
+  testWidgets('reversing a chip rise or fade keeps its position and opacity', (
+    tester,
+  ) async {
+    const key = Key('face');
+    Future<void> show(bool on) => tester.pumpWidget(
+      themed(
+        Center(
+          child: ChipFade(
+            show: on,
+            builder: (_) => const SizedBox.square(key: key, dimension: 30),
+          ),
+        ),
+      ),
+    );
+    (Offset, double) frame() => (
+      tester.getCenter(find.byKey(key)),
+      tester
+          .widget<Opacity>(
+            find.descendant(
+              of: find.byType(ChipFade),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .opacity,
+    );
+    await show(false);
+    await show(true);
+    await tester.pump(Motion.standard ~/ 4);
+    final rising = frame();
+    await show(false);
+    expect(frame(), rising);
+    await tester.pumpAndSettle();
+    await show(true);
+    await tester.pumpAndSettle();
+    await show(false);
+    await tester.pump(Motion.exit ~/ 2);
+    final leaving = frame();
+    await show(true);
+    expect(frame(), leaving);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the mark elsewhere keeps its strokes and its pace', (

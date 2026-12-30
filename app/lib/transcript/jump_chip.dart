@@ -28,6 +28,15 @@ class _ChipFadeState extends State<ChipFade>
     value: widget.show ? 1 : 0,
   )..addStatusListener((_) => setState(() {}));
 
+  // A reversal keeps the curve and path it started on: a full exit only
+  // fades, while an interrupted rise retraces the part already travelled.
+  late final _opacity = CurvedAnimation(
+    parent: _c,
+    curve: Curves.linear,
+    reverseCurve: Motion.leave.flipped,
+  );
+  bool _rising = false;
+
   @override
   void didUpdateWidget(ChipFade old) {
     super.didUpdateWidget(old);
@@ -35,14 +44,17 @@ class _ChipFadeState extends State<ChipFade>
     if (reduceMotion(context)) {
       _c.value = widget.show ? 1 : 0;
     } else if (widget.show) {
+      if (_c.isDismissed) _rising = true;
       _c.forward().ignore();
     } else {
+      if (_c.isCompleted) _rising = false;
       _c.reverse().ignore();
     }
   }
 
   @override
   void dispose() {
+    _opacity.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -59,9 +71,9 @@ class _ChipFadeState extends State<ChipFade>
           animation: _c,
           builder: (context, child) {
             final v = _c.value;
-            final rise = leaving ? 0.0 : 1 - Motion.settle.transform(v);
+            final rise = _rising ? 1 - Motion.settle.transform(v) : 0.0;
             return Opacity(
-              opacity: leaving ? 1 - Motion.leave.transform(1 - v) : v,
+              opacity: _opacity.value,
               child: Transform.translate(
                 offset: Offset(0, 6 * rise),
                 child: child,
@@ -159,6 +171,11 @@ class _JumpChipState extends State<JumpChip>
       // One face, whatever the agent does: only what's on it changes. A
       // button to VoiceOver, named by its tooltip, as RoundButton is.
       final size = phone ? JumpChip.round : JumpChip.face;
+      final arrow = Icon(
+        Icons.arrow_downward,
+        size: phone ? 18 : 14,
+        color: color,
+      );
       chip = Pressable(
         onTap: widget.onTap,
         tooltip: needs ? 'Needs you: jump to latest' : 'Jump to latest',
@@ -181,17 +198,13 @@ class _JumpChipState extends State<JumpChip>
             look,
             radius: BorderRadius.circular(NushiTheme.pill),
           ),
-          child: mark && !look.hover && !look.focus
-              // In the running ink, as a working chat's dot, and large
-              // enough to be seen at a glance: a state cue (#51).
-              ? Logo(
-                  color: t.running,
+          child: !mark
+              ? arrow
+              : _Orbit(
                   size: size * 0.8,
-                  turning: true,
-                  outerTurn: JumpChip.outerTurn,
-                  innerTurn: JumpChip.innerTurn,
-                )
-              : Icon(Icons.arrow_downward, size: phone ? 18 : 14, color: color),
+                  arrow: arrow,
+                  pointing: look.hover || look.focus,
+                ),
         ),
       );
     } else {
@@ -229,6 +242,38 @@ class _JumpChipState extends State<JumpChip>
     return Transform.translate(
       offset: Offset(0, -hopHeight(ranMs / hopFor.inMilliseconds)),
       child: chip,
+    );
+  }
+}
+
+/// Only the glyph changes. At the arrow end no one listens to the pulse.
+class _Orbit extends StatelessWidget {
+  const new({required this.size, required this.arrow, required this.pointing});
+
+  final double size;
+  final Icon arrow;
+  final bool pointing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = NushiTheme.of(context).t;
+    Widget glyph(double p) => p == 1
+        ? arrow
+        : Logo(
+            color: Color.lerp(t.running, arrow.color, p)!,
+            size: size,
+            turning: true,
+            outerTurn: JumpChip.outerTurn,
+            innerTurn: JumpChip.innerTurn,
+            arrow: p == 0 ? null : (progress: p, size: arrow.size!),
+          );
+    final target = pointing ? 1.0 : 0.0;
+    if (reduceMotion(context)) return glyph(target);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: target),
+      duration: Motion.standard,
+      curve: Curves.easeInOut,
+      builder: (context, value, _) => glyph(value),
     );
   }
 }

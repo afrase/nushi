@@ -327,7 +327,7 @@ Use one level of cards without outlines (ADR [0111](adr/0111-surfaces-and-floati
 
 In a plan, update the count immediately and ease the progress bar over `Motion.standard`. As a step draws its check, pass the running dot to the next visible step. Don’t move the dot across skipped steps or between plans.
 
-Jump to latest shows ↓ on hover or focus. While work runs, use `Logo(turning:)` on `pulseClock` in `running` at 0.8 of the face with rings at least 1.5 thick. The amber Needs you pill takes priority.
+Jump to latest shows ↓ on hover or focus. While work runs, use `Logo(turning:)` on `pulseClock` in `running` at 0.8 of the face with rings at least 1.5 thick. Straighten the outer ring into the arrow over `Motion.standard` and reverse on exit. Keep the target fixed. The amber Needs you pill takes priority.
 
 ### Vim mode
 
