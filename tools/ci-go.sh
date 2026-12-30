@@ -1,26 +1,63 @@
 #!/bin/bash
 # Called by make test-go-ci with the same isolated Git config as make test-go.
+# make lint-darwin takes its folders from --darwin-lint.
 set -euo pipefail
 export LC_ALL=C
+
+# Compare build inputs to pick up build constraints as well as file suffixes.
+inputs() {
+    go list -json=ImportPath,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles ./... |
+        jq -r '(.ImportPath | sub("^github.com/afrase/nushi"; ".")) as $p |
+            (.GoFiles + .CgoFiles + .TestGoFiles + .XTestGoFiles)[]? | "\($p) \(.)"' |
+        sort -u
+}
+
+# Write the files only Darwin builds to $1/darwin-only.
+darwin_only() {
+    GOOS=darwin CGO_ENABLED=1 inputs > "$1/darwin"
+    GOOS=linux CGO_ENABLED=1 inputs > "$1/linux"
+    comm -23 "$1/darwin" "$1/linux" > "$1/darwin-only"
+}
+
+# Linux has no Mac SDK, so it can't lint keychain's cgo for Darwin, nor
+# nushid, which imports it. make lint-go checks both on a Mac.
+needs_mac='^\./(cmd/nushid|internal/keychain) '
+
+darwin_lint() {
+    dir=$(mktemp -d)
+    trap 'rm -rf "$dir"' EXIT
+    export GOARCH=arm64
+    darwin_only "$dir"
+    # Without cgo a file that needs it is left out, not reported.
+    GOOS=darwin CGO_ENABLED=0 inputs > "$dir/no-cgo"
+    unseen=$(comm -23 "$dir/darwin" "$dir/no-cgo" | sed -E "\\#$needs_mac#d")
+    folders=$(sed -E "\\#$needs_mac#d; s/ .*//" "$dir/darwin-only" | sort -u)
+    if [[ -n "$unseen" ]]; then
+        printf 'ci-go: lint-darwin would skip these cgo files. Add their folders to needs_mac:\n%s\n' "$unseen" >&2
+        exit 1
+    fi
+    # golangci-lint without folders would lint everything.
+    if [[ -z "$folders" ]]; then echo 'ci-go: no Darwin-only files found' >&2; exit 1; fi
+    echo "$folders"
+}
+
+case "${1-}" in
+--darwin-lint) darwin_lint; exit ;;
+esac
+
 case "$RUNNER_OS" in
 Linux)
     set -- -race ./...
     ;;
 macOS)
     # Run whole packages so shared tests exercise the Darwin implementation too.
-    # Compare build inputs to pick up build constraints as well as file suffixes.
-    inputs() {
-        go list -json=ImportPath,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles ./... |
-            jq -r '.ImportPath as $p | (.GoFiles + .CgoFiles + .TestGoFiles + .XTestGoFiles)[]? | "\($p) \(.)"' |
-            sort -u
-    }
-    inputs > "$RUNNER_TEMP/darwin-files"
-    GOOS=linux CGO_ENABLED=1 inputs > "$RUNNER_TEMP/linux-files"
-    # Share runtime-only packages with the changes job.
+    darwin_only "$RUNNER_TEMP"
+    # The last four need a Mac without a Darwin file: /private/tmp, the sleep
+    # clock, the process tree and the file watcher.
     packages=$(
         {
-            comm -23 "$RUNNER_TEMP/darwin-files" "$RUNNER_TEMP/linux-files" | cut -d ' ' -f 1
-            tools/ci-changes.sh --mac-runtime | sed 's|^|github.com/afrase/nushi/|'
+            cut -d ' ' -f 1 "$RUNNER_TEMP/darwin-only"
+            printf './internal/%s\n' claude features/schedule agentproc features/servers
         } | sort -u
     )
     set --

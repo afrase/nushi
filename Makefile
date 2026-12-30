@@ -52,7 +52,7 @@ MACOS_CGO := -O2 -g -mmacosx-version-min=$(MACOS_MIN)
 # start the daemon and the app on the real data folder. make run does.
 .DEFAULT_GOAL := help
 
-.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go test-go-ci stress stress-all stress-timings twins test-packages test-app test-timings test-web lint lint-go lint-portable lint-dart lint-linux lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
+.PHONY: help run daemon stop app package sign package-linux install gen gen-tools test-go test-go-ci stress stress-all stress-timings twins test-packages test-app test-timings test-web lint lint-go lint-portable lint-dart lint-linux lint-darwin lint-windows check golden-diff renders lines relay relay-web icons web web-fonts web-cut mermaid screenshots gallery claude-record
 
 help:
 	@echo "make run starts the daemon and the app; make check runs every check. Targets:"
@@ -89,11 +89,14 @@ mermaid:
 # A release app with nushid inside, in a background-only helper app
 # (ADR 0036), signed with $(SIGN). The app starts it when no daemon is running,
 # and launchd at login through start-daemon when Start at login is on.
+# nushid alone is built for arm64 wherever this runs: an Intel Mac builds
+# a release's when no arm64 one is free (release.yml), and Go would build
+# for that Mac, and leave out cgo for another. The app is universal.
 package: mermaid
 	cd app && flutter build macos --release --build-name "$(firstword $(subst -, ,$(VERSION)))" --build-number "$(BUILD)"
 	rm -rf "$(RELEASE)/Contents/MacOS/nushid" "$(RELEASE)/Contents/Helpers"
 	mkdir -p "$(HELPER)/Contents/MacOS" "$(HELPER)/Contents/Resources"
-	CGO_CFLAGS="$(MACOS_CGO)" CGO_LDFLAGS="$(MACOS_CGO)" go build -ldflags "-X github.com/afrase/nushi/internal/api.Release=$(VERSION)" -o "$(HELPER)/Contents/MacOS/nushid" ./cmd/nushid
+	CGO_ENABLED=1 GOARCH=arm64 CGO_CFLAGS="$(MACOS_CGO)" CGO_LDFLAGS="$(MACOS_CGO)" go build -ldflags "-X github.com/afrase/nushi/internal/api.Release=$(VERSION)" -o "$(HELPER)/Contents/MacOS/nushid" ./cmd/nushid
 	cp app/macos/Daemon/Info.plist "$(HELPER)/Contents/"
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(RELEASE)/Contents/Info.plist"
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(HELPER)/Contents/Info.plist"
@@ -225,13 +228,12 @@ $(GOVULNCHECK): tools/lint/go.mod tools/lint/go.sum
 # known vulnerabilities in the code the daemon, the relay and the tools call
 # (govulncheck asks vuln.go.dev, so this needs the network). CI runs the
 # parts as jobs of their own (.github/workflows/ci.yml); make check runs
-# everything they do, and tools/ci-changes.sh's self-test (what CI's jobs
-# skip for a change, ADR 0129).
+# everything they do.
 lint: lint-go lint-dart lint-linux lint-windows
-	tools/ci-changes.sh --self-test
 
-# Mac CI includes the native lint. Linux CI already runs golangci-lint for
-# both architectures, so it needs only the rules and vulnerability checks.
+# CI runs all of this on a Mac, nightly and by hand. Pull requests and
+# pushes have lint-portable, lint-linux, lint-darwin and lint-windows, on
+# Linux.
 lint-go: lint-portable $(GOLANGCI)
 	$(CI_TIMER) $(GOLANGCI) run ./...
 
@@ -252,6 +254,15 @@ lint-portable: $(GOVULNCHECK)
 lint-linux: $(GOLANGCI)
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOLANGCI) run ./...
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(GOLANGCI) run ./...
+
+# The packages with Darwin-only files, linted for Darwin without cgo:
+# anywhere. tools/ci-go.sh finds them, all but cmd/nushid and
+# internal/keychain, which need the Mac SDK (lint-go, on a Mac). A new one
+# that needs it fails here. unparam is off: it judges a function by its
+# uses across the module and is wrong about a part of it.
+lint-darwin: $(GOLANGCI)
+	folders=$$(tools/ci-go.sh --darwin-lint) && \
+	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 $(GOLANGCI) run --disable unparam $$folders
 
 # Every package linted for Windows without cgo (ADR 0124; golangci-lint
 # type-checks every package, tests included, and its govet is a superset

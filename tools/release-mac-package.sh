@@ -4,9 +4,10 @@
 # the release then builds the app itself, when there is none or on any
 # doubt. It waits for nothing and runs nothing from the package.
 #
-# Only runs GitHub says ran on main at exactly this commit count: ci.yml's
-# for a push, mac.yml's nightly or by hand. Their workflow is then the
-# commit's own and their caches main's, as the release's are. A pull
+# Only runs GitHub says ran on main at exactly this commit count: mac.yml's,
+# nightly or by hand, or ci.yml's for a push, which kept an app until
+# 2026-12-30. Their workflow is then the commit's own and their caches
+# main's, as the release's are. A pull
 # request's never does, even for the same tree: GitHub doesn't say which
 # merge it built, and a commit since removed can have filled its caches.
 #

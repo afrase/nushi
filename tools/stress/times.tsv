@@ -317,7 +317,6 @@ internal/gitstore	TestRestoreTreeAfterTheTreeWasRemoved	0.89
 internal/gitstore	TestRestoreTreeLeavesOtherFiles	0.63
 internal/gitstore	TestWhen	0.55
 internal/homebrew	*	3.38
-internal/homebrew	TestReleaseDraftPlacesADraftAsPublishingWill	0.67
 internal/imagefit	*	11.08
 internal/imagefit	TestFit	9.77
 internal/imagesize	*	1.24
