@@ -1,8 +1,7 @@
-// "Try it" in the Changes chapter: a few lines of a diff you can comment on, then send the comments to the agent
-// as one message, as the Changes tab does. It's a small mock; the screenshot beside it is the real app.
+// A local example of reviewing a diff. Nothing leaves this page.
 (() => {
   const box = document.querySelector('.demo');
-  if (!box) return;
+  box.closest('.review').hidden = false;
   const diff = box.querySelector('.demo-diff');
   const count = box.querySelector('.demo-count');
   const send = box.querySelector('.demo-send');
@@ -13,11 +12,17 @@
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function refresh() {
     const n = comments.size;
-    count.textContent = n ? `${n} comment${n > 1 ? 's' : ''}` : 'Click a line to comment';
+    count.textContent = n ? `${n} comment${n > 1 ? 's' : ''}` : 'Pick a line to comment';
     send.disabled = !n;
     send.textContent = n ? `Send ${n} to Claude` : 'Send to Claude';
   }
-  function closeDraft() { draft?.remove(); draft = null; }
+  function closeDraft() {
+    if (!draft) return;
+    const comment = comments.get(draft.line);
+    if (comment) comment.el.hidden = false;
+    draft.remove();
+    draft = null;
+  }
   function open(line) {
     closeDraft();
     const form = document.createElement('div');
@@ -52,9 +57,10 @@
         line2.after(el);
         comments.set(line2, { text: v, el });
       }
-    } else if (old) old.el.hidden = false;
+    }
     closeDraft();
     refresh();
+    line2.focus({ preventScroll: true });
   });
   send.addEventListener('click', () => {
     const n = comments.size;
@@ -68,8 +74,16 @@
     sent.setAttribute('role', 'status');
     sent.innerHTML = `<p class="you">${n} review comment${n > 1 ? 's' : ''} on feed/handler.go</p><p class="agent"><span class="ag">Cl</span>On it. ${n > 1 ? `Going through all ${n}.` : 'Fixing that line.'}</p><button type="button" class="btn-grey">Again</button>`;
     foot.hidden = true;
+    diff.inert = true;
     box.append(sent);
-    sent.querySelector('button').addEventListener('click', () => { sent.remove(); foot.hidden = false; diff.querySelector('.dl').focus(); });
+    const again = sent.querySelector('button');
+    again.focus({ preventScroll: true });
+    again.addEventListener('click', () => {
+      sent.remove();
+      foot.hidden = false;
+      diff.inert = false;
+      diff.querySelector('.dl').focus();
+    });
   });
   refresh();
 })();

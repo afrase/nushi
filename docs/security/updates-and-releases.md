@@ -8,6 +8,12 @@
 - **Not covered:** The cask clears quarantine, bypassing Gatekeeper. Anyone who can publish an `afrase/nushi` release or push to `afrase/homebrew-tap` controls what `brew install` runs.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), `.github/workflows/release.yml`.
 
+### The public site
+
+- **Writes:** The copy button puts the displayed Homebrew command on the clipboard. It does not run it.
+- **Sends:** The browser requests fonts from Google Fonts. Review comments in the sample diff stay in the page, even when you choose **Send to Claude**.
+- **See:** `site/index.html`, `site/page.js`, `site/demo.js`.
+
 ### The release workflow
 
 Publishing a release runs the tagged commit's `.github/workflows/release.yml`. The tag author controls job steps and permissions, including on a [beta branch](../adr/0108-beta-versions.md). A manual run from `main` uses that branch's workflow against the selected tag.

@@ -1,198 +1,234 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nushi: every coding agent, one window</title>
-<meta name="description" content="A Mac and Linux app that runs Claude, Codex, Pi and the other coding agents you already have side by side, with their diffs, previews, pull requests, Jira, terminals and your phone.">
+<title>Nushi: Your coding agents. One window.</title>
+<meta name="description" content="Run Claude, Codex, Pi and more side by side. Review changes and merge pull requests without switching apps. Free and open source for macOS and Linux, with a Windows preview.">
 <meta property="og:title" content="Nushi">
-<meta property="og:description" content="Every coding agent you already have, side by side in one window. Free and open source, for Mac and Linux.">
+<meta property="og:description" content="Run Claude, Codex, Pi and more side by side. Review changes and merge pull requests without switching apps. Free and open source.">
 <meta property="og:image" content="images/hero.png">
-<meta name="theme-color" content="#0B1217">
+<meta name="theme-color" content="#090a0d">
 <link rel="icon" href="brand/icon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="horizon.webp">
+<link rel="preload" as="image" href="planets.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<!-- Motion is opt-in: without JS, or under Reduce Motion, the page is plain and still, and nothing waits on an animation. -->
-<script>document.documentElement.classList.add('js'); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion');</script>
+<link rel="stylesheet" href="tour.css">
+<script src="scene.js" defer></script>
+<script src="page.js" defer></script>
+<script src="tour.js" defer></script>
+<script src="demo.js" defer></script>
 </head>
-<body>
+<body id="top">
 <a class="skip" href="#main">Skip to content</a>
-<!-- The orrery (scene.js): Nushi's mark as a small 3D solar system behind the page, blurred by depth. -->
-<div class="sky" aria-hidden="true"></div>
-
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 1 1 1h14q1 0 1-1v-4"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4q0-1-2-1H5Q3 3 3 5v8q0 2 2 2"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+</svg>
 <header class="bar">
-  <a class="brand" href="#top"><img src="brand/mark-dark.svg" alt="" width="26" height="26"> Nushi</a>
-  <nav aria-label="Site">
-    <a href="#tour">Tour</a>
-    <a href="#install">Install</a>
-    <a href="https://github.com/afrase/nushi/wiki">Guide</a>
-    <a class="gh" href="https://github.com/afrase/nushi">GitHub</a>
-  </nav>
+  <div class="bar-inner">
+    <a class="brand" href="#top"><img src="brand/mark-dark.svg" alt="" width="36" height="36">Nushi</a>
+    <button type="button" class="menu" aria-label="Navigation" aria-controls="nav" aria-expanded="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg>
+    </button>
+    <nav aria-label="Site" id="nav">
+      <a href="#tour">Tour</a>
+      <a href="#agents">Agents</a>
+      <a href="#phone">Mobile</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/afrase/nushi/wiki">Guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </nav>
+    <a class="github" href="https://github.com/afrase/nushi">
+      <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor" stroke="none"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+  </div>
 </header>
 
 <main id="main">
-  <!-- Each [data-cam] element is a stop on the camera's path: "elevation azimuth distance blur focus flat labels".
-       Its .slot (or, on wide screens, the element named by data-slot-wide) says where the system sits on screen. -->
-  <section id="top" class="hero" data-cam="0.32 -0.35 3.6 0.9 Claude 0 0">
-    <div class="hero-text">
-      <h1><span class="h1a">Every coding agent.</span> <em class="h1b">One window<span class="dot">.</span></em></h1>
-      <p class="lede">Claude, Codex, Pi and the others you already have, side by side.</p>
-      <p class="lede two">Each chat is the agent's own session, so you can carry it on in a terminal.</p>
-      <div class="cta">
-        <button class="brew" type="button" data-copy="brew install --cask afrase/tap/nushi" aria-label="Copy the Homebrew install command">
-          <code>brew install --cask afrase/tap/nushi</code><span class="copied" aria-live="polite">Copy</span>
-        </button>
-        <a class="button" href="https://github.com/afrase/nushi/releases/latest">Download</a>
+  <section class="intro" aria-labelledby="headline">
+    <div class="sky" aria-hidden="true"></div>
+    <canvas class="stars" aria-hidden="true"></canvas>
+    <h1 id="headline">Your coding agents.<br><span>One window.</span></h1>
+    <p class="lede">Run Claude, Codex, Pi and more side by side. Review changes and merge pull requests without switching apps.</p>
+    <div class="actions">
+      <a class="primary" href="https://github.com/afrase/nushi/releases/latest"><svg aria-hidden="true"><use href="#download"/></svg>Download Nushi</a>
+      <div class="brew">
+        <code>brew install --cask afrase/tap/nushi</code>
+        <button type="button" aria-label="Copy Homebrew command" title="Copy Homebrew command" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+        <span role="status"></span>
       </div>
-      <p class="fine">Free and open source (MIT). macOS 13+ on Apple silicon, or Linux.</p>
     </div>
-    <div class="hero-sky"><div class="slot"></div></div>
-  </section>
-
-  <section id="window" class="window" data-cam="0.26 0.5 3.4 1.1 sun 0 0">
-    <div class="head">
-      <h2>The chat, and everything around it.</h2>
-      <p>The plan, a subagent in its own pane, and the context, changes and pull request beside it.</p>
-    </div>
-    <div class="stage">
-      <figure class="shot hero-shot">
-        <div class="slot"></div>
-        <img src="images/hero.png" width="1600" height="1000" alt="Nushi: a Claude chat mid-turn, with tool rows and a plan, an Explore subagent in a pane beside it, and the details panel with context, pull request and background task widgets">
-      </figure>
+    <p class="fine">Free and open source <span>·</span> <a href="#install">macOS and Linux</a></p>
+    <div class="orrery" role="group" aria-label="Agent planets. Use the arrow keys to explore. Select a planet to hold it in place." hidden>
+      <button type="button" class="sun" aria-label="Send a ripple through the stardust"></button>
     </div>
   </section>
 
-  <section id="agents" class="agents" data-cam="0.44 1.3 3.3 0.8 Claude 0 1" aria-labelledby="agents-h">
-    <div class="agents-grid">
-      <div class="agents-copy">
-        <h2 id="agents-h">The agents you already use.</h2>
-        <p>Nushi runs the agent CLIs you've installed and signed in to, over the <a href="https://agentclientprotocol.com">Agent Client Protocol</a>. It has no model of its own. No CLI yet? Deshi, a small agent, is built in and works with your own API key.</p>
-      </div>
-      <div class="agents-sky"><div class="slot"></div></div>
+  <section id="tour" aria-label="Nushi tour">
+    <div class="views" role="tablist" aria-label="Workspace views" hidden>
+      <button type="button" id="view-chat" role="tab" aria-controls="window">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M8 4v16m8-16v16"/></svg>
+        Workspace
+      </button>
+      <button type="button" id="view-changes" role="tab" aria-controls="changes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h8M6 3v8m8 6h8M5 20 19 4"/></svg>
+        Changes
+      </button>
+      <button type="button" id="view-preview" role="tab" aria-controls="preview">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>
+        Previews
+      </button>
+      <button type="button" id="view-pr" role="tab" aria-controls="pr">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M5 8v8m14 0V9q0-4-4-4h-4m3-3-3 3 3 3"/></svg>
+        Pull requests
+      </button>
+      <button type="button" id="view-jira" role="tab" aria-controls="jira">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 2 2 4-5m-6 13 2 2 4-5m4-7h10M12 17h10"/></svg>
+        Jira
+      </button>
+      <button type="button" id="view-terminal" role="tab" aria-controls="terminal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 7 7-7 7m9 0h9"/></svg>
+        Terminal
+      </button>
     </div>
-    <div class="roster">
-      <ul class="track" aria-label="Agents Nushi runs">
-        <li tabindex="0" data-agent="Claude">Claude</li>
-        <li tabindex="0" data-agent="Codex">Codex</li>
-        <li tabindex="0" data-agent="Ante">Ante</li>
-        <li tabindex="0" data-agent="OpenCode">OpenCode</li>
-        <li tabindex="0" data-agent="Pi">Pi</li>
-        <li tabindex="0" data-agent="PiG">PiG</li>
-        <li tabindex="0" data-agent="oh-my-pi">oh-my-pi</li>
-        <li tabindex="0" data-agent="Antigravity">Antigravity</li>
+
+    <figure class="slide" id="window">
+      <a class="screen" title="Open full-size image" href="images/hero.png">
+        <img src="images/hero.png" width="1600" height="1000" fetchpriority="high" alt="A Claude chat with tool calls, a plan and an Explore subagent beside it. The details panel shows context and a pull request.">
+      </a>
+      <figcaption>Follow the plan in the chat, open a subagent in its own pane and check how much context you have left.</figcaption>
+    </figure>
+    <figure class="slide" id="changes">
+      <a class="screen" title="Open full-size image" href="images/changes.png">
+        <img src="images/changes.png" width="1280" height="800" loading="lazy" alt="The Changes tab with a file tree and a side-by-side diff with two review comments">
+      </a>
+      <figcaption>Compare files side by side or read a unified diff. Leave comments on individual lines, then send them together.</figcaption>
+    </figure>
+    <figure class="slide" id="preview">
+      <a class="screen" title="Open full-size image" href="images/preview.png">
+        <img src="images/preview.png" width="1280" height="800" loading="lazy" alt="A Markdown design note previewed beside the chat that wrote it">
+      </a>
+      <figcaption>Watch Markdown, HTML, images, PDFs, CSVs and Mermaid diagrams update as the agent edits. Open the source to make changes yourself.</figcaption>
+    </figure>
+    <figure class="slide" id="pr">
+      <a class="screen" title="Open full-size image" href="images/pull-request.png">
+        <img src="images/pull-request.png" width="1280" height="800" loading="lazy" alt="The Pull request tab with merge status above the description and comments">
+      </a>
+      <figcaption>See what’s blocking a merge above the checks, reviews and threads. Send a failing check to the agent, then merge from the same tab.</figcaption>
+    </figure>
+    <figure class="slide" id="jira">
+      <a class="screen" title="Open full-size image" href="images/jira.png">
+        <img src="images/jira.png" width="1280" height="800" loading="lazy" alt="A sprint’s Jira issues grouped by status, with their assignees">
+      </a>
+      <figcaption>Start a chat from a Jira issue. Nushi gives it a worktree named after the issue, with its own checkout and branch.</figcaption>
+    </figure>
+    <figure class="slide" id="terminal">
+      <a class="screen" title="Open full-size image" href="images/terminal.png">
+        <img src="images/terminal.png" width="1280" height="800" loading="lazy" alt="A test run in a terminal under a chat">
+      </a>
+      <figcaption>Open a terminal under any chat. Quit the desktop app and your tests keep running in the background.</figcaption>
+    </figure>
+  </section>
+
+  <section id="agents" class="feature" aria-labelledby="agents-h">
+    <div class="copy">
+      <div class="eyebrow">Agents</div>
+      <h2 id="agents-h">Keep your setup.</h2>
+      <p>Nushi works with the coding agents you’ve already installed. Your logins, settings and chat history stay with each agent. You can even start a chat in Nushi and continue it in your terminal.</p>
+      <p>No agents installed? Deshi comes built in. Connect your own model provider or use your ChatGPT plan.</p>
+      <a class="more" href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md">Set up your agents <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <div class="system">
+      <img src="brand/mark-dark.svg" width="74" height="74" loading="lazy" alt="">
+      <ul aria-label="Supported agents">
+        <li><a href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md#claude">Claude</a></li>
+        <li><a href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md#codex">Codex</a></li>
+        <li><a href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md#opencode">OpenCode</a></li>
+        <li><a href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md#pi">Pi</a></li>
+        <li><a href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md#ante">Ante</a></li>
+        <li><a href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md#oh-my-pi">oh-my-pi</a></li>
+        <li><a href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md#freehand">Freehand</a></li>
+        <li><a href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md#pig">PiG</a></li>
+        <li><a href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md#antigravity">Antigravity</a></li>
+        <li><a href="https://github.com/afrase/nushi/blob/main/docs/agent-setup.md#deshi">Deshi</a></li>
       </ul>
     </div>
   </section>
 
-  <section id="tour" class="tour" aria-label="What sits beside the chat">
-    <div class="steps">
-      <article class="step is-on" data-cam="0.30 2.1 3.5 1.0 Codex 0 0" data-slot-wide="#frame-slot">
-        <h2><button type="button" class="step-b">Review the changes.</button></h2>
-        <p>A side-by-side or unified diff of the chat's work. Comment on lines, and the agent gets all your comments in one message.</p>
-        <figure class="shot step-shot"><div class="slot"></div><img loading="lazy" src="images/changes.png" width="1280" height="800" alt="The Changes tab: a file tree and a side-by-side diff with two review comments"></figure>
-
-        <!-- A small working mock of commenting in Changes (demo.js). Without JS it's a still diff with one comment. -->
-        <div class="demo" aria-label="Try it: comment on a line">
-          <div class="demo-bar"><span class="demo-try">Try it</span><span class="demo-file">feed/handler.go</span><span class="demo-count" aria-live="polite">Click a line to comment</span></div>
-          <div class="demo-diff">
-            <button type="button" class="dl" data-n="12"><span class="no">12</span><span class="sg"> </span><span class="code">func (h *Handler) Feed(w http.ResponseWriter, r *http.Request) {</span></button>
-            <button type="button" class="dl del" data-n="13"><span class="no">13</span><span class="sg">−</span><span class="code">    posts, err := h.store.ListPosts(r.Context())</span></button>
-            <button type="button" class="dl add" data-n="13"><span class="no">13</span><span class="sg">+</span><span class="code">    after, err := ParseCursor(r.URL.Query().Get("after"))</span></button>
-            <button type="button" class="dl add" data-n="14"><span class="no">14</span><span class="sg">+</span><span class="code">    posts, next, err := h.page(r.Context(), after)</span></button>
-            <button type="button" class="dl" data-n="15"><span class="no">15</span><span class="sg"> </span><span class="code">    if err != nil {</span></button>
-            <button type="button" class="dl" data-n="16"><span class="no">16</span><span class="sg"> </span><span class="code">        h.fail(w, err)</span></button>
-            <button type="button" class="dl del" data-n="18"><span class="no">18</span><span class="sg">−</span><span class="code">    h.render(w, "feed", posts)</span></button>
-            <button type="button" class="dl add" data-n="19"><span class="no">19</span><span class="sg">+</span><span class="code">    h.render(w, "feed", feedPage{Posts: posts, Next: next})</span></button>
-          </div>
-          <div class="demo-foot">
-            <button type="button" class="demo-send" disabled>Send to Claude</button>
-          </div>
-        </div>
-      </article>
-
-      <article class="step" data-cam="0.42 2.9 3.4 1.0 Pi 0 0" data-slot-wide="#frame-slot">
-        <h2><button type="button" class="step-b">See files as they change.</button></h2>
-        <p>Markdown, HTML, images, PDFs, CSVs and Mermaid diagrams preview beside the chat and update as the agent rewrites them. Files open in tabs, and you can edit the source.</p>
-        <figure class="shot step-shot"><div class="slot"></div><img loading="lazy" src="images/preview.png" width="1280" height="800" alt="A Markdown design note previewed beside the chat that wrote it"></figure>
-      </article>
-
-      <article class="step" data-cam="0.30 3.7 3.5 1.0 OpenCode 0 0" data-slot-wide="#frame-slot">
-        <h2><button type="button" class="step-b">Pull requests, blockers first.</button></h2>
-        <p>Checks, reviews and threads, with what blocks the merge at the top. Send a failing check to the agent in one click, then merge from the same tab.</p>
-        <figure class="shot step-shot"><div class="slot"></div><img loading="lazy" src="images/pull-request.png" width="1280" height="800" alt="The Pull request tab: the merge status card, the description and the comments"></figure>
-      </article>
-
-      <article class="step" data-cam="0.44 4.4 3.4 1.0 PiG 0 0" data-slot-wide="#frame-slot">
-        <h2><button type="button" class="step-b">Start from a Jira issue.</button></h2>
-        <p>Your issues and sprints as a task list. Start work opens a chat in a worktree, a separate checkout on its own branch, named after the issue.</p>
-        <figure class="shot step-shot"><div class="slot"></div><img loading="lazy" src="images/jira.png" width="1280" height="800" alt="The Jira view: a sprint's issues by status, with their assignees"></figure>
-      </article>
-
-      <article class="step" data-cam="0.30 5.2 3.5 1.0 Ante 0 0" data-slot-wide="#frame-slot">
-        <h2><button type="button" class="step-b">Terminals that outlive the app.</button></h2>
-        <p>A terminal under each chat, run by a small background service. Quit Nushi and the test run keeps going.</p>
-        <figure class="shot step-shot"><div class="slot"></div><img loading="lazy" src="images/terminal.png" width="1280" height="800" alt="A terminal under a chat, showing a test run"></figure>
-      </article>
+  <section class="feature review" aria-labelledby="review-h" hidden>
+    <div class="copy">
+      <div class="eyebrow">Code review</div>
+      <h2 id="review-h">Review changes together.</h2>
+      <p>Leave comments directly on the lines that matter. Send them all to your agent in one message, with the relevant files and line numbers included.</p>
+      <p>Try it here. Nothing leaves your browser.</p>
     </div>
-
-    <div class="frame-col" aria-hidden="true">
-      <div class="frame-sticky" data-sticky>
-      <div class="frame">
-        <div class="slot" id="frame-slot"></div>
-        <div class="frame-imgs">
-          <img src="images/changes.png" width="1280" height="800" alt="" class="is-on">
-          <img src="images/preview.png" width="1280" height="800" alt="" loading="lazy">
-          <img src="images/pull-request.png" width="1280" height="800" alt="" loading="lazy">
-          <img src="images/jira.png" width="1280" height="800" alt="" loading="lazy">
-          <img src="images/terminal.png" width="1280" height="800" alt="" loading="lazy">
-        </div>
+    <div class="demo">
+      <div class="demo-bar"><span class="demo-try">Try it</span><span class="demo-file">feed/handler.go</span><span class="demo-count" aria-live="polite">Pick a line to comment</span></div>
+      <div class="demo-diff">
+        <button type="button" class="dl" data-n="12"><span class="no">12</span><span class="sg"> </span><span class="code">func (h *Handler) Feed(w http.ResponseWriter, r *http.Request) {</span></button>
+        <button type="button" class="dl del" data-n="13"><span class="no">13</span><span class="sg">−</span><span class="code">    posts, err := h.store.ListPosts(r.Context())</span></button>
+        <button type="button" class="dl add" data-n="13"><span class="no">13</span><span class="sg">+</span><span class="code">    after, err := ParseCursor(r.URL.Query().Get("after"))</span></button>
+        <button type="button" class="dl add" data-n="14"><span class="no">14</span><span class="sg">+</span><span class="code">    posts, next, err := h.page(r.Context(), after)</span></button>
+        <button type="button" class="dl" data-n="15"><span class="no">15</span><span class="sg"> </span><span class="code">    if err != nil {</span></button>
+        <button type="button" class="dl" data-n="16"><span class="no">16</span><span class="sg"> </span><span class="code">        h.fail(w, err)</span></button>
+        <button type="button" class="dl del" data-n="18"><span class="no">18</span><span class="sg">−</span><span class="code">    h.render(w, "feed", posts)</span></button>
+        <button type="button" class="dl add" data-n="19"><span class="no">19</span><span class="sg">+</span><span class="code">    h.render(w, "feed", feedPage{Posts: posts, Next: next})</span></button>
       </div>
+      <div class="demo-foot">
+        <button type="button" class="demo-send" disabled>Send to Claude</button>
       </div>
     </div>
   </section>
 
-  <section id="phone" class="phone" data-cam="0.6 5.9 3.4 0.8 sun 0 0" aria-labelledby="phone-h">
-    <div class="phone-copy">
-      <h2 id="phone-h">Answer from your phone.</h2>
-      <p>Follow chats and answer an agent's questions from your phone. It connects through a relay, a small server you run yourself, and everything it sends is end-to-end encrypted.</p>
-      <a class="more" href="https://github.com/afrase/nushi/blob/main/docs/remote.md">How the phone link works <span aria-hidden="true">→</span></a>
+  <section id="phone" class="feature" aria-labelledby="phone-h">
+    <div class="copy">
+      <div class="eyebrow">Mobile</div>
+      <h2 id="phone-h">Step away from your desk.</h2>
+      <p>Get notified when an agent needs your input. Read the conversation, answer questions and approve changes from your phone.</p>
+      <p>Everything travels through a relay you control, with end-to-end encryption.</p>
+      <a class="more" href="https://github.com/afrase/nushi/blob/main/docs/remote.md">Pair your phone <svg aria-hidden="true"><use href="#arrow"/></svg></a>
     </div>
-    <figure class="shot phone-shot"><div class="slot"></div><img loading="lazy" src="images/phone.png" width="780" height="1520" alt="The phone web app: an agent's question, answered with a tap"></figure>
+    <div class="device"><img loading="lazy" src="images/phone.png" width="780" height="1520" alt="An agent’s question with three choices in the phone web app"></div>
   </section>
 
-  <section id="install" class="install" data-cam="1.5708 6.2832 3.4 0 sun 1 0" aria-labelledby="install-h">
-    <div class="logo-slot"><div class="slot"></div><img class="still-mark" src="brand/mark-dark.svg" alt="" width="200" height="200"></div>
-    <h2 id="install-h">Install<span class="dot">.</span></h2>
+  <section id="install" aria-labelledby="install-h">
+    <h2 id="install-h">Get Nushi</h2>
+    <p>Free and open source under the MIT license.</p>
     <div class="ways">
-      <div class="way">
-        <h3>macOS <span>13+ · Apple silicon</span></h3>
-        <button class="brew" type="button" data-copy="brew install --cask afrase/tap/nushi" aria-label="Copy the Homebrew install command">
-          <code>brew install --cask afrase/tap/nushi</code><span class="copied" aria-live="polite">Copy</span>
-        </button>
-        <p>Or get the zip from <a href="https://github.com/afrase/nushi/releases/latest">Releases</a>.</p>
+      <div>
+        <h3>macOS</h3>
+        <p>Apple silicon · macOS 13 or later</p>
+        <div class="brew">
+          <code>brew install --cask afrase/tap/nushi</code>
+          <button type="button" aria-label="Copy Homebrew command" title="Copy Homebrew command" hidden><svg aria-hidden="true"><use href="#copy"/></svg></button>
+          <span role="status"></span>
+        </div>
+        <a href="https://github.com/afrase/nushi/blob/main/docs/install.md#without-homebrew">Install without Homebrew <svg aria-hidden="true"><use href="#external"/></svg></a>
       </div>
-      <div class="way">
-        <h3>Linux <span>x86_64 · arm64 · glibc 2.34+</span></h3>
-        <a class="tarball" href="https://github.com/afrase/nushi/releases/latest"><code>nushi-*-linux-*.tar.gz</code><span>Download</span></a>
-        <p>Steps in <a href="https://github.com/afrase/nushi/blob/main/docs/install.md#on-linux">Installing on Linux</a>.</p>
+      <div>
+        <h3>Linux</h3>
+        <p>x86_64 or arm64 · glibc 2.34 or later</p>
+        <a class="tarball" href="https://github.com/afrase/nushi/releases/latest"><code>nushi-*-linux-*.tar.gz</code><svg aria-hidden="true"><use href="#download"/></svg></a>
+        <a href="https://github.com/afrase/nushi/blob/main/docs/install.md#on-linux">Install on Linux <svg aria-hidden="true"><use href="#external"/></svg></a>
       </div>
     </div>
-    <p class="then">Open Settings › Agents to see which agents Nushi found. Nushi tells you when a new version is available. The <a href="https://github.com/afrase/nushi/wiki">guide</a> covers features you might miss.</p>
+    <a class="more" href="https://github.com/afrase/nushi/blob/main/docs/install.md#on-windows">Try the Windows preview <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    <p class="then">Once you’ve installed Nushi, open <strong>Settings › Agents</strong> to see which agents it found. Nushi will tell you when an update is available.</p>
   </section>
 </main>
 
 <footer>
-  <a class="brand" href="#top"><img src="brand/mark-dark.svg" alt="" width="20" height="20"> Nushi</a>
-  <span>MIT licensed.</span>
+  <a class="brand" href="#top"><img src="brand/mark-dark.svg" alt="" width="30" height="30">Nushi</a>
   <a href="https://github.com/afrase/nushi">Source</a>
   <a href="https://github.com/afrase/nushi/releases">Releases</a>
   <a href="https://github.com/afrase/nushi/wiki">Guide</a>
 </footer>
-
-<script src="scene.js" defer></script>
-<script src="page.js" defer></script>
-<script src="demo.js" defer></script>
 </body>
 </html>
