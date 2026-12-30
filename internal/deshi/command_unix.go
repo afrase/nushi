@@ -151,8 +151,8 @@ func (c *command) still() {
 	}
 }
 
-// result takes what the model is told of a call: its end, or that a command
-// goes on in the background.
+// result takes what came of a call: its end, or that a command goes on in the
+// background.
 func (v *view) result(b harness.CommandResult, at time.Time) {
 	c := v.commands[b.Call]
 	if c == nil {
@@ -166,33 +166,9 @@ func (v *view) result(b harness.CommandResult, at time.Time) {
 		v.show(c)
 		return
 	}
-	c.item.Status = "completed"
-	switch {
-	case b.How == "running":
-		// The background row already shows the job. Only remove Deshi's
-		// final handoff block, not similar text printed by the command.
-		out := b.Text
-		if strings.HasSuffix(out, "\n</job>") {
-			out, _, _ = strings.CutLast(out, `<job id="`+b.Call+`" status="running"`)
-		}
-		c.item.Text = toolcall.Fence(out)
-	case b.How == "ended" && b.Exit != nil:
-		out, last := cutLast(b.Text)
-		if !strings.HasPrefix(last, "[") { // not the line that says the exit code
-			out = b.Text
-		}
-		c.item.Text = ""
-		if strings.TrimSpace(out) != "" {
-			c.item.Text = toolcall.Fence(out)
-		}
-		if *b.Exit != 0 {
-			c.item.Status, c.item.Text = "failed", strings.TrimSpace(fmt.Sprintf("Exit code %d\n\n%s", *b.Exit, c.item.Text))
-		}
-	default:
-		c.item.Text = toolcall.Fence(b.Text)
-		if b.How != "ended" {
-			c.item.Status = "failed"
-		}
+	c.item.Status, c.item.Text = "completed", paragraphs(outcome(b), fenced(written(b)))
+	if b.How != "running" && b.How != "ended" || b.Exit != nil && *b.Exit != 0 {
+		c.item.Status = "failed"
 	}
 	c.item.Ended = at
 	if b.How == "running" || b.Left {
@@ -202,14 +178,6 @@ func (v *view) result(b harness.CommandResult, at time.Time) {
 		delete(v.commands, b.Call)
 	}
 	v.show(c)
-}
-
-// cutLast is s without its last line, and that line.
-func cutLast(s string) (rest, last string) {
-	if rest, last, ok := strings.CutLast(s, "\n"); ok {
-		return rest, last
-	}
-	return "", s
 }
 
 // ended takes the end of a command in the background, or of what one left

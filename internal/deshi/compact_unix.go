@@ -84,46 +84,26 @@ func (v *view) sums(yes bool) {
 }
 
 // compacted takes the end of a compaction: a line that says how much
-// shorter the chat is now, with what the model goes on from.
+// shorter the chat is now, with the summary.
 func (v *view) compacted(n int64, b harness.Compacted) {
 	v.waited(false) // for a request, which isn't tried again
 	if b.Request != 0 {
 		n = b.Request // the notice that it was under way
 	}
 	v.summing, v.summed = "", false
-	title := "Compacted here"
+	title, text := "Compacted here", b.Summary
 	if b.How == "plain" {
-		title = "Compacted here without the model"
+		title, text = "Compacted here without the model", withoutSummary
 	}
 	title += fmt.Sprintf(", %s to %s tokens", grouped(b.Before), grouped(b.After))
-	v.notice(v.id("k", n), model.NoticeSummary, title, summary(b.Text))
+	v.notice(v.id("k", n), model.NoticeSummary, title, text)
 	v.tellLines()
 	v.count(b.Usage)
 	v.meter(b.After)
 }
 
-// What the library tells the model beside a summary, and in place of one.
-const (
-	tellsWhere = ` The full chat so far is in "$DESHI_CHAT/log.jsonl".`
-	tellsPlain = "This chat was cut down without a summary. Look up what was done in the file named below before you go on."
-)
-
-// summary is the summary in the message that the model goes on from, or the
-// user's last messages when it wrote none. The notes that are due, the files it
-// was given and what the library tells it are left out: they are no news to
-// the user.
-func summary(text string) string {
-	if rest, ok := strings.CutPrefix(text, "<summary>"); ok {
-		text, _, _ = strings.Cut(rest, "</summary>")
-	} else if rest, ok := strings.CutPrefix(text, `<note kind="summary">`); ok {
-		text, _, _ = strings.Cut(rest, "</note>")
-	}
-	if i := strings.LastIndex(text, tellsWhere); i >= 0 {
-		text = text[:i]
-	}
-	text = strings.TrimPrefix(strings.TrimSpace(text), tellsPlain)
-	return strings.TrimSpace(text)
-}
+// withoutSummary stands in place of a summary that no model wrote.
+const withoutSummary = "No summary was written. The agent goes on from your latest messages and can look up the rest in its log of the chat."
 
 // grouped is n with a comma after each thousand.
 func grouped(n int64) string {

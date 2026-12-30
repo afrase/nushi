@@ -187,7 +187,7 @@ func TestCompact(t *testing.T) {
 		t.Errorf("the hint isn't in %s", last)
 	}
 	testcheck.NoErr(t, g.compact(sid, "", true))
-	if it := g.items(); len(it) != 3 || !strings.HasPrefix(it[2].Title, "Compacted here without the model, ") || it[2].Text != "What the user wrote last, the oldest first:\n- What grows?" {
+	if it := g.items(); len(it) != 3 || !strings.HasPrefix(it[2].Title, "Compacted here without the model, ") || it[2].Text != withoutSummary {
 		t.Errorf("got %+v", it)
 	}
 	// Live a reply has the time of its first piece, read that of its record.
@@ -202,17 +202,6 @@ func TestCompact(t *testing.T) {
 	testcheck.NoErr(t, err)
 	if got, want := testcheck.JSON(t, timeless(g.items()[1:])), testcheck.JSON(t, was); got != want {
 		t.Errorf("told again it is %s, was %s", got, want)
-	}
-}
-
-func TestSummary(t *testing.T) {
-	for _, text := range []string{
-		"<summary>\n" + tellsPlain + " Dig." + tellsWhere + "\n</summary>\n<job>\nDone.\n</job>",
-		`<note kind="summary">Dig.` + tellsWhere + `</note><note kind="servers">- shop</note>`,
-	} {
-		if got := summary(text); got != "Dig." {
-			t.Errorf("summary showed %q", got)
-		}
 	}
 }
 

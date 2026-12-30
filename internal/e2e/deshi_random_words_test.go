@@ -94,9 +94,10 @@ var wordForm = regexp.MustCompile(`\b[mrok]\d+\b`)
 
 // words are those that the model should be sent: of all from the last summary
 // on, but for notices, what deshi never got, and a command that only stands
-// there as it ran on through a rewind.
+// there as it ran on through a rewind. A plain compaction has no summary: it
+// is sent the user's messages.
 func (p *baker) words(items []*nushiv1.Item) []string {
-	words := []string{}
+	words, asked := []string{}, []string{}
 	outlived := false
 	for _, it := range asTaken(items) {
 		switch it.Kind {
@@ -106,6 +107,9 @@ func (p *baker) words(items []*nushiv1.Item) []string {
 				continue
 			}
 			words = words[:0]
+			if strings.HasPrefix(it.Title, "Compacted here without the model") {
+				words = append(words, asked...)
+			}
 		case nushiv1.ItemKind_ITEM_KIND_TOOL_CALL:
 			if outlived {
 				continue
@@ -114,8 +118,12 @@ func (p *baker) words(items []*nushiv1.Item) []string {
 			outlived = false
 		}
 		for _, w := range wordForm.FindAllString(it.Text, -1) {
-			if !p.untaken[w] {
-				words = append(words, w)
+			if p.untaken[w] {
+				continue
+			}
+			words = append(words, w)
+			if it.Kind == nushiv1.ItemKind_ITEM_KIND_USER_MESSAGE {
+				asked = append(asked, w)
 			}
 		}
 	}

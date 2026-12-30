@@ -739,7 +739,7 @@ The agent owns the session. You can resume it in a terminal. Nushi keeps a [read
 
 - After Claude compacts a session, the copy supplies earlier messages. If you edit or rewind the session elsewhere, Claude’s version takes over where the two differ.
 - Deshi keeps the whole session after compaction. If a request fails because the chat may be too long, **Compact without the model** sends nothing.
-- Select **Compacted here** to read the summary the agent kept.
+- Select **Compacted here** to read the summary the agent kept. **Compact without the model** writes none.
 
 **Settings › Chat history** can clear transcript copies or expire them after 30, 90 or 365 days. Selections persist across pages.
 

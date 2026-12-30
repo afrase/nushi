@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [`b82df3a`](https://github.com/afrase/deshi/tree/b82df3a265f1471bce2c59d1c3169d3fba76a676) (2026-12-30), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.3.0](https://github.com/afrase/deshi/tree/v0.3.0) (`e318f2e`, 2026-12-30), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -66,10 +66,10 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - The opening `<mcp_servers>` lists only names, including `nushi`. Deshi checks for changes before each message. Switching pruning on or off announces a change to `nushi`, not the name or description of `prune_context` (seen).
 - `mcp` with `server` lists tools with up to 160 characters of each description's first line. Adding `tool` returns its full description and input schema. Both lookups can connect to a server. Only adding `arguments` calls a tool (seen).
 - A call that lacks a required argument, or names a tool that isn't there, never reaches the server. The model gets the explanation, or the names there are.
-- A result ends with a line of the library's in brackets, for how the call ended (`[done in 1.2 s]`). Nushi takes it off, else a row whose text is JSON couldn't be read (seen).
-- Pictures of a result go after it, in the same message. Each goes through `Config.Fit` first, which is Nushi's `imagefit`. One that can't be read is left out, and the model is told (seen).
+- For the model, a result ends with a line of the library's in brackets on how the call ended (`[done in 1.2 s]`). `Written` doesn't have it, so a row whose text is JSON can be read (seen).
+- Pictures of a result go after it, in the same message. Each goes through `Config.Fit` first, which is Nushi's `imagefit`. The model gets eight of a call at most. One that is over that or can't be read is named in `Files`, and `Reason` says why. `Reason` also says when one couldn't be saved. A call that did more isn't failed for it, but `view_image` is (seen).
 - A tool with `Asks` waits for a person. A steered message ends it at once, and what the model called after it in the same reply isn't run (seen). A Stop ends every call.
-- `Config.Prompt` supplies the editable template. Nushi uses `DefaultPrompt()` plus four lines on progress, user interaction and verification, or the user's `deshi.prompt` instead. Deshi renders the Go template over `prompt.Data` at creation. It still fills in `{folder}`, `{system}` and `{date}` in literal text (seen).
+- `Config.Prompt` supplies the editable template. Nushi uses `DefaultPrompt()` plus two paragraphs on progress and user interaction, or the user's `deshi.prompt` instead. `DefaultPrompt()` already covers when a turn ends, `<context>` and verification, so Nushi repeats none of them. Deshi renders the Go template over `prompt.Data` at creation. It still fills in `{folder}`, `{system}` and `{date}` in literal text (seen).
 - `Config.System` is asked for a new chat's text of the program's, after the library's own. It stands in the chat's first line and stays, in a fork too. It is asked for a hidden session as for any other.
 - `Config.System` stays literal. `Config.Instructions` receives the same `prompt.Data` as the first part. Nushi uses `prompt.Render` there for `deshi.instructions` and `prompt.Check` on both settings before saving them (seen). The latter checks syntax and field names without executing the template.
 - A chat begun with an earlier version has no `mcp` tool, for good.
@@ -107,7 +107,7 @@ Read at commit `611895c`.
 - `/compact` never reaches the library, so Nushi doesn't offer a skill of that name.
 
 ## Compact, rewind, fork, ask (read, seen)
-- `Compact` runs as a turn of its own, with the cause `compact` and no message. The model writes a summary, or, asked for a plain one, nobody does: the library lists the user's messages. The note that stands for the chat ends with a sentence of the library's own, that says where the whole log is, and a plain one begins with one too. Nushi shows neither (seen).
+- `Compact` runs as a turn of its own, with the cause `compact` and no message. The model writes a summary, or, asked for a plain one, nobody does: the library lists the user's messages. `Compacted.Text` is what the model goes on from, with the library's own sentences. `Compacted.Summary` is the summary as the model wrote it, and empty for a plain one. Nushi shows `Summary`, and words of its own for a plain one (seen).
 - The library also compacts by itself, in the middle of a turn. A 413 on a compaction makes it take the plain way by itself. A 400 doesn't, as it may mean anything: the chat stays as it was and the user decides.
 - `PruneContextTool()` adds `prune_context` to a host’s tool list. Deshi runs it in the calling session. The model can list and select up to 20 eligible outputs per call and repeat both steps in one turn. Deshi can replace text that saves at least 4 KiB and tool images with file references. It keeps the calls and their status. `Shrunk.Why == ShrinkByModel` marks the change in live events and history (seen). On Messages with signed thinking, lists skip queued outputs. Deshi applies the queue only if the turn succeeds (read).
 - `Rewind` takes the number of a message of the user's, of a step's event or of a rewind. It goes to before the message, to after the whole step (all its calls), or to before that rewind. No file is changed back.
@@ -118,7 +118,8 @@ Read at commit `611895c`.
 
 ## Commands (read, seen)
 - Each runs in bash, in the chat's folder, in a process group of its own, for 120 s unless the model says another time (an hour at most). After that it goes on in the background, and its end comes as `CommandEnded`.
-- The handoff ends the result with a `<job>` block. A later block gives the outcome with end time and duration to milliseconds when known. The body names `$DESHI_CHAT/out/<call>.txt` under the session folder. Nushi shows the command output and the state from events instead of the handoff block (seen).
+- The handoff ends the result with a `<job>` block. A later block gives the outcome with end time and duration to milliseconds when known. The body names `$DESHI_CHAT/out/<call>.txt` under the session folder. Nushi shows the command output and the state from events instead (seen).
+- `CommandResult.Text` is the model's, and Nushi neither shows nor reads it. `Written` is what the command or tool wrote, in more than one part when some of a long output was left out. `Reason` says why a call was stopped, didn't run or lacks some of its output or images, so one that is done can have it too. A stopped one without it was stopped by the user. `Files` names what a tool gave that the model wasn't shown. They come from the log, so an older chat has them too (seen). In an older chat a line of the library's can stay in `Written` where it may be the command's own, and a closing tag in a summary reads `< /summary>` (read).
 - The model gets an output of up to 32 KB as it is, or less with a small window. Of a longer one it gets the start and the end, with lines over 2,000 bytes cut.
 - `Stop` ends the turn and the command it waits for, not those in the background. `StopCommand` ends one of those.
 - `Close` ends the turn and every command of the chat: a kill 2 s after the first signal.
