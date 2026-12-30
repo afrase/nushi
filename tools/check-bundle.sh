@@ -1,9 +1,16 @@
 #!/bin/sh
 # Checks a package of the app: a Mac's Nushi.app, the Linux app's folder
 # (tools/package-linux.sh) or the Windows app's (tools/package-windows.sh),
-# told apart by their shape.
-# Usage: [NUSHI_SIGN_SHA256=<hex>] tools/check-bundle.sh <Nushi.app | the Linux or Windows package's folder>
+# told apart by their shape. The Linux and Windows checks run the package's
+# nushid. The Mac's run nothing from it, and --mac allows no others, whatever
+# the package holds: the release's scripts for the signing Mac pass it.
+# Usage: [NUSHI_SIGN_SHA256=<hex>] tools/check-bundle.sh [--mac] <Nushi.app | the Linux or Windows package's folder>
 set -eu
+only=
+if [ "$1" = --mac ]; then
+  only=mac
+  shift
+fi
 app=$1
 fail() { echo "check-bundle: $*" >&2; exit 1; }
 
@@ -70,6 +77,7 @@ windows() {
 mac() {
   helper="$app/Contents/Helpers/Nushi Daemon.app"
   key() { plutil -extract "$2" raw -o - "$1/Contents/Info.plist" 2>/dev/null || true; }
+  [ -f "$app/Contents/Info.plist" ] || fail "$app isn't a Mac app"
   [ -x "$helper/Contents/MacOS/nushid" ] || fail "no $helper/Contents/MacOS/nushid"
   [ ! -e "$app/Contents/MacOS/nushid" ] || fail "nushid still in Contents/MacOS"
   [ "$(key "$helper" CFBundleIdentifier)" = com.nushihq.Nushi.daemon ] || fail "helper's bundle id"
@@ -124,7 +132,7 @@ signed_by() {
   printf '%s\n' "$sha1"
 }
 
-if [ -f "$app/Contents/Info.plist" ]; then
+if [ "$only" = mac ] || [ -f "$app/Contents/Info.plist" ]; then
   mac
 elif [ -f "$app/nushi.exe" ]; then
   windows

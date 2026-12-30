@@ -42,5 +42,5 @@ NUSHI_SIGN_SHA256=$NUSHI_SIGN_SHA256 "$here/sign-app.sh" "$tmp/in/Nushi.app" "$N
 ditto -c -k --keepParent "$tmp/in/Nushi.app" "$dist/$zip"
 (cd "$dist" && shasum -a 256 "$zip" >"$zip.sha256")
 ditto -x -k "$dist/$zip" "$tmp/out"
-NUSHI_SIGN_SHA256=$NUSHI_SIGN_SHA256 "$here/check-bundle.sh" "$tmp/out/Nushi.app"
+NUSHI_SIGN_SHA256=$NUSHI_SIGN_SHA256 "$here/check-bundle.sh" --mac "$tmp/out/Nushi.app"
 echo "sign-release: $dist/$zip is signed; $(cat "$dist/$zip.sha256")"

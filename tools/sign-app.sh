@@ -26,4 +26,4 @@ for part in "$app"/Contents/Frameworks/*.framework "$app"/Contents/Frameworks/*.
 done
 sign "$app/Contents/Helpers/Nushi Daemon.app"
 sign "$app"
-"$(dirname "$0")/check-bundle.sh" "$app"
+"$(dirname "$0")/check-bundle.sh" --mac "$app"

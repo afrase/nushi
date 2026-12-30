@@ -85,6 +85,32 @@ func TestCheckBundleReadsTheArm64Signature(t *testing.T) {
 	}
 }
 
+// The Linux and Windows checks run the package's nushid, which the signing
+// Mac must never do: with --mac, a package of their shape is refused unrun.
+func TestCheckBundleMacRunsNothing(t *testing.T) {
+	for _, nushid := range []string{"nushid.exe", "lib/nushid"} {
+		dir := t.TempDir()
+		ran := filepath.Join(dir, "ran")
+		app := filepath.Join(dir, "Nushi.app")
+		for path, text := range map[string]string{
+			"data/flutter_assets/version.json": `{"version":"1.4.0"}`,
+			"nushi" + filepath.Ext(nushid):     "",
+			nushid:                             "#!/bin/sh\necho ran >'" + ran + "'\n",
+		} {
+			path = filepath.Join(app, path)
+			testcheck.NoErr(t, os.MkdirAll(filepath.Dir(path), 0o700))
+			testcheck.NoErr(t, os.WriteFile(path, []byte(text), 0o700))
+		}
+		out, err := exec.Command("sh", "../../tools/check-bundle.sh", "--mac", app).CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "isn't a Mac app") {
+			t.Errorf("%s: %v, want it refused:\n%s", nushid, err, out)
+		}
+		if _, err := os.Lstat(ran); err == nil {
+			t.Errorf("%s was run", nushid)
+		}
+	}
+}
+
 // The fakes hash as check-bundle.sh does.
 func sum256(s string) string {
 	h := sha256.Sum256([]byte(s))
