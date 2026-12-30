@@ -4,9 +4,11 @@ package e2e
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
 	"github.com/afrase/deshi/fake"
 
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
@@ -80,5 +82,33 @@ func TestDeshiDiscoversNushisTools(t *testing.T) {
 	if len(strings.Split(ready, ", ")) < 10 || strings.Contains(list, ready) || !strings.Contains(details, ready) ||
 		strings.Contains(list, "JSON Schema:") || !strings.Contains(details, "JSON Schema:") {
 		t.Error("only the named lookup should include the available agents and input schema")
+	}
+}
+
+// Skipping project files must not suppress the user's instructions, skills
+// or the assistant's memory in its own AGENTS.md.
+func TestDeshiProjectInstructions(t *testing.T) {
+	yes := fake.Reply{fake.Text("Yes.")}
+	b := newBakery(t, yes, yes, yes)
+	testcheck.Write(t, filepath.Join(b.folder, "AGENTS.md"), "Weigh the flour twice.")
+	testcheck.Write(t, filepath.Join(b.folder, "CLAUDE.md"), "Use the large oven.")
+	b.say(b.id, "Bake")
+	if got := b.model(); !strings.Contains(got, "Weigh the flour twice.") || strings.Contains(got, "Use the large oven.") {
+		t.Fatal("expected AGENTS.md by default")
+	}
+	must(b.c.EditSettings(t.Context(), connect.NewRequest(&nushiv1.EditSettingsRequest{Edits: []*nushiv1.SettingsEdit{
+		{Key: "deshi.projectInstructions", Value: "false"},
+		{Key: "deshi.instructions", Value: `"Always use rye."`},
+	}})))
+	b.skill(b.folder, "proof", proof("Check the dough.", "Keep covered."))
+	b.say(deshiChat(b.app, b.folder), "Bake")
+	if got := b.model(); strings.Contains(got, "Weigh the flour twice.") || strings.Contains(got, "Use the large oven.") ||
+		!strings.Contains(got, "Always use rye.") || !strings.Contains(got, "Check the dough.") {
+		t.Fatal("only project instruction files should be omitted")
+	}
+	as := turnOnIn(t, b.d, "deshi")
+	b.say(as.chat, "Hello")
+	if !strings.Contains(b.model(), "I keep bees.") {
+		t.Fatal("the assistant lost its own instructions")
 	}
 }

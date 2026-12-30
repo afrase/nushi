@@ -48,6 +48,12 @@ func (h *Host) instructions(data templates.Data) (string, error) {
 	return fromUser + "\n" + own, nil
 }
 
+// projectInstructions follows the setting whenever Deshi reloads a folder's files.
+func (h *Host) projectInstructions(folder string) bool {
+	read := h.wished().ProjectInstructions
+	return read == nil || read(folder)
+}
+
 // modelsDev says whether the library may use the public list of models now.
 func (h *Host) modelsDev() bool {
 	read := h.wished().ModelsDev

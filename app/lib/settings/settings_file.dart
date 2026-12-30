@@ -28,6 +28,9 @@ const deshiApisApi = 190;
 /// The first daemon that can offer Deshi's `prune_context` tool.
 const deshiPruningApi = 201;
 
+/// The first daemon that can skip project instruction files in Deshi chats.
+const deshiProjectInstructionsApi = 203;
+
 /// How long after a row's last change it is written into the file, as
 /// VS Code's Settings editor waits for a simple value
 /// (`SETTING_UPDATE_FAST_DEBOUNCE`): a burst of changes is one edit.
@@ -109,6 +112,9 @@ final class SettingsFileLink extends ValueNotifier<SettingsFile?> {
   /// daemons all know the settings that predate Deshi.
   bool knows(String id) {
     final api = daemon.daemonApi;
+    if (settingsOfDeshiProjectInstructionsApi.contains(id)) {
+      return api >= deshiProjectInstructionsApi;
+    }
     if (settingsOfDeshiPruningApi.contains(id)) return api >= deshiPruningApi;
     if (settingsOfDeshiApisApi.contains(id)) return api >= deshiApisApi;
     return api >= deshiPromptApi || !settingsOfDeshiPromptApi.contains(id);

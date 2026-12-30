@@ -144,3 +144,7 @@ Deshi's native `view_image` lets the model inspect a screenshot or render that a
 ## Amended 2026-12-30: tool discovery
 
 A new Deshi chat used to send several kilobytes of tool descriptions even for a greeting. The opening note now names servers. Nushi adds a preference for its tools in visible chats, the linked issue key and, when enabled, a hint about trimming context. Deshi’s fixed `mcp` tool already explains discovery. The model can request a short list and inspect one schema before calling a tool. Grants still apply on every call.
+
+## Amended 2026-12-30: optional project instructions (API 203)
+
+Deshi’s trust card covers project servers. It isn’t a choice about project text. The separate **Include project instructions** switch preserves the default and lets the user skip automatic file reads on the first message, moves and compaction. It leaves skills and saved history alone. The assistant always needs its own `AGENTS.md` to carry instructions and memory across sessions ([0168](0168-the-assistant-one-endless-chat.md)).

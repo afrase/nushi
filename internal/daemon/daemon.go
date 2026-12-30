@@ -210,6 +210,9 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 			a.Connections.UseTrust(trustSvc)
 			a.Connections.UseNushi(toolSvc, deshi.Wishes{
 				Prompt: set.DeshiPrompt, Instructions: set.DeshiInstructions, PruneContext: set.DeshiPruneContext,
+				ProjectInstructions: func(folder string) bool {
+					return set.DeshiProjectInstructions() || asst != nil && asst.svc.IsHome(folder)
+				},
 				ModelsDev: set.DeshiModelsDev, Catalog: l.ModelsDev(),
 			})
 		}

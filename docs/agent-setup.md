@@ -142,7 +142,7 @@ Nushi restores your model, thinking level and mode (Default, Accept edits or Pla
 
 ### Deshi
 
-[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **It runs shell commands with your permissions, without a sandbox or prompts.** Deshi reads the repository's `AGENTS.md` or, if absent, `CLAUDE.md`. It can use [Nushi's own tools](mcp-and-skills.md#nushis-tools) and ask you questions. It also uses [your MCP servers](mcp-and-skills.md#deshi), and a project's once you accept them on the trust card. Chats started before Nushi added these tools don't get them. [Skills](mcp-and-skills.md#skills-in-deshi) work in every chat. **A project's skills load without asking.**
+[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **It runs shell commands with your permissions, without a sandbox or prompts.** It can use [Nushi's own tools](mcp-and-skills.md#nushis-tools) and ask you questions. It also uses [your MCP servers](mcp-and-skills.md#deshi), and a project's once you accept them on the trust card. Chats started before Nushi added these tools don't get them. [Skills](mcp-and-skills.md#skills-in-deshi) work in every chat. **A project's skills load without asking.**
 
 New Deshi chats can inspect screenshots and other local images with `view_image` if the model accepts images. It reads a PNG, JPEG, GIF or WebP file up to 16 MiB and sends the image to the model without opening a preview. No MCP server is needed. Older chats and their forks keep their original tools.
 
@@ -169,6 +169,12 @@ In **Settings › Model providers**, turn on **Let Deshi trim old tool results**
 The model can replace large command outputs and tool images with file references in later requests. Deshi shows a notice and keeps the original results in your transcript. A shorter request can still cost more if the provider can’t reuse cached input.
 
 Turning the switch off prevents further trimming by the model. It doesn’t restore earlier results to the model’s context. [Rewind](chats.md#rewind) to before the change to restore them. Automatic compaction works either way.
+
+#### Include project instructions
+
+By default, Deshi sends `AGENTS.md` or, if absent, `CLAUDE.md` from each folder between the repository root and the chat folder. To skip these files, turn off **Settings › Model providers › Include project instructions** (`deshi.projectInstructions`). Deshi checks the switch on the first message, after a move and at compaction. It doesn't remove earlier messages or prevent the model from reading files.
+
+Your own instructions, skills and the assistant’s home `AGENTS.md` are separate.
 
 #### Use a ChatGPT plan
 

@@ -16,7 +16,11 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/settings/settings_file.dart'
-    show deshiApisApi, deshiPromptApi, deshiPruningApi;
+    show
+        deshiApisApi,
+        deshiProjectInstructionsApi,
+        deshiPromptApi,
+        deshiPruningApi;
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -38,7 +42,7 @@ const providersAbout =
 /// the choices show at once. One uses the user's ChatGPT plan and has a sign-in
 /// in place of a form (chatgpt.dart). The daemon keeps them, as connections
 /// (docs/facts/deshi.md); no key ever comes back here. Below the providers
-/// are switches for model lookup and context pruning, then the system prompt
+/// are switches for model lookup and chat context, then the system prompt
 /// for new Deshi chats. Older daemons may need a restart first.
 class ConnectionsPage extends StatelessWidget {
   const new(this.daemon, {super.key});
@@ -339,6 +343,13 @@ class _ProvidersState extends State<_Providers> {
           OlderDaemonRow(widget.daemon, to: 'let Deshi trim old tool results')
         else
           ProviderSwitchRow(widget.daemon, 'deshi.pruneContext'),
+        if (widget.daemon.daemonApi case > 0 && < deshiProjectInstructionsApi)
+          OlderDaemonRow(
+            widget.daemon,
+            to: 'change Deshi’s project instructions',
+          )
+        else
+          ProviderSwitchRow(widget.daemon, 'deshi.projectInstructions'),
       ] else
         OlderDaemonRow(
           widget.daemon,

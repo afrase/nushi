@@ -416,7 +416,8 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Skills in the project and your home folder ([Deshi's skills](mcp-and-skills.md#deshis-skills)).
 - **Writes:** The same folder (0700, files 0600). Chat logs include all messages and output, even secrets. Development daemons (`NUSHI_DATA`, `make run`) use `deshi` inside the data folder unless `DESHI_HOME` overrides it.
   - The chat log records the effort choices, the rejected effort and the level used. Deshi saves explicit refusals in `models.json`.
-- **Sends:** The selected server receives messages, attached images, file paths for attachments, commands, output, repository `AGENTS.md` or `CLAUDE.md`, the fixed tool definitions and the chat's system prompt.
+- **Sends:** The selected server receives messages, attached images, file paths for attachments, commands, output, the fixed tool definitions and the chat's system prompt.
+  - **Include project instructions** (`deshi.projectInstructions`, on by default) sends the repository’s `AGENTS.md` or fallback `CLAUDE.md` files on the first message, after a move and at compaction. The assistant’s own `AGENTS.md` still supplies its instructions and memory. Turning this off does not retract earlier messages or block file access.
   - If the server rejects an effort level, Deshi can resend the request to the same provider at lower levels, then without the effort field. It stops at the first accepted level.
   - The prompt includes Deshi's default or your `deshi.prompt`, followed by Nushi's literal instructions and your `deshi.instructions`. Deshi renders the two [Go templates](../agent-setup.md#template-fields) once per new chat. The chat log keeps the result.
   - Templates can include folder and project paths, whether Deshi found a `.git` entry, system and processor, local start time and program name. Deshi checks for `.git` in the folder and its parents without running Git.

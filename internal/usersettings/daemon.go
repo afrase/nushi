@@ -39,10 +39,11 @@ const (
 // The settings for Deshi are newer than the daemon's old settings file, which
 // has no copy of them.
 const (
-	DeshisPrompt       = "deshi.prompt"
-	DeshisInstructions = "deshi.instructions"
-	DeshisModelsDev    = "deshi.modelsDev"
-	DeshisPruneContext = "deshi.pruneContext"
+	DeshisPrompt              = "deshi.prompt"
+	DeshisInstructions        = "deshi.instructions"
+	DeshisModelsDev           = "deshi.modelsDev"
+	DeshisPruneContext        = "deshi.pruneContext"
+	DeshisProjectInstructions = "deshi.projectInstructions"
 )
 
 // Old is the daemon's old settings file (internal/store's settings.json),
@@ -193,6 +194,9 @@ func (f *File) DeshiModelsDev() bool { return boolOf(f.values(), DeshisModelsDev
 
 // DeshiPruneContext says whether the model may omit old tool results.
 func (f *File) DeshiPruneContext() bool { return boolOf(f.values(), DeshisPruneContext) }
+
+// DeshiProjectInstructions says whether to include project files automatically.
+func (f *File) DeshiProjectInstructions() bool { return boolOf(f.values(), DeshisProjectInstructions) }
 
 // ChangeSettings makes an older app's SetSettings in the file: each
 // field given, in one edit.

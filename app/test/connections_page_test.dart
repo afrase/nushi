@@ -20,7 +20,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/settings/settings_file.dart'
-    show deshiApisApi, deshiPruningApi;
+    show deshiApisApi, deshiProjectInstructionsApi, deshiPruningApi;
 import 'package:nushi/settings/settings_rows.dart';
 
 import 'connections_fixture.dart';
@@ -425,6 +425,43 @@ void main() {
     fake.settingsChanged();
     await tester.pumpAndSettle();
     expect(on(id), isFalse);
+    await closeView(tester, d);
+  }, variant: macAndLinux);
+
+  testWidgets('Deshi includes project files unless turned off', (tester) async {
+    const id = 'deshi.projectInstructions';
+    final fake = settingsFake();
+    fake.answer = FakeConnections(bakeryAndGarden()).over(fake.answer);
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    final toggle = find.descendant(
+      of: find.byWidgetPredicate((w) => w is SettingsRow && w.setting == id),
+      matching: find.byType(SettingsSwitch),
+    );
+    expect(find.text('Include project instructions'), findsOne);
+    expect(tester.widget<SettingsSwitch>(toggle).value, isTrue);
+    await tapInSight(tester, toggle);
+    expect(fake.settingsValues[id], 'false');
+    expect(tester.widget<SettingsSwitch>(toggle).value, isFalse);
+    expect(find.byKey(const ValueKey('setting-changed $id')), findsOne);
+    await closeView(tester, d);
+  }, variant: macAndLinux);
+
+  testWidgets('older daemons keep automatic project instructions', (
+    tester,
+  ) async {
+    final fake = FakeDaemon([])
+      ..answer = FakeConnections(bakeryAndGarden()).answer
+      ..api = deshiProjectInstructionsApi - 1;
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    expect(d.settingsFile.knows('deshi.projectInstructions'), isFalse);
+    expect(find.text('Include project instructions'), findsNothing);
+    expect(
+      find.textContaining('to change Deshi’s project instructions'),
+      findsOne,
+    );
+    expect(find.text('Let Deshi trim old tool results'), findsOne);
     await closeView(tester, d);
   }, variant: macAndLinux);
 

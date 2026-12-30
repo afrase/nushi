@@ -612,4 +612,12 @@ const settingsList = <SettingInfo>[
     row: 'Model providers › Let Deshi trim old tool results',
     program: 'daemon',
   ),
+  SettingInfo(
+    id: 'deshi.projectInstructions',
+    type: 'boolean',
+    defaultJson: 'true',
+    description: 'Deshi sends AGENTS.md or CLAUDE.md to the model when a chat starts, moves or compacts. The assistant keeps its own instructions.',
+    row: 'Model providers › Include project instructions',
+    program: 'daemon',
+  ),
 ];
