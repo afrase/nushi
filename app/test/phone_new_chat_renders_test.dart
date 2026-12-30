@@ -43,10 +43,7 @@ void main() {
       await tester.tap(find.text('7 more agents'));
       await tester.pumpAndSettle();
       await _draw(tester, 'agents_${b.name}');
-      await tester.ensureVisible(find.text('3 more folders'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('3 more folders'));
-      await tester.pumpAndSettle();
+      await revealFolders(tester);
       await pickRow(tester, 'dahlias');
       await _draw(tester, 'folders_${b.name}');
       await _type(tester);

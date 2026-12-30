@@ -47,26 +47,37 @@ class PhoneGroup extends StatelessWidget {
               color: t.raised,
               borderRadius: BorderRadius.circular(NushiTheme.panel),
               clipBehavior: Clip.antiAlias, // a pressed row's tint
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, row) in rows.indexed) ...[
-                    if (i > 0)
-                      Container(
-                        height: 1,
-                        margin: EdgeInsets.symmetric(horizontal: dividerInset),
-                        color: t.line,
-                      ),
-                    row,
-                  ],
-                ],
-              ),
+              child: PhoneRows(rows, dividerInset: dividerInset),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Rows separated by the same hairlines inside a group or a fold in it.
+class PhoneRows extends StatelessWidget {
+  const new(this.rows, {super.key, this.dividerInset = 0});
+
+  final List<Widget> rows;
+  final double dividerInset;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, row) in rows.indexed) ...[
+        if (i > 0)
+          Container(
+            height: 1,
+            margin: EdgeInsets.symmetric(horizontal: dividerInset),
+            color: NushiTheme.of(context).t.line,
+          ),
+        row,
+      ],
+    ],
+  );
 }
 
 /// [child] in the middle, no wider than a [PhoneGroup].

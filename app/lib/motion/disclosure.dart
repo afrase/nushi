@@ -93,14 +93,19 @@ class Fold extends SingleChildRenderObjectWidget {
     super.key,
     this.clip = true,
     this.bottom = false,
+    this.fromHeight = 0,
   });
 
   final double factor;
+
+  /// Height at zero, for a reveal that replaces a row already there.
+  final double fromHeight;
   final bool clip;
   final bool bottom;
 
   @override
   RenderObject createRenderObject(BuildContext context) => RenderFold(factor)
+    ..fromHeight = fromHeight
     ..clip = clip
     ..bottom = bottom;
 
@@ -108,6 +113,7 @@ class Fold extends SingleChildRenderObjectWidget {
   void updateRenderObject(BuildContext context, RenderFold renderObject) =>
       renderObject
         ..factor = factor
+        ..fromHeight = fromHeight
         ..clip = clip
         ..bottom = bottom;
 }
@@ -132,6 +138,14 @@ class RenderFold extends RenderShiftedBox {
     markNeedsLayout();
   }
 
+  double _fromHeight = 0;
+  double get fromHeight => _fromHeight;
+  set fromHeight(double v) {
+    if (v == _fromHeight) return;
+    _fromHeight = v;
+    markNeedsLayout();
+  }
+
   double _factor;
   double get factor => _factor;
   set factor(double v) {
@@ -145,9 +159,11 @@ class RenderFold extends RenderShiftedBox {
   BoxConstraints _inner(BoxConstraints c) =>
       _factor >= 1 ? c : c.copyWith(minHeight: 0, maxHeight: double.infinity);
 
-  Size _outer(BoxConstraints c, Size child) => c.constrain(
-    Size(child.width, _factor >= 1 ? child.height : child.height * _factor),
-  );
+  double _height(double full) =>
+      _factor >= 1 ? full : _fromHeight + (full - _fromHeight) * _factor;
+
+  Size _outer(BoxConstraints c, Size child) =>
+      c.constrain(Size(child.width, _height(child.height)));
 
   @override
   void performLayout() {
@@ -174,11 +190,11 @@ class RenderFold extends RenderShiftedBox {
 
   @override
   double computeMinIntrinsicHeight(double width) =>
-      super.computeMinIntrinsicHeight(width) * _factor;
+      _height(super.computeMinIntrinsicHeight(width));
 
   @override
   double computeMaxIntrinsicHeight(double width) =>
-      super.computeMaxIntrinsicHeight(width) * _factor;
+      _height(super.computeMaxIntrinsicHeight(width));
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) =>

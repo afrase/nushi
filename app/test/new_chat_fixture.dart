@@ -115,14 +115,28 @@ Finder choice(String label, [String? parent]) => find.byWidgetPredicate(
       (parent == null || w.detail == parent),
 );
 
+/// A test's programmatic scroll, unlike a finger's, moves the rows under
+/// a stationary pointer. Wait for the same guard as a layout change.
+Future<void> scrollToRow(WidgetTester tester, Finder row) async {
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.pump(Settled.wait);
+}
+
+Future<void> revealFolders(WidgetTester tester) async {
+  final more = find.text('3 more folders');
+  await scrollToRow(tester, more);
+  await tester.tap(more);
+  await tester.pumpAndSettle();
+}
+
 /// Taps the row [label] (in [parent]), scrolled to if it must be.
 Future<void> pickRow(
   WidgetTester tester,
   String label, [
   String? parent,
 ]) async {
-  await tester.ensureVisible(choice(label, parent));
-  await tester.pumpAndSettle();
+  await scrollToRow(tester, choice(label, parent));
   await tester.tap(choice(label, parent));
   await tester.pumpAndSettle();
 }
