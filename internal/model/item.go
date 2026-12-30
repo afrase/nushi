@@ -195,6 +195,10 @@ type Item struct {
 	// InBackground says its input asked for that.
 	TaskID       string
 	InBackground bool
+	// TaskLimit is the longest that command may run, when the agent says it
+	// ends by then (a Monitor with a timeout); 0 when nothing says so. Only
+	// the daemon has it, for as long as it runs.
+	TaskLimit time.Duration `json:"-"`
 	// Stops is, for a call that stops one of the agent's background tasks
 	// (Claude's TaskStop), the task's id: a subagent's AgentID or a
 	// background command's BackgroundCommand.ID.

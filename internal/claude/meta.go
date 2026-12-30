@@ -2,6 +2,7 @@ package claude
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/afrase/nushi/internal/model"
 )
@@ -50,6 +51,8 @@ type toolResponse struct {
 	Summary          string
 	TaskID           string
 	TaskType         string
+	Persistent       *bool // a Monitor's: nil when it doesn't say
+	TimeoutMs        *float64
 	TotalDurationMs  *float64
 	TotalTokens      *float64
 	WorkflowName     string
@@ -74,6 +77,7 @@ func readClaudeCode(m meta) claudeCodeMeta {
 		out.ToolResponse = &toolResponse{
 			AgentID: metaText(resp, "agentId"), BackgroundTaskID: metaText(resp, "backgroundTaskId"), ResolvedModel: metaText(resp, "resolvedModel"),
 			RunID: metaText(resp, "runId"), Summary: metaText(resp, "summary"), TaskID: metaText(resp, "taskId"), TaskType: metaText(resp, "taskType"),
+			Persistent: metaBool(resp, "persistent"), TimeoutMs: metaNumber(resp, "timeoutMs"),
 			TotalDurationMs: metaNumber(resp, "totalDurationMs"), TotalTokens: metaNumber(resp, "totalTokens"),
 			WorkflowName: metaText(resp, "workflowName"), WorktreePath: metaText(resp, "worktreePath"),
 		}
@@ -94,6 +98,32 @@ func metaNumber(o meta, key string) *float64 {
 		return &f
 	}
 	return nil
+}
+
+// metaBool is the true or false under key in a decoded object, nil when
+// there is none.
+func metaBool(o meta, key string) *bool {
+	if b, ok := o[key].(bool); ok {
+		return &b
+	}
+	return nil
+}
+
+// maxTaskLimit is the longest timeout taken for one: a figure past a day
+// tells nothing of when a watch ends.
+const maxTaskLimit = 24 * time.Hour
+
+// taskLimit is the time by which a Monitor's watch ends, 0 when its answer
+// doesn't say: it must both not be persistent and have a timeout, so an
+// answer without either says nothing.
+func (r *toolResponse) taskLimit() time.Duration {
+	if r.Persistent == nil || *r.Persistent || r.TimeoutMs == nil {
+		return 0
+	}
+	if ms := *r.TimeoutMs; ms >= 1 && ms <= float64(maxTaskLimit/time.Millisecond) {
+		return time.Duration(ms) * time.Millisecond
+	}
+	return 0
 }
 
 // usageModel is the model a usage_update's _meta names, "" for none.

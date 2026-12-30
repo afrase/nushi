@@ -226,7 +226,7 @@ func (Harness) ToolCall(it *model.Item, m meta, input json.RawMessage) (ownText 
 		it.InBackground = it.InBackground || in.Background
 		it.TaskID = cmp.Or(resp.BackgroundTaskID, it.TaskID)
 	case "Monitor": // a watch in the background, followed as a background command's (BackgroundCommand)
-		it.TaskID = cmp.Or(resp.TaskID, it.TaskID)
+		it.TaskID, it.TaskLimit = cmp.Or(resp.TaskID, it.TaskID), cmp.Or(resp.taskLimit(), it.TaskLimit)
 		if in.Description != "" && (it.Title == "" || it.Title == "Monitor") {
 			it.Title = "Monitor: " + in.Description
 		}
