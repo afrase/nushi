@@ -143,7 +143,8 @@ For a single merge pushed to `main`, `tools/ci-mac-reuse.sh` checks whether the 
 
 ### Platform jobs
 
-- One **Mac checks** job runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate. The release workflow supplies its own build and signing.
+- One **Mac checks** job runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing, stamps a test version on the result, asks its daemon for that version and signs with a disposable certificate.
+- PRs and other branches package after the tests and keep nothing. Runs on `main` package before lint and tests, then keep the unsigned app for seven days as the `mac-app` artifact.
 - **Actions → Mac CI → Run workflow** runs just that job on the selected branch or tag. It also runs on `main` daily at 17:37 UTC, outside forks. Neither run depends on which files changed.
 - Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-portable`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
 - **App goldens (Linux)** compares Linux x64 images on app changes. It keeps failed comparisons and, if rendering succeeds, suggested replacements for seven days. It never commits them or changes a failed result.

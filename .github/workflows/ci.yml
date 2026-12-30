@@ -6,7 +6,9 @@
 #
 # A single Mac runs the Darwin checks, Apple font and image comparisons and
 # a test-signed build. mac.yml also calls this job nightly and on demand.
-# Releases build and sign separately. CI gets no release secrets.
+# On main that job packages the app first and keeps it, for a release of the
+# same commit to sign (tools/release-mac-package.sh). Releases sign on a
+# runner of their own. CI gets no release secrets.
 name: CI
 
 on:
@@ -136,11 +138,15 @@ jobs:
     if: >-
       !cancelled() && (inputs.ref ||
         (needs.changes.outputs.mac == 'true' && needs.changes.outputs.reused != 'true'))
-    runs-on: macos-latest
+    # The release's runner (release.yml's app job): a release can sign this job's app.
+    runs-on: macos-26
     timeout-minutes: 45
     env:
       # Exercise packaging on pushes, pull requests and Mac CI.
       TEST_PACKAGE: ${{ !inputs.ref || inputs.mac_only }}
+      # On main, package before the lint and tests and keep the app for a release. Never a pull request's: its caches
+      # can hold what a commit it no longer has put there.
+      KEEP_PACKAGE: ${{ github.ref == 'refs/heads/main' && (!inputs.ref || inputs.mac_only) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,27 +182,6 @@ jobs:
         if: env.WRITE_CACHE == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: *go-lint
-      # golangci-lint and govulncheck as built: they change with their module and Go.
-      - id: lint-tools
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: &lint-tools
-          path: |
-            bin/golangci-lint
-            bin/govulncheck
-          key: lint-tools-${{ runner.os }}-${{ runner.arch }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles('tools/lint/go.mod', 'tools/lint/go.sum') }}
-      # make goes by modification times, and the checkout's go.sum is newer than the cached binaries.
-      - if: steps.lint-tools.outputs.cache-hit == 'true'
-        run: touch bin/golangci-lint bin/govulncheck
-      # golangci-lint's results per package: one entry a week, saved on main only (one under each commit
-      # filled the repository's 10 GB of caches and pushed out Flutter's SDKs). The week's key, or the newest before.
-      - id: week
-        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
-      - id: lint-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/Library/Caches/golangci-lint
-          key: golangci-lint-${{ runner.os }}-${{ hashFiles('tools/lint/go.sum', '.golangci.yml') }}-${{ steps.week.outputs.week }}
-          restore-keys: golangci-lint-${{ runner.os }}-${{ hashFiles('tools/lint/go.sum', '.golangci.yml') }}-
       # The action reports the same paths and keys it uses on main. On a
       # miss, installation and pub still fetch whatever the runner needs.
       # Linux arm64 uses a git checkout instead of a Flutter archive.
@@ -228,10 +213,54 @@ jobs:
           channel: stable
           flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
           cache: ${{ env.WRITE_CACHE == 'true' }}
+      # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock.
+      - if: ${{ env.TEST_PACKAGE == 'true' && env.WRITE_CACHE != 'true' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &mermaid-mac
+          path: ~/Library/Caches/nushi/mermaid
+          key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
+      - if: ${{ env.TEST_PACKAGE == 'true' && env.WRITE_CACHE == 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *mermaid-mac
+      - name: Package the Mac app for a release
+        if: env.KEEP_PACKAGE == 'true'
+        run: tools/release.sh 0.0.0-ci app
+      # Signed ad hoc, before anything else runs here. release-mac-package.sh finds it by this step's name and times.
+      - name: Keep the Mac app for a release
+        if: env.KEEP_PACKAGE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-app
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      # golangci-lint and govulncheck as built: they change with their module and Go.
+      - id: lint-tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &lint-tools
+          path: |
+            bin/golangci-lint
+            bin/govulncheck
+          key: lint-tools-${{ runner.os }}-${{ runner.arch }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles('tools/lint/go.mod', 'tools/lint/go.sum') }}
+      # make goes by modification times, and the checkout's go.sum is newer than the cached binaries.
+      - if: steps.lint-tools.outputs.cache-hit == 'true'
+        run: touch bin/golangci-lint bin/govulncheck
+      # golangci-lint's results per package: one entry a week, saved on main only (one under each commit
+      # filled the repository's 10 GB of caches and pushed out Flutter's SDKs). The week's key, or the newest before.
+      - id: week
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - id: lint-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/golangci-lint
+          key: golangci-lint-${{ runner.os }}-${{ hashFiles('tools/lint/go.sum', '.golangci.yml') }}-${{ steps.week.outputs.week }}
+          restore-keys: golangci-lint-${{ runner.os }}-${{ hashFiles('tools/lint/go.sum', '.golangci.yml') }}-
       # The lint beside the tests (they wait on processes and timers much of their time), its output after theirs
       # (macOS's make 3.81 can't keep two jobs' output apart); then the window's placement maths. Each runs whatever
       # the others did, to see every failure.
       - name: Time Go lint, Mac packages and Swift tests
+        # Whatever packaging did on main.
+        if: ${{ !cancelled() && steps.flutter.outcome == 'success' }}
         run: |
           {
             echo '### macOS checks'
@@ -261,7 +290,7 @@ jobs:
       - if: env.WRITE_CACHE == 'true' && steps.lint-tools.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: *lint-tools
-      - if: ${{ !cancelled() && env.WRITE_CACHE == 'true' && steps.lint-cache.outputs.cache-hit != 'true' }}
+      - if: ${{ !cancelled() && steps.lint-cache.outcome == 'success' && env.WRITE_CACHE == 'true' && steps.lint-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/golangci-lint
@@ -288,24 +317,23 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock.
-      - if: ${{ env.TEST_PACKAGE == 'true' && env.WRITE_CACHE != 'true' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: &mermaid-mac
-          path: ~/Library/Caches/nushi/mermaid
-          key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
-      - if: ${{ env.TEST_PACKAGE == 'true' && env.WRITE_CACHE == 'true' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: *mermaid-mac
       - name: Package the Mac app
-        id: package
-        if: env.TEST_PACKAGE == 'true'
+        if: env.TEST_PACKAGE == 'true' && env.KEEP_PACKAGE != 'true'
         run: tools/release.sh 0.0.0-ci app
-      # Exercise the release scripts here with a disposable identity. Only the release needs a fresh
-      # runner for signing, because its certificate must stay out of reach of the build.
+      # Exercise the release scripts here with a disposable identity: the version a release stamps on this package,
+      # then the signing. Only the release needs a fresh runner for signing, because its certificate must stay out of
+      # reach of the build.
+      - name: Stamp a release's version
+        id: stamp
+        if: env.TEST_PACKAGE == 'true'
+        run: tools/stamp-mac.sh 9.8.7-ci.1 4321 "$(git rev-parse HEAD)" dist
+      # Runs the packaged daemon, which the signing runner never does.
+      - name: Check the stamped app and its daemon
+        if: steps.stamp.outcome == 'success'
+        run: tools/stamp-mac-check.sh 9.8.7-ci.1 4321 "$(git rev-parse HEAD)" dist
       - name: Make a certificate for this run
         id: cert
-        if: steps.package.outcome == 'success'
+        if: steps.stamp.outcome == 'success'
         run: |
           umask 077
           mkdir "$RUNNER_TEMP/test-cert"
@@ -329,7 +357,7 @@ jobs:
         run: |
           export NUSHI_SIGN_KEYCHAIN="$RUNNER_TEMP/nushi-signing.keychain-db"
           export NUSHI_SIGN_FINGERPRINT="$RUNNER_TEMP/test-cert/sha256"
-          tools/sign-release.sh 0.0.0-ci dist
+          tools/sign-release.sh 9.8.7-ci.1 dist
       # Right after signing, and whatever happened: locked and deleted.
       - name: Delete the signing keychain
         if: always() && steps.cert.outcome != 'skipped'

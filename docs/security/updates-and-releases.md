@@ -51,6 +51,7 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
 - **Limits:** CI reuses only a check result, never a PR artifact or cache. Release builds and signs a new app from the tag.
 - **Runs:** `.github/workflows/mac.yml` calls CI’s Mac job nightly on `main` outside forks, or on a branch or tag selected by someone with write access.
 - **Writes:** Nightly runs can save dependency caches for `main`. Manual runs only restore them.
+  - Runs on `main` keep the ad hoc signed Mac app for seven days. They package it before lint and tests run. PRs and other branches keep none, since a PR's caches can hold what a removed commit put there.
 - **Limits:** The job has read-only repository access. It tests signing with a disposable certificate. It cannot use the release signing secrets.
 - **See:** [ADR 0129](../adr/0129-ci-runs-goldens-alone-on-macos-and-skips-what-a-change-cant-touch.md), `.github/workflows/ci.yml`.
 
