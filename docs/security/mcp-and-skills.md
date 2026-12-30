@@ -4,6 +4,15 @@
 
 ## MCP servers
 
+### This repository's gopls server
+
+When you work on Nushi, agents that read the repository's `.mcp.json` can start gopls as you. Some agents, including [Ante](#antes-mcp-servers), start project servers without asking first.
+
+- **Reads:** Go source, module files and dependencies for the workspace.
+- **Runs:** `mise exec -- gopls mcp` over standard input and output, without a listening port. Mise can download and build missing tools. gopls can run Go commands to load packages.
+- **Sends:** Tool results can include source code and local paths. The agent can send them to its model. Go can fetch modules and vulnerability data from the configured services.
+- **See:** [Go tools with mise](../development.md#go-tools-with-mise).
+
 ### A chat’s tool list
 
 The daemon serves the tools granted to a chat over its local socket. Each tool supplies its own JSON input schema.

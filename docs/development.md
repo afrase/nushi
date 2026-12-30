@@ -8,6 +8,14 @@ See [AGENTS.md](../AGENTS.md) and [contributor guides](agents/) for repository r
 - Install Xcode command-line tools for cgo on Mac. The Linux daemon builds without cgo.
 - `make gen-tools` installs pinned tools. `make gen` activates the pinned Dart protoc plugins and runs buf through `go run`.
 
+### Go tools with mise
+
+Run `mise install` in the repository root to install Go, golangci-lint, govulncheck and gopls. With [mise](https://mise.jdx.dev/) active in your shell, run the tools directly. Otherwise use `mise exec --`, for example `mise exec -- golangci-lint run ./tools/check`.
+
+The root `.mcp.json` starts `mise exec -- gopls mcp` for [agents that read it](mcp-and-skills.md#choose-an-agent-and-scope). The agent needs `mise` on `PATH`, but no shell activation or editor. See [what the server can access](security/mcp-and-skills.md#this-repositorys-gopls-server).
+
+Make and CI still work without mise. When you update Go in `go.mod` or either linter in `tools/lint/go.mod`, update `mise.toml` too. `TestMiseGoVersions` checks the versions match.
+
 ## Make targets
 
 **Without `NUSHI_DATA`, both `make run` and `make stop` use real data.** Follow the [isolated build instructions](../CONTRIBUTING.md#run-a-dev-build-without-touching-your-data). Use the same fresh, short path for both commands. Long paths can exceed the socket limit.
