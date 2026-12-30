@@ -3,7 +3,9 @@ package testcheck
 import (
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -124,5 +126,47 @@ func TestOnlyTheAssistantNamesNushisFolder(t *testing.T) {
 	}
 	if !named {
 		t.Error("where.go doesn't name ~/.nushi: the scan finds nothing")
+	}
+}
+
+// Git in a test's folder stays there when the tests run with another
+// repository's GIT_ variables, as from a hook or rebase --exec: git init
+// would set that repository's core.bare, and a commit go to it.
+func TestGitLeavesTheCallersRepositoryAlone(t *testing.T) {
+	caller, dir := t.TempDir(), t.TempDir()
+	Git(t, caller, "init", "-q")
+	Git(t, caller, "commit", "-q", "--allow-empty", "-m", "theirs")
+	files := func() map[string]string {
+		all := map[string]string{}
+		in := os.DirFS(caller)
+		NoErr(t, fs.WalkDir(in, ".", func(path string, e fs.DirEntry, err error) error {
+			if err != nil || e.IsDir() {
+				return err
+			}
+			b, err := fs.ReadFile(in, path)
+			all[path] = string(b)
+			return err
+		}))
+		return all
+	}
+	before := files()
+
+	git := filepath.Join(caller, ".git")
+	t.Setenv("GIT_DIR", git)
+	t.Setenv("GIT_COMMON_DIR", git)
+	t.Setenv("GIT_WORK_TREE", caller)
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(git, "index"))
+	t.Setenv("GIT_OBJECT_DIRECTORY", filepath.Join(git, "objects"))
+	t.Setenv("GIT_AUTHOR_DATE", "2026-01-02T03:04:05Z")
+	Git(t, dir, "init", "-q")
+	Write(t, filepath.Join(dir, "file"), "ours")
+	Git(t, dir, "add", ".")
+	Git(t, dir, "commit", "-q", "-m", "ours")
+
+	if !maps.Equal(files(), before) {
+		t.Error("the caller's repository changed")
+	}
+	if got := Git(t, dir, "log", "--format=%s %aI", "--name-only"); got != "ours 2026-01-02T03:04:05Z\n\nfile" {
+		t.Errorf("the test's repository has %q", got)
 	}
 }
