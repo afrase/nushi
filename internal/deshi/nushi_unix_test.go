@@ -17,6 +17,7 @@ import (
 	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
+	harness "github.com/afrase/deshi"
 	"github.com/afrase/deshi/fake"
 
 	"github.com/afrase/nushi/internal/mcpserver"
@@ -283,6 +284,21 @@ func TestAWrongQuestion(t *testing.T) {
 	testcheck.NoErr(t, err)
 	if row := g.items()[0]; row.Status != "failed" || !strings.Contains(row.Text, "question 1 has no text") {
 		t.Errorf("the row is %+v", row)
+	}
+}
+
+// The default is the library's text, a blank line and then Nushi's. Checking the
+// work is the library's to ask for, so the whole prompt asks once.
+func TestTheDefaultPrompt(t *testing.T) {
+	var h Host
+	got, nushis := h.Prompts()
+	ours, ok := strings.CutPrefix(got, harness.DefaultPrompt()+"\n\n")
+	if !ok || !strings.Contains(ours, "Before your first tool call") || !strings.Contains(ours, "Nushi MCP server") {
+		t.Errorf("the default prompt is %q", got)
+	}
+	whole := got + "\n\n" + nushis
+	if n := strings.Count(strings.ToLower(whole), "verify your work"); n != 1 {
+		t.Errorf("it asks %d times to verify the work: %q", n, whole)
 	}
 }
 

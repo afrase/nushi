@@ -145,7 +145,7 @@ Deshi's native `view_image` lets the model inspect a screenshot or render that a
 
 Deshi explains how it works. The host defines the experience. The user controls their instructions.
 
-Nushi extends Deshi’s default prompt with advice on progress updates, user interaction through its MCP server and verification. `ListConnections` returns this whole editable template. A custom `deshi.prompt` replaces it. Only the image format and the warning about messages from other agents stay in Nushi’s literal part. The user’s `deshi.instructions` follow.
+Nushi extends Deshi’s default prompt with advice on progress updates and user interaction through its MCP server. Verification is Deshi’s to ask for, in any host. `ListConnections` returns this whole editable template. A custom `deshi.prompt` replaces it. Only the image format and the warning about messages from other agents stay in Nushi’s literal part. The user’s `deshi.instructions` follow.
 
 The environment, skills and project files belong with the messages. They can change without rewriting the system prompt. The host supplies a linked issue’s key in a separate `<jira>` block. Deshi needs no knowledge of Jira.
 
