@@ -5,6 +5,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/drawn.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/plan_relay.dart';
 
 /// The agent's plan as a checklist on a card (ADR 0111), ticked off as the
 /// agent works (the fluidity review's idea 16): "Plan 2 of 4 done" and
@@ -100,6 +101,7 @@ class _PlanViewState extends State<PlanView> {
       );
     }
     return Container(
+      key: ValueKey((widget.chat, widget.item.id)),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: cardBox(t),
       child: Column(
@@ -117,8 +119,13 @@ class _PlanViewState extends State<PlanView> {
               ],
             ),
           ),
-          for (final e in plan)
-            PlanStep(e.content, e.status, working: _working),
+          for (final (i, e) in plan.indexed)
+            PlanStep(
+              e.content,
+              e.status,
+              working: _working,
+              previous: i == 0 ? null : plan[i - 1].status,
+            ),
         ],
       ),
     );
@@ -177,6 +184,7 @@ class PlanProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = NushiTheme.of(context).t;
     final part = plan.isEmpty ? 0.0 : planDone(plan) / plan.length;
+    final still = reduceMotion(context);
     return Container(
       width: width,
       height: 6,
@@ -186,9 +194,16 @@ class PlanProgress extends StatelessWidget {
         color: t.lifted,
         borderRadius: BorderRadius.circular(NushiTheme.pill),
       ),
-      child: FractionallySizedBox(
-        widthFactor: part.clamp(0, 1),
-        heightFactor: 1,
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey(still),
+        tween: Tween(end: part),
+        duration: still ? Duration.zero : Motion.standard,
+        curve: Motion.settle,
+        builder: (context, value, child) => FractionallySizedBox(
+          widthFactor: value,
+          heightFactor: 1,
+          child: child,
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: t.done,
@@ -210,12 +225,16 @@ class PlanStep extends StatefulWidget {
     required this.working,
     super.key,
     this.oneLine = false,
+    this.previous,
   });
 
   final String content;
   final String status;
   final bool working;
   final bool oneLine;
+
+  /// The preceding step’s status, if shown in a column of steps.
+  final String? previous;
 
   @override
   State<PlanStep> createState() => _PlanStepState();
@@ -224,14 +243,24 @@ class PlanStep extends StatefulWidget {
 class _PlanStepState extends State<PlanStep>
     with SingleTickerProviderStateMixin, ClockRun {
   static const _size = 16.0;
+  double? _distance;
 
   @override
   void didUpdateWidget(PlanStep old) {
     super.didUpdateWidget(old);
-    if (old.status != 'completed' &&
-        widget.status == 'completed' &&
-        !reduceMotion(context)) {
+    if (widget.status == old.status) return;
+    stopRun();
+    _distance = null;
+    if (reduceMotion(context)) return;
+    if (widget.status == 'completed') {
       runFor(CheckPainter.drawFor);
+    } else if (widget.status == 'in_progress' &&
+        old.previous == 'in_progress' &&
+        widget.previous == 'completed' &&
+        appInFront &&
+        TickerMode.valuesOf(context).enabled) {
+      _distance = relayDistance(context);
+      if (_distance != null) runFor(CheckPainter.drawFor);
     }
   }
 
@@ -243,7 +272,7 @@ class _PlanStepState extends State<PlanStep>
     final mark = switch (widget.status) {
       'completed' => CheckPainter(
         t.textMuted,
-        running
+        running && !still
             ? part(
                 ranMs,
                 0,
@@ -253,6 +282,7 @@ class _PlanStepState extends State<PlanStep>
             : 1,
         1,
       ),
+      'in_progress' when running && !still => PlanRelay(t, _distance!, ranMs),
       // The ring expands only while the agent works on this plan.
       // In a still frame, keep just the dot and its halo.
       'in_progress' => StatusMark(

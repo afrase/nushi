@@ -17,6 +17,7 @@ import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/collapsible.dart';
 import 'package:nushi/transcript/jump_chip.dart';
+import 'package:nushi/transcript/plan_relay.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -163,6 +164,48 @@ void main() {
     expect(_inTranscript('Plan 4 of 4 done'), findsOneWidget);
     expect(_inTranscript('shown over the box'), findsNothing);
     expect(find.text('A cursor in store.ListPosts'), findsOneWidget);
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('the pinned dot crosses the actual gap after a wrapped step', (
+    tester,
+  ) async {
+    Item wrapped() {
+      final item = runningPlan();
+      item.plan[2].content =
+          'Link the older entries from the archive, the feed and the '
+          'other pages that share the same set of templates on both '
+          'phone and desktop';
+      return item;
+    }
+
+    final (d, fake) = await _app(
+      tester,
+      items: planItems(plan: wrapped()),
+      size: const Size(560, 800),
+    );
+    final next = wrapped();
+    final steps = next.plan;
+    final gap =
+        tester.getTopLeft(_pinned(steps.last.content)).dy -
+        tester.getTopLeft(_pinned(steps[2].content)).dy;
+    expect(gap, greaterThan(30));
+    steps[2].status = 'completed';
+    steps.last.status = 'in_progress';
+    _item(fake, next);
+    await frames(tester, 3);
+    await tester.pump(Motion.standard ~/ 2);
+    final mark = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is PlanRelay,
+    );
+    expect(
+      (tester.widget<CustomPaint>(mark).painter! as PlanRelay).distance,
+      closeTo(gap, 1),
+    );
+    expect(_pinned('Plan 3 of 4 done'), findsOne);
+    await render(tester, find.byType(PinnedPlan), 'pinned-relay');
+    await _settle(tester);
+    expect(mark, findsNothing);
     await closeView(tester, d);
   }, variant: onMac);
 

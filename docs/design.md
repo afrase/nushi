@@ -325,6 +325,8 @@ Use one level of cards without outlines (ADR [0111](adr/0111-surfaces-and-floati
 - Use `dot` for running agents, phases and worktrees without state text. Use `stalled` in `needs` with "no activity" for a stalled run. Removed worktrees use `muted` in `textMuted` and keep their final shape (`worktreeMark`, ADR [0081](adr/0081-related-worktrees.md)).
 - List future phases last (ADR [0141](adr/0141-a-workflow-shows-its-plan.md)). Use the `planned` ring (`StepRing`), a regular `textSecondary` title and "planned" in place of a count. After completion use "not reached". Omit the chevron if there is nothing to expand.
 
+In a plan, update the count immediately and ease the progress bar over `Motion.standard`. As a step draws its check, pass the running dot to the next visible step. Don’t move the dot across skipped steps or between plans.
+
 Jump to latest shows ↓ on hover or focus. While work runs, use `Logo(turning:)` on `pulseClock` in `running` at 0.8 of the face with rings at least 1.5 thick. The amber Needs you pill takes priority.
 
 ### Vim mode
