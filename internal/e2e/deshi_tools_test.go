@@ -329,7 +329,7 @@ func TestDeshisSystemPrompt(t *testing.T) {
 	}
 	told := must(b.c.ListConnections(t.Context(), connect.NewRequest(&nushiv1.ListConnectionsRequest{})))
 	deshis, _, found := strings.Cut(told.DeshisPrompt, "{{.Folder}}")
-	if got := system(b.id); !found || told.Prompt == "" || deshis == "" || !strings.HasPrefix(got, deshis) || !strings.HasSuffix(got, " "+told.Prompt) || strings.Contains(got, "\n") {
+	if got := system(b.id); !found || told.Prompt == "" || deshis == "" || !strings.HasPrefix(got, deshis) || !strings.HasSuffix(got, "\n"+told.Prompt) || strings.Contains(got, "\n\n") {
 		t.Errorf("the chat from before has %q", got)
 	}
 	testcheck.Write(t, filepath.Join(b.folder, ".git"), "")

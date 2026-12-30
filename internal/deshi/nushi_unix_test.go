@@ -300,14 +300,14 @@ func TestTheSystemPrompt(t *testing.T) {
 		return sent.System
 	}
 	first := g.chat()
-	if got := system(first, "m-1"); !strings.HasSuffix(got, " "+nushis+"\n\nFrom the user, for every chat:\nWater at dusk in "+g.folder+".\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
+	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n"+nushis+"\n\nFrom the user, for every chat:\nWater at dusk in "+g.folder+".\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
 		t.Errorf("the system prompt is %q", got)
 	}
 	own = `{{if ne .Program "Nushi"}}Water.{{end}}`
 	if got := system(first, "m-2"); !strings.HasSuffix(got, "Never at noon.") {
 		t.Errorf("the chat's changed to %q", got)
 	}
-	if got := system(g.chat(), "m-3"); !strings.HasSuffix(got, " "+nushis) {
+	if got := system(g.chat(), "m-3"); !strings.HasSuffix(got, "\n"+nushis) {
 		t.Errorf("without instructions it is %q", got)
 	}
 }
