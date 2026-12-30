@@ -102,6 +102,19 @@ Only the release `sign` job uses the signing key. Publishing a release here or r
   - That change would add `environment: release-signing` to the `sign.yml` job and exclude CI tests.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-02 amendment, `.github/workflows/sign.yml`, `tools/sign-keychain.sh`, `tools/sign-release.sh`.
 
+### Stamping CI's Mac package
+
+`tools/stamp-mac.sh` gives an app that CI packaged as `0.0.0-ci` a release's version and build number. It can run on the signing Mac before the key is there.
+
+- **Reads:** On a Mac, a daemon compiled as `0.0.0-ci` reads its version from its own helper's `Info.plist`. It finds the file from its executable's path, never the working folder or environment.
+- **Writes:** The script replaces CI's zip and `.sha256` with the release's. If a check fails, it leaves them alone.
+- **Runs:** macOS's own tools and Nushi's signing scripts, nothing from the zip. `tools/check-bundle.sh --mac` cannot choose the Linux or Windows checks, which run the package's daemon.
+- **Limits:** The zip must match its `.sha256` and hold only `Nushi.app`, with no links beyond the frameworks' six. The app must pass `tools/check-bundle.sh`.
+  - The daemon must be compiled as `0.0.0-ci` and name the release's commit in Go's build record.
+  - The script checks the unpacked files, since `ditto` does not follow the zip's own list. Tests try paths and links that lead outside.
+- **Not covered:** The commit in the daemon catches a mix-up, not a forged app. Whoever picks the zip must check where it came from.
+- **See:** `tools/stamp-mac.sh`, `cmd/nushid/release_darwin.go`.
+
 ### What release signing proves and checks
 
 A valid signature establishes continuity with earlier releases using the same key.
