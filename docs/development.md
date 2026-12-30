@@ -160,6 +160,17 @@ Pushes to `main` and the nightly Mac run save caches in `ci.yml`. PRs and manual
 
 Mac goldens and packaging share one complete Flutter SDK and the Go lint cache. Keep the Dart package cache tied to the workspace lockfile. The proto job keys its Go cache on the Buf and Go generator pins. Ordinary Go builds, lint and race tests use separate keys. Keep the race key in sync with `stress.yml`.
 
+A release's Mac build restores caches and saves none. A tag's cache is out of reach of every other release, and 2.4 GB for each tag pushes `main`'s caches over the repository's 10 GB. Median times on `macos-26` in December 2026:
+
+| Part | Restore | Without a cache | Save | In a release |
+| --- | --- | --- | --- | --- |
+| Flutter SDK (2.1 GB) | 29 s | 84 s | 38 s | Restored from `main` |
+| Dart packages (53 MB) | 8 s | 6 s | 15 s | Fetched by pub |
+| Go modules and builds (0.2 GB) | 9 s | 48 s | 13 s | Fetched and built |
+| `mermaid.min.js` (1.6 MB) | 1 s | 2 s | 1 s | Restored from `main` |
+
+`main` has no Go cache under a release's key. The Mac job's own is three times the size, for lint as well, and its gain for a release is unmeasured. The other release jobs still save on a miss. They find `main`'s caches, which each push refreshes.
+
 ### Test distribution and replay
 
 Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List packages with runtime-only Mac behavior in the macOS branch of `tools/ci-go.sh`.
