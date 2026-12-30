@@ -3,7 +3,10 @@ package homebrew
 import (
 	"go/ast"
 	"go/parser"
+	"maps"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -28,6 +31,7 @@ type workflow struct {
 			Uses string            `yaml:"uses"`
 			Run  string            `yaml:"run"`
 			With map[string]string `yaml:"with"`
+			Env  map[string]string `yaml:"env"`
 		} `yaml:"steps"`
 	} `yaml:"jobs"`
 }
@@ -152,5 +156,185 @@ func TestCIKeepsAnAppOnlyFromMain(t *testing.T) {
 	}
 	if !kept {
 		t.Error("no step keeps the app right after it is packaged, on main only")
+	}
+}
+
+// runRelease walks release.yml's jobs as GitHub would: a job without a
+// status function in its condition also needs every job before it, however
+// far, to have succeeded. fail names the jobs that fail if they run.
+func runRelease(t *testing.T, event, attempt, build string, fail ...string) map[string]string {
+	t.Helper()
+	jobs := readWorkflow(t, "release.yml").Jobs
+	results := map[string]string{}
+	var before func(string) []string
+	before = func(job string) (all []string) {
+		for _, n := range jobs[job].Needs {
+			all = append(append(all, n), before(n)...)
+		}
+		return all
+	}
+	for len(results) < len(jobs) {
+		for _, job := range slices.Sorted(maps.Keys(jobs)) {
+			j := jobs[job]
+			waits := func(n string) bool { return results[n] == "" }
+			if results[job] != "" || slices.ContainsFunc(j.Needs, waits) {
+				continue
+			}
+			values := map[string]any{
+				"github.event_name": event, "github.run_attempt": attempt, "always": true, "cancelled": false,
+				"needs.reuse.outputs.build": "", "needs.casks.outputs.casks": "nushi",
+			}
+			if results["reuse"] == "success" {
+				values["needs.reuse.outputs.build"] = build
+			}
+			var needed []string
+			for _, n := range j.Needs {
+				values["needs."+n+".result"] = results[n]
+				needed = append(needed, results[n])
+			}
+			values["results"] = needed
+			runs := j.If == "" || evaluate(t, j.If, values)
+			if !strings.Contains(j.If, "always()") && !strings.Contains(j.If, "cancelled()") {
+				for _, n := range before(job) {
+					runs = runs && results[n] == "success"
+				}
+			}
+			switch {
+			case !runs:
+				results[job] = "skipped"
+			case slices.Contains(fail, job):
+				results[job] = "failure"
+			default:
+				results[job] = "success"
+			}
+		}
+	}
+	return results
+}
+
+// What runs when CI's app is found and when it isn't: one of the two makes
+// the app, the release is finished either way, and a failed one is
+// withdrawn.
+func TestReleaseSkipsTheMacBuildOnlyWithCIsApp(t *testing.T) {
+	const finished = "publish casks undraft tap"
+	for _, tc := range []struct {
+		name, event, attempt, build string
+		fail                        []string
+		ran, skipped                string
+	}{
+		{"CI's app", "release", "1", "4321", nil, "reuse sign " + finished, "app withdraw"},
+		{"no app of CI's", "release", "1", "", nil, "reuse app sign " + finished, "withdraw"},
+		{"a failed look for one", "release", "1", "4321", []string{"reuse"}, "app sign " + finished, "withdraw"},
+		{"run again from the start", "release", "2", "4321", nil, "app sign " + finished, "reuse withdraw"},
+		{"by hand", "workflow_dispatch", "1", "4321", nil, "app sign publish casks tap", "draft reuse undraft withdraw"},
+		{"CI's app, not signed", "release", "1", "4321", []string{"sign"}, "withdraw", "app " + finished},
+		{"CI's app, no Linux", "release", "1", "4321", []string{"linux"}, "sign withdraw", "app " + finished},
+		{"CI's app, not attached", "release", "1", "4321", []string{"publish"}, "sign withdraw", "app casks undraft tap"},
+		{"a failed build", "release", "1", "", []string{"app"}, "withdraw", "sign " + finished},
+		{"no tag", "release", "1", "", []string{"tag"}, "withdraw", "reuse app sign " + finished},
+	} {
+		results := runRelease(t, tc.event, tc.attempt, tc.build, tc.fail...)
+		for job := range strings.FieldsSeq(tc.ran) {
+			if results[job] != "success" {
+				t.Errorf("%s: %s is %s, want it run", tc.name, job, results[job])
+			}
+		}
+		for job := range strings.FieldsSeq(tc.skipped) {
+			if results[job] != "skipped" {
+				t.Errorf("%s: %s is %s, want it skipped", tc.name, job, results[job])
+			}
+		}
+	}
+}
+
+// The step that looks for CI's app gives the commit count to stamp on it,
+// and nothing without an app or for a tag older than the scripts. A shallow
+// checkout, whose count is wrong, fails it.
+func TestReleaseCountsCommitsForCIsApp(t *testing.T) {
+	script := releaseStep(t, "reuse", "find")
+	tagged := func(files map[string]string) string {
+		repo := t.TempDir()
+		testcheck.Git(t, repo, "init", "-q")
+		testcheck.Git(t, repo, "commit", "-q", "--allow-empty", "-m", "one")
+		testcheck.NoErr(t, os.Mkdir(filepath.Join(repo, "tools"), 0o700))
+		for name, text := range files {
+			testcheck.NoErr(t, os.WriteFile(filepath.Join(repo, "tools", name), []byte(text), 0o700))
+		}
+		testcheck.Git(t, repo, "add", ".")
+		testcheck.Git(t, repo, "commit", "-q", "--allow-empty", "-m", "two")
+		return repo
+	}
+	const found, none = "#!/bin/sh\n", "#!/bin/sh\nexit 1\n"
+	both := tagged(map[string]string{"release-mac-package.sh": found, "stamp-mac.sh": ""})
+	shallow := filepath.Join(t.TempDir(), "shallow")
+	testcheck.Git(t, both, "clone", "-q", "--depth=1", "file://"+both, shallow)
+	for _, tc := range []struct {
+		name, repo, want string
+		fails            bool
+	}{
+		{"an app", both, "build=2\n", false},
+		{"no app", tagged(map[string]string{"release-mac-package.sh": none, "stamp-mac.sh": ""}), "", false},
+		{"a tag that can't stamp", tagged(map[string]string{"release-mac-package.sh": found}), "", false},
+		{"an older tag", tagged(nil), "", false},
+		{"a shallow checkout", shallow, "", true},
+	} {
+		out := filepath.Join(t.TempDir(), "output")
+		testcheck.Write(t, out, "")
+		cmd := exec.Command("bash", "-e", "-c", script)
+		cmd.Dir = tc.repo
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GITHUB_OUTPUT=" + out, "RUNNER_TEMP=" + t.TempDir(),
+			"TAG=v1.2.3", "NUSHI_FLUTTER_VERSION=9.9.9", "SHA=" + testcheck.Git(t, tc.repo, "rev-parse", "HEAD")}
+		printed, err := cmd.CombinedOutput()
+		got, readErr := os.ReadFile(out)
+		testcheck.NoErr(t, readErr)
+		if string(got) != tc.want || (err != nil) != tc.fails {
+			t.Errorf("%s: gave %q and ended with %v, want %q\n%s", tc.name, got, err, tc.want, printed)
+		}
+	}
+}
+
+// CI's app goes to the signing job under a name of its own: the app job
+// still uploads one when reuse fails after its upload.
+func TestCIsAppHasItsOwnArtifact(t *testing.T) {
+	names := func(file, job, action string) (all []string) {
+		for _, s := range readWorkflow(t, file).Jobs[job].Steps {
+			if strings.HasPrefix(s.Uses, "actions/"+action+"-artifact@") {
+				all = append(all, s.With["name"])
+			}
+		}
+		return all
+	}
+	for _, tc := range []struct{ file, job, action, want string }{
+		{"release.yml", "reuse", "upload", "unsigned-ci-app"},
+		{"release.yml", "app", "upload", "unsigned-app"},
+		{"sign.yml", "sign", "download", "${{ inputs.build != '' && 'unsigned-ci-app' || 'unsigned-app' }}"},
+	} {
+		if got := names(tc.file, tc.job, tc.action); !slices.Equal(got, []string{tc.want}) {
+			t.Errorf("%s's %s: %s %q, want %s", tc.file, tc.job, tc.action, got, tc.want)
+		}
+	}
+}
+
+// The signing job stamps CI's app, which checks what it holds, before any
+// step is given the key, and never runs it. If it refuses the app, it says
+// which re-run builds one.
+func TestSignStampsCIsAppBeforeTheKey(t *testing.T) {
+	stamped := false
+	for _, s := range readWorkflow(t, "sign.yml").Jobs["sign"].Steps {
+		if strings.Contains(s.Run, "stamp-mac-check.sh") {
+			t.Errorf("%q runs the app", s.Name)
+		}
+		if strings.Contains(s.Run, `tools/stamp-mac.sh "$VERSION" "$BUILD" "$(git rev-parse HEAD)" dist`) {
+			stamped = s.If == "inputs.build != ''" && s.Env["BUILD"] == "${{ inputs.build }}" &&
+				strings.Contains(s.Run, "Choose Re-run all jobs")
+		}
+		for name, v := range s.Env {
+			if strings.Contains(v, "secrets.") && !stamped {
+				t.Errorf("%q has %s before CI's app is stamped", s.Name, name)
+			}
+		}
+	}
+	if !stamped {
+		t.Error("no step stamps CI's app")
 	}
 }

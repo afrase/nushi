@@ -20,6 +20,7 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
 
 - **Runs:**
   - `tag` validates the version and resolves the commit. Releases and manual rebuilds do not read CI status or start tests. A publisher can ship a commit with missing or failing checks.
+  - On a published release's first attempt, `reuse` looks for [an app CI built](#signing-an-app-ci-built). With one, `app` is skipped.
   - `app`, `linux`, `windows` and `relay` build the tagged code with `tools/release.sh`. `publish` attaches artifacts for both manual and published runs.
   - When you manually rebuild a tag that predates the Windows installer, the workflow rebuilds only the artifacts that tag supported.
   - If a checksum tool fails or returns an invalid SHA-256 digest, the build stops before upload.
@@ -48,7 +49,7 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
 ### Mac CI
 
 - **Reads:** On a merge to `main`, the Changes job uses `actions: read` to find a successful Mac job on the same tree in this repository’s PR checks.
-- **Limits:** CI reuses only a check result, never a PR artifact or cache. Release builds and signs a new app from the tag.
+- **Limits:** A merge reuses only a PR's check result, never its artifact or cache. A release can sign [the app kept from `main`](#signing-an-app-ci-built).
 - **Runs:** `.github/workflows/mac.yml` calls CI’s Mac job nightly on `main` outside forks, or on a branch or tag selected by someone with write access.
 - **Writes:** Nightly runs can save dependency caches for `main`. Manual runs only restore them.
   - Runs on `main` keep the ad hoc signed Mac app for seven days. They package it before lint and tests run. PRs and other branches keep none, since a PR's caches can hold what a removed commit put there.
@@ -85,7 +86,8 @@ The Mac app, its frameworks and the daemon helper share a self-signed certificat
 Only the release `sign` job uses the signing key. Publishing a release here or requesting a manual run requires write access.
 
 - **Runs:** `release.yml` passes the secrets to `.github/workflows/sign.yml`. A fresh macOS runner handles signing without installing dependencies or compiling code.
-  - The `app` job builds Flutter, plugins, Go and dependencies without those secrets. It transfers only an ad hoc signed zip.
+  - The `app` job, or CI's Mac job on `main`, builds Flutter, plugins, Go and dependencies without those secrets. It transfers only an ad hoc signed zip.
+  - `tools/stamp-mac.sh` [checks and stamps CI's app](#stamping-cis-mac-package) before the key import. The job never runs the app.
   - A sparse checkout retrieves the tag's signing scripts and `packaging/signing-cert.sha256`.
   - `tools/sign-keychain.sh` imports the key into a dedicated keychain. `tools/sign-release.sh` signs the bundle. An `always()` step immediately locks and removes the keychain.
 - **Limits:**
@@ -102,6 +104,19 @@ Only the release `sign` job uses the signing key. Publishing a release here or r
   - No protected GitHub Environment requires approval. A future `release-signing` environment could hold both secrets and require reviewers for each release.
   - That change would add `environment: release-signing` to the `sign.yml` job and exclude CI tests.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-02 amendment, `.github/workflows/sign.yml`, `tools/sign-keychain.sh`, `tools/sign-release.sh`.
+
+### Signing an app CI built
+
+A release can sign the Mac app that CI's Mac job packaged on `main`, so it needs no second build. The `reuse` job finds it.
+
+- **Reads:** `tools/release-mac-package.sh` reads this repository's CI runs, their jobs and the `mac-app` artifact. It looks once and does not wait.
+- **Runs:** The tag's script, with a token that has `actions: read` and `contents: read`. Nothing from the app runs.
+- **Limits:** Only a passing run on `main` at the release's exact commit counts: a push, the nightly run or **Mac CI** started by hand. PRs, forks and other branches never do.
+  - The Flutter version and runner label must be the release's. The artifact must date from the step that keeps it and match GitHub's SHA-256 digest.
+  - Without such an app, on any error, for older tags, manual rebuilds and **Re-run all jobs**, `app` builds from the tag.
+- **Not covered:** CI's lint and tests run on the same runner after the upload. The time and digest checks catch a replaced artifact, not a compromised build.
+  - If signing refuses CI's app, the release stays a draft. **Re-run failed jobs** takes the same app again. **Re-run all jobs** builds from the tag.
+- **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-30 amendments, `tools/release-mac-package.sh`, `.github/workflows/release.yml`.
 
 ### Stamping CI's Mac package
 
