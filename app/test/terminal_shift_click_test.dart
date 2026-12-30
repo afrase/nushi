@@ -270,13 +270,13 @@ void main() {
       final folder = tempDir('nushi-links');
       File('${folder.path}/notes.txt').writeAsStringSync('made up');
       final browser = answerBrowser((_) => null);
-      final shown = <String>[];
+      final shown = <({String path, int line})>[];
       final (_, s) = await openTerminal(
         tester,
-        replay: 'see https://example.com/radish\r\nat notes.txt\r\n\$ ',
+        replay: 'see https://example.com/radish\r\nat notes.txt:17:3\r\n\$ ',
         folder: folder.path,
-        showChange: (path) async {
-          shown.add(path);
+        showChange: (file) async {
+          shown.add(file);
           return true;
         },
       );
@@ -296,7 +296,9 @@ void main() {
         [for (final c in browser) (c.method, c.arguments)],
         [('open', 'https://example.com/radish')],
       );
-      expect(shown, [File('${folder.path}/notes.txt').absolute.path]);
+      expect(shown, [
+        (path: File('${folder.path}/notes.txt').absolute.path, line: 17),
+      ]);
       expect(selectionOf(s), isNull);
     });
   });

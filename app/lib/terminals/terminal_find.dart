@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:nushi/controls/transcript_find.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/terminals/terminal_session.dart';
@@ -26,12 +28,18 @@ final _stop = RegExp(r'''[\s"'`()<>\[\]{}|]''');
 String clickTarget(Terminal terminal, CellOffset at) =>
     terminal.hyperlinkAt(at) ?? wordAt(terminal, at);
 
-/// The word under [at] on its line.
+/// The word under [at], across soft wraps but never a newline. Split at a
+/// cell boundary, not a string index: a character can span two cells.
 String wordAt(Terminal terminal, CellOffset at) {
-  if (at.y < 0 || at.y >= terminal.buffer.lines.length) return '';
-  final line = terminal.buffer.lines[at.y];
-  final left = line.getText(0, at.x);
-  final right = line.getText(at.x);
+  final buffer = terminal.buffer;
+  final row = buffer.getLineBoundary(at);
+  if (row == null || !row.contains(at)) return '';
+  final line = buffer.lines[at.y];
+  final cell = at.x > 0 && line.getWidth(at.x - 1) == 2
+      ? CellOffset(at.x - 1, at.y)
+      : at;
+  final left = buffer.getText(BufferRangeLine(row.begin, cell));
+  final right = buffer.getText(BufferRangeLine(cell, row.end));
   final start = left.lastIndexOf(_stop) + 1;
   final end = right.indexOf(_stop);
   return left.substring(start) + (end < 0 ? right : right.substring(0, end));
@@ -55,26 +63,40 @@ String wordAt(Terminal terminal, CellOffset at) {
     path = '$folder/$path';
   }
   path = File(path).absolute.uri.normalizePath().toFilePath();
-  if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {
+  final type = FileSystemEntity.typeSync(path);
+  if (type == FileSystemEntityType.notFound) {
     return (url: null, path: null, line: null);
   }
-  return (url: null, path: path, line: int.tryParse(m[2] ?? ''));
+  final line = type == FileSystemEntityType.file
+      ? int.tryParse(m[2] ?? '')
+      : null;
+  return (
+    url: null,
+    path: path,
+    line: line != null && line > 0 && line < 1 << 31 ? line : null,
+  );
 }
+
+/// A file clicked in the terminal: absolute path and one-based line, or
+/// zero when the link didn't name a line.
+typedef TerminalLocation = ({String path, int line});
 
 /// Opens a URL in the browser, saying under [context] why when it doesn't
 /// open, or shows a file: in the Changes view when [showChange] takes it
-/// (it's changed), else in Finder.
+/// (a change or a line in the chat's folder), else in the file manager.
 Future<void> openLink(
   BuildContext context,
   String word,
   String folder,
-  Future<bool> Function(String path) showChange,
+  Future<bool> Function(TerminalLocation file) showChange,
 ) async {
   final link = linkOf(word, folder);
   if (link.url case final url?) {
     await openLinkOrSay(context, url);
   } else if (link.path case final path?) {
-    if (!await showChange(path)) await native.desktop.reveal(path);
+    if (!await showChange((path: path, line: link.line ?? 0))) {
+      await native.desktop.reveal(path);
+    }
   }
 }
 
@@ -89,46 +111,95 @@ class TerminalFind extends Find {
 
   /// The session it finds in (its emulator is a new one after each attach).
   final TermSession session;
-  List<TerminalSearchMatch> _matches = const [];
+  Terminal? _visible;
+  Timer? _pending;
+
+  /// Watch only the shown emulator. Its buffer may have changed while
+  /// hidden, or been replaced entirely by a reconnect.
+  void watch(Terminal terminal) {
+    _visible?.removeListener(_changed);
+    _visible = terminal..addListener(_changed);
+    _changed();
+  }
+
+  /// The old view can leave after its replacement started watching.
+  void pause(Terminal terminal) {
+    if (terminal != _visible) return;
+    terminal.removeListener(_changed);
+    _visible = null;
+    _cancel();
+  }
+
+  void _cancel() {
+    _pending?.cancel();
+    _pending = null;
+  }
+
+  // Coalesce writes without waiting for the command to go quiet. Never
+  // scroll just because a new hit appeared.
+  void _changed() {
+    if (query?.isNotEmpty != true) return;
+    _pending ??= Timer(Waits.typing, () => _search(keep: true));
+  }
 
   @override
   set query(String? q) {
     if (q == query) return;
     super.query = q;
-    final terminal = session.terminal;
-    _matches = q == null || q.isEmpty ? const [] : terminal.search(q);
-    foundAt([
-      for (final m in _matches) '${m.range.begin.y}:${m.range.begin.x}',
-    ], order.start(_matches.length));
-    session.controller.setSearchHighlights(terminal.buffer, [
-      for (final m in _matches) m.range,
-    ], currentIndex: at);
+    _search(keep: false);
     _show();
+  }
+
+  void _search({required bool keep}) {
+    _cancel();
+    final terminal = session.terminal;
+    final buffer = terminal.buffer;
+    final controller = session.controller;
+    // xterm's highlights are anchored to the text, even across reflow and
+    // eviction. Prefer the hit the reader picked if it still matches.
+    final previous = keep && canStep
+        ? controller.searchHighlights[at].rangeFor(buffer)?.begin
+        : null;
+    final matches = terminal.search(query ?? '');
+    final index = previous == null
+        ? -1
+        : matches.indexWhere((m) => m.range.begin == previous);
+    foundAt([
+      for (final m in matches) '${m.range.begin.y}:${m.range.begin.x}',
+    ], index < 0 ? order.start(matches.length) : index);
+    controller.setSearchHighlights(buffer, [
+      for (final m in matches) m.range,
+    ], currentIndex: at);
   }
 
   @override
   void step(int by) {
+    if (_pending != null) _search(keep: true);
     super.step(by);
-    if (_matches.isEmpty) return;
+    if (!canStep) return;
     session.controller.setCurrentSearchHighlight(at);
     _show();
   }
 
   @override
   void close() {
+    _cancel();
     session.controller.clearSearchHighlights();
-    _matches = const [];
     super.close();
     session.focus.requestFocus();
   }
 
-  // Scrolls the current match to the middle of the screen.
   void _show() {
-    final scroll = session.scroll;
-    if (_matches.isEmpty || !scroll.hasClients) return;
-    final style = terminalStyle();
-    final lineHeight = style.fontSize * style.height;
-    final y = _matches[at].range.begin.y - session.terminal.viewHeight / 2;
-    scroll.jumpTo((y * lineHeight).clamp(0, scroll.position.maxScrollExtent));
+    if (!canStep) return;
+    final hit = session.controller.searchHighlights[at];
+    final range = hit.rangeFor(session.terminal.buffer);
+    if (range != null) session.scroll.center(range.begin.y);
+  }
+
+  @override
+  void dispose() {
+    _visible?.removeListener(_changed);
+    _cancel();
+    super.dispose();
   }
 }

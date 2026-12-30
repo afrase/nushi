@@ -82,6 +82,7 @@ Reading `.agents/launch.json` and `.claude/launch.json` never executes a command
 
 Terminal output can come from untrusted sources such as SSH hosts, curl or remote logs.
 
+- **Reads:** Only a ⌘-click (Ctrl-click on Linux) follows a terminal link. An OSC 8 link uses its actual target. Otherwise the app joins wrapped rows, checks a local path for existence or opens an HTTP(S) URL in the browser. Changes can read a file in the chat folder at a requested line even if unchanged. Other local paths outside Changes are revealed in the file manager.
 - **Sends:** Nushi ignores title queries (CSI 20/21 t) and clipboard reads (OSC 52 `?`). Output receives no readable reply.
 - **Writes:** A focused terminal accepts OSC 52 clipboard writes for tmux and nvim yank.
 - **Limits:** The server logs drawer has no clipboard access (ADR 0100).

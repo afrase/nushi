@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:nushi/keys/keys.dart';
 import 'package:nushi/terminals/terminal_held_scroll.dart';
+import 'package:nushi/terminals/terminal_session.dart';
 import 'package:xterm2/xterm.dart';
 
 part 'terminal_select_changes.dart';
@@ -50,19 +51,18 @@ part 'terminal_select_shift.dart';
 /// from taps the package recognised: so a click then a quick press and
 /// drag nearby selects by words, as a double-click drag does on the Mac.
 class TerminalSelect extends StatefulWidget {
-  const new({
-    required this.terminal,
-    required this.controller,
-    required this.builder,
-    this.ended = false,
-    super.key,
-  });
+  new({required this.session, required this.builder, this.ended = false})
+    : terminal = session.terminal,
+      super(key: ObjectKey(session.terminal));
 
-  /// The terminal shown.
+  /// A reconnect replaces the emulator and with it this view and its pins.
   final Terminal terminal;
 
-  /// The view's controller, which holds the selection.
-  final TerminalController controller;
+  /// The session keeps the scroll position, search and selection when
+  /// another tab takes the place of this view.
+  final TermSession session;
+
+  TerminalController get controller => session.controller;
 
   /// Whether its session has ended: a drag held as it ended stops
   /// scrolling for the rest of that press.
@@ -160,28 +160,33 @@ class _TerminalSelectState extends State<TerminalSelect>
   @override
   void initState() {
     super.initState();
+    _show();
     widget.controller.addListener(_selectionChanged);
     _terminal.addListener(_terminalChanged);
     _see();
   }
 
+  void _show() {
+    widget.session.scroll.show(_view);
+    widget.session.find.watch(_terminal);
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _show();
+  }
+
+  @override
+  void deactivate() {
+    widget.session.scroll.hide(_view);
+    widget.session.find.pause(_terminal);
+    super.deactivate();
+  }
+
   @override
   void didUpdateWidget(TerminalSelect old) {
     super.didUpdateWidget(old);
-    if (old.controller != widget.controller) {
-      old.controller.removeListener(_selectionChanged);
-      widget.controller.addListener(_selectionChanged);
-    }
-    if (old.terminal != widget.terminal) {
-      old.terminal.removeListener(_terminalChanged);
-      _terminal.addListener(_terminalChanged);
-      _release();
-      _see();
-      _lastClick?.dispose();
-      _lastClick = null;
-      _dropShift();
-      _remember(null);
-    }
     if (widget.ended && !old.ended) _sessionEnded();
   }
 

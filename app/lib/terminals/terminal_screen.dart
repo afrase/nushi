@@ -51,7 +51,7 @@ class TerminalScreen extends StatelessWidget {
   final List<pb.Terminal> list;
   final Terminals terms;
   final VoidCallback onHide;
-  final Future<bool> Function(String path) showChange;
+  final Future<bool> Function(TerminalLocation file) showChange;
 
   /// The keys the panel keeps for itself; the rest go to the shell.
   Map<ShortcutActivator, Intent> _keys(BuildContext context, TermSession s) => {
@@ -112,9 +112,7 @@ class TerminalScreen extends StatelessWidget {
             builder: (context, _) => Stack(
               children: [
                 TerminalSelect(
-                  key: ObjectKey(s.terminal),
-                  terminal: s.terminal,
-                  controller: s.controller,
+                  session: s,
                   ended: info.exited,
                   builder: (context, view, click) => TerminalView(
                     s.terminal,

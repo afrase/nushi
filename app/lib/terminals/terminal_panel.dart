@@ -11,6 +11,7 @@ import 'package:nushi/keys/keys.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/slides.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/terminals/terminal_find.dart';
 import 'package:nushi/terminals/terminal_screen.dart';
 import 'package:nushi/terminals/terminal_tabs.dart';
 import 'package:nushi/terminals/terminals.dart';
@@ -116,21 +117,23 @@ class TerminalFoot extends StatefulWidget {
 }
 
 class _TerminalFootState extends State<TerminalFoot> {
-  // A file the Changes view lists (in Commits: what's uncommitted) shows
-  // there.
-  Future<bool> _showChange(String path) async {
+  // Changes can also show an unchanged file at a line, as for a review
+  // finding. A bare path still goes to the file manager unless changed.
+  Future<bool> _showChange(TerminalLocation file) async {
     final chat = widget.chat;
-    final rel = insideOf(chat.folder, path);
+    final rel = insideOf(chat.folder, file.path);
     if (rel == null) return false;
-    final span = await ChangeSpan.of(widget.daemon, chat);
-    final diff = await widget.daemon.client.getDiff(
-      span.scope == Scope.commits
-          ? GetDiffRequest(folder: chat.folder)
-          : span.diff(),
-    );
-    if (!mounted || !diff.files.any((f) => f.path == rel)) return false;
-    if (span.scope == Scope.commits) chat.scope = Scope.uncommitted.name;
-    chat.showFile(rel);
+    if (file.line == 0) {
+      final span = await ChangeSpan.of(widget.daemon, chat);
+      final diff = await widget.daemon.client.getDiff(
+        span.scope == Scope.commits
+            ? GetDiffRequest(folder: chat.folder)
+            : span.diff(),
+      );
+      if (!mounted || !diff.files.any((f) => f.path == rel)) return false;
+    }
+    if (chat.scope == Scope.commits.name) chat.scope = Scope.uncommitted.name;
+    chat.showFile(rel, line: file.line);
     widget.onChanges();
     return true;
   }
@@ -180,9 +183,8 @@ class TerminalPanel extends StatefulWidget {
 
   final String chatId;
 
-  /// Shows a file (an absolute path) in the Changes view if it's changed,
-  /// and says whether it did.
-  final Future<bool> Function(String path) showChange;
+  /// Whether Changes could show the clicked file and line.
+  final Future<bool> Function(TerminalLocation file) showChange;
   final Terminals terms;
   final VoidCallback onHide;
 
@@ -260,6 +262,7 @@ class _PanelState extends State<TerminalPanel> {
             children: [
               TerminalTabs(
                 chatId: _chat,
+                active: shown,
                 terms: widget.terms,
                 list: list,
                 onHide: widget.onHide,
