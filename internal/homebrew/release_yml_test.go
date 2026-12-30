@@ -80,17 +80,29 @@ case "$1 $2" in
 esac
 `
 
-// stepRun is what a step left: its outputs, the PATCHes it sent and what it
-// printed.
+// stepRun is what a step left: its outputs, the PATCHes it sent, what it
+// printed and wrote on the run's summary page, and how it ended.
 type stepRun struct {
 	outputs map[string]string
 	calls   []string
 	printed string
+	summary string
+	err     error
 }
 
-// runStep runs a step's script with bash -e (a runner's default shell), with
-// env as its environment's own values beside TAG and GITHUB_REPOSITORY.
+// runStep is tryStep for a step that has to succeed.
 func runStep(t *testing.T, script string, gh fakeGH, env map[string]string) stepRun {
+	t.Helper()
+	run := tryStep(t, script, gh, env)
+	if run.err != nil {
+		t.Fatalf("the step failed: %v\n%s", run.err, run.printed)
+	}
+	return run
+}
+
+// tryStep runs a step's script with bash -e (a runner's default shell), with
+// env as its environment's own values beside TAG and GITHUB_REPOSITORY.
+func tryStep(t *testing.T, script string, gh fakeGH, env map[string]string) stepRun {
 	t.Helper()
 	if _, err := exec.LookPath("jq"); err != nil {
 		testcheck.Lacks(t, "jq, to stand in for gh's --jq")
@@ -108,18 +120,21 @@ func runStep(t *testing.T, script string, gh fakeGH, env map[string]string) step
 	testcheck.Write(t, filepath.Join(bin, "list.json"), testcheck.JSON(t, list))
 	out := filepath.Join(dir, "output")
 	testcheck.Write(t, out, "")
+	summary := filepath.Join(dir, "summary")
+	testcheck.Write(t, summary, "")
 	cmd := exec.Command("bash", "-e", "-c", script)
-	cmd.Env = []string{"PATH=" + bin + ":" + os.Getenv("PATH"), "GITHUB_REPOSITORY=afrase/nushi", "GITHUB_OUTPUT=" + out}
+	cmd.Env = []string{"PATH=" + bin + ":" + os.Getenv("PATH"), "GITHUB_REPOSITORY=afrase/nushi", "GITHUB_OUTPUT=" + out,
+		"GITHUB_STEP_SUMMARY=" + summary}
 	for k, v := range env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
 	printed, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("the step failed: %v\n%s", err, printed)
-	}
-	run := stepRun{outputs: map[string]string{}, printed: string(printed)}
+	run := stepRun{outputs: map[string]string{}, printed: string(printed), err: err}
 	data, err := os.ReadFile(out)
 	testcheck.NoErr(t, err)
+	said, err := os.ReadFile(summary)
+	testcheck.NoErr(t, err)
+	run.summary = string(said)
 	for line := range strings.Lines(string(data)) {
 		k, v, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
 		run.outputs[k] = v
@@ -148,6 +163,10 @@ func release(t *testing.T, tag string, draft, pre bool, files ...string) string 
 	}{tag, draft, pre, assets})
 }
 
+// unreadable are answers about a release that say nothing: none at all, part
+// of one, and ones without its files or its state.
+var unreadable = []string{"", "{", `{"draft":false}`, `{"assets":[]}`}
+
 // patchDraft is the one call that makes a release a draft. It names the
 // tag: GitHub renames a draft's tag to "untagged-…" when a PATCH marks it
 // a draft again without one (seen on v0.54.0-beta.2's run: draft made it
@@ -157,37 +176,114 @@ const patchDraft = "api -X PATCH repos/afrase/nushi/releases/7 -F draft=true -f 
 
 // A release just published, without its files, is made a draft; one that is
 // public with its files already (Re-run all jobs on a green run, or a second
-// run queued behind the first after publishing by hand) is live: rebuilding
+// run queued behind the first after publishing by hand) stays so: rebuilding
 // it leaves it public, as a run by hand does, since the tap already names it.
+// So does one GitHub gives no whole answer about, and the step fails.
 func TestReleaseDraftLeavesALiveReleasePublic(t *testing.T) {
 	script := releaseStep(t, "draft", "draft")
 	env := map[string]string{"TAG": "v0.54.0", "ID": "7"}
 	list := []listed{{Tag: "v0.54.0"}, {Tag: "v0.54.0-beta.2", Pre: true}}
 
 	fresh := runStep(t, script, fakeGH{release: release(t, "v0.54.0", false, false), latest: "v0.54.0", list: list}, env)
-	if !slices.Equal(fresh.calls, []string{patchDraft}) || fresh.outputs["live"] == "true" {
-		t.Errorf("just published: %q, live %q; want it made a draft", fresh.calls, fresh.outputs["live"])
+	if !slices.Equal(fresh.calls, []string{patchDraft}) {
+		t.Errorf("just published: %q; want it made a draft", fresh.calls)
 	}
 
 	live := runStep(t, script, fakeGH{release: release(t, "v0.54.0", false, false, "Nushi-0.54.0.zip", "Nushi-0.54.0.zip.sha256"), latest: "v0.54.0", list: list}, env)
-	if len(live.calls) != 0 || live.outputs["live"] != "true" {
-		t.Errorf("public with its files: %q, live %q; want it left public", live.calls, live.outputs["live"])
+	if len(live.calls) != 0 {
+		t.Errorf("public with its files: %q; want it left public", live.calls)
 	}
 	if live.outputs["latest"] != "v0.54.0" || live.outputs["beta"] != "v0.54.0-beta.2" {
 		t.Errorf("public with its files: %v", live.outputs)
 	}
+
+	for _, answer := range unreadable {
+		if run := tryStep(t, script, fakeGH{release: answer, latest: "v0.54.0", list: list}, env); run.err == nil || len(run.calls) != 0 {
+			t.Errorf("GitHub answers %q: %q, ended with %v; want it to fail and hide nothing", answer, run.calls, run.err)
+		}
+	}
 }
 
-// withdraw keeps a failed run's release a draft, unless draft found it live:
-// a failed rebuild of a public release with its files leaves it public.
-func TestReleaseWithdrawLeavesALiveReleasePublic(t *testing.T) {
+// withdraw makes a release a draft only when draft didn't and it is public
+// without its app's zip: one a run finished stays public, whichever jobs were
+// run again, and so does one GitHub says nothing clear about.
+func TestReleaseWithdrawHidesOnlyAnUnfinishedRelease(t *testing.T) {
 	script := releaseStep(t, "withdraw", "withdraw")
-	gh := fakeGH{release: release(t, "v0.54.0", false, false, "Nushi-0.54.0.zip")}
-	if run := runStep(t, script, gh, map[string]string{"TAG": "v0.54.0", "ID": "7", "LIVE": ""}); !slices.Equal(run.calls, []string{patchDraft}) {
-		t.Errorf("a failed run: %q, want it made a draft", run.calls)
+	const zip = "Nushi-0.54.0.zip"
+	for _, tc := range []struct {
+		name, draft, release string
+		hidden, fails        bool
+		says                 string
+	}{
+		{"a failed build", "success", release(t, "v0.54.0", true, false), false, false, "it stays a draft"},
+		{"not attached whole", "success", release(t, "v0.54.0", true, false, zip), false, false, "it stays a draft"},
+		{"draft failed", "failure", release(t, "v0.54.0", false, false), true, false, "it stays a draft"},
+		{"draft cancelled", "cancelled", release(t, "v0.54.0", false, false, "notes.pdf"), true, false, "it stays a draft"},
+		{"a finished one run again in part", "success", release(t, "v0.54.0", false, false, zip), false, false, "stays public"},
+		{"a finished one with its zip half replaced", "success", release(t, "v0.54.0", false, false), false, false, "stays public"},
+		{"a finished one draft couldn't read", "failure", release(t, "v0.54.0", false, false, zip), false, false, "stays public"},
+		{"no answer", "failure", unreadable[0], false, true, "left as it is"},
+		{"part of an answer", "failure", unreadable[1], false, true, "left as it is"},
+		{"no files", "failure", unreadable[2], false, true, "left as it is"},
+		{"no state", "failure", unreadable[3], false, true, "left as it is"},
+	} {
+		run := tryStep(t, script, fakeGH{release: tc.release}, map[string]string{"TAG": "v0.54.0", "ID": "7", "DRAFT": tc.draft})
+		var want []string
+		if tc.hidden {
+			want = []string{patchDraft}
+		}
+		if !slices.Equal(run.calls, want) || (run.err != nil) != tc.fails || !strings.Contains(run.printed, tc.says) {
+			t.Errorf("%s: %q, ended with %v, want %q\n%s", tc.name, run.calls, run.err, want, run.printed)
+		}
 	}
-	if run := runStep(t, script, gh, map[string]string{"TAG": "v0.54.0", "ID": "7", "LIVE": "true"}); len(run.calls) != 0 {
-		t.Errorf("a failed rebuild of a live release: %q, want it left public", run.calls)
+}
+
+// undraft publishes a draft, leaves a public release be, and fails when
+// GitHub doesn't say which it is: the tap job after it would name files
+// nobody can fetch.
+func TestReleaseUndraftNeedsAnAnswer(t *testing.T) {
+	script := releaseStep(t, "undraft", "undraft")
+	env := map[string]string{"TAG": "v0.54.0", "ID": "7", "LATEST": "v0.54.0"}
+	const publish = "api -X PATCH repos/afrase/nushi/releases/7 -F draft=false -f make_latest=true --silent"
+	if run := runStep(t, script, fakeGH{release: release(t, "v0.54.0", true, false)}, env); !slices.Equal(run.calls, []string{publish}) {
+		t.Errorf("a draft: %q, want it published", run.calls)
+	}
+	if run := runStep(t, script, fakeGH{release: release(t, "v0.54.0", false, false)}, env); len(run.calls) != 0 {
+		t.Errorf("a public release: %q", run.calls)
+	}
+	for _, answer := range []string{unreadable[0], unreadable[1], unreadable[3]} {
+		if run := tryStep(t, script, fakeGH{release: answer}, env); run.err == nil || len(run.calls) != 0 {
+			t.Errorf("GitHub answers %q: %q, ended with %v; want it to fail", answer, run.calls, run.err)
+		}
+	}
+}
+
+// The run's summary page says whether the release is public, from what
+// GitHub shows and never from the builds, and whether anything is left to do.
+func TestReleaseReportSaysWhatIsPublic(t *testing.T) {
+	script := releaseStep(t, "report", "report")
+	const zip, sum = "Nushi-0.54.0.zip", "Nushi-0.54.0.zip.sha256"
+	const ok, none = "success", "skipped"
+	for _, tc := range []struct {
+		name, release, files, casks, names, tap string
+		want                                    string
+	}{
+		{"finished", release(t, "v0.54.0", false, false, zip, sum), ok, ok, "nushi", ok, "There is nothing to re-run"},
+		{"finished, in no cask", release(t, "v0.54.0", false, false, zip, sum), ok, ok, "", none, "There is nothing to re-run"},
+		{"the tap failed", release(t, "v0.54.0", false, false, zip, sum), ok, ok, "nushi", "failure", "but this run didn't finish"},
+		{"a rebuild failed", release(t, "v0.54.0", false, false, zip, sum), none, none, "", none, "but this run didn't finish"},
+		{"no zip", release(t, "v0.54.0", false, false, sum), ok, ok, "nushi", ok, "doesn't show v0.54.0 as public"},
+		{"no checksum", release(t, "v0.54.0", false, false, zip), ok, ok, "nushi", ok, "doesn't show v0.54.0 as public"},
+		{"a draft", release(t, "v0.54.0", true, false, zip, sum), ok, ok, "nushi", ok, "doesn't show v0.54.0 as public"},
+		{"no answer", unreadable[0], ok, ok, "nushi", ok, "doesn't show v0.54.0 as public"},
+		{"part of an answer", unreadable[1], ok, ok, "nushi", ok, "doesn't show v0.54.0 as public"},
+	} {
+		run := runStep(t, script, fakeGH{release: tc.release}, map[string]string{
+			"TAG": "v0.54.0", "FILES": tc.files, "CASKS": tc.casks, "NAMES": tc.names, "TAP": tc.tap,
+		})
+		if !strings.Contains(run.summary, tc.want) || len(run.calls) != 0 {
+			t.Errorf("%s: the summary is %q, want it to say %q", tc.name, run.summary, tc.want)
+		}
 	}
 }
 
@@ -227,8 +323,8 @@ func TestReleaseDraftPlacesADraftAsPublishingWill(t *testing.T) {
 		if run.outputs["latest"] != tc.wantLatest || run.outputs["beta"] != tc.wantBeta {
 			t.Errorf("%s: latest %q, beta %q; want %q, %q", tc.name, run.outputs["latest"], run.outputs["beta"], tc.wantLatest, tc.wantBeta)
 		}
-		if run.outputs["live"] == "true" {
-			t.Errorf("%s: a draft found live", tc.name)
+		if !slices.Equal(run.calls, []string{strings.Replace(patchDraft, "v0.54.0", tc.tag, 1)}) {
+			t.Errorf("%s: %q; want it kept a draft", tc.name, run.calls)
 		}
 	}
 }

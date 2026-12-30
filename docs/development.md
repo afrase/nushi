@@ -248,7 +248,9 @@ Publishing `vX.Y.Z` runs `.github/workflows/release.yml` (ADR 0055). Releases an
 
 To have an app ready, you can run **Mac CI** on `main` before tagging its latest commit. This is optional. A push keeps no app, so a release builds one unless a nightly or manual run did.
 
-On failure or cancellation, `withdraw` leaves a draft. Fix the failure before **Re-run failed jobs**. After a runner shortage, that keeps the unsigned app, for up to seven days. If signing refused CI's app, choose **Re-run all jobs** instead, which builds it from the tag. A code fix requires deleting the draft and using a new tag. Republishing a draft rebuilds everything. Manual builds and reruns of complete releases preserve publication state.
+**Read the run's summary page before you run anything again.** `report` writes there whether the release is public and what is left to do.
+
+On failure or cancellation, the release stays a draft. Fix the failure before **Re-run failed jobs**. That keeps an unsigned app from `app` or `reuse`, for up to seven days. If signing refused CI's app, choose **Re-run all jobs** instead, which builds it from the tag. A code fix requires deleting the draft and using a new tag. Republishing a draft rebuilds everything. Manual builds and reruns of complete releases preserve publication state.
 
 `make package` stamps `NUSHI_VERSION` or the newest tag and the commit count into the app, helper and daemon (`api.Release` and Ping’s `version`). The Mac minimum is macOS 13 (`MACOS_MIN`).
 

@@ -24,10 +24,12 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
   - `app`, `linux`, `windows` and `relay` build the tagged code with `tools/release.sh`. `publish` attaches artifacts for both manual and published runs.
   - When you manually rebuild a tag that predates the Windows installer, the workflow rebuilds only the artifacts that tag supported.
   - If a checksum tool fails or returns an invalid SHA-256 digest, the build stops before upload.
-  - Only release events run `draft`, `undraft` and `withdraw`. `draft` checks the latest release and newest beta before hiding the release during builds. It leaves existing public releases with files visible.
+  - Only release events run `draft`, `undraft` and `withdraw`. `draft` checks the latest release and newest beta before hiding the release during builds. It leaves existing public releases with files visible. If it fails, nothing is attached.
   - After cask generation, `undraft` republishes before the tap update. Its workflow token prevents another release run.
-  - On failure or cancellation before publication completes, `withdraw` keeps the release in draft unless `draft` left it public.
-- **Limits:** Tag resolution and builds use read-only tokens. Only `draft`, `publish`, `undraft` and `withdraw` have `contents: write`. They run workflow steps and pinned actions without a repository checkout.
+  - If a run ends before publication, `withdraw` hides a release only when `draft` did not and it is public without its app's zip. It never hides one that a run finished, including when jobs are run again.
+  - `draft`, `undraft` and `withdraw` change nothing when GitHub's answer about the release is missing or incomplete.
+  - `report` reads the public release and writes on the run's summary page whether it is out and whether anything is left to do.
+- **Limits:** Tag resolution, builds and `report` use read-only tokens. Only `draft`, `publish`, `undraft` and `withdraw` have `contents: write`. They run workflow steps and pinned actions without a repository checkout.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), [ADR 0108](../adr/0108-beta-versions.md), `.github/workflows/release.yml`.
 
 ### Casks and the tap token (`casks`, `tap`)
