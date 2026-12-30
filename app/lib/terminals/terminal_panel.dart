@@ -262,6 +262,7 @@ class _PanelState extends State<TerminalPanel> {
             children: [
               TerminalTabs(
                 chatId: _chat,
+                active: shown,
                 terms: widget.terms,
                 list: list,
                 onHide: widget.onHide,

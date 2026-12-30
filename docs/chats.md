@@ -695,6 +695,8 @@ Press ⌃\` to show the terminals under a chat. Each new tab starts in the chat�
 | Select all, including scrollback | ⌘A | Ctrl+Shift+A |
 | Clear | ⌘K | Ctrl+Shift+K |
 
+Double-click a tab to rename it or drag to reorder it. Tabs with the same name show their tab number. Scroll over the tabs to see more. Selecting a terminal brings its tab into view. New, Find and Hide stay on the right.
+
 Each tab remembers where you were reading while its shell runs. Leave it at the bottom to follow new output. Find updates as output arrives without jumping away from the current match.
 
 Double-click and drag to select words, triple-click and drag for lines, or hold ⌥ for a block. ⇧-click extends the selection. Hold ⇧ while dragging if the program uses the mouse.
