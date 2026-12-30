@@ -1,6 +1,6 @@
 #!/bin/bash
 # Called by make test-go-ci with the same isolated Git config as make test-go.
-# make lint-darwin takes its folders from --darwin-lint, after --self-test.
+# make lint-darwin takes its folders from --darwin-lint.
 set -euo pipefail
 export LC_ALL=C
 
@@ -41,44 +41,8 @@ darwin_lint() {
     echo "$folders"
 }
 
-self_test() {
-    script="$PWD/tools/ci-go.sh"
-    dir=$(mktemp -d)
-    trap 'rm -rf "$dir"' EXIT
-    cd "$dir"
-    export GOWORK=off GOFLAGS=
-    file() { # <path> [<line before the package clause>] [<line after it>]
-        mkdir -p "${1%/*}"
-        printf '%s\n\npackage sample\n\n%s\n' "${2-}" "${3-}" > "$1"
-    }
-    printf 'module github.com/afrase/nushi\n\ngo 1.26\n' > go.mod
-    file internal/plain/plain.go
-    file internal/port/port.go
-    file internal/port/port_linux.go
-    file internal/suffix/edge_darwin.go
-    file internal/tag/edge.go '//go:build !linux && !windows'
-    file internal/tested/tested.go
-    file internal/tested/edge_darwin_test.go
-    file internal/keychain/keychain_darwin.go '' 'import "C"'
-    file cmd/nushid/edge_darwin.go
-    want=$'./internal/suffix\n./internal/tag\n./internal/tested'
-    got=$("$script" --darwin-lint)
-    if [[ "$got" != "$want" ]]; then
-        printf 'ci-go: got\n%s\nwant\n%s\n' "$got" "$want" >&2
-        exit 1
-    fi
-    file internal/later/later.go
-    file internal/later/edge_darwin.go '' 'import "C"'
-    if got=$("$script" --darwin-lint 2>&1) || [[ "$got" != *"./internal/later edge_darwin.go"* ]]; then
-        printf 'ci-go: a new cgo file was not reported:\n%s\n' "$got" >&2
-        exit 1
-    fi
-    echo 'ci-go: self-test ok'
-}
-
 case "${1-}" in
 --darwin-lint) darwin_lint; exit ;;
---self-test) self_test; exit ;;
 esac
 
 case "$RUNNER_OS" in

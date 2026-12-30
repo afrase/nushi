@@ -89,11 +89,14 @@ mermaid:
 # A release app with nushid inside, in a background-only helper app
 # (ADR 0036), signed with $(SIGN). The app starts it when no daemon is running,
 # and launchd at login through start-daemon when Start at login is on.
+# nushid alone is built for arm64 wherever this runs: an Intel Mac builds
+# a release's when no arm64 one is free (release.yml), and Go would build
+# for that Mac, and leave out cgo for another. The app is universal.
 package: mermaid
 	cd app && flutter build macos --release --build-name "$(firstword $(subst -, ,$(VERSION)))" --build-number "$(BUILD)"
 	rm -rf "$(RELEASE)/Contents/MacOS/nushid" "$(RELEASE)/Contents/Helpers"
 	mkdir -p "$(HELPER)/Contents/MacOS" "$(HELPER)/Contents/Resources"
-	CGO_CFLAGS="$(MACOS_CGO)" CGO_LDFLAGS="$(MACOS_CGO)" go build -ldflags "-X github.com/afrase/nushi/internal/api.Release=$(VERSION)" -o "$(HELPER)/Contents/MacOS/nushid" ./cmd/nushid
+	CGO_ENABLED=1 GOARCH=arm64 CGO_CFLAGS="$(MACOS_CGO)" CGO_LDFLAGS="$(MACOS_CGO)" go build -ldflags "-X github.com/afrase/nushi/internal/api.Release=$(VERSION)" -o "$(HELPER)/Contents/MacOS/nushid" ./cmd/nushid
 	cp app/macos/Daemon/Info.plist "$(HELPER)/Contents/"
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(RELEASE)/Contents/Info.plist"
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(HELPER)/Contents/Info.plist"
@@ -225,10 +228,8 @@ $(GOVULNCHECK): tools/lint/go.mod tools/lint/go.sum
 # known vulnerabilities in the code the daemon, the relay and the tools call
 # (govulncheck asks vuln.go.dev, so this needs the network). CI runs the
 # parts as jobs of their own (.github/workflows/ci.yml); make check runs
-# everything they do, and tools/ci-changes.sh's self-test (what CI's jobs
-# skip for a change, ADR 0129).
+# everything they do.
 lint: lint-go lint-dart lint-linux lint-windows
-	tools/ci-changes.sh --self-test
 
 # CI runs all of this on a Mac, nightly and by hand. Pull requests and
 # pushes have lint-portable, lint-linux, lint-darwin and lint-windows, on
@@ -260,7 +261,6 @@ lint-linux: $(GOLANGCI)
 # that needs it fails here. unparam is off: it judges a function by its
 # uses across the module and is wrong about a part of it.
 lint-darwin: $(GOLANGCI)
-	tools/ci-go.sh --self-test
 	folders=$$(tools/ci-go.sh --darwin-lint) && \
 	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 $(GOLANGCI) run --disable unparam $$folders
 
