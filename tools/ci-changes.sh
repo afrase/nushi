@@ -10,7 +10,7 @@
 #
 # A pull request's change is its whole branch (from its merge base with the
 # base), a push's what it pushed (before..after). Anything else runs
-# everything: another event (the release's call, a run by hand), a push
+# everything: another event (a run by hand), a push
 # that made its branch or rewrote it, no change at all, or any error.
 set -u
 

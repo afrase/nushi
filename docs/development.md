@@ -233,14 +233,13 @@ On Linux, `make install` runs `make package-linux` and `install.sh`. The package
 
 ### Releases
 
-The lead architect releases from `main` after CI passes. Agents working on a brief must never tag, publish or push to the tap.
+The lead architect chooses the commit to release from `main`. Agents working on a brief must never tag, publish or push to the tap.
 
-Publishing `vX.Y.Z` runs `.github/workflows/release.yml` (ADR 0055, about five minutes).
+Publishing `vX.Y.Z` runs `.github/workflows/release.yml` (ADR 0055). Releases and manual rebuilds neither check CI results nor start lint or tests.
 
-1. `draft` hides the release until its files and casks are ready.
+1. `draft` hides the release until its files and casks are ready. `tag` validates the version and resolves the commit for all builds.
 2. Parallel jobs build the Mac app, Linux packages (`nushi-X.Y.Z-linux-<arch>.tar.gz`), the Windows installer (`nushi-X.Y.Z-windows-amd64-setup.exe`, ADR 0177) and relays with the web app (ADR 0113). Ubuntu 22.04 builds each architecture natively since Flutter cannot cross-build. Run `tools/release.sh X.Y.Z <part>` for one part. Without a part, the script writes local builds to `dist/`.
-3. The workflow requires successful CI for the commit, including **Mac checks**, with no skipped jobs. A pull request run qualifies if it targets `main` and the commit contains the current base. Otherwise the workflow runs full CI.
-4. A separate job signs the app. The workflow attaches files and writes casks before `undraft` restores publication. Prereleases retain their status. The tap update uses `packaging/homebrew/nushi.rb`, `afrase/homebrew-tap` and `HOMEBREW_TAP_TOKEN`.
+3. A separate job signs the app. The workflow attaches files and writes casks before `undraft` restores publication. Prereleases retain their status. The tap update uses `packaging/homebrew/nushi.rb`, `afrase/homebrew-tap` and `HOMEBREW_TAP_TOKEN`.
 
 On failure or cancellation, `withdraw` leaves a draft. Fix the failure before **Re-run failed jobs**. A code fix requires deleting the draft and using a new tag. Republishing a draft rebuilds everything. Manual builds and reruns of complete releases preserve publication state.
 

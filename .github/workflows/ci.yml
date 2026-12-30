@@ -6,8 +6,7 @@
 #
 # A single Mac runs the Darwin checks, Apple font and image comparisons and
 # a test-signed build. mac.yml also calls this job nightly and on demand.
-# A release calls all platforms when it lacks a complete green CI run. The
-# real Mac build and signing run separately. CI gets no release secrets.
+# Releases build and sign separately. CI gets no release secrets.
 name: CI
 
 on:
@@ -44,7 +43,7 @@ env:
 
 jobs:
   # What the change can affect (tools/ci-changes.sh, ADR 0129): the other jobs run only for it. A pull request's whole
-  # branch, a push's own commits; any other event (the release's call) runs everything.
+  # branch, a push's own commits; other events run everything unless limited to the Mac.
   changes:
     name: Changes
     if: ${{ !inputs.mac_only }}
@@ -98,7 +97,7 @@ jobs:
 
   # Whether a fix names its twins (make twins, tools/twins, ADR 0165). A pull request's merge commit from its first
   # parent (the branch's commits; the merge itself is never judged), so the list is read as main will have it; a push's
-  # own commits; every change, docs-only too; not in the release's call. The tool reads commits and branches through
+  # own commits; every change, docs-only too. The tool reads commits and branches through
   # git itself, so none of their text reaches a shell line. Seconds.
   twins:
     name: Twins
@@ -133,14 +132,14 @@ jobs:
   mac:
     name: Mac checks
     needs: changes
-    # Mac CI skips Changes. Both callers supply a ref and always need a Mac.
+    # Mac CI skips Changes and supplies a ref to check unconditionally.
     if: >-
       !cancelled() && (inputs.ref ||
         (needs.changes.outputs.mac == 'true' && needs.changes.outputs.reused != 'true'))
     runs-on: macos-latest
     timeout-minutes: 45
     env:
-      # Release builds its own app, then signs it on an isolated runner.
+      # Exercise packaging on pushes, pull requests and Mac CI.
       TEST_PACKAGE: ${{ !inputs.ref || inputs.mac_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -372,7 +371,7 @@ jobs:
       - *restore-pub
       - *flutter
       # buf breaking compares the protos with the change's base (a pull request's base, a push's before), fetched
-      # alone; with none (the release's call, a new branch) it is skipped.
+      # alone; with no base it is skipped.
       - env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -560,7 +559,7 @@ jobs:
   # with -race, each round in its own shuffled order; e2e too when a package it imports changed. So a flaky or racy
   # test fails on the change that brings it, not later on someone else's push (nushi-review's 2026-12-08 study: 21 of
   # 44 flakes failed within a week of landing). A pull request's whole branch, a push's own commits, as the changes
-  # job reads them; not in the release's call. Linux only: its runners are free, and macOS's are the account's five
+  # job reads them. Linux only: its runners are free, and macOS's are the account's five
   # (14 runs cancelled for want of one in a week). A local make stress on a Mac includes its files. Planned to 5
   # minutes beside the other jobs, each cut said in the summary; a failure prints its
   # seed and the go test line that runs it again. 20: setup and a cold build, the 5 minutes with half again before
@@ -644,7 +643,7 @@ jobs:
       # Everything type-checks, vets and lints for Windows, tests included: what macOS and Linux share stays in _unix.go files (ADR 0124).
       - if: ${{ !cancelled() }}
         run: make lint-windows
-      # A release rebuilt from an older tag still runs these checks on Mac.
+      # Older refs may not have a separate lint-portable target.
       - name: Go rules and vulnerability checks
         if: ${{ !cancelled() }}
         env:
@@ -696,7 +695,7 @@ jobs:
           NUSHI_KEYCHAIN_TEST: "1"
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          # A manual rebuild of an older tag also predates some of the
+          # An older ref may predate some of the
           # packages and portable tests below. Keep its Windows coverage.
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and !(Test-Path tools/package-windows.sh)) {
             go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave
@@ -759,7 +758,7 @@ jobs:
       - if: ${{ env.WRITE_CACHE == 'true' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: *mermaid-windows
-      # A manually rebuilt release can predate the installer. Check
+      # An older ref can predate the installer. Check
       # that tag with the Windows app build it originally ran.
       - if: github.event_name == 'workflow_dispatch' && hashFiles('tools/package-windows.sh') == ''
         working-directory: app
