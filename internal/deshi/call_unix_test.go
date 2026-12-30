@@ -5,10 +5,13 @@ package deshi
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"image"
 	"image/png"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -145,5 +148,30 @@ func TestARowHasThePictures(t *testing.T) {
 	if !strings.HasPrefix(row.Text, "Rye.\n[image: ") || !strings.Contains(row.Text, "can't be read") || strings.Contains(row.Text, "shown below") {
 		t.Errorf("its text is %q", row.Text)
 	}
+	g.readAgain(sid, row)
+}
+
+// No tool server is present. The model and the transcript get the same
+// fitted pixels, even after the original screenshot disappears.
+func TestViewImage(t *testing.T) {
+	const input = `{"path":"sprouts.png"}`
+	g := newGarden(t, fake.Reply{fake.Call{Tool: "view_image", Arguments: input}}, fake.Reply{fake.Text("Green.")})
+	path := filepath.Join(g.folder, "sprouts.png")
+	testcheck.NoErr(t, os.WriteFile(path, picture(t, 2400), 0o600))
+	sid := g.chat()
+	_, err := g.ask(sid, "m-1", "Inspect the seedlings.")
+	testcheck.NoErr(t, err)
+	row := g.items()[0]
+	if row.Tool != "view_image" || row.ToolKind != "read" || row.MCPServer != "" || row.Status != "completed" ||
+		row.Input != input || !reflect.DeepEqual(row.Paths, []string{"sprouts.png"}) || row.Text != "" || len(row.Images) != 1 {
+		t.Fatalf("unexpected row: %q, %q, %q with %d images", row.Title, row.Status, row.Text, len(row.Images))
+	}
+	data := row.Images[0].Data
+	size, _, err := image.DecodeConfig(bytes.NewReader(data))
+	testcheck.NoErr(t, err)
+	if size.Width > maxEdge || !strings.Contains(g.sent(), base64.StdEncoding.EncodeToString(data)) {
+		t.Error("the model did not receive the resized image")
+	}
+	testcheck.NoErr(t, os.Remove(path))
 	g.readAgain(sid, row)
 }

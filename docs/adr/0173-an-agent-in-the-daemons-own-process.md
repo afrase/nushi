@@ -1,6 +1,6 @@
 # 0173. An agent runs in the daemon's own process
 
-Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers), 2026-12-26 (skills), 2026-12-28 (inspection, a ChatGPT plan) and 2026-12-29 (sleep and memory).
+Status: accepted, 2026-12-24. Amends [0037](0037-agents-you-set-up.md) (every agent is the user's own CLI), [0032](0032-idle-chats-sleep.md) (every idle chat sleeps) and [0047](0047-nushis-copy-of-transcripts.md) (a reopened chat's replay is merged with Nushi's copy). Amended 2026-12-25 (Nushi's tools, questions, the system prompt; three APIs; MCP servers), 2026-12-26 (skills), 2026-12-28 (inspection, a ChatGPT plan), 2026-12-29 (sleep and memory) and 2026-12-30 (local image reads).
 
 ## Context
 Every agent so far is a program of its own that speaks the Agent Client Protocol to the daemon, some through a bridge. deshi (`github.com/afrase/deshi`) is a Go library: one shell tool, a chat that is one file which only grows, and an API of numbered events. A bridge for it would be a second process that turns those events into ACP updates, which the daemon then turns back, and on the way loses what the library knows and ACP has no words for: that a turn is its own, how it ended, that a try of a request is void and when the next one starts, the end of a command in the background.
@@ -134,3 +134,9 @@ Deshi’s commands do run in their own processes. The agent reports live process
 The model may know that it no longer needs a large tool result. Omitting it can save input tokens but can also invalidate a cached prompt. The user opts in with **Let Deshi trim old tool results**. The adapter offers Deshi’s `PruneContextTool()` through the existing `nushi` server. Changing the switch leaves the chat’s fixed tool definitions alone.
 
 Deshi, not Nushi, validates each selection and records the change in its log. It handles provider requirements such as signed thinking. Nushi shows a notice for `ShrinkByModel` instead of reporting a refused request. Neither the transcript nor the original files are edited.
+
+## Amended 2026-12-30: local image reads
+
+Deshi's native `view_image` lets the model inspect a screenshot or render that a command saved. Bash returns text, and `show` opens a preview for the user. Neither changes. Deshi owns the file read so it works without Nushi or a tool server. The adapter reports a file read, fits the image as for other tools and shows the saved copy on replay. Usage counts image reads separately from commands and MCP calls.
+
+[Deshi fixes the tool list at creation](https://github.com/afrase/deshi/blob/v0.2.0/docs/adr/0003-fixed-tools.md). Start a new chat for this tool. An older chat and its forks keep their original tools.

@@ -151,25 +151,36 @@ String _skillState(String state) => switch (state) {
 /// How often tools were used, and what is to be said of it.
 (String, String) _usedWords(ActivityReport a) {
   var bash = 0;
+  var images = 0;
   var calls = 0;
   var failed = 0;
   for (final t in a.tools) {
-    if (t.kind == 'bash') bash += t.calls.toInt();
-    if (t.kind == 'call') calls += t.calls.toInt();
-    if (t.kind == 'bash' || t.kind == 'call') failed += t.failed.toInt();
+    switch (t.kind) {
+      case 'bash':
+        bash += t.calls.toInt();
+      case 'view_image':
+        images += t.calls.toInt();
+      case 'call':
+        calls += t.calls.toInt();
+      default:
+        continue;
+    }
+    failed += t.failed.toInt();
   }
-  if (bash + calls == 0) return ('Nothing used', 'No command or tool ran.');
+  final total = bash + images + calls;
+  if (total == 0) return ('Nothing used', 'No command or tool ran.');
   final what = andList([
     if (bash > 0) counted(bash, 'command'),
+    if (images > 0) counted(images, 'image read'),
     if (calls > 0) "${counted(calls, 'call')} to MCP servers",
   ]);
   return (
-    counted(bash + calls, 'use'),
+    counted(total, 'use'),
     '$what. ${failed == 0 ? 'None failed.' : '$failed failed.'}',
   );
 }
 
-/// A row for Bash, each server and each skill. Work that was rewound counts.
+/// A row for each native tool, server and skill. Work that was rewound counts.
 List<Widget> _used(ActivityReport a, String heading) {
   final servers = <String, List<ToolActivity>>{};
   final own = <ToolActivity>[];
@@ -189,11 +200,13 @@ List<Widget> _used(ActivityReport a, String heading) {
         key: ValueKey(('used', t.kind, t.tool)),
         title: switch (t.kind) {
           'bash' => 'Bash',
+          'view_image' => 'Image reads',
           'rejected' => 'Calls that made no sense',
           _ => 'Looking up MCP tools',
         },
         toolIcon: switch (t.kind) {
           'bash' => Icons.terminal_rounded,
+          'view_image' => Icons.image_outlined,
           'rejected' => Icons.block_rounded,
           _ => Icons.search_rounded,
         },

@@ -34,6 +34,11 @@ ActivityReport _activity() => ActivityReport(
       waitMs: Int64(810),
     ),
     ToolActivity(
+      kind: 'view_image',
+      calls: Int64(2),
+      resultTokens: Int64(6000),
+    ),
+    ToolActivity(
       kind: 'list',
       server: 'pantry',
       calls: Int64(1),
@@ -79,7 +84,7 @@ InspectSessionResponse _report(InspectSessionRequest q) {
     return InspectSessionResponse(
       at: q.at,
       capabilities: SessionCapabilities(
-        nativeTools: ['bash', 'mcp'],
+        nativeTools: ['bash', 'mcp', 'view_image'],
         skills: [
           SkillCapability(
             name: 'proof',
@@ -403,7 +408,9 @@ void main() {
       expect(inventory, isEmpty);
       await open('Tools');
       expect(inventory.length, 1);
-      expect(find.text('8 uses'), findsOneWidget);
+      expect(find.text('10 uses'), findsOneWidget);
+      expect(find.text('Image reads'), findsOneWidget);
+      expect(find.textContaining('2 image reads'), findsOneWidget);
       expect(find.textContaining('1 failed'), findsOneWidget);
       expect(find.text('Needs trust'), findsOneWidget);
       await render(tester, find.byType(MaterialApp), 'tools-$width');
@@ -475,7 +482,7 @@ void main() {
       expect(inventory.length, 2);
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
-      expect(find.text('8 uses'), findsNothing);
+      expect(find.text('10 uses'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
