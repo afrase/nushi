@@ -35,8 +35,11 @@ permissions:
 jobs:
   sign:
     name: Sign
-    # What the build job runs on (CI's macos-latest is macos-26-arm64).
-    runs-on: macos-26
+    # A standard GitHub-hosted Intel Mac, not the arm64 pool the build uses, where release signing waited out several
+    # 15-minute runner timeouts in December 2026. Nothing here runs the arm64 app: codesign signs and verifies every
+    # architecture on either, and check-bundle.sh reads the certificate from the arm64 code.
+    # GitHub plans to end Intel Macs (its 2025-09-19 notice says fall 2027); macos-26 signs the same way.
+    runs-on: macos-26-intel
     # About 2 minutes: an unzip, five codesigns, two zips.
     timeout-minutes: 10
     permissions:
