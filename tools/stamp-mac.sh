@@ -44,8 +44,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/in" "$tmp/out"
 
 # What came out is checked, not the zip's own list, which ditto doesn't go by.
-# (The paths and links leading out that the tests try, ditto keeps in the
-# folder or fails on.)
+# (Paths and links leading out, ditto keeps in the folder or fails on.)
 ditto -x -k "$dist/$old" "$tmp/in" || fail "$old can't be unpacked"
 app=$tmp/in/Nushi.app
 helper="$app/Contents/Helpers/Nushi Daemon.app"

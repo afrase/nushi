@@ -132,7 +132,7 @@ When no arm64 Mac takes the `app` job, the `intel` job builds the same commit on
   - A failed or timed-out build, a cancelled run and an incomplete answer never lead to an Intel build. Neither does a manual rebuild, whose tag can predate the Makefile's arm64 setting.
   - `make package` builds the daemon for arm64 on any Mac. `tools/check-bundle.sh` refuses one that is not arm64 alone, before the upload and again on the signing Mac.
 - **Not covered:** As with `app`, no job runs the app it builds.
-- **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-31 amendment, `.github/workflows/release.yml`, `internal/homebrew/release_unassigned_test.go`.
+- **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-31 amendment, `.github/workflows/release.yml`.
 
 ### Stamping CI's Mac package
 
@@ -143,7 +143,7 @@ When no arm64 Mac takes the `app` job, the `intel` job builds the same commit on
 - **Runs:** macOS's own tools and Nushi's signing scripts, nothing from the zip. `tools/check-bundle.sh --mac` cannot choose the Linux or Windows checks, which run the package's daemon.
 - **Limits:** The zip must match its `.sha256` and hold only `Nushi.app`, with no links beyond the frameworks' six. The app must pass `tools/check-bundle.sh`.
   - The daemon must be compiled as `0.0.0-ci` and name the release's commit in Go's build record.
-  - The script checks the unpacked files, since `ditto` does not follow the zip's own list. Tests try paths and links that lead outside.
+  - The script checks the unpacked files, since `ditto` does not follow the zip's own list.
 - **Not covered:** The commit in the daemon catches a mix-up, not a forged app. Whoever picks the zip must check where it came from.
 - **See:** `tools/stamp-mac.sh`, `cmd/nushid/release_darwin.go`.
 
