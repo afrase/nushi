@@ -89,11 +89,14 @@ mermaid:
 # A release app with nushid inside, in a background-only helper app
 # (ADR 0036), signed with $(SIGN). The app starts it when no daemon is running,
 # and launchd at login through start-daemon when Start at login is on.
+# nushid alone is built for arm64 wherever this runs: an Intel Mac builds
+# a release's when no arm64 one is free (release.yml), and Go would build
+# for that Mac, and leave out cgo for another. The app is universal.
 package: mermaid
 	cd app && flutter build macos --release --build-name "$(firstword $(subst -, ,$(VERSION)))" --build-number "$(BUILD)"
 	rm -rf "$(RELEASE)/Contents/MacOS/nushid" "$(RELEASE)/Contents/Helpers"
 	mkdir -p "$(HELPER)/Contents/MacOS" "$(HELPER)/Contents/Resources"
-	CGO_CFLAGS="$(MACOS_CGO)" CGO_LDFLAGS="$(MACOS_CGO)" go build -ldflags "-X github.com/afrase/nushi/internal/api.Release=$(VERSION)" -o "$(HELPER)/Contents/MacOS/nushid" ./cmd/nushid
+	CGO_ENABLED=1 GOARCH=arm64 CGO_CFLAGS="$(MACOS_CGO)" CGO_LDFLAGS="$(MACOS_CGO)" go build -ldflags "-X github.com/afrase/nushi/internal/api.Release=$(VERSION)" -o "$(HELPER)/Contents/MacOS/nushid" ./cmd/nushid
 	cp app/macos/Daemon/Info.plist "$(HELPER)/Contents/"
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(RELEASE)/Contents/Info.plist"
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(HELPER)/Contents/Info.plist"

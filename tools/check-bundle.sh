@@ -80,6 +80,9 @@ mac() {
   [ -f "$app/Contents/Info.plist" ] || fail "$app isn't a Mac app"
   [ -x "$helper/Contents/MacOS/nushid" ] || fail "no $helper/Contents/MacOS/nushid"
   [ ! -e "$app/Contents/MacOS/nushid" ] || fail "nushid still in Contents/MacOS"
+  # What users' Macs run, whichever kind built it (an Intel one can: release.yml).
+  archs=$(lipo -archs "$helper/Contents/MacOS/nushid") || fail "nushid isn't a Mac program"
+  [ "$archs" = arm64 ] || fail "nushid is built for $archs, not arm64"
   [ "$(key "$helper" CFBundleIdentifier)" = com.nushihq.Nushi.daemon ] || fail "helper's bundle id"
   [ "$(key "$helper" CFBundleExecutable)" = nushid ] || fail "helper's executable"
   [ "$(key "$helper" LSBackgroundOnly)" = true ] || fail "helper isn't background-only"
