@@ -19,14 +19,14 @@
 Publishing a release runs the tagged commit's `.github/workflows/release.yml`. The tag author controls job steps and permissions, including on a [beta branch](../adr/0108-beta-versions.md). A manual run from `main` uses that branch's workflow against the selected tag.
 
 - **Runs:**
-  - `tag` reads the commit and CI results. If a job was skipped or Mac checks did not pass, `ci` runs the full checks on that commit.
+  - `tag` validates the version and resolves the commit. Releases and manual rebuilds do not read CI status or start tests. A publisher can ship a commit with missing or failing checks.
   - `app`, `linux`, `windows` and `relay` build the tagged code with `tools/release.sh`. `publish` attaches artifacts for both manual and published runs.
   - When you manually rebuild a tag that predates the Windows installer, the workflow rebuilds only the artifacts that tag supported.
   - If a checksum tool fails or returns an invalid SHA-256 digest, the build stops before upload.
   - Only release events run `draft`, `undraft` and `withdraw`. `draft` checks the latest release and newest beta before hiding the release during builds. It leaves existing public releases with files visible.
   - After cask generation, `undraft` republishes before the tap update. Its workflow token prevents another release run.
   - On failure or cancellation before publication completes, `withdraw` keeps the release in draft unless `draft` left it public.
-- **Limits:** Checks and builds use read-only tokens. Only `draft`, `publish`, `undraft` and `withdraw` have `contents: write`. They run workflow steps and pinned actions without a repository checkout.
+- **Limits:** Tag resolution and builds use read-only tokens. Only `draft`, `publish`, `undraft` and `withdraw` have `contents: write`. They run workflow steps and pinned actions without a repository checkout.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), [ADR 0108](../adr/0108-beta-versions.md), `.github/workflows/release.yml`.
 
 ### Casks and the tap token (`casks`, `tap`)
@@ -48,7 +48,7 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
 ### Mac CI
 
 - **Reads:** On a merge to `main`, the Changes job uses `actions: read` to find a successful Mac job on the same tree in this repository’s PR checks.
-- **Limits:** CI reuses only a check result, never a PR artifact or cache. A skipped Mac job cannot qualify the push for release.
+- **Limits:** CI reuses only a check result, never a PR artifact or cache. Release builds and signs a new app from the tag.
 - **Runs:** `.github/workflows/mac.yml` calls CI’s Mac job nightly on `main` outside forks, or on a branch or tag selected by someone with write access.
 - **Writes:** Nightly runs can save dependency caches for `main`. Manual runs only restore them.
 - **Limits:** The job has read-only repository access. It tests signing with a disposable certificate. It cannot use the release signing secrets.
