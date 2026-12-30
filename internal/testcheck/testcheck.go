@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -210,13 +211,20 @@ func Wait(t *testing.T, what string, cond func() bool) {
 // Git runs git in dir and returns its output, trimmed; it fails the test
 // when git does. Neither the global nor the system config is read (no
 // hooks, signing or default branch of the user's), nor their global
-// ignore file, which git reads without any config; commits are t's.
+// ignore file, which git reads without any config; commits are t's. Of the
+// GIT_ variables only a test's dates reach it: git sets GIT_DIR and others
+// for a hook or rebase --exec, and tests run from one would then write to
+// that repository instead of dir's.
 func Git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t",
 		"-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "init.defaultBranch=main",
 		"-c", "core.excludesFile=" + os.DevNull}, args...)...)
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(v string) bool {
+		name, _, _ := strings.Cut(v, "=")
+		return strings.HasPrefix(name, "GIT_") && name != "GIT_AUTHOR_DATE" && name != "GIT_COMMITTER_DATE"
+	})
+	cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

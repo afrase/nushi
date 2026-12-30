@@ -106,10 +106,65 @@ jobs:
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
+  # A release of a commit that CI's Mac job packaged on main (nightly, a push whose pull request's check it couldn't
+  # reuse, or a run of mac.yml by hand) signs that app and needs no arm64 Mac. tools/release-mac-package.sh says which
+  # it takes: never a pull request's. It waits for no run. Without an app, or when anything here fails, build is empty
+  # and the app job builds the tag as ever; so do a run by hand and Re-run all jobs, the way on when signing refuses
+  # CI's app. The package is data here: nothing in it runs.
+  reuse:
+    name: Look for CI's Mac app
+    needs: tag
+    if: github.event_name == 'release' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      # The build number to stamp, once the app is this run's artifact.
+      build: ${{ steps.keep.outcome == 'success' && steps.find.outputs.build || '' }}
+    env:
+      SHA: ${{ needs.tag.outputs.sha }}
+    steps:
+      # Full history: the build number is the commit count.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      # A tag from before the script, or before the one that stamps its version, builds its app.
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f tools/release-mac-package.sh ] || [ ! -f tools/stamp-mac.sh ]; then
+            echo "$TAG predates signing CI's app."; exit 0
+          fi
+          [ "$(git rev-parse --is-shallow-repository)" = false ]
+          build=$(git rev-list --count "$SHA")
+          if tools/release-mac-package.sh "$SHA" "$NUSHI_FLUTTER_VERSION" "$RUNNER_TEMP/mac-app"; then
+            echo "build=$build" >> "$GITHUB_OUTPUT"
+          else
+            echo "No app of CI's to sign: the app job builds one."
+          fi
+      - id: keep
+        if: steps.find.outputs.build != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # Not the app job's name: that job can still run, if this one ends before it gives its output.
+          name: unsigned-ci-app
+          path: ${{ runner.temp }}/mac-app/
+          if-no-files-found: error
+          retention-days: 7
+
   app:
     name: Build the app (macOS)
-    needs: tag
-    # What CI's macos-latest is (macos-26-arm64): the daemon is cgo, built for arm64.
+    needs: [tag, reuse]
+    # Whatever became of reuse, unless it found an app.
+    if: "!cancelled() && needs.tag.result == 'success' && needs.reuse.outputs.build == ''"
+    # CI's Mac job has the same runner. The daemon is cgo, built for arm64.
     runs-on: macos-26
     timeout-minutes: 20
     permissions:
@@ -145,7 +200,8 @@ jobs:
           name: unsigned-app
           path: dist/
           if-no-files-found: error
-          retention-days: 1
+          # As long as a release can wait for a Mac to sign it: Re-run failed jobs then builds nothing again.
+          retention-days: 7
 
   # The app signed with Nushi's certificate (sign.yml: a fresh macOS runner that builds nothing, ADR 0055's 2026-12-02
   # amendment), the only job given NUSHI_SIGN_P12 and NUSHI_SIGN_P12_PASSWORD; its release-app artifact, the signed zip
@@ -153,13 +209,18 @@ jobs:
   # packaging/signing-cert.sha256 is there.
   sign:
     name: Sign the app (macOS)
-    needs: [tag, app]
+    needs: [tag, reuse, app]
+    # app is skipped when reuse found one, and then a job after it runs only if its own condition says so.
+    if: >-
+      !cancelled() && needs.tag.result == 'success' &&
+      (needs.app.result == 'success' || (needs.app.result == 'skipped' && needs.reuse.outputs.build != ''))
     permissions:
       contents: read
     uses: ./.github/workflows/sign.yml
     with:
       ref: ${{ needs.tag.outputs.sha }}
       version: ${{ needs.tag.outputs.version }}
+      build: ${{ needs.reuse.outputs.build }}
       artifact: release-app
     secrets:
       NUSHI_SIGN_P12: ${{ secrets.NUSHI_SIGN_P12 }}
@@ -325,7 +386,11 @@ jobs:
   # code of the tag's but this file: its steps are this file's and pinned actions.
   publish:
     name: Attach the files
-    needs: [tag, app, sign, linux, windows, relay]
+    needs: [tag, sign, linux, windows, relay]
+    # Said in full because app, which sign needs, can be skipped.
+    if: >-
+      !cancelled() && needs.tag.result == 'success' && needs.sign.result == 'success' &&
+      needs.linux.result == 'success' && needs.windows.result == 'success' && needs.relay.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -348,7 +413,7 @@ jobs:
   # one, and this job makes sure, for when draft itself failed. Re-running the failed jobs finishes it (undraft makes
   # it public); publishing the draft again builds it all again. A run by hand rebuilds a release as it is, so it leaves
   # it alone, as it leaves one draft found live (public with its files, which the tap names). The job checks nothing
-  # out: its one step is this file's.
+  # out: its one step is this file's. It doesn't look at reuse, whose failure only has the app built.
   withdraw:
     name: Keep the release a draft
     needs: [draft, tag, app, sign, linux, windows, relay, publish, casks, undraft]
@@ -374,7 +439,7 @@ jobs:
           # The tag is named: marking a release a draft again without it (a re-run, or withdraw after draft) makes
           # GitHub rename its tag to "untagged-…", and the next job then finds no release by its tag.
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=true -f tag_name="$TAG" --silent
-          echo "::error::$TAG wasn't built, attached and its casks written, so it stays a draft: re-run the failed jobs once what failed is fixed (a fix in the code needs a new tag)."
+          echo "::error::$TAG wasn't built, attached and its casks written, so it stays a draft: re-run the failed jobs once what failed is fixed (a fix in the code needs a new tag). If signing refused CI's Mac app, re-run all jobs instead, which builds it from the tag."
 
   # The latest release updates nushi, and nushi@beta with it; the newest beta (a pre-release of a later version)
   # nushi@beta alone (ADR 0108); an older one built again by hand neither. The tag's tools/cask.sh says which and

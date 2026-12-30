@@ -3,11 +3,12 @@ name: Sign the Mac app
 # The release's signing of the Mac app (ADR 0055's 2026-12-02 amendment), called by release.yml with the signing
 # secrets. CI exercises the scripts on its build runner with a disposable certificate. Release signing uses a fresh runner that
 # builds nothing and installs nothing: it checks out only the signing scripts and the committed fingerprint, takes the
-# build job's ad hoc zip (the artifact unsigned-app), imports the key into a keychain file of its own, signs the app
-# inside out, checks the app and its new zip, deletes the keychain, and uploads the zip and its .sha256 as the artifact
-# `artifact` names. The secrets reach the import step's environment only. Without a secret
-# the zip goes on as the build made it, signed ad hoc, unless packaging/signing-cert.sha256 is there, which
-# fails it. docs/security/updates-and-releases.md says who holds the key and what is left exposed.
+# ad hoc zip (the artifact unsigned-app), or CI's package (unsigned-ci-app, when build is given), which it checks and
+# stamps with the version and build number, imports the key into a keychain file of its own, signs the app inside out, checks the app and its new zip,
+# deletes the keychain, and uploads the zip and its .sha256 as the artifact `artifact` names. The secrets reach the
+# import step's environment only. Without a secret the zip goes on signed ad hoc, unless
+# packaging/signing-cert.sha256 is there, which fails it. docs/security/updates-and-releases.md says who holds the key
+# and what is left exposed.
 on:
   workflow_call:
     inputs:
@@ -19,6 +20,10 @@ on:
         description: The version in the zip's name (Nushi-X.Y.Z.zip)
         type: string
         required: true
+      build:
+        description: For CI's package (Nushi-0.0.0-ci.zip), the build number to stamp on it with the version
+        type: string
+        default: ''
       artifact:
         description: The name to upload the signed zip under; empty uploads nothing
         type: string
@@ -35,8 +40,11 @@ permissions:
 jobs:
   sign:
     name: Sign
-    # What the build job runs on (CI's macos-latest is macos-26-arm64).
-    runs-on: macos-26
+    # A standard GitHub-hosted Intel Mac, not the arm64 pool the build uses, where release signing waited out several
+    # 15-minute runner timeouts in December 2026. Nothing here runs the arm64 app: codesign signs and verifies every
+    # architecture on either, and check-bundle.sh reads the certificate from the arm64 code.
+    # GitHub plans to end Intel Macs (its 2025-09-19 notice says fall 2027); macos-26 signs the same way.
+    runs-on: macos-26-intel
     # About 2 minutes: an unzip, five codesigns, two zips.
     timeout-minutes: 10
     permissions:
@@ -58,10 +66,21 @@ jobs:
             tools/sign-keychain.sh
             tools/sign-release.sh
             packaging/signing-cert.sha256
+            ${{ inputs.build != '' && 'tools/stamp-mac.sh' || '' }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: unsigned-app
+          name: ${{ inputs.build != '' && 'unsigned-ci-app' || 'unsigned-app' }}
           path: dist
+      # Before the key is here. It runs nothing from the package.
+      - name: Stamp the release's version on CI's package
+        if: inputs.build != ''
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          tools/stamp-mac.sh "$VERSION" "$BUILD" "$(git rev-parse HEAD)" dist || {
+            echo "::error::CI's Mac app can't be signed as this release. Choose Re-run all jobs, which builds the app from the tag. Re-run failed jobs takes the same app again."
+            exit 1
+          }
       # Once packaging/signing-cert.sha256 names the release's certificate, a release without its secret fails rather
       # than ship ad hoc, which would have every Mac ask for its permissions again.
       - name: Check for the signing secret
