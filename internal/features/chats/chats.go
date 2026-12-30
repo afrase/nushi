@@ -215,7 +215,6 @@ type chat struct {
 	ownTold      bool                            // the agent's last word (TurnTeller) is that a turn of its runs: its word ends it, not a usage report
 	promptTold   bool                            // and that turn is Nushi's prompt's: the agent hasn't said it ended
 	ownBegan     int                             // that turn's first item
-	ownOn        []string                        // the calls whose tasks' ends it answers, when it began after some (ended_turn.go)
 	ownNoted     bool                            // the transcript says so, since the last user message or usage report
 	ownQuiet     ownQuiet                        // the wait for its own turn's quiet, for an agent that ends none (own_turn.go)
 	answering    answering                       // tasks that ended, which the agent hasn't answered yet (answering.go)
@@ -365,6 +364,7 @@ type chat struct {
 	chain   chain
 	ended   []*endedTurn
 	telling int
+	words   map[string][]endedWord // those on their way, by chat told, in order
 
 	// endedBy is the chat whose agent archives, deletes or stops this one,
 	// while that ends what runs here: whoever else waits for a turn of it is

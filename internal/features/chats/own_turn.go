@@ -139,7 +139,8 @@ func (c *chat) beginOwnTurnLocked() {
 	c.ownTurn = true
 	c.beginUsageLocked()
 	c.turnFrom = len(c.items) // its notice, or its first step
-	c.ownBegan, c.ownOn = c.turnFrom, c.answering.calls
+	c.ownBegan = c.turnFrom
+	c.beginsOnLocked() // before the ends it answers are forgotten
 	c.answeredLocked() // the turn holds the chat from here
 	c.statusChangedLocked()
 }

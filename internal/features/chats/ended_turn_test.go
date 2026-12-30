@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	acp "github.com/afrase/acp-go/unstable"
@@ -227,38 +228,43 @@ func TestNotifyThroughAChainOfWatches(t *testing.T) {
 	}
 }
 
-// A server that runs on keeps no sender waiting, and beside it a watch that
-// ended is told of once nothing more has for a while. Nothing holds the
-// chats meanwhile but the server itself.
+// Beside a server that runs on, the sender hears once, and nothing holds the
+// chats but the server itself. It hears the end of the rest once the server's
+// has come too, by itself or as the user stops it.
 func TestNotifyBesideAServer(t *testing.T) {
-	p, _ := workerPair(t, Options{})
-	p.runs("serve")
-	p.runs("push")
-	p.ends(t)
-	p.mustHear(t, "as the turn ends", "done+2")
-	p.over(t, "push", "failed") // the checks did, not the agent
-	p.goesOn(t)
-	p.mustHear(t, "after the answer", "done+2")
-	p.cb.mu.Lock()
-	owes := p.cb.owesLocked(p.ca.id)
-	p.cb.mu.Unlock()
-	if owes {
-		t.Error("the sender can't be archived while it may hear more")
-	}
-	p.cb.mu.Lock()
-	p.cb.ended[0].moved = time.Now().Add(-lingerFor)
-	p.cb.tellEndedLocked() // as each minute does
-	left := len(p.cb.ended)
-	p.cb.mu.Unlock()
-	p.mustHear(t, "a while later", "done+2, done+1")
-	if left != 0 {
-		t.Errorf("%d still wait", left)
-	}
-	p.over(t, "serve", "completed")
-	p.goesOn(t)
-	p.mustHear(t, "after the server's end", "done+2, done+1")
-	if ok, holding := p.svc.Rest(); !ok {
-		t.Errorf("the restart waits for %q", holding)
+	for _, stopped := range []bool{false, true} {
+		p, _ := workerPair(t, Options{})
+		p.b.answers = map[string]string{claudeacp.StopTaskMethod: "{}"}
+		p.runs("serve")
+		p.runs("push")
+		p.ends(t)
+		p.mustHear(t, "as the turn ends", "done+2")
+		p.over(t, "push", "failed") // the checks did, not the agent
+		p.goesOn(t)
+		p.cb.mu.Lock()
+		sh := *p.cb.itemLocked("serve").BackgroundCommand
+		sh.Started = time.Now().Add(-26 * time.Hour)
+		p.cb.itemLocked("serve").BackgroundCommand = &sh
+		p.cb.tellEndedLocked() // as each minute does
+		if p.cb.owesLocked(p.ca.id) {
+			t.Error("the sender can't be archived while it may hear more")
+		}
+		if !p.cb.quietBesidesBackgroundLocked() || p.ca.holdsRestartLocked() {
+			t.Error("more than the server holds the chats")
+		}
+		p.cb.mu.Unlock()
+		p.mustHear(t, "a day later", "done+2")
+		if stopped {
+			testcheck.NoErr(t, p.svc.StopTask(t.Context(), p.cb.id, "serve"))
+			p.over(t, "serve", "killed")
+		} else {
+			p.over(t, "serve", "completed")
+			p.goesOn(t)
+		}
+		p.mustHear(t, "after the server's end", "done+2, done")
+		if ok, holding := p.svc.Rest(); !ok {
+			t.Errorf("the restart waits for %q", holding)
+		}
 	}
 }
 
@@ -279,7 +285,7 @@ func TestNotifyLeavesOutWhatRanBefore(t *testing.T) {
 	p.mustHear(t, "after the server went", "done, done+1")
 	p.goesOn(t) // on an event of the Monitor's, or on what else runs
 	p.cb.mu.Lock()
-	if e := p.cb.ended; len(e) != 1 || !e[0].moved.IsZero() || len(e[0].work) != 1 {
+	if e := p.cb.ended; len(e) != 1 || e[0].went || len(e[0].work) != 1 {
 		t.Errorf("another's turn counted: %+v", e)
 	}
 	p.cb.mu.Unlock()
@@ -288,37 +294,317 @@ func TestNotifyLeavesOutWhatRanBefore(t *testing.T) {
 	p.mustHear(t, "after its own watch", "done, done+1, done")
 }
 
-// A sender that asks again meanwhile is told of each turn, and once more for
-// all the work together.
-func TestNotifyOnceMoreForTwoMessages(t *testing.T) {
-	p, _ := workerPair(t, Options{})
-	p.runs("push")
-	p.ends(t)
-	p.asks(t)
-	p.runs("manual")
-	p.ends(t)
-	both := strings.Repeat("done+1, ", 2)
-	p.mustHear(t, "both turns", strings.TrimSuffix(both, ", "))
-	p.over(t, "manual", "completed")
-	p.goesOn(t)
-	p.mustHear(t, "with one more", strings.TrimSuffix(both, ", "))
-	p.over(t, "push", "completed")
-	p.goesOn(t)
-	p.mustHear(t, "after them all", both+"done")
+// A sender that asks again meanwhile is told of each turn, with all that runs
+// of both, and of the end of each: in one note where they end alike together.
+func TestNotifyOfTwoMessages(t *testing.T) {
+	two := func(t *testing.T) (chatPair, string) {
+		t.Helper()
+		p, _ := workerPair(t, Options{})
+		p.runs("push")
+		p.ends(t)
+		p.asks(t)
+		p.runs("manual")
+		p.ends(t)
+		p.mustHear(t, "both turns", "done+1, done+2")
+		return p, "done+1, done+2"
+	}
+	t.Run("one after the other", func(t *testing.T) {
+		p, told := two(t)
+		p.over(t, "manual", "completed")
+		p.goesOn(t)
+		p.mustHear(t, "the second's end", told+", done+1")
+		p.over(t, "push", "completed")
+		p.goesOn(t)
+		p.mustHear(t, "the first's", told+", done+1, done")
+	})
+	t.Run("together", func(t *testing.T) {
+		p, told := two(t)
+		p.over(t, "manual", "completed")
+		p.over(t, "push", "completed")
+		p.goesOn(t)
+		p.mustHear(t, "after both", told+", done")
+	})
+	t.Run("of two chats", func(t *testing.T) {
+		p, _ := workerPair(t, Options{})
+		id, err := p.svc.StartOn(t.Context(), "a", t.TempDir(), StartOptions{})
+		testcheck.NoErr(t, err)
+		other := p
+		other.ca = p.svc.opened(id)
+		p.runs("push")
+		p.ends(t)
+		p.mustHear(t, "the first turn", "done+1")
+		other.asks(t)
+		p.runs("manual")
+		p.ends(t)
+		other.mustHear(t, "the other's turn", "done+1")
+		p.over(t, "manual", "completed")
+		p.over(t, "push", "completed")
+		p.goesOn(t)
+		p.mustHear(t, "after both", "done+1, done")
+		other.mustHear(t, "after both, the other", "done+1, done")
+	})
+	t.Run("one failed", func(t *testing.T) {
+		p, told := two(t)
+		p.over(t, "manual", "completed")
+		p.goes(t)
+		p.over(t, "push", "completed")
+		p.errs()
+		p.mustHear(t, "the other unanswered", told)
+		p.goesOn(t)
+		p.mustHear(t, "after both", told+", done, failed")
+	})
 }
 
-// The agent's own turn that fails is told of as a failure, at once.
-func TestNotifyOfAFailedAnswer(t *testing.T) {
-	p, _ := workerPair(t, Options{})
-	p.runs("push")
-	p.runs("manual")
-	p.ends(t)
-	p.over(t, "push", "completed")
-	p.goes(t)
+// errs ends the turn cb's agent runs by itself with an error.
+func (p chatPair) errs() {
 	p.cb.mu.Lock()
+	defer p.cb.mu.Unlock()
 	p.cb.endOwnTurnLocked(model.TurnFailed, "Overloaded")
-	p.cb.mu.Unlock()
-	p.mustHear(t, "after it failed", "done+2, failed+1")
+}
+
+// An answer that fails is told of with the end of all the work, which a later one
+// that is done doesn't undo.
+func TestNotifyOfAFailedAnswer(t *testing.T) {
+	for _, says := range []string{"", `,"persistent":false,"timeoutMs":300000`} {
+		p, _ := workerPair(t, Options{})
+		feed(p.cb, watches(t, says))
+		if says == "" {
+			p.runs("push")
+		}
+		p.ends(t)
+		told := p.heard(t)
+		if says == "" {
+			p.over(t, "push", "completed")
+		} // else on an event of the watch's
+		p.goes(t)
+		p.errs()
+		p.mustHear(t, "after it failed", told)
+		feed(p.cb, []acp.SessionNotification{monitorTask(t, "completed")})
+		p.goesOn(t)
+		p.mustHear(t, "after the rest", strings.TrimPrefix(told+", failed", ", "))
+	}
+}
+
+// Nor does the user's stop of what is left after a failure.
+func TestNotifyOfAFailureThenAStop(t *testing.T) {
+	p, _ := workerPair(t, Options{})
+	p.b.answers = map[string]string{claudeacp.StopTaskMethod: "{}"}
+	feed(p.cb, watches(t, ""))
+	p.ends(t)
+	p.goes(t)
+	p.errs()
+	testcheck.NoErr(t, p.svc.StopTask(t.Context(), p.cb.id, "toolu_watch"))
+	feed(p.cb, []acp.SessionNotification{monitorTask(t, "killed"), monitorTask(t, "stopped")})
+	p.mustHear(t, "stopped", "done+1, failed")
+}
+
+// A watch's line starts a turn that starts two more, and the watch ends during
+// that turn: they are the message's work all the same, beside a server of before,
+// and the sender, asleep, hears of the true end.
+func TestNotifyOfWatchesAWatchStarts(t *testing.T) {
+	for _, says := range []string{"", `,"persistent":false,"timeoutMs":300000`} {
+		p, _ := workerPair(t, Options{})
+		p.ends(t)
+		p.mustHear(t, "the first turn", "done")
+		p.runs("serve")
+		p.asks(t)
+		feed(p.cb, watches(t, says))
+		p.ends(t)
+		told := p.heard(t)
+		testcheck.NoErr(t, p.svc.Sleep(p.ca.id))
+		p.goes(t, "push", "manual")
+		feed(p.cb, []acp.SessionNotification{monitorTask(t, "completed"), ownUsage(t)})
+		if got := p.heard(t); got != told {
+			t.Errorf("before the watch's end is answered: told %q, want %q", got, told)
+		}
+		p.goesOn(t)
+		if says != "" {
+			told += ", done+2"
+		}
+		p.mustHear(t, "with two more", told)
+		if says != "" { // else it sleeps on
+			testcheck.NoErr(t, p.svc.Sleep(p.ca.id))
+		}
+		p.over(t, "push", "completed")
+		p.goesOn(t)
+		p.over(t, "manual", "completed")
+		p.goesOn(t)
+		p.mustHear(t, "after them all", told+", done")
+	}
+}
+
+// A turn that nothing says whose it is, with another's watch running too, is
+// nobody's; with only the sender's it is on each message with one.
+func TestNotifyOfATurnThatMayBeAnothers(t *testing.T) {
+	for _, others := range []bool{true, false} {
+		p, _ := workerPair(t, Options{})
+		watch := func(call string) {
+			p.runs(call)
+			p.cb.mu.Lock()
+			p.cb.itemLocked(call).TaskEvents = true
+			p.cb.mu.Unlock()
+		}
+		if !others {
+			watch("logs")
+		}
+		p.ends(t)
+		was := p.heard(t)
+		if others {
+			watch("logs") // the user's
+		}
+		p.asks(t)
+		watch("push")
+		p.ends(t)
+		told, want := was+", done+1", 1
+		if !others {
+			told, want = was+", done+2", 2
+		}
+		p.mustHear(t, "as the turn ends", told)
+		p.goesOn(t, "more")
+		p.cb.mu.Lock()
+		for _, e := range p.cb.ended {
+			if len(e.work) != want {
+				t.Errorf("another's %v: its work is %q, want %d", others, e.work, want)
+			}
+		}
+		p.cb.mu.Unlock()
+	}
+}
+
+// Two watches that end more than an hour apart, on a clock of the test's: the
+// sender, asleep, wakes at the end of the second, at the hop of its own turn,
+// and hears nothing in between.
+func TestNotifyOfWatchesHoursApart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newChatPair(t, Options{})
+		defer p.svc.Close()
+		testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &p.b.session))
+		p.asks(t)
+		p.runs("push")
+		p.runs("manual")
+		p.ends(t)
+		p.mustHear(t, "as the turn ends", "done+2")
+		testcheck.NoErr(t, p.svc.Sleep(p.ca.id))
+		time.Sleep(12 * time.Minute)
+		p.over(t, "push", "completed")
+		p.goesOn(t)
+		time.Sleep(97 * time.Minute)
+		p.ca.mu.Lock()
+		if p.ca.agent != nil || len(endedLabels(p.ca)) != 1 {
+			t.Error("the sender woke with one still running")
+		}
+		p.ca.mu.Unlock()
+		p.over(t, "manual", "completed")
+		time.Sleep(2 * time.Second) // the model starts
+		p.goesOn(t)
+		p.mustHear(t, "after both", "done+2, done")
+		p.ca.mu.Lock()
+		defer p.ca.mu.Unlock()
+		if p.ca.agent == nil || p.ca.chain.hop != 8 {
+			t.Errorf("the sender is at hop %d, awake %v, want its 8", p.ca.chain.hop, p.ca.agent != nil)
+		}
+	})
+}
+
+// A task that ends as the agent takes the last step of a turn gets a turn of its
+// own after it, however long that step takes: the sender hears after that one.
+func TestNotifyWaitsForAnEndDuringATurn(t *testing.T) {
+	p, q := workerPair(t, Options{})
+	p.runs("lint")
+	p.over(t, "lint", "completed")
+	if n := q.pass(); n != 0 {
+		t.Errorf("%d waits for an answer run during the turn", n)
+	}
+	p.ends(t)
+	p.mustHear(t, "after the message's turn", "")
+	p.goes(t, "push")
+	p.over(t, "push", "completed")
+	q.pass()
+	feed(p.cb, []acp.SessionNotification{ownUsage(t)})
+	p.mustHear(t, "after the first answer", "")
+	if n := q.pass(); n != 1 { // it was in that turn already
+		t.Errorf("%d waits for an answer passed, want 1", n)
+	}
+	p.mustHear(t, "with no other", "done")
+	p.cb.mu.Lock()
+	defer p.cb.mu.Unlock()
+	if !p.cb.quietLocked() {
+		t.Error("the chat isn't quiet")
+	}
+}
+
+// A workflow's end is answered as a command's is: where another chat waits to
+// hear, during the message's turn or after it, the chat waits for that.
+func TestNotifyWaitsForAWorkflowsAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		after, off    bool
+		runs, answers bool
+	}{
+		{name: "during the turn", answers: true},
+		{name: "during it, switched off", off: true},
+		{name: "after it, with more to hear", after: true, runs: true, answers: true},
+		{name: "after it, all told", after: true},
+	} {
+		var off atomic.Bool
+		p, _ := workerPair(t, Options{ChatMessages: func() bool { return !off.Load() }})
+		if tc.runs {
+			p.runs("push")
+		}
+		if tc.after {
+			p.ends(t)
+			p.heard(t)
+		}
+		off.Store(tc.off)
+		p.cb.mu.Lock()
+		p.cb.applyLocked(model.TaskTold{Call: "bake", Task: model.TaskUpdate{ID: "w1", Of: model.TaskWorkflow, State: model.RunDone}})
+		if got := p.cb.answeringLocked(); got != tc.answers {
+			t.Errorf("%s: the answer is waited for %v", tc.name, got)
+		}
+		p.cb.mu.Unlock()
+		if !tc.after {
+			p.ends(t)
+			p.mustHear(t, tc.name, "")
+		}
+	}
+}
+
+// The second note can be due before the first has arrived, and comes after it,
+// or not at all where the first was refused or the setting is off.
+func TestNotifyInOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cut  func(p chatPair, refuse *atomic.Bool)
+		want string
+	}{
+		{"taken", func(chatPair, *atomic.Bool) {}, "done+1, done"},
+		{"refused", func(_ chatPair, refuse *atomic.Bool) { refuse.Store(true) }, ""}, // the first alone
+		{"switched off", func(p chatPair, _ *atomic.Bool) {
+			p.cb.mu.Lock()
+			defer p.cb.mu.Unlock()
+			p.cb.dropEndedLocked()
+		}, "done+1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var refuse atomic.Bool
+			p, _ := workerPair(t, Options{ChatMessages: func() bool { return !refuse.CompareAndSwap(true, false) }})
+			p.runs("lint")
+			p.ca.mu.Lock() // the first can't arrive
+			p.b.release()
+			eventually(t, p.cb, func() bool { return p.cb.telling == 1 })
+			p.over(t, "lint", "completed")
+			p.goesOn(t)
+			eventually(t, p.cb, func() bool { return p.cb.telling == 2 && len(p.cb.words[p.ca.id]) == 2 })
+			tc.cut(p, &refuse)
+			p.ca.mu.Unlock()
+			p.mustHear(t, "both ended", tc.want)
+			p.cb.mu.Lock()
+			defer p.cb.mu.Unlock()
+			if len(p.cb.ended)+len(p.cb.words) != 0 {
+				t.Errorf("%d wait and %d are on their way", len(p.cb.ended), len(p.cb.words))
+			}
+		})
+	}
 }
 
 // A command whose end the agent never answers is told of once the answer's
@@ -356,8 +642,10 @@ func TestNotifyOfWorkCutShort(t *testing.T) {
 		{"an agent stops the answer", func(t *testing.T, p chatPair) error {
 			t.Helper()
 			p.goes(t)
-			return p.svc.StopBy(t.Context(), p.cb.id, tidy(true).From)
-		}, "failed+1", "failed+1"},
+			err := p.svc.StopBy(t.Context(), p.cb.id, tidy(true).From)
+			feed(p.cb, []acp.SessionNotification{monitorTask(t, "completed")})
+			return err
+		}, "failed", "failed"},
 		{"the sender stops the answer", func(t *testing.T, p chatPair) error {
 			t.Helper()
 			p.goes(t)
@@ -394,6 +682,13 @@ func TestNotifyOfWorkCutShort(t *testing.T) {
 		}, "", "failed"},
 		{"its agent quits", func(t *testing.T, p chatPair) error {
 			t.Helper()
+			p.b.quit()
+			eventually(t, p.cb, func() bool { return p.cb.agent == nil })
+			return nil
+		}, "failed", "failed"},
+		{"its agent quits as it answers", func(t *testing.T, p chatPair) error {
+			t.Helper()
+			p.goes(t, "push")
 			p.b.quit()
 			eventually(t, p.cb, func() bool { return p.cb.agent == nil })
 			return nil
@@ -474,29 +769,60 @@ func TestNotifyNothingMoreOnceRefused(t *testing.T) {
 }
 
 // An agent in the daemon's own process answers a command that ended between
-// its turns too, and the sender hears once that turn is over.
+// its turns, or during one, too, and the sender hears once that turn is over. One
+// nobody waits to hear of holds nothing.
 func TestNotifyWaitsForABuiltInAgentsAnswer(t *testing.T) {
-	_, a, c, _ := insideChat(t)
-	call := model.Item{ID: "bake", Kind: model.ToolCall, Title: "Bake", Status: "completed", BackgroundCommand: &model.BackgroundCommand{ID: "bake", State: model.RunRunning, Started: time.Now()}}
-	a.tell(model.CallChanged{Item: call})
-	c.mu.Lock()
-	c.ended = []*endedTurn{{to: "nobody", end: model.ChatEndedDone, told: true, work: []string{"bake"}}}
-	c.mu.Unlock()
-	waits := func(when string, want bool) {
-		t.Helper()
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if got := len(c.ended) == 1; got != want {
-			t.Errorf("%s: it waits %v", when, got)
-		}
+	for _, tc := range []struct {
+		name          string
+		ended         []*endedTurn
+		during, holds bool
+	}{
+		{"between turns", []*endedTurn{{to: "nobody", end: model.ChatEndedDone, told: true, work: []string{"bake"}}}, false, true},
+		{"during a turn", []*endedTurn{{to: "nobody", end: model.ChatEndedDone, told: true, work: []string{"bake"}}}, true, true},
+		{"another's", []*endedTurn{{to: "nobody", end: model.ChatEndedDone, told: true, work: []string{"serve"}}}, false, false},
+		{"nobody asked", nil, false, false},
+		{"nobody asked, during a turn", nil, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, a, c, _ := insideChat(t)
+			call := func(id string, state model.RunState) {
+				a.tell(model.CallChanged{Item: model.Item{ID: id, Kind: model.ToolCall, Title: id, Status: "completed", BackgroundCommand: &model.BackgroundCommand{ID: id, State: state, Started: time.Now()}}})
+			}
+			call("serve", model.RunRunning)
+			call("bake", model.RunRunning)
+			c.mu.Lock()
+			c.ended = tc.ended
+			c.mu.Unlock()
+			waits := func(when string, held bool) {
+				t.Helper()
+				c.mu.Lock()
+				defer c.mu.Unlock()
+				if got := c.answeringLocked(); got != held {
+					t.Errorf("%s: it waits for an answer %v", when, got)
+				}
+				if len(c.ended) != len(tc.ended) {
+					t.Errorf("%s: %d ended turns wait, want %d", when, len(c.ended), len(tc.ended))
+				}
+			}
+			began := model.TurnStarted{Shown: true}
+			over := model.TurnEnded{Went: &model.TurnWent{End: model.TurnDone}}
+			if tc.during {
+				a.tell(began)
+				call("bake", model.RunDone)
+				a.tell(over)
+			} else {
+				call("bake", model.RunDone)
+			}
+			waits("after its end", tc.holds)
+			a.tell(began)
+			waits("during the answer", false)
+			if tc.holds {
+				tc.ended = nil
+			}
+			a.tell(over)
+			waits("after the answer", false)
+		})
 	}
-	call.BackgroundCommand = &model.BackgroundCommand{ID: "bake", State: model.RunDone}
-	a.tell(model.CallChanged{Item: call})
-	waits("after its end", true)
-	a.tell(model.TurnStarted{Shown: true})
-	waits("during the answer", true)
-	a.tell(model.TurnEnded{Went: &model.TurnWent{End: model.TurnDone}})
-	waits("after the answer", false)
 }
 
 // The note says how many commands run on, and reads back so.

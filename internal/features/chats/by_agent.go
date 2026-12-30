@@ -91,9 +91,7 @@ func (s *Service) outsideHold(chatID string) string {
 // its turn ends, which it hasn't been. The second word on work that goes on in
 // the background isn't owed: it may never come (ended_turn.go).
 func (c *chat) owesLocked(id string) bool {
-	owed := func(r *promptRun) bool {
-		return r != nil && r.from != nil && r.from.Notify && r.from.From.Ended == "" && r.from.From.ID == id
-	}
+	owed := func(r *promptRun) bool { return r.asks() && r.from.From.ID == id }
 	if owed(c.turnRun) || owed(c.steered.out) || slices.ContainsFunc(c.steered.taken, owed) || slices.ContainsFunc(c.ended, func(e *endedTurn) bool { return !e.told && e.to == id }) {
 		return true
 	}

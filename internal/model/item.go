@@ -199,6 +199,10 @@ type Item struct {
 	// ends by then (a Monitor with a timeout); 0 when nothing says so. Only
 	// the daemon has it, for as long as it runs.
 	TaskLimit time.Duration `json:"-"`
+	// TaskEvents says that command is a watch: each line of its output can
+	// start a turn of the agent's own, where any other's end alone does. Only
+	// the daemon has it, too.
+	TaskEvents bool `json:"-"`
 	// Stops is, for a call that stops one of the agent's background tasks
 	// (Claude's TaskStop), the task's id: a subagent's AgentID or a
 	// background command's BackgroundCommand.ID.

@@ -277,7 +277,7 @@ func (s *Service) Unstart(ctx context.Context, id string) error {
 func (s *Service) DropChatMessages() {
 	for _, c := range s.openChats() {
 		c.mu.Lock()
-		c.ended = nil
+		c.dropEndedLocked()
 		n := len(c.queue)
 		c.queue = slices.DeleteFunc(c.queue, func(m model.Message) bool {
 			r := c.runs[m.ID]

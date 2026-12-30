@@ -64,10 +64,23 @@ func (c *chat) taskEndedLocked(call string, end model.RunState) {
 		c.answering.timer.Stop()
 	}
 	c.answering.gen++
-	gen := c.answering.gen
-	c.answering.timer = c.svc.timing.answerAfter(answerQuiet, func() { c.answerQuietPassed(gen) })
+	c.answering.timer = nil
+	c.awaitAnswerLocked()
 	c.logLocked().Info("waiting for the agent's answer to a background task", "call", call)
 	c.keepUnfinishedLocked()
+}
+
+// awaitAnswerLocked starts the wait for the agent's answer to the ended tasks,
+// if none runs. One another chat waits to hear of (ended_turn.go) can end as a
+// turn does its last step and get a turn of its own after that one, however long
+// the step takes: with such a one, the wait starts as the turn ends.
+func (c *chat) awaitAnswerLocked() {
+	if !c.answeringLocked() || c.answering.timer != nil ||
+		(!c.started.IsZero() || c.ownTurn) && slices.ContainsFunc(c.answering.calls, c.awaitedLocked) {
+		return
+	}
+	gen := c.answering.gen
+	c.answering.timer = c.svc.timing.answerAfter(answerQuiet, func() { c.answerQuietPassed(gen) })
 }
 
 // answeredLocked ends the hold: a turn started (the agent's own, or the
