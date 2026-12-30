@@ -125,7 +125,7 @@ A chat can link up to 10 pull requests ([ADR 0117](adr/0117-github-links-as-chip
 | Chat tool call | Nushi links the result of `gh pr create` or `create_pull_request` when the call finishes. Case and spacing don't matter. The link survives branch changes. |
 | Manual link | Choose **Link another pull request…** or **Link to this chat** on a link chip. The link survives branch changes. |
 
-**Unlink** prevents Nushi from finding or linking that pull request again. With no links, the widget says "No pull request linked for `branch`". Choose **Link…** to see the branch's pull request first, if one exists. The widget's **⋯** menu also lets you link one manually.
+To remove a link, right-click its row or open the row’s **⋯** menu and choose **Unlink**. This works even when GitHub can’t find the pull request or you no longer have access. Nushi won’t automatically link it to this chat again. With no links, the widget says "No pull request linked for `branch`". Choose **Link…** to see the branch's pull request first, if one exists. The widget's **⋯** menu also lets you link one manually.
 
 #### Read the rows
 

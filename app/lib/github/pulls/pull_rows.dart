@@ -520,9 +520,11 @@ class _PullRowState extends State<PullRow> {
     final it = cp.itemOf(l);
     final muted = theme.ui(t.textMuted, size: 11.5);
     final cue = it == null ? null : rowCue(context, cp, l, it);
-    final menu = it == null
-        ? const <MenuEntry>[]
-        : pullRowMenu(context, cp, l, it, onShow: widget.onShow);
+    // Copy link and Unlink need only the saved address, even if GitHub
+    // can't read this pull request or hasn't answered yet.
+    final menu = widget.menu
+        ? pullRowMenu(context, cp, l, it, onShow: widget.onShow)
+        : const <MenuEntry>[];
     final changes = <InlineSpan>[
       if (it != null && (it.additions > 0 || it.deletions > 0))
         ...lineCountSpans(
@@ -632,9 +634,7 @@ class _PullRowState extends State<PullRow> {
               cp.pick(l);
               widget.onShow();
             },
-            onSecondaryTapUp: widget.menu && menu.isNotEmpty
-                ? (d) => open(d.localPosition)
-                : null,
+            onSecondaryTapUp: widget.menu ? (d) => open(d.localPosition) : null,
             tooltip: it == null ? '' : '${l.repo}#${l.number}',
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: row,
