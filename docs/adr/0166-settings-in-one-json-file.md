@@ -113,4 +113,4 @@ Nushi's settings were split: the app kept its rows' values in `app.json`, beside
 
 **Amendment (2026-12-29, API 201): `deshi.pruneContext`.** Off by default. The switch in Settings › Model providers controls whether [Deshi](0173-an-agent-in-the-daemons-own-process.md) offers `prune_context`. The daemon reads it before each tool lookup, including in open chats. It has no `old` key.
 
-**Amendment (2026-12-30, API 203): `deshi.projectInstructions`.** On by default. **Settings › Model providers › Include project instructions** controls automatic `AGENTS.md` and `CLAUDE.md` reads by [Deshi](0173-an-agent-in-the-daemons-own-process.md). It has no `old` key.
+**Amendment (2026-12-30, API 203): `deshi.projectInstructions`.** On by default. **Settings › Model providers › Context › Include project instructions** controls automatic `AGENTS.md` and `CLAUDE.md` reads by [Deshi](0173-an-agent-in-the-daemons-own-process.md). It has no `old` key. A blank `deshi.prompt` now selects the editable default for Deshi in Nushi, including advice about progress and user interaction.

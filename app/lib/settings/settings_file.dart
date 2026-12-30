@@ -20,7 +20,7 @@ import 'package:nushi/settings/settings_json.dart';
 const deshiPromptApi = 189;
 
 /// The daemon's API that knows `deshi.prompt`, the user's text in place of
-/// Deshi's own (`ListConnectionsResponse.deshisPrompt`), and lets the user
+/// the default (`ListConnectionsResponse.deshisPrompt`), and lets the user
 /// choose the API of a provider or a model (`Connection.api`,
 /// [settingsOfDeshiApisApi]).
 const deshiApisApi = 190;

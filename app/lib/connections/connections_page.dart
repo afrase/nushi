@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/connections/chatgpt.dart';
 import 'package:nushi/connections/connection_form.dart';
+import 'package:nushi/connections/deshi_context.dart';
 import 'package:nushi/connections/deshi_instructions.dart';
 import 'package:nushi/connections/page_parts.dart';
 import 'package:nushi/connections/provider_checks.dart';
@@ -16,11 +17,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/settings/settings_file.dart'
-    show
-        deshiApisApi,
-        deshiProjectInstructionsApi,
-        deshiPromptApi,
-        deshiPruningApi;
+    show deshiApisApi, deshiPromptApi;
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -337,20 +334,9 @@ class _ProvidersState extends State<_Providers> {
         ),
         const ProviderSkeleton(width: 0.22),
       ],
-      if (_apis) ...[
-        ProviderSwitchRow(widget.daemon, 'deshi.modelsDev'),
-        if (widget.daemon.daemonApi case > 0 && < deshiPruningApi)
-          OlderDaemonRow(widget.daemon, to: 'let Deshi trim old tool results')
-        else
-          ProviderSwitchRow(widget.daemon, 'deshi.pruneContext'),
-        if (widget.daemon.daemonApi case > 0 && < deshiProjectInstructionsApi)
-          OlderDaemonRow(
-            widget.daemon,
-            to: 'change Deshi’s project instructions',
-          )
-        else
-          ProviderSwitchRow(widget.daemon, 'deshi.projectInstructions'),
-      ] else
+      if (_apis)
+        ProviderSwitchRow(widget.daemon, 'deshi.modelsDev')
+      else
         OlderDaemonRow(
           widget.daemon,
           to: "use OpenAI's APIs and change Deshi's system prompt",
@@ -409,6 +395,7 @@ class _ProvidersState extends State<_Providers> {
           actions: actions,
           children: rows,
         ),
+        if (_apis) DeshiContext(widget.daemon),
         if (widget.daemon.daemonApi case > 0 && < deshiPromptApi)
           SettingsGroup(
             title: 'Instructions',

@@ -438,11 +438,28 @@ void main() {
       of: find.byWidgetPredicate((w) => w is SettingsRow && w.setting == id),
       matching: find.byType(SettingsSwitch),
     );
+    Future<void> example({required bool instructions}) async {
+      await tapInSight(tester, buttonLabeled('Show example'));
+      expect(find.text('Example context'), findsOne);
+      final text = tester
+          .widget<SelectableText>(find.byType(SelectableText))
+          .data!;
+      expect(text, contains('<environment>\ncwd: /work/bakery'));
+      expect(text, contains('<mcp_servers>\n- gopls\n- nushi\n</mcp_servers>'));
+      expect(text, contains('<skills>'));
+      expect(text, contains('<jira>\nLOAF-21\n</jira>'));
+      expect(text.contains('AGENTS.md'), instructions);
+      await tapInSight(tester, buttonLabeled('Done'));
+    }
+
+    expect(find.text('Context'), findsOne);
     expect(find.text('Include project instructions'), findsOne);
+    await example(instructions: true);
     expect(tester.widget<SettingsSwitch>(toggle).value, isTrue);
     await tapInSight(tester, toggle);
     expect(fake.settingsValues[id], 'false');
     expect(tester.widget<SettingsSwitch>(toggle).value, isFalse);
+    await example(instructions: false);
     expect(find.byKey(const ValueKey('setting-changed $id')), findsOne);
     await closeView(tester, d);
   }, variant: macAndLinux);
@@ -457,6 +474,7 @@ void main() {
     await pumpSettings(tester, d, SettingsSection.connections);
     expect(d.settingsFile.knows('deshi.projectInstructions'), isFalse);
     expect(find.text('Include project instructions'), findsNothing);
+    expect(buttonLabeled('Show example'), findsNothing);
     expect(
       find.textContaining('to change Deshi’s project instructions'),
       findsOne,

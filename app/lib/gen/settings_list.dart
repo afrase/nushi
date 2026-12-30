@@ -583,7 +583,7 @@ const settingsList = <SettingInfo>[
     defaultJson: 'null',
     maxLength: 32000,
     nullable: true,
-    description: 'Replace Deshi’s system prompt for new chats. Use Go template fields such as {{.Folder}}, {{.System}} and {{.Date}}.',
+    description: 'Replace the default prompt for new Deshi chats, including its advice on progress updates and Nushi’s MCP server. You can use Go template fields such as {{.Folder}}.',
     row: 'Model providers › System prompt',
     program: 'daemon',
   ),

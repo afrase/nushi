@@ -162,9 +162,15 @@ Under **More options › Models**, **Choose a model** sets the API, context and 
 
 **Look up models on models.dev** fills in effort levels and sizes that a provider doesn't list. Nushi also uses the list to estimate API costs for any agent, including Codex on a subscription. It downloads the whole list without sending model names or usage. Turn it off under **Settings › Model providers** to stop downloads and lookups in the cached list.
 
+#### Context
+
+Deshi sends the chat folder, system and start date with your first message. It lists [MCP servers](mcp-and-skills.md#deshi) by name and [skills](mcp-and-skills.md#skills-in-deshi) by file and description. A chat linked to Jira includes a separate block with just the issue key. This context is separate from the system prompt.
+
+In **Settings › Model providers › Context**, choose **Show example** to see the format with sample data. The example follows **Include project instructions**. It doesn't read project files or contact a model.
+
 #### Let Deshi trim old tool results
 
-In **Settings › Model providers**, turn on **Let Deshi trim old tool results** to let the model make room in long chats. It’s off by default. The setting applies to open Deshi chats too.
+In **Settings › Model providers › Context**, turn on **Let Deshi trim old tool results** to let the model make room in long chats. It’s off by default. The setting applies to open Deshi chats too.
 
 The model can replace large command outputs and tool images with file references in later requests. Deshi shows a notice and keeps the original results in your transcript. A shorter request can still cost more if the provider can’t reuse cached input.
 
@@ -172,7 +178,7 @@ Turning the switch off prevents further trimming by the model. It doesn’t rest
 
 #### Include project instructions
 
-By default, Deshi sends `AGENTS.md` or, if absent, `CLAUDE.md` from each folder between the repository root and the chat folder. To skip these files, turn off **Settings › Model providers › Include project instructions** (`deshi.projectInstructions`). Deshi checks the switch on the first message, after a move and at compaction. It doesn't remove earlier messages or prevent the model from reading files.
+By default, Deshi sends `AGENTS.md` or, if absent, `CLAUDE.md` from each folder between the repository root and the chat folder. To skip these files, turn off **Settings › Model providers › Context › Include project instructions** (`deshi.projectInstructions`). Deshi checks the switch on the first message, after a move and at compaction. It doesn't remove earlier messages or prevent the model from reading files.
 
 Your own instructions, skills and the assistant’s home `AGENTS.md` are separate.
 
@@ -197,9 +203,11 @@ Gateways can group requests by the chat ID in `X-Session-Id`. To use another hea
 
 #### System prompt
 
-A new chat reads Deshi's own text, Nushi's instructions and yours, in this order. **Settings › Model providers › Instructions** shows all three. Choose **Edit** beside **System prompt** to replace the first, up to 32,000 characters. Keep Deshi's sentence about `<note>` tags. **Reset** or an empty text brings Deshi's own back. Existing chats keep the text they started with. The [settings file](chats.md) stores yours as `deshi.prompt`.
+**Settings › Model providers › Instructions** shows the three parts of the system prompt in order. Choose **Show** beside **System prompt** to read the first part. The default explains how Deshi works. It asks the model to share progress, prefer the Nushi MCP server for user interaction and verify its work.
 
-Deshi's default asks for brief progress updates, results and anything it couldn’t verify. Nushi explains how to show images and recognize messages from other chats.
+**Edit** replaces that entire part for new chats (`deshi.prompt`, up to 32,000 characters). **Reset** or saving an empty box restores the default. Existing chats keep their original prompt.
+
+**Nushi's instructions** always follow. They explain how to show images and why a message from another agent is never your approval. To add your own rules without replacing the default, use **Your instructions**.
 
 #### Your instructions
 

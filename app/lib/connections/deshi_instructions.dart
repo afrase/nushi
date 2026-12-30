@@ -18,15 +18,13 @@ const deshiTemplatesApi = 198;
 
 bool _templates(Daemon daemon) => daemon.daemonApi >= deshiTemplatesApi;
 
-/// The settings that keep the user's text in place of Deshi's own, and the
-/// one that comes last.
+/// The editable system prompt and the user's separate instructions.
 const _prompt = 'deshi.prompt';
 const _own = 'deshi.instructions';
 
 /// Settings › Model providers › Instructions: all that a new Deshi chat's
-/// system prompt says, in its order. Deshi's own text, which the user can
-/// replace, and what Nushi adds are folded; the user's own text is to edit
-/// here.
+/// system prompt says, in order: the editable default, Nushi's fixed
+/// instructions and the user's own instructions.
 class DeshiInstructions extends StatefulWidget {
   const new(
     this.daemon, {
@@ -38,7 +36,7 @@ class DeshiInstructions extends StatefulWidget {
 
   final Daemon daemon;
 
-  /// Deshi's text and Nushi's part, as the daemon last said them; empty
+  /// The editable default and Nushi's fixed text from the daemon; empty
   /// before. [deshis] is null with a daemon that can't replace it.
   final String? deshis;
   final String nushis;
@@ -197,8 +195,7 @@ class _Fold extends StatelessWidget {
 
 const _notHere = "Nushi's daemon hasn't sent it yet.";
 
-/// Deshi's own text, [deshis], or the user's in its place: Show unfolds it,
-/// Edit makes it editable where it is, and Reset brings Deshi's back.
+/// Show the saved template or [deshis], the default. Edit works in place.
 class _SystemPrompt extends StatefulWidget {
   const new(this.daemon, this.deshis, this.fields, this.sample);
 
@@ -220,7 +217,7 @@ class _SystemPromptState extends State<_SystemPrompt> {
   Future<void> _reset() async {
     if (!await confirm(
           context,
-          "Go back to Deshi's own prompt?",
+          'Use the default system prompt?',
           'Your text is deleted. Chats that began with it keep it.',
           'Reset',
           destructive: true,
@@ -249,8 +246,7 @@ class _SystemPromptState extends State<_SystemPrompt> {
         : '{folder}, {system} and {date} are filled in.';
     return SettingsRow(
       'System prompt',
-      description:
-          '${own ? "Yours, in place of Deshi's own." : "Deshi's own."} $fields',
+      description: '${own ? "Custom prompt." : "Default prompt."} $fields',
       setting: _prompt,
       stackBelow: narrow ? double.infinity : null,
       control: Wrap(
@@ -317,9 +313,7 @@ class _SystemPromptState extends State<_SystemPrompt> {
               standard: widget.deshis,
               code: true,
               editing: _editing,
-              advice:
-                  'Keep the line about <note> tags. Deshi writes its notes to '
-                  'the model in them.',
+              advice: 'Your text replaces the entire default prompt.',
               onDone: () => setState(() => _editing = false),
             ),
           ),
