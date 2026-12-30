@@ -3,6 +3,8 @@
 package deshi
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -122,7 +124,10 @@ func TestWhatCameOfAToolCall(t *testing.T) {
 		"no answer":       {toolServers, seeds, harness.CommandResult{How: "stopped", Reason: "no answer after 2 min."}, "failed", "Stopped: no answer after 2 min. " + maybeDone},
 		"nothing to do":   {toolServers, lookup, harness.CommandResult{How: "stopped"}, "failed", "Stopped"},
 		"a mute failure":  {toolServers, seeds, harness.CommandResult{How: "ended", Failed: true}, "failed", noReason},
-		"a lost picture":  {"view_image", `{"path":"sprouts.png"}`, harness.CommandResult{How: "ended", Failed: true}, "failed", noReason},
+		"a lost picture":  {"view_image", `{"path":"sprouts.png"}`, harness.CommandResult{How: "ended", Failed: true, Reason: "an image could not be kept"}, "failed", "An image could not be kept"},
+		"done without it": {toolServers, seeds, harness.CommandResult{How: "ended", Written: []string{"Rye."}, Reason: "an image could not be kept"}, "completed", "An image could not be kept\n\nRye."},
+		"some not shown": {toolServers, seeds, harness.CommandResult{How: "ended", Written: []string{"Rye."}, Reason: "2 images were not shown", Files: []string{"img/a.png", "img/b.png"}},
+			"completed", "2 images were not shown\n\nRye.\n\nNot shown to the agent: `img/a.png`, `img/b.png`"},
 		"why it failed":   {toolServers, seeds, harness.CommandResult{How: "ended", Failed: true, Written: []string{"No rye."}}, "failed", "```\nNo rye.\n```"},
 		"nothing to say":  {toolServers, seeds, harness.CommandResult{How: "ended"}, "completed", ""},
 		"JSON stays JSON": {toolServers, seeds, harness.CommandResult{How: "ended", Written: []string{`{"rye":3}`}}, "completed", `{"rye":3}`},
@@ -136,6 +141,58 @@ func TestWhatCameOfAToolCall(t *testing.T) {
 			if row.Status != c.status || row.Text != c.want {
 				t.Errorf("the row is %s, %q", row.Status, row.Text)
 			}
+		})
+	}
+}
+
+// The agent gets only some of many pictures. The call is done all the same, and
+// the row says that some are missing and which.
+func TestMorePicturesThanTheAgentGets(t *testing.T) {
+	g := newGarden(t, asks(`{"server":"shelf","tool":"seeds","arguments":{"of":"rye"}}`), fake.Reply{fake.Text("Pretty.")})
+	sid := g.chat()
+	var pictures []harness.Image
+	for i := range 10 {
+		pictures = append(pictures, harness.Image{Data: picture(t, 40+i)})
+	}
+	g.serve(sid, shelf(func() (harness.ToolResult, error) { return harness.ToolResult{Text: "Ten.", Images: pictures}, nil }))
+	_, err := g.ask(sid, "m-1", "Show me seeds")
+	testcheck.NoErr(t, err)
+	row := g.items()[0]
+	why, names, _ := strings.Cut(row.Text, "\n\nTen.\n\nNot shown to the agent: ")
+	if row.Status != "completed" || len(row.Images) != 8 || why == "" || strings.Count(names, "`") != 4 {
+		t.Errorf("the row is %s, %q with %d images", row.Status, row.Text, len(row.Images))
+	}
+	g.readAgain(sid, row)
+}
+
+// A picture that can't be saved fails the call that was only for it, and no
+// other. Both say so.
+func TestAPictureThatCannotBeSaved(t *testing.T) {
+	for name, c := range map[string]struct {
+		call         fake.Reply
+		status, said string
+	}{
+		"of a tool":  {asks(`{"server":"shelf","tool":"seeds","arguments":{"of":"rye"}}`), "completed", "\n\nRye."},
+		"view_image": {fake.Reply{fake.Call{Tool: "view_image", Arguments: `{"path":"sprouts.png"}`}}, "failed", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newGarden(t, c.call, fake.Reply{fake.Text("Oh.")})
+			testcheck.NoErr(t, os.WriteFile(filepath.Join(g.folder, "sprouts.png"), picture(t, 40), 0o600))
+			sid := g.chat()
+			g.serve(sid, shelf(func() (harness.ToolResult, error) {
+				return harness.ToolResult{Text: "Rye.", Images: []harness.Image{{Data: picture(t, 40)}}}, nil
+			}))
+			saved := filepath.Join(Home(), "sessions", string(sid), "img")
+			testcheck.NoErr(t, os.RemoveAll(saved))
+			testcheck.NoErr(t, os.WriteFile(saved, nil, 0o600)) // no folder, so nothing can be put in it
+			_, err := g.ask(sid, "m-1", "Show me seeds")
+			testcheck.NoErr(t, err)
+			row := g.items()[0]
+			why, ok := strings.CutSuffix(row.Text, c.said)
+			if row.Status != c.status || !ok || why == "" || why == noReason || len(row.Images) != 0 {
+				t.Errorf("the row is %s, %q with %d images", row.Status, row.Text, len(row.Images))
+			}
+			g.readAgain(sid, row)
 		})
 	}
 }
