@@ -549,10 +549,14 @@ void main() {
         expect(row.top, header.top);
         expect(row.bottom, header.bottom);
         expect(header.right, tester.getRect(find.byType(FilesPane)).left);
-        // With three open, the file showing has the line along its tab's
-        // bottom edge; the header's switch is a segmented control, with no
-        // line (ADR 0111).
-        final lines = find.byWidgetPredicate((w) => w is TabFace && w.showing);
+        // Both the header switch and the file tabs use TabFace. Only the
+        // open file gets an underline, and only with tabs (ADR 0111).
+        final lines = find.descendant(
+          of: find.byType(TabFace),
+          matching: find.byWidgetPredicate(
+            (w) => w is Positioned && w.bottom == 0 && w.height == 2,
+          ),
+        );
         expect(lines, findsNWidgets(count == 1 ? 0 : 1));
         for (final line in lines.evaluate()) {
           expect(
