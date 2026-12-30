@@ -33,6 +33,7 @@ import (
 
 func main() {
 	noCurrentDirPrograms()
+	takeStampedRelease() // before anything reads api.Release
 	args := os.Args[1:]
 	if run, ok := subcommand(args); ok {
 		if code := run(); code != 0 {
