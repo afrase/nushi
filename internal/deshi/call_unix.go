@@ -4,6 +4,7 @@ package deshi
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	harness "github.com/afrase/deshi"
@@ -77,9 +78,21 @@ func (v *view) answered(c *command, b harness.CommandResult) {
 		c.item.Text = "The question was taken back."
 		return
 	}
-	out := written(b)
+	how, out := outcome(b), written(b)
+	if b.How == "stopped" && c.item.MCPServer != "" {
+		how = strings.TrimSuffix(how, ".") + ". " + maybeDone
+	}
 	if b.How != "ended" || b.Failed {
 		c.item.Status, out = "failed", fenced(out)
 	}
-	c.item.Text = paragraphs(outcome(b), out, unseen(b.Files))
+	c.item.Text = paragraphs(how, out, unseen(b.Files))
+	if c.item.Status == "failed" && c.item.Text == "" {
+		c.item.Text = noReason
+	}
 }
+
+const (
+	// maybeDone follows a stop: the server had the call already.
+	maybeDone = "The tool may have done it all the same."
+	noReason  = "No reason was given."
+)

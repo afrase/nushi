@@ -109,6 +109,37 @@ func TestWhatCameOfACommand(t *testing.T) {
 	}
 }
 
+// A failed call always says something, and one that was stopped that its server
+// may have done it.
+func TestWhatCameOfAToolCall(t *testing.T) {
+	const seeds, lookup = `{"server":"shelf","tool":"seeds","arguments":{}}`, `{"server":"shelf","tool":"seeds"}`
+	for name, c := range map[string]struct {
+		tool, input  string
+		gives        harness.CommandResult
+		status, want string
+	}{
+		"by the user":     {toolServers, seeds, harness.CommandResult{How: "stopped"}, "failed", "Stopped. " + maybeDone},
+		"no answer":       {toolServers, seeds, harness.CommandResult{How: "stopped", Reason: "no answer after 2 min."}, "failed", "Stopped: no answer after 2 min. " + maybeDone},
+		"nothing to do":   {toolServers, lookup, harness.CommandResult{How: "stopped"}, "failed", "Stopped"},
+		"a mute failure":  {toolServers, seeds, harness.CommandResult{How: "ended", Failed: true}, "failed", noReason},
+		"a lost picture":  {"view_image", `{"path":"sprouts.png"}`, harness.CommandResult{How: "ended", Failed: true}, "failed", noReason},
+		"why it failed":   {toolServers, seeds, harness.CommandResult{How: "ended", Failed: true, Written: []string{"No rye."}}, "failed", "```\nNo rye.\n```"},
+		"nothing to say":  {toolServers, seeds, harness.CommandResult{How: "ended"}, "completed", ""},
+		"JSON stays JSON": {toolServers, seeds, harness.CommandResult{How: "ended", Written: []string{`{"rye":3}`}}, "completed", `{"rye":3}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var row model.Item
+			v := newView(func(e model.AgentEvent) { row = call(e) })
+			v.toolCall(harness.Call{Call: "c1", Tool: c.tool, Input: []byte(c.input)}, time.Time{})
+			c.gives.Call = "c1"
+			v.result(c.gives, time.Time{})
+			if row.Status != c.status || row.Text != c.want {
+				t.Errorf("the row is %s, %q", row.Status, row.Text)
+			}
+		})
+	}
+}
+
 // What a tool says is its own, also where the library would say the same.
 func TestAToolThatTalksLikeTheLibrary(t *testing.T) {
 	const said = "[image: seeds.png, shown below]\n[done in 0.1 s]"
