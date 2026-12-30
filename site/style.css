@@ -209,7 +209,7 @@ h1 span {
 .system li:nth-child(9) { left: 15%; top: 75%; }
 .system li:nth-child(10) { left: 15%; top: 25%; }
 .system a {
-  display: flex; align-items: center; gap: 9px; padding: 8px 16px; border-radius: 32px;
+  display: flex; align-items: center; gap: 9px; padding: 8px 16px; border-radius: 32px; white-space: nowrap;
   border: 1px solid var(--line); background: #151519; color: var(--white); font-size: 15px; font-weight: 500;
 }
 .system a::before { content: ''; width: 6px; height: 6px; background: var(--amber); box-shadow: 0 0 9px #ffb755aa; border-radius: 50%; }
@@ -257,7 +257,6 @@ footer .brand { margin-right: auto; font-size: 20px; }
   .lede { max-width: 50ch; }
   .intro { padding-block: 48px 92px; }
   .feature { grid-template-columns: minmax(0, 1fr); max-width: 540px; gap: 50px; }
-  .system a { white-space: nowrap; }
   .sky { background-size: 840px 100%; }
 }
 @media (max-width: 640px) {
