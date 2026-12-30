@@ -184,7 +184,6 @@ h1 span {
 }
 .feature + .feature { border-top: 1px solid var(--line); }
 .eyebrow { margin-bottom: 18px; font: 500 13px var(--mono); text-transform: uppercase; letter-spacing: .115em; color: var(--amber); }
-.copy p a { text-decoration: underline; text-decoration-color: #ffffff68; text-underline-offset: 4px; }
 .copy p { margin-top: 18px; text-wrap: pretty; }
 .more { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; font-size: 15px; font-weight: 500; color: var(--amber); }
 .more svg { width: 17px; height: 17px; }
