@@ -48,11 +48,9 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
 
 ### Mac CI
 
-- **Reads:** On a merge to `main`, the Changes job uses `actions: read` to find a successful Mac job on the same tree in this repository’s PR checks.
-- **Limits:** A merge reuses only a PR's check result, never its artifact or cache. A release can sign [the app kept from `main`](#signing-an-app-ci-built).
-- **Runs:** `.github/workflows/mac.yml` calls CI’s Mac job nightly on `main` outside forks, or on a branch or tag selected by someone with write access.
+- **Runs:** `.github/workflows/mac.yml` calls CI’s Mac job nightly on `main` outside forks, or on a branch or tag selected by someone with write access. No pull request or push runs it.
 - **Writes:** Nightly runs can save dependency caches for `main`. Manual runs only restore them.
-  - Runs on `main` keep the ad hoc signed Mac app for seven days. They package it before lint and tests run. PRs and other branches keep none, since a PR's caches can hold what a removed commit put there.
+  - Runs on `main` keep the ad hoc signed Mac app for seven days. They package it before lint and tests run. Other branches and tags keep none. A release can sign [the app kept from `main`](#signing-an-app-ci-built).
 - **Limits:** The job has read-only repository access. It tests signing with a disposable certificate. It cannot use the release signing secrets.
 - **See:** [ADR 0129](../adr/0129-ci-runs-goldens-alone-on-macos-and-skips-what-a-change-cant-touch.md), `.github/workflows/ci.yml`.
 
@@ -111,7 +109,7 @@ A release can sign the Mac app that CI's Mac job packaged on `main`, so it needs
 
 - **Reads:** `tools/release-mac-package.sh` reads this repository's CI runs, their jobs and the `mac-app` artifact. It looks once and does not wait.
 - **Runs:** The tag's script, with a token that has `actions: read` and `contents: read`. Nothing from the app runs.
-- **Limits:** Only a passing run on `main` at the release's exact commit counts: a push, the nightly run or **Mac CI** started by hand. PRs, forks and other branches never do.
+- **Limits:** Only a passing run on `main` at the release's exact commit counts: **Mac CI**, nightly or started by hand. The script also accepts a push, which kept an app until 2026-12-30. PRs, forks and other branches never do.
   - The Flutter version and runner label must be the release's. The artifact must date from the step that keeps it and match GitHub's SHA-256 digest.
   - Without such an app, on any error, for older tags, manual rebuilds and **Re-run all jobs**, `app` builds from the tag.
 - **Not covered:** CI's lint and tests run on the same runner after the upload. The time and digest checks catch a replaced artifact, not a compromised build.

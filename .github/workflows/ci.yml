@@ -4,11 +4,11 @@
 # its daemon tests and builds and smoke-tests its installer. Changes selects
 # jobs by path; Twins checks every PR and push. Actions are pinned by commit.
 #
-# A single Mac runs the Darwin checks, Apple font and image comparisons and
-# a test-signed build. mac.yml also calls this job nightly and on demand.
-# On main that job packages the app first and keeps it, for a release of the
-# same commit to sign (tools/release-mac-package.sh). Releases sign on a
-# runner of their own. CI gets no release secrets.
+# No push or pull request uses a Mac. mac.yml calls the Mac job here nightly
+# and on demand: the Darwin checks, Apple font and image comparisons and a
+# test-signed build. On main that job packages the app first and keeps it,
+# for a release of the same commit to sign (tools/release-mac-package.sh).
+# Releases sign on a runner of their own. CI gets no release secrets.
 name: CI
 
 on:
@@ -22,7 +22,7 @@ on:
         type: string
         required: true
       mac_only:
-        description: Run only Mac checks, including packaging, for Mac CI
+        description: Run the Mac checks, and only those, for Mac CI
         type: boolean
         default: false
 
@@ -40,41 +40,29 @@ env:
   # The Flutter every job builds with; release.yml names the same one (the release builds with CI's, ADR 0055).
   NUSHI_FLUTTER_VERSION: 3.50.4
   # PR caches are private to the merge ref but consume the same quota as main.
-  # Nightly Mac checks refresh caches even when main rarely needs a Mac.
+  # Nightly Mac checks refresh the Mac's caches.
   WRITE_CACHE: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' }}
 
 jobs:
   # What the change can affect (tools/ci-changes.sh, ADR 0129): the other jobs run only for it. A pull request's whole
-  # branch, a push's own commits; other events run everything unless limited to the Mac.
+  # branch, a push's own commits. Mac CI skips it, and with it every job that needs it.
   changes:
     name: Changes
     if: ${{ !inputs.mac_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
     outputs:
-      tree: ${{ steps.tree.outputs.id }}
-      reused: ${{ steps.reuse.outputs.mac }}
       go: ${{ steps.paths.outputs.go }}
       app: ${{ steps.paths.outputs.app }}
       code: ${{ steps.paths.outputs.code }}
-      mac: ${{ steps.paths.outputs.mac }}
     steps:
-      # The diff needs only names and modes. Inspect native markers in the
-      # checked-out index, never in historical blobs.
+      # The diff needs only names and modes, not the files' contents.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - id: tree
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        run: |
-          tree=$(git rev-parse 'HEAD^{tree}')
-          echo "id=$tree" >> "$GITHUB_OUTPUT"
       - id: paths
         env:
           EVENT: ${{ github.event_name }}
@@ -85,17 +73,6 @@ jobs:
         run: |
           set -o pipefail
           tools/ci-changes.sh "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
-      - id: reuse
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.paths.outputs.mac == 'true'
-        env:
-          BEFORE: ${{ github.event.before }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if tools/ci-mac-reuse.sh "$BEFORE"; then
-            echo 'mac=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'No matching Mac result. Requesting a runner.'
-          fi
 
   # Whether a fix names its twins (make twins, tools/twins, ADR 0165). A pull request's merge commit from its first
   # parent (the branch's commits; the merge itself is never judged), so the list is read as main will have it; a push's
@@ -132,33 +109,21 @@ jobs:
           go run ./tools/twins -base "$base" -head "$head" -summary "$GITHUB_STEP_SUMMARY"
 
   mac:
+    # Only Mac CI (mac.yml), never a push or a pull request: Mac runners are scarce, and waiting for one held up merges
+    # and releases. release-mac-package.sh looks for this name.
     name: Mac checks
-    needs: changes
-    # Mac CI skips Changes and supplies a ref to check unconditionally.
-    if: >-
-      !cancelled() && (inputs.ref ||
-        (needs.changes.outputs.mac == 'true' && needs.changes.outputs.reused != 'true'))
+    if: ${{ inputs.mac_only }}
     # The release's runner (release.yml's app job): a release can sign this job's app.
     runs-on: macos-26
     timeout-minutes: 45
     env:
-      # Exercise packaging on pushes, pull requests and Mac CI.
-      TEST_PACKAGE: ${{ !inputs.ref || inputs.mac_only }}
-      # On main, package before the lint and tests and keep the app for a release. Never a pull request's: its caches
-      # can hold what a commit it no longer has put there.
-      KEEP_PACKAGE: ${{ github.ref == 'refs/heads/main' && (!inputs.ref || inputs.mac_only) }}
+      # On main, package before the lint and tests and keep the app for a release. Never another branch's.
+      KEEP_PACKAGE: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      # Record the actual merge tree for the main push. After merge, GitHub
-      # may no longer list a base branch on the PR's workflow run.
-      - name: PR tree ${{ needs.changes.outputs.tree }}
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        env:
-          TREE: ${{ needs.changes.outputs.tree }}
-        run: test "$(git rev-parse 'HEAD^{tree}')" = "$TREE"
       - *setup-go
       # Match setup-go v7's platform prefix and path order so CI can reuse
       # existing caches and share them with stress and release builds.
@@ -214,12 +179,12 @@ jobs:
           flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
           cache: ${{ env.WRITE_CACHE == 'true' }}
       # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock.
-      - if: ${{ env.TEST_PACKAGE == 'true' && env.WRITE_CACHE != 'true' }}
+      - if: env.WRITE_CACHE != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: &mermaid-mac
           path: ~/Library/Caches/nushi/mermaid
           key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
-      - if: ${{ env.TEST_PACKAGE == 'true' && env.WRITE_CACHE == 'true' }}
+      - if: env.WRITE_CACHE == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: *mermaid-mac
       - name: Package the Mac app for a release
@@ -318,14 +283,13 @@ jobs:
           retention-days: 7
 
       - name: Package the Mac app
-        if: env.TEST_PACKAGE == 'true' && env.KEEP_PACKAGE != 'true'
+        if: env.KEEP_PACKAGE != 'true'
         run: tools/release.sh 0.0.0-ci app
       # Exercise the release scripts here with a disposable identity: the version a release stamps on this package,
       # then the signing. Only the release needs a fresh runner for signing, because its certificate must stay out of
       # reach of the build.
       - name: Stamp a release's version
         id: stamp
-        if: env.TEST_PACKAGE == 'true'
         run: tools/stamp-mac.sh 9.8.7-ci.1 4321 "$(git rev-parse HEAD)" dist
       # Runs the packaged daemon, which the signing runner never does.
       - name: Check the stamped app and its daemon
@@ -408,8 +372,6 @@ jobs:
       # What the changes job says a change can affect, against its table.
       - if: ${{ !cancelled() }}
         run: tools/ci-changes.sh --self-test
-      - if: ${{ !cancelled() && (!inputs.ref || hashFiles('tools/ci-mac-reuse-test.sh') != '') }}
-        run: tools/ci-mac-reuse-test.sh
       # The committed API code is what make gen makes from the protos, with the plugins it pins.
       - if: ${{ !cancelled() }}
         run: |

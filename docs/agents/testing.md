@@ -77,7 +77,7 @@ Run focused tests such as `go test ./tools/test-shards` or `cd app && flutter te
 | Target | Coverage |
 |---|---|
 | `make test-go` | `-race` and `-timeout 5m`. Replay a failure with `GOTESTFLAGS=-shuffle=<seed>` from the log. |
-| `make test-go-ci` | CI shuffles the full race suite on Linux and Mac-specific packages on macOS. See [individual test timings](../development.md#test-distribution-and-replay). |
+| `make test-go-ci` | CI shuffles the full race suite on Linux. Mac CI shuffles the Mac-specific packages. See [individual test timings](../development.md#test-distribution-and-replay). |
 | `make test-packages` | Workspace packages. Chrome also runs `noise` and `daemon_transport` when available. [Sumi](https://github.com/afrase/sumi) runs its own VM and Chrome suites. |
 | `make test-web` | Web app in Chrome. Skips without Chrome. |
 | `make test-app SET=macos` | Mac goldens and Apple Color Emoji. `SET=linux-goldens` compares the same views on Linux x64 against Linux images. `SET=linux` runs the other test files. See [test distribution](../development.md#test-distribution-and-replay) for `app/test/timings.tsv`, `make test-timings RUN=<id>` and `--test-randomize-ordering-seed=random`. The default is `FLUTTER_TEST_FLAGS=--concurrency 3`. |
@@ -92,10 +92,10 @@ Use `make stress` for races and intermittent failures. It compares the working t
 
 ## Goldens
 
-Keep pixel comparisons in dedicated files. CI runs them on Linux x64 for app changes, and again on Mac during Mac checks. `onMac` selects Flutter’s simulated platform independently of the host.
+Keep pixel comparisons in dedicated files. CI runs them on Linux x64 for app changes. [Mac CI](../development.md#mac-ci) runs them on a Mac, nightly and on demand. `onMac` selects Flutter’s simulated platform independently of the host.
 
 1. Commit only [main paths and shared controls](../development.md#goldens-and-renders) in both themes under `app/test/goldens`.
-2. Update both baselines. On a Mac run `cd app && flutter test --update-goldens test/<file>`. On Linux x64 use `make test-app SET=linux-goldens FLUTTER_TEST_FLAGS=--update-goldens` for `app/test/goldens/linux/`. See [Goldens and renders](../development.md#goldens-and-renders) for the Linux CI artifact.
+2. Update both baselines. No pull request check compares the Mac images. On a Mac run `cd app && flutter test --update-goldens test/<file>`. On Linux x64 use `make test-app SET=linux-goldens FLUTTER_TEST_FLAGS=--update-goldens` for `app/test/goldens/linux/`. See [Goldens and renders](../development.md#goldens-and-renders) for the Linux CI artifact.
 3. Run `make golden-diff` before committing. Compare `BASE=<ref>` (default `HEAD`) with the working tree or `TO=<ref>`. `ROWS=0-44` rejects changes outside those rows and any size change.
 4. Check each changed area and pixel count against the intended change. Inspect every changed window golden, one image per identical group and every outlier. Report how many you opened in the commit or handoff.
 

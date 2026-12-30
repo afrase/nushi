@@ -1,4 +1,5 @@
-# Run the same Mac job as a PR, independent of path selection and prior checks.
+# Every Mac check, nightly on main and by hand on any branch or tag. No push
+# or pull request runs them (ADR 0129).
 name: Mac CI
 
 on:
@@ -8,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   mac:

@@ -34,7 +34,7 @@ Keep the path short: the daemon's socket path has a length limit. Stop what you 
 
 Run focused tests for the code you changed or push your branch and let GitHub Actions check it. Agents run the full local `make check` only when the user explicitly requests it.
 
-CI (`.github/workflows/ci.yml`) runs checks in parallel on macOS, Linux and Windows. It selects jobs by changed path. Docs-only changes still run Changes and Twins. Details: [docs/development.md](docs/development.md)'s Lint and CI.
+CI (`.github/workflows/ci.yml`) runs checks in parallel on Linux and Windows. It selects jobs by changed path. Mac checks run nightly and on demand, so test macOS changes on a Mac or run Mac CI on your branch. Docs-only changes still run Changes and Twins. Details: [docs/development.md](docs/development.md)'s Lint and CI.
 
 ## How a change is shaped
 
