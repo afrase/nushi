@@ -151,6 +151,7 @@ class _ComposerState extends State<Composer> {
   Set<String> get _mentions => _draft.mentions; // files picked with @
   late final Attachments _images = _draft.images;
   Timer? _esc; // a first Esc's time to be followed by a second
+  int _edits = 0; // user edits only: restoring a draft never runs the trace
   bool _built = false; // the box has been built once
   bool _unfolded = false; // what a phone folds over the box shows, as asked
 
@@ -188,6 +189,7 @@ class _ComposerState extends State<Composer> {
     // After a code box, on a line of its own: never glued to its fence.
     final t = _text.text;
     final after = _text.boxes.any((b) => b.end == t.length) ? '\n' : '';
+    _edits++;
     _setText('$t$after$c');
     return true;
   }
@@ -661,6 +663,7 @@ class _ComposerState extends State<Composer> {
               skipTraversal: true,
               child: ComposerField(
                 chat,
+                onChanged: (_) => _edits++,
                 text: _text,
                 focus: _focus,
                 hint: boxHint(
@@ -739,6 +742,7 @@ class _ComposerState extends State<Composer> {
                 );
             Widget card(Widget child) => BoxCard(
               key: _box,
+              edits: _edits,
               focus: _focus,
               command: command,
               roomy: roomy,

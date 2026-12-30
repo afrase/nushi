@@ -107,7 +107,7 @@ On the Mac, ▷ runs the shell block you click. Check the command first. Output 
 
 ### A command's terminal
 
-In the desktop composer, send a message beginning with `!` or select Run to execute a command. Agents cannot trigger this action. Phone and side chat composers omit command mode.
+In the desktop composer, send a message beginning with `!` or select Run to execute a command. The border and Run button appear as soon as you enter command mode. The brief highlight along the border runs no command. Agents cannot trigger this action. Phone and side chat composers omit command mode.
 
 - **Runs:** `OpenTerminal` with `command` (API 143) starts `<shell> -l -c <command>` in a new PTY in the chat folder or worktree.
   - Windows uses the default profile's shell with `-Command`, `/d /s /c` or `-c`. PowerShell is the fallback.

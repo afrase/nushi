@@ -40,7 +40,7 @@ Use fill to distinguish adjacent surfaces (ADR [0111](adr/0111-surfaces-and-floa
 
 Use `line` for internal dividers and the composer edge. Use `floatLine` for floating elements. Fields use `fieldBorder`, `fieldBorderHover`, `focus` with a caret and `crashed` for errors.
 
-Draw focus rings inside the composer in command mode and inside the transcript in Vim mode. The composer uses `codeBlock` and `focus` at 3:1 or better (`command_mode.dart`, ADR [0148](adr/0148-a-message-starting-with-bang-runs-a-command.md)). The Vim ring is 2 points wide.
+Draw focus rings inside the composer in command mode and inside the transcript in Vim mode. The composer uses `codeBlock` and `focus` at 3:1 or better (`command_mode.dart`, ADR [0148](adr/0148-a-message-starting-with-bang-runs-a-command.md)). On a user edit that enters command mode, trace both edges toward Run over `Motion.enter`. Keep the full ring visible from the start. The Vim ring is 2 points wide.
 
 Keep text greys at least 6 L* apart (`tokens_test`). Set `textMuted` at AA and `textSecondary` halfway to `text`. Published colours leave less separation in both Tokyo Night sets, Catppuccin Latte and dark Solarized.
 

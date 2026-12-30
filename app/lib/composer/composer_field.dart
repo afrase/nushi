@@ -17,6 +17,7 @@ import 'package:nushi/theme/theme.dart';
 class ComposerField extends StatelessWidget {
   const new(
     this.chat, {
+    required this.onChanged,
     required this.text,
     required this.focus,
     required this.hint,
@@ -28,6 +29,7 @@ class ComposerField extends StatelessWidget {
   });
 
   final ChatState chat;
+  final ValueChanged<String> onChanged;
   final ComposerText text;
   final FocusNode focus;
   final String hint;
@@ -86,6 +88,7 @@ class ComposerField extends StatelessWidget {
             touch,
             TextField(
               controller: text,
+              onChanged: onChanged,
               focusNode: focus,
               readOnly: locked,
               inputFormatters: [
