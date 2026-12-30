@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [`v0.2.0`](https://github.com/afrase/deshi/tree/v0.2.0) (2026-12-30), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [`14fe67c`](https://github.com/afrase/deshi/tree/14fe67c87fc7c59ed190b6c6d167f2543a9344d0) (2026-12-30), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -61,9 +61,8 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 
 ## Tool servers (read, seen)
 - `Session.Serve` gives an open chat servers of the program's own: a name, a list of tools and a call. They last until the chat is closed. A fork and a chat opened again have none, so Nushi serves its own at each New, Load and Fork.
-- The model has one tool for all of them, `mcp {server, tool, arguments}`. With a server alone it lists, with a tool too it explains, with `arguments` it calls. Nothing but the third reaches the server. The first two are a search in the chat, so that their rows don't look like calls: "Looked up show in nushi".
-- A note beside a message names the servers. The library asks for the lists before each message, and says what changed since. A server whose lines take up to 10 KB stands there whole, with every tool's arguments and description. Over that only the names do. With the assistant on and a Jira issue Nushi's take almost 8 KB, and a test fails before they take more than 10 (seen).
-- An argument that is itself an object is only `object` in that note, so `ask` has its shape in its description.
+- The opening note names each server, without tool descriptions or schemas. Deshi checks for changes before each message. Host servers can add up to 512 bytes of context. Nushi suggests its MCP tools for user interaction, names the linked Jira issue if any and mentions `prune_context` only when enabled (seen).
+- `mcp` with `server` lists tools with up to 160 characters of each description's first line. Adding `tool` returns its full description and input schema. Both lookups can connect to a server. Only adding `arguments` calls a tool (seen).
 - A call that lacks a required argument, or names a tool that isn't there, never reaches the server. The model gets the explanation, or the names there are.
 - A result ends with a line of the library's in brackets, for how the call ended (`[done in 1.2 s]`). Nushi takes it off, else a row whose text is JSON couldn't be read (seen).
 - Pictures of a result go after it, in the same message. Each goes through `Config.Fit` first, which is Nushi's `imagefit`. One that can't be read is left out, and the model is told (seen).

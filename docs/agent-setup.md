@@ -193,7 +193,7 @@ Gateways can group requests by the chat ID in `X-Session-Id`. To use another hea
 
 A new chat reads Deshi's own text, Nushi's instructions and yours, in this order. **Settings › Model providers › Instructions** shows all three. Choose **Edit** beside **System prompt** to replace the first, up to 32,000 characters. Keep Deshi's sentence about `<note>` tags. **Reset** or an empty text brings Deshi's own back. Existing chats keep the text they started with. The [settings file](chats.md) stores yours as `deshi.prompt`.
 
-Deshi's default asks it to give brief progress updates, try another approach if one fails and say what it couldn't verify. Nushi's instructions explain how to show images, when to ask you a question and how to recognize messages from other chats.
+Deshi's default asks for brief progress updates, results and anything it couldn’t verify. Nushi explains how to show images and recognize messages from other chats.
 
 #### Your instructions
 

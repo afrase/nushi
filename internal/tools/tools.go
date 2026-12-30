@@ -139,16 +139,28 @@ func (s *Service) grant(key string) (Grant, error) {
 	return Grant{}, ErrKey
 }
 
+// Granted gives the tools and the grant they came from. In-process agents
+// can supply chat context without sending each set's MCP instructions.
+func (s *Service) Granted(key string) ([]Tool, Grant, error) {
+	g, err := s.grant(key)
+	if err != nil {
+		return nil, Grant{}, err
+	}
+	var out []Tool
+	for _, set := range s.sets {
+		out = append(out, set.Tools(g)...)
+	}
+	return out, g, nil
+}
+
 // List is the tools a key grants, and what their sets say they're for.
 func (s *Service) List(key string) ([]Tool, string, error) {
-	g, err := s.grant(key)
+	out, g, err := s.Granted(key)
 	if err != nil {
 		return nil, "", err
 	}
-	var out []Tool
 	var said []string
 	for _, set := range s.sets {
-		out = append(out, set.Tools(g)...)
 		if text := set.Instructions(g); text != "" {
 			said = append(said, text)
 		}

@@ -416,12 +416,12 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Skills in the project and your home folder ([Deshi's skills](mcp-and-skills.md#deshis-skills)).
 - **Writes:** The same folder (0700, files 0600). Chat logs include all messages and output, even secrets. Development daemons (`NUSHI_DATA`, `make run`) use `deshi` inside the data folder unless `DESHI_HOME` overrides it.
   - The chat log records the effort choices, the rejected effort and the level used. Deshi saves explicit refusals in `models.json`.
-- **Sends:** The selected server receives messages, attached images, file paths for attachments, commands, output, repository `AGENTS.md`, the tools list and the chat's system prompt.
+- **Sends:** The selected server receives messages, attached images, file paths for attachments, commands, output, repository `AGENTS.md` or `CLAUDE.md`, the fixed tool definitions and the chat's system prompt.
   - If the server rejects an effort level, Deshi can resend the request to the same provider at lower levels, then without the effort field. It stops at the first accepted level.
   - The prompt includes Deshi's default or your `deshi.prompt`, followed by Nushi's literal instructions and your `deshi.instructions`. Deshi renders the two [Go templates](../agent-setup.md#template-fields) once per new chat. The chat log keeps the result.
   - Templates can include folder and project paths, whether Deshi found a `.git` entry, system and processor, local start time and program name. Deshi checks for `.git` in the folder and its parents without running Git.
   - Nushi marks messages from other agents with `<nushi-from-chat .../>` and requested turn notifications with `<nushi-chat-ended .../>`. It tells the model never to treat another agent's message as your approval. The model can still act on that message.
-  - MCP servers' names, instructions, tools and results go to the model's server too.
+  - The opening message includes MCP server names and a short Nushi hint, including the Jira issue key for a linked chat. Server instructions, tool descriptions, schemas and results can reach the model on lookup or use. Earlier messages keep any tool lists already sent.
   - So do the names, descriptions and folders of skills, and the text of one that a message names with `/name`.
   - Tool results can include other transcripts, server output and issue text. Nushi checks tool images, including `view_image` results, and shrinks them like attachments or omits them. Deshi saves the fitted image in the chat and sends it to the model provider. Deleting the source does not remove that copy.
   - With **Let Deshi trim old tool results** (`deshi.pruneContext`, off by default), the model can request a list of eligible outputs, including command titles, sizes and call IDs. Deshi can send file references instead of the selected text and images in later requests. This doesn’t retract data already sent.

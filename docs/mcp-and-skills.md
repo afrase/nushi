@@ -80,7 +80,7 @@ Nushi edits only `mcp_servers` under Freehand's lock. It avoids `freehand mcp ad
 
 ### Deshi
 
-**Deshi calls MCP tools without asking.** A server starts when the model first uses it. Chats started before Deshi supported MCP servers can't use them. Start a new chat.
+**Deshi calls MCP tools without asking.** The first message lists server names. Deshi can look up a server’s tools, then the full description and inputs for one tool. A lookup can start a server but doesn’t run the tool. Chats started before Deshi supported MCP servers can't use them. Start a new chat.
 
 Deshi reads the nearest `.mcp.json` from the chat's folder up to the repository root. Outside a repository, it reads only the folder's own file. Claude and other tools read this file too, so additions, edits and removals affect them. If there is no file, Nushi creates one at the repository root. A project server replaces a user server with the same name.
 

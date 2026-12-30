@@ -29,11 +29,11 @@ import (
 // it was called with.
 type shed struct{}
 
-func (shed) List(key string) ([]tools.Tool, string, error) {
+func (shed) Granted(key string) ([]tools.Tool, tools.Grant, error) {
 	if key == "" {
-		return nil, "", tools.ErrKey
+		return nil, tools.Grant{}, tools.ErrKey
 	}
-	return []tools.Tool{{Name: "rake", Description: "Rakes.", InputSchema: tools.Schema("")}}, "The shed of " + key, nil
+	return []tools.Tool{{Name: "rake", Description: "Rakes.", InputSchema: tools.Schema("")}}, tools.Grant{Hidden: key == "hidden"}, nil
 }
 
 func (shed) Call(_ context.Context, key, tool string, arguments json.RawMessage) (string, error) {
@@ -117,10 +117,10 @@ type slowShed struct {
 	over  <-chan struct{}
 }
 
-func (s slowShed) List(string) ([]tools.Tool, string, error) {
+func (s slowShed) Granted(string) ([]tools.Tool, tools.Grant, error) {
 	s.asked <- struct{}{}
 	<-s.over
-	return nil, "", tools.ErrKey
+	return nil, tools.Grant{}, tools.ErrKey
 }
 
 // A message that is called off while the library still looks at what goes with it,
@@ -147,15 +147,16 @@ func TestAMessageCalledOff(t *testing.T) {
 
 // Where nobody looks there is no ask, and calling it all the same asks nobody.
 func TestNoAskWhereNobodyLooks(t *testing.T) {
-	g, sid := tooled(t, fake.Reply{fake.Text("Hello.")},
-		asks(`{"server":"nushi","tool":"ask","arguments":{"questions":"Rye?"}}`), fake.Reply{fake.Text("Nobody.")})
+	lookup := asks(`{"server":"nushi"}`)
+	g, sid := tooled(t, lookup, fake.Reply{fake.Text("Hello.")},
+		lookup, asks(`{"server":"nushi","tool":"ask","arguments":{"questions":"Rye?"}}`), fake.Reply{fake.Text("Nobody.")})
 	g.answer = func(context.Context, *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error) {
 		t.Error("it asked")
 		return &acp.CreateElicitationResponse{Decline: true}, nil
 	}
 	_, err := g.ask(sid, "m-1", "Hello")
 	testcheck.NoErr(t, err)
-	if !strings.Contains(g.sent(), "- ask(questions: object[]): Asks the user one to four questions") {
+	if !strings.Contains(g.sent(), "- ask: Asks the user one to four questions") {
 		t.Errorf("the model isn't told of ask: %s", g.sent())
 	}
 	s, err := g.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: g.folder, MCPServers: entry("hidden")})
@@ -163,7 +164,7 @@ func TestNoAskWhereNobodyLooks(t *testing.T) {
 	g.pick(s.SessionID, modelOption, "shed/rose-1")
 	_, err = g.ask(s.SessionID, "m-2", "Dream")
 	testcheck.NoErr(t, err)
-	if all := g.sent(); !strings.Contains(all, `has no tool \\\"ask\\\"`) && !strings.Contains(all, `has no tool \"ask\"`) || strings.Contains(all, "- ask(") {
+	if all := g.sent(); !strings.Contains(all, `has no tool \\\"ask\\\"`) && !strings.Contains(all, `has no tool \"ask\"`) || strings.Contains(all, "- ask:") || strings.Contains(all, "prefer Nushi MCP tools") {
 		t.Errorf("the model got %s", all)
 	}
 }
@@ -299,14 +300,14 @@ func TestTheSystemPrompt(t *testing.T) {
 		return sent.System
 	}
 	first := g.chat()
-	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n\n"+nushis+"\n\nFrom the user, for every chat:\nWater at dusk in "+g.folder+".\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
+	if got := system(first, "m-1"); !strings.HasSuffix(got, " "+nushis+"\n\nFrom the user, for every chat:\nWater at dusk in "+g.folder+".\nNever at noon.") || !strings.HasPrefix(got, "You are a coding agent") {
 		t.Errorf("the system prompt is %q", got)
 	}
 	own = `{{if ne .Program "Nushi"}}Water.{{end}}`
 	if got := system(first, "m-2"); !strings.HasSuffix(got, "Never at noon.") {
 		t.Errorf("the chat's changed to %q", got)
 	}
-	if got := system(g.chat(), "m-3"); !strings.HasSuffix(got, "\n\n"+nushis) {
+	if got := system(g.chat(), "m-3"); !strings.HasSuffix(got, " "+nushis) {
 		t.Errorf("without instructions it is %q", got)
 	}
 }
@@ -340,8 +341,8 @@ func TestAReplacedPrompt(t *testing.T) {
 	if got := system(s.SessionID, "m-2"); got != want {
 		t.Errorf("the system prompt is %q, not %q", got, want)
 	}
-	if sent := g.sent(); !strings.Contains(sent, "Never step on the moss.") || !strings.Contains(sent, "- rake(") {
-		t.Errorf("AGENTS.md or the tools are missing in %s", sent)
+	if sent := g.sent(); !strings.Contains(sent, "Never step on the moss.") || !strings.Contains(sent, "prefer Nushi MCP tools") || strings.Contains(sent, "Rakes.") {
+		t.Errorf("expected AGENTS.md and a hint, not tool descriptions: %s", sent)
 	}
 	if row := g.items()[0]; row.Status != "completed" || row.MCPTool != "rake" {
 		t.Errorf("the tool's row is %+v", row)
@@ -350,7 +351,7 @@ func TestAReplacedPrompt(t *testing.T) {
 	if got := system(s.SessionID, "m-3"); got != want {
 		t.Errorf("the chat's changed to %q", got)
 	}
-	if got := system(g.chat(), "m-4"); !strings.HasPrefix(got, "You are a coding agent working with a user in "+g.folder) {
+	if got := system(g.chat(), "m-4"); !strings.HasPrefix(got, "You are a coding agent in "+g.folder) {
 		t.Errorf("without one it is %q", got)
 	}
 }

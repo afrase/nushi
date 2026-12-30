@@ -45,7 +45,7 @@ const ToolsServer = "nushi"
 
 // Tools are Nushi's own, which a chat's sessions get by a key (tools.Service).
 type Tools interface {
-	List(key string) (granted []tools.Tool, about string, err error)
+	Granted(key string) ([]tools.Tool, tools.Grant, error)
 	Call(ctx context.Context, key, tool string, arguments json.RawMessage) (string, error)
 	// Seen says that the key's session is one that a person sees, who can
 	// answer a question.

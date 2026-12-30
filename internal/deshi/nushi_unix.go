@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 
 	acp "github.com/afrase/acp-go/unstable"
 	harness "github.com/afrase/deshi"
@@ -50,21 +51,28 @@ func (n nushi) Name() string { return n.name }
 // Tools also offers ask where a person can answer. Deshi checks this list
 // before each message and call, so an open chat follows the pruning switch.
 func (n nushi) Tools(context.Context) (string, []harness.Tool, error) {
-	granted, about, err := n.tools.List(n.key)
+	granted, grant, err := n.tools.Granted(n.key)
 	if err != nil {
 		return "", nil, err
 	}
+	var hints []string
 	var out []harness.Tool
-	if n.tools.Seen(n.key) {
+	if !grant.Hidden {
+		hints = append(hints, "When interacting with the user, prefer Nushi MCP tools.")
 		out = append(out, askTool)
 	}
+	if grant.Issue != nil {
+		// The first message need not name the issue. Never include its text.
+		hints = append(hints, "Jira issue: "+grant.Issue.Key+".")
+	}
 	if n.prune != nil && n.prune() {
+		hints = append(hints, "When space is tight, prune_context trims tool results without changing history.")
 		out = append(out, harness.PruneContextTool())
 	}
 	for _, t := range granted {
 		out = append(out, harness.Tool{Name: t.Name, Description: t.Description, Schema: t.InputSchema})
 	}
-	return about, out, nil
+	return strings.Join(hints, " "), out, nil
 }
 
 // Call runs a tool. Its error is the tool's own word, which the model reads.

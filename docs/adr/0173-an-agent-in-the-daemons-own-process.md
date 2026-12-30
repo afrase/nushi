@@ -140,3 +140,7 @@ Deshi, not Nushi, validates each selection and records the change in its log. It
 Deshi's native `view_image` lets the model inspect a screenshot or render that a command saved. Bash returns text, and `show` opens a preview for the user. Neither changes. Deshi owns the file read so it works without Nushi or a tool server. The adapter reports a file read, fits the image as for other tools and shows the saved copy on replay. Usage counts image reads separately from commands and MCP calls.
 
 [Deshi fixes the tool list at creation](https://github.com/afrase/deshi/blob/v0.2.0/docs/adr/0003-fixed-tools.md). Start a new chat for this tool. An older chat and its forks keep their original tools.
+
+## Amended 2026-12-30: tool discovery
+
+A new Deshi chat used to send several kilobytes of tool descriptions even for a greeting. The opening note now names servers. Nushi adds a preference for its tools in visible chats, the linked issue key and, when enabled, a hint about trimming context. Deshi’s fixed `mcp` tool already explains discovery. The model can request a short list and inspect one schema before calling a tool. Grants still apply on every call.
