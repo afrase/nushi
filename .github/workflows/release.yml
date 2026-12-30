@@ -106,11 +106,10 @@ jobs:
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-  # A release of a commit that CI's Mac job packaged on main (nightly, a push whose pull request's check it couldn't
-  # reuse, or a run of mac.yml by hand) signs that app and needs no arm64 Mac. tools/release-mac-package.sh says which
-  # it takes: never a pull request's. It waits for no run. Without an app, or when anything here fails, build is empty
-  # and the app job builds the tag as ever; so do a run by hand and Re-run all jobs, the way on when signing refuses
-  # CI's app. The package is data here: nothing in it runs.
+  # A release of a commit that CI's Mac job packaged on main (mac.yml, nightly or by hand) signs that app and needs no
+  # arm64 Mac. tools/release-mac-package.sh says which it takes: never a pull request's. It waits for no run. Without an
+  # app, or when anything here fails, build is empty and the app job builds the tag as ever; so do a run by hand and
+  # Re-run all jobs, the way on when signing refuses CI's app. The package is data here: nothing in it runs.
   reuse:
     name: Look for CI's Mac app
     needs: tag

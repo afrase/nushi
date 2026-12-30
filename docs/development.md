@@ -79,6 +79,7 @@ Use focused checks locally or let GitHub Actions run them. Agents run `make chec
 - golangci-lint includes gofmt and goimports. govulncheck needs network access to vuln.go.dev. It fails when the daemon, relay or tools call vulnerable code.
 - `make lint-linux` checks packages and tests with `GOOS=linux CGO_ENABLED=0`. Keep Mac code in `_darwin.go`. Linux checks include `_linux.go` (ADRs 0097 and 0101).
 - `make lint-windows` checks amd64 packages and tests with `GOOS=windows CGO_ENABLED=0`. Isolate Unix calls in `_unix.go` or `_unix_test.go`. This check includes `_windows.go` (ADR 0124).
+- `make lint-darwin` checks the packages with Darwin-only files using `GOOS=darwin CGO_ENABLED=0`, on any host. It leaves out `cmd/nushid` and `internal/keychain`, which need cgo and the Mac SDK. On a Mac, `make lint-go` checks everything, so `make lint` does not run this target.
 
 ### Dart and protocol checks
 
@@ -129,37 +130,39 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 
 ## CI
 
-`.github/workflows/ci.yml` splits checks by platform (ADR 0129). `tools/ci-changes.sh` compares a pull request with its merge base or examines the commits in a push. Pushes to `main` do not cancel earlier runs.
+`.github/workflows/ci.yml` splits checks by platform (ADR 0129). `tools/ci-changes.sh` compares a pull request with its merge base or examines the commits in a push. Pushes to `main` do not cancel earlier runs. No pull request or push uses a Mac. [Mac CI](#mac-ci) runs nightly and on demand.
 
 - Docs (`docs/`, root Markdown, `LICENSE`) and `site/` run Changes and Twins without build or test jobs.
-- Go and Dart paths select the corresponding Linux and Windows jobs. Shared fixtures can trigger both. Ordinary UI, portable Go and Linux- or Windows-only changes do not request a Mac.
-- Mac checks cover `app/macos/`, native wiring, plugins, dependencies, Mac images, font tests and their setup. They also run for packages with Darwin-specific Go files, build constraints, cgo or known runtime differences. A shared file or fixture in such a package counts.
-- Workflow files, packaging, the Makefile, build tools and unknown paths request a Mac. Missing history or an unreadable diff runs everything. Deleting or renaming a Go source or app test can remove its only platform marker, so CI requests a Mac unless the path is platform-specific elsewhere.
+- Go and Dart paths select the corresponding Linux and Windows jobs. Shared fixtures can trigger both.
+- Workflow files, packaging, the Makefile, build tools and unknown paths select every Linux and Windows job. So do missing history and an unreadable diff.
 - Run `tools/ci-changes.sh --self-test` to check the rules. From the checked-out branch, use `tools/ci-changes.sh pull_request origin/main HEAD` to see the job flags. A PR checks the branch, not just its latest commit.
-
-For a single merge pushed to `main`, `tools/ci-mac-reuse.sh` checks whether the same repository's PR into `main` passed CI with a successful **Mac checks** job on the exact merged Git tree. If so, the push skips the Mac job. Other checks still run. An API error, an older workflow or a different tree means no reuse. Test with `tools/ci-mac-reuse-test.sh`.
 
 `make twins` (`tools/twins`) checks every push and pull request on Linux. A partial change to a group in `tools/twins/twins.txt` requires a `Twins:` line. Stale entries also fail. See [Twins](agents/conventions.md#twins).
 
+### Mac CI
+
+`.github/workflows/mac.yml` runs the **Mac checks** job of `ci.yml`, whatever changed. It runs on `main` daily at 17:37 UTC, outside forks. **Actions → Mac CI → Run workflow** runs it on the selected branch or tag.
+
+- The job runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing, stamps a test version on the result, asks its daemon for that version and signs with a disposable certificate.
+- Runs on `main` package before lint and tests, then keep the unsigned app for seven days as the `mac-app` artifact. Other branches and tags package after the tests and keep nothing.
+- A pull request can break macOS and still pass. For native code, Mac images, plugins, a Flutter upgrade, packaging or the Mac job itself, test on a Mac or run Mac CI on the branch. Useful local checks are `make test-window`, `make test-app SET=macos` and `go test` on the packages you changed.
+
 ### Platform jobs
 
-- One **Mac checks** job runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing, stamps a test version on the result, asks its daemon for that version and signs with a disposable certificate.
-- PRs and other branches package after the tests and keep nothing. Runs on `main` package before lint and tests, then keep the unsigned app for seven days as the `mac-app` artifact.
-- **Actions → Mac CI → Run workflow** runs just that job on the selected branch or tag. It also runs on `main` daily at 17:37 UTC, outside forks. Neither run depends on which files changed.
-- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-portable`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
+- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-portable`, `make lint-linux`, `make lint-windows` and `make lint-darwin` (ADRs 0101, 0124 and 0129).
 - **App goldens (Linux)** compares Linux x64 images on app changes. It keeps failed comparisons and, if rendering succeeds, suggested replacements for seven days. It never commits them or changes a failed result.
 - Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
 - Windows builds the daemon and runs selected tests. Go and app changes also build the installer with `tools/release.sh 0.0.0-ci windows`, which compiles the C++ runner with the pinned WebView2 SDK (ADR 0125). `tools/windows-installer-smoke.ps1` then installs it for the runner's account, upgrades it and uninstalls it with a daemon running, without launching the app (ADR 0177). The job keeps the installer as the `windows-installer` artifact. The job also runs the registry and browser tab tests (ADRs 0180 and 0176).
 
 ### CI caches
 
-Pushes to `main` and the nightly Mac run save caches in `ci.yml`. PRs restore shared entries and build or download missing dependencies on the runner. This keeps private PR copies from displacing shared caches.
+Pushes to `main` and the nightly Mac run save caches in `ci.yml`. PRs and manual Mac runs restore shared entries and build or download missing dependencies on the runner. This keeps private PR copies from displacing shared caches.
 
 Mac goldens and packaging share one complete Flutter SDK and the Go lint cache. Keep the Dart package cache tied to the workspace lockfile. The proto job keys its Go cache on the Buf and Go generator pins. Ordinary Go builds, lint and race tests use separate keys. Keep the race key in sync with `stress.yml`.
 
 ### Test distribution and replay
 
-Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List packages with runtime-only Mac behavior in `mac_runtime` in `tools/ci-changes.sh`. The Mac test job reads the same list.
+Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List packages with runtime-only Mac behavior in the macOS branch of `tools/ci-go.sh`.
 
 The job log and summary show the 25 slowest top-level tests. Download `go-test-times-Linux` or `go-test-times-macOS` within 14 days for every test and subtest (seconds, package, name, result, tab-separated). Parent times include subtests. Parallel tests overlap.
 
@@ -167,7 +170,7 @@ The job log and summary show the 25 slowest top-level tests. Download `go-test-t
 
 CI shuffles Go tests and tests within each app file (`--test-randomize-ordering-seed=random`). Replay an app failure with `make test-app FLUTTER_TEST_FLAGS=--test-randomize-ordering-seed=<seed>` using the seed at the start of the log.
 
-Refresh `app/test/timings.tsv` when `test-shards -check` reports more than 30 missing files. Also refresh it if one shard takes over 25% longer than its peers for three runs. Use `make test-timings RUN=<id>` with a full CI run. Commit the table separately.
+Refresh `app/test/timings.tsv` when `test-shards -check` reports more than 30 missing files. Also refresh it if one shard takes over 25% longer than its peers for three runs. Use `make test-timings RUN=<id>` with a CI run that has all five Linux shards. It keeps the Mac files' times, which come from a Mac CI run. Commit the table separately.
 
 On Linux, `make stress` repeats affected Go tests. The summary lists tests, time limits, failure seeds and replay commands. Download the artifact for the failed round.
 
@@ -243,7 +246,7 @@ Publishing `vX.Y.Z` runs `.github/workflows/release.yml` (ADR 0055). Releases an
 3. Parallel jobs build the Mac app, Linux packages (`nushi-X.Y.Z-linux-<arch>.tar.gz`), the Windows installer (`nushi-X.Y.Z-windows-amd64-setup.exe`, ADR 0177) and relays with the web app (ADR 0113). Ubuntu 22.04 builds each architecture natively since Flutter cannot cross-build. Run `tools/release.sh X.Y.Z <part>` for one part. Without a part, the script writes local builds to `dist/`.
 4. A separate job signs the app. The workflow attaches files and writes casks before `undraft` restores publication. Prereleases retain their status. The tap update uses `packaging/homebrew/nushi.rb`, `afrase/homebrew-tap` and `HOMEBREW_TAP_TOKEN`.
 
-To have an app ready, you can run **Mac CI** on `main` before tagging its latest commit. This is optional. Most merges reuse their PR's Mac result and keep no app, so their releases build one unless a nightly or manual run did.
+To have an app ready, you can run **Mac CI** on `main` before tagging its latest commit. This is optional. A push keeps no app, so a release builds one unless a nightly or manual run did.
 
 On failure or cancellation, `withdraw` leaves a draft. Fix the failure before **Re-run failed jobs**. After a runner shortage, that keeps the unsigned app, for up to seven days. If signing refused CI's app, choose **Re-run all jobs** instead, which builds it from the tag. A code fix requires deleting the draft and using a new tag. Republishing a draft rebuilds everything. Manual builds and reruns of complete releases preserve publication state.
 

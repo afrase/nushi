@@ -20,11 +20,16 @@ import (
 
 // workflow is a workflow file's jobs, as far as these tests read them.
 type workflow struct {
+	On          map[string]any    `yaml:"on"`
 	Permissions map[string]string `yaml:"permissions"`
 	Jobs        map[string]struct {
+		Name        string            `yaml:"name"`
 		Needs       names             `yaml:"needs"`
 		If          string            `yaml:"if"`
 		RunsOn      string            `yaml:"runs-on"`
+		Strategy    any               `yaml:"strategy"`
+		Uses        string            `yaml:"uses"`
+		With        map[string]string `yaml:"with"`
 		Permissions map[string]string `yaml:"permissions"`
 		Env         map[string]string `yaml:"env"`
 		Steps       []struct {
@@ -116,31 +121,25 @@ func evaluate(t *testing.T, cond string, values map[string]any) bool {
 	return is(tree)
 }
 
-// CI keeps an app from main only, made before its lint and tests run
+// Mac CI keeps an app from main only, made before its lint and tests run
 // anything, on the release's own kind of runner, under the names
 // release-mac-package.sh looks for.
 func TestCIKeepsAnAppOnlyFromMain(t *testing.T) {
 	mac, app := readWorkflow(t, "ci.yml").Jobs["mac"], readWorkflow(t, "release.yml").Jobs["app"]
+	if mac.Name != "Mac checks" {
+		t.Errorf("CI's Mac job is %q; the script looks for Mac checks", mac.Name)
+	}
 	if mac.RunsOn != "macos-26" || app.RunsOn != mac.RunsOn {
 		t.Errorf("CI packages on %s and the release on %s; the script looks for macos-26", mac.RunsOn, app.RunsOn)
 	}
-	for _, tc := range []struct {
-		ref           string
-		input, macish any
-		want          bool
-	}{
-		{"refs/heads/main", "", false, true},
-		{"refs/heads/main", "a commit", true, true},
-		{"refs/heads/main", "a commit", false, false},
-		{"refs/pull/7/merge", "", false, false},
-		{"refs/heads/feature", "a commit", true, false},
-		{"refs/tags/v1.2.3", "a commit", true, false},
+	for ref, want := range map[string]bool{
+		"refs/heads/main":    true,
+		"refs/heads/feature": false,
+		"refs/pull/7/merge":  false,
+		"refs/tags/v1.2.3":   false,
 	} {
-		got := evaluate(t, mac.Env["KEEP_PACKAGE"], map[string]any{
-			"github.ref": tc.ref, "inputs.ref": tc.input != "", "inputs.mac_only": tc.macish,
-		})
-		if got != tc.want {
-			t.Errorf("KEEP_PACKAGE is %v for %+v", got, tc)
+		if got := evaluate(t, mac.Env["KEEP_PACKAGE"], map[string]any{"github.ref": ref}); got != want {
+			t.Errorf("KEEP_PACKAGE is %v on %s", got, ref)
 		}
 	}
 	const only = "env.KEEP_PACKAGE == 'true'"
