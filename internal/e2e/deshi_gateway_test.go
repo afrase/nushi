@@ -3,14 +3,18 @@
 package e2e
 
 import (
+	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 
+	"github.com/afrase/deshi"
 	"github.com/afrase/deshi/fake"
 
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // A gateway that lists its models by name alone: their windows, which it
@@ -38,9 +42,39 @@ func TestDeshiBehindAGateway(t *testing.T) {
 
 	var ids []string // without those sent again for a refused field
 	for _, r := range modelRequests(b.server) {
+		if r.Header.Get("X-Title") != "Deshi" {
+			t.Error("each request should identify Deshi, including after a fork")
+		}
 		ids = append(ids, r.Header.Get("X-Session-Id"))
 	}
 	if ids = slices.Compact(ids); len(ids) != 2 || slices.Contains(ids, "") || ids[0] == ids[1] {
 		t.Errorf("the chats' ids are %q", ids)
+	}
+}
+
+// These APIs accept a cache key but can reject the Messages cache field.
+// A cache write price alone must not make the daemon send the prompt twice.
+func TestDeshiGatewayCacheDefaults(t *testing.T) {
+	for api, path := range map[deshi.API]string{deshi.APIResponses: "/responses", deshi.APIChat: "/chat/completions"} {
+		t.Run(string(api), func(t *testing.T) {
+			b := newBakery(t, fake.Reply{fake.Text("Kneaded.")})
+			saysOfOven(t, func(c *deshi.Connection) {
+				c.API = api
+				c.Models = map[string]deshi.Said{"rye-1": {Prices: &deshi.Prices{CacheWrite: new(3.0)}}}
+			})
+			b.say(b.id, "Knead it")
+			requests := slices.DeleteFunc(b.server.Requests(), func(r fake.Request) bool { return len(r.Body) == 0 })
+			if len(requests) != 1 || !strings.HasSuffix(requests[0].Path, path) {
+				t.Fatalf("expected one request to %s", path)
+			}
+			var sent struct {
+				Key     string          `json:"prompt_cache_key"`
+				Control json.RawMessage `json:"cache_control"`
+			}
+			testcheck.NoErr(t, json.Unmarshal(requests[0].Body, &sent))
+			if sent.Key == "" || sent.Control != nil || requests[0].Header.Get("X-Title") != "Deshi" {
+				t.Error("expected a cache key and Deshi title without cache_control")
+			}
+		})
 	}
 }

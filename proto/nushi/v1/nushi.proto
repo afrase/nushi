@@ -5969,8 +5969,8 @@ message ListConnectionsResponse {
   // What Nushi itself adds to the system prompt of every new Deshi chat,
   // before the user's own (the setting deshi.instructions). API 189.
   string prompt = 3;
-  // Deshi's own text, which comes first and which the user can replace (the
-  // setting deshi.prompt). API 190. From API 198 both deshi.prompt and
+  // The editable default for new Deshi chats in Nushi. A custom deshi.prompt
+  // replaces it. API 190. From API 198 both deshi.prompt and
   // deshi.instructions accept Go text templates for new chats.
   string deshis_prompt = 4;
   // Suggestions for the two editable templates, in display order. API 199.

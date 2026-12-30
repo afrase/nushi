@@ -205,6 +205,17 @@ func TestCompact(t *testing.T) {
 	}
 }
 
+func TestSummary(t *testing.T) {
+	for _, text := range []string{
+		"<summary>\n" + tellsPlain + " Dig." + tellsWhere + "\n</summary>\n<job>\nDone.\n</job>",
+		`<note kind="summary">Dig.` + tellsWhere + `</note><note kind="servers">- shop</note>`,
+	} {
+		if got := summary(text); got != "Dig." {
+			t.Errorf("summary showed %q", got)
+		}
+	}
+}
+
 func TestGrouped(t *testing.T) {
 	for n, want := range map[int64]string{0: "0", 999: "999", 1000: "1,000", 168000: "168,000", 1234567: "1,234,567"} {
 		if got := grouped(n); got != want {

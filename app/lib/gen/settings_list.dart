@@ -583,7 +583,7 @@ const settingsList = <SettingInfo>[
     defaultJson: 'null',
     maxLength: 32000,
     nullable: true,
-    description: 'Replace Deshi’s system prompt for new chats. Use Go template fields such as {{.Folder}}, {{.System}} and {{.Date}}.',
+    description: 'Replace the default prompt for new Deshi chats, including its advice on progress updates and Nushi’s MCP server. You can use Go template fields such as {{.Folder}}.',
     row: 'Model providers › System prompt',
     program: 'daemon',
   ),
@@ -610,6 +610,14 @@ const settingsList = <SettingInfo>[
     defaultJson: 'false',
     description: 'The model can omit large outputs without changing your transcript. A cache miss can cost more.',
     row: 'Model providers › Let Deshi trim old tool results',
+    program: 'daemon',
+  ),
+  SettingInfo(
+    id: 'deshi.projectInstructions',
+    type: 'boolean',
+    defaultJson: 'true',
+    description: 'Deshi sends AGENTS.md or CLAUDE.md to the model when a chat starts, moves or compacts. The assistant keeps its own instructions.',
+    row: 'Model providers › Include project instructions',
     program: 'daemon',
   ),
 ];

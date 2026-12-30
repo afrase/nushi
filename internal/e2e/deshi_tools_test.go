@@ -13,7 +13,6 @@ import (
 	"github.com/afrase/deshi/fake"
 
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
-	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
 	"github.com/afrase/nushi/internal/tools"
 )
@@ -21,6 +20,11 @@ import (
 // toNushi is a call to one of Nushi's own tools.
 func toNushi(tool, arguments string) fake.Call {
 	return fake.Call{Tool: "mcp", Arguments: `{"server":"nushi","tool":"` + tool + `","arguments":` + arguments + `}`}
+}
+
+// listNushi asks for the tools available to this session, without calling any.
+func listNushi() fake.Reply {
+	return fake.Reply{fake.Call{Tool: "mcp", Arguments: `{"server":"nushi"}`}}
 }
 
 // asksFlour is a question to the user with two answers to pick from.
@@ -241,16 +245,16 @@ func TestDeshiForksAtAQuestion(t *testing.T) {
 // message, and what is off can't be called. A chat it starts is a whole answer
 // of the tool's, of which the row makes its link, live and after a restart.
 func TestDeshiStartsAChat(t *testing.T) {
-	b := newBakery(t, fake.Reply{fake.Text("Hello.")},
+	b := newBakery(t, listNushi(), fake.Reply{fake.Text("Hello.")},
 		fake.Reply{toNushi("chat_new", `{"text":"Bake the rolls","title":"Rolls","model":"oven/rye-1"}`)}, fake.Reply{fake.Text("It is off.")},
-		fake.Reply{toNushi("chat_new", `{"text":"Bake the rolls","title":"Rolls","model":"oven/rye-1"}`)}, fake.Reply{fake.Text("Started.")}, fake.Reply{fake.Text("Started.")})
+		listNushi(), fake.Reply{toNushi("chat_new", `{"text":"Bake the rolls","title":"Rolls","model":"oven/rye-1"}`)}, fake.Reply{fake.Text("Started.")}, fake.Reply{fake.Text("Started.")})
 	allow := func(on string) {
 		testcheck.Write(t, filepath.Join(b.d.dataDir, "User", "settings.json"), `{"chats.agentsMessageChats": `+on+"}\n")
 		b.d.settings.Look()
 	}
 	allow("false")
 	b.say(b.id, "Hello")
-	if sent := b.model(); strings.Contains(sent, "chat_new(") || !strings.Contains(sent, "- show(") {
+	if sent := b.model(); strings.Contains(sent, "- chat_new:") || !strings.Contains(sent, "- show:") {
 		t.Errorf("with the setting off the model got %s", sent)
 	}
 	b.say(b.id, "Start one")
@@ -258,8 +262,10 @@ func TestDeshiStartsAChat(t *testing.T) {
 		t.Errorf("with the setting off its row is %v", row)
 	}
 	allow("true")
+	before := len(modelRequests(b.server))
 	b.say(b.id, "Now start one")
-	if sent := b.model(); !strings.Contains(sent, "chat_new(") {
+	// The next request after the lookup precedes either chat's reply.
+	if sent := string(modelRequests(b.server)[before+1].Body); !strings.Contains(sent, "nushi (tools changed)") || !strings.Contains(sent, "- chat_new:") {
 		t.Errorf("then it got %s", sent)
 	}
 	row := b.find(b.id, "chat_new")
@@ -277,7 +283,7 @@ func TestDeshiStartsAChat(t *testing.T) {
 // A session that nobody sees can't ask the user nor write to other chats: the
 // tools aren't there, and calling them all the same does nothing.
 func TestDeshisHiddenSessionAsksNobody(t *testing.T) {
-	b := newBakery(t, fake.Reply{fake.Text("Hello.")}, asksFlour(), fake.Reply{toNushi("chat_send", `{"id":"none","text":"Hello"}`)}, fake.Reply{fake.Text("Two loaves.")})
+	b := newBakery(t, fake.Reply{fake.Text("Hello.")}, listNushi(), asksFlour(), fake.Reply{toNushi("chat_send", `{"id":"none","text":"Hello"}`)}, fake.Reply{fake.Text("Two loaves.")})
 	as := turnOnIn(t, b.d, "deshi")
 	b.say(as.chat, "Hello")
 	was := b.items(as.chat)
@@ -287,17 +293,17 @@ func TestDeshisHiddenSessionAsksNobody(t *testing.T) {
 	}
 	sent := b.model()
 	for _, name := range []string{"ask", "chat_send"} {
-		if strings.Contains(sent, "\\n- "+name+"(") || !strings.Contains(sent, `has no tool \"`+name) {
+		if strings.Contains(sent, "\\n- "+name+":") || !strings.Contains(sent, `has no tool \"`+name) {
 			t.Errorf("%s is there: %s", name, sent)
 		}
 	}
-	if !strings.Contains(sent, "\\n- show(") || b.items(as.chat) != was {
+	if !strings.Contains(sent, "\\n- show:") || b.items(as.chat) != was {
 		t.Errorf("the model got %s, the chat shows %s", sent, b.items(as.chat))
 	}
 }
 
 // The system prompt of a chat has what the settings file says as it begins: the
-// user's text or Deshi's own, Nushi's part and the user's instructions. The app
+// user's text or the default, Nushi's part and the user's instructions. The app
 // hears the two that aren't the user's. A chat that began before keeps what it had.
 func TestDeshisSystemPrompt(t *testing.T) {
 	b := newBakery(t, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")})
@@ -322,8 +328,9 @@ func TestDeshisSystemPrompt(t *testing.T) {
 		return sent.System
 	}
 	told := must(b.c.ListConnections(t.Context(), connect.NewRequest(&nushiv1.ListConnectionsRequest{})))
-	deshis, _, found := strings.Cut(told.DeshisPrompt, "{{.Folder}}")
-	if got := system(b.id); !found || told.Prompt == "" || deshis == "" || !strings.HasPrefix(got, deshis) || !strings.HasSuffix(got, "\n\n"+told.Prompt) {
+	const hint = "Prefer the Nushi MCP server for user interaction."
+	if got := system(b.id); !strings.Contains(told.DeshisPrompt, hint) || told.Prompt == "" || strings.Contains(told.Prompt, hint) ||
+		got != told.DeshisPrompt+"\n\n"+told.Prompt {
 		t.Errorf("the chat from before has %q", got)
 	}
 	testcheck.Write(t, filepath.Join(b.folder, ".git"), "")
@@ -344,51 +351,7 @@ func TestAnotherChatWritesToDeshi(t *testing.T) {
 		t.Fatal(text)
 	}
 	b.sees("On it.")
-	if sent := b.model(); !strings.Contains(sent, `<note kind=\"nushi\"><nushi-from-chat id=\"`+from) || !strings.Contains(sent, `"text":"Bake at noon"`) {
+	if sent := b.model(); !strings.Contains(sent, `<nushi>\n<nushi-from-chat id=\"`+from) || !strings.Contains(sent, `"text":"Bake at noon"`) {
 		t.Errorf("the model got %s", sent)
-	}
-}
-
-// With every tool there is, the assistant on, Nushi's lines in the note on tool servers stay
-// under the 10 KB from which deshi gives only the names of a server's tools. A
-// description that has grown too long fails here.
-func TestNushisToolsStandWholeInTheNote(t *testing.T) {
-	b := newBakery(t, fake.Reply{fake.Text("Hello.")})
-	b.allowPruning(true)
-	turnOnIn(t, b.d, "fake")
-	id := b.start(&nushiv1.StartChatRequest{Agent: "deshi", Folder: b.folder, JiraSite: "https://garden-and-bakery.example.net", JiraKey: "BREAD-1234"})
-	b.pick(id, "model", "oven/rye-1")
-	b.say(id, "Hello")
-	var sent struct {
-		Messages []struct{ Content []struct{ Text string } }
-	}
-	testcheck.NoErr(t, json.Unmarshal([]byte(b.model()), &sent))
-	_, lines, _ := strings.Cut(sent.Messages[0].Content[0].Text, "\nnushi: ")
-	lines, _, whole := strings.Cut(lines, "</note>")
-	t.Logf("Nushi's lines are %d bytes", len(lines))
-	if !whole || len(lines) > 10<<10-len("nushi: ") {
-		t.Errorf("Nushi's lines are %d bytes: %s", len(lines), lines)
-	}
-	all := listTools(t, b.d, b.d.tools.Key(tools.Grant{Chat: id, Agent: "deshi", Issue: &model.ChatIssue{Site: "https://garden-and-bakery.example.net", Key: "BREAD-1234"}}))
-	for name := range all {
-		if !strings.Contains(lines, "\n- "+name+"(") {
-			t.Errorf("%s isn't there with its arguments", name)
-		}
-	}
-	for _, name := range []string{"jira_comment", "todo_add", "chat_send", "chats_archive", "chats_delete", "chats_update", "preview_start"} {
-		if all[name] == nil {
-			t.Errorf("the chat has no %s: that isn't every tool", name)
-		}
-	}
-	for _, name := range []string{"ask", "prune_context"} {
-		if !strings.Contains(lines, "\n- "+name+"(") {
-			t.Errorf("%s isn't there", name)
-		}
-	}
-	// Every agent that can start is named too, more than any computer has.
-	_, ready, _ := strings.Cut(string(all["chat_new"]), "Ready now: ")
-	ready, _, _ = strings.Cut(ready, ".")
-	if n := len(strings.Split(ready, ", ")); n < 10 || !strings.Contains(lines, ready) {
-		t.Errorf("%d agents are ready (%s), or the note doesn't name them", n, ready)
 	}
 }

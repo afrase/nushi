@@ -104,6 +104,10 @@ func (s *Service) path(name string) string { return filepath.Join(s.dir, name) }
 // looks at it alone; what reads or writes there goes through homeFor.
 func (s *Service) homePath() string { return s.home.Load().path }
 
+// IsHome identifies the assistant's own folder even while it starts or rolls,
+// before State reports the active chat. Its AGENTS.md carries its memory.
+func (s *Service) IsHome(folder string) bool { return folder == s.homePath() }
+
 // homeIn is the home in effect: its folder, and why it is held ("" when
 // it isn't): a move partway through, or a home a data folder of its own
 // can't keep (MoveHome).

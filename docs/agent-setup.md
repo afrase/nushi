@@ -142,7 +142,7 @@ Nushi restores your model, thinking level and mode (Default, Accept edits or Pla
 
 ### Deshi
 
-[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **It runs shell commands with your permissions, without a sandbox or prompts.** Deshi reads the repository's `AGENTS.md` or, if absent, `CLAUDE.md`. It can use [Nushi's own tools](mcp-and-skills.md#nushis-tools) and ask you questions. It also uses [your MCP servers](mcp-and-skills.md#deshi), and a project's once you accept them on the trust card. Chats started before Nushi added these tools don't get them. [Skills](mcp-and-skills.md#skills-in-deshi) work in every chat. **A project's skills load without asking.**
+[Deshi](https://github.com/afrase/deshi) runs on macOS and Linux. **It runs shell commands with your permissions, without a sandbox or prompts.** It can use [Nushi's own tools](mcp-and-skills.md#nushis-tools) and ask you questions. It also uses [your MCP servers](mcp-and-skills.md#deshi), and a project's once you accept them on the trust card. Chats started before Nushi added these tools don't get them. [Skills](mcp-and-skills.md#skills-in-deshi) work in every chat. **A project's skills load without asking.**
 
 New Deshi chats can inspect screenshots and other local images with `view_image` if the model accepts images. It reads a PNG, JPEG, GIF or WebP file up to 16 MiB and sends the image to the model without opening a preview. No MCP server is needed. Older chats and their forks keep their original tools.
 
@@ -162,13 +162,25 @@ Under **More options › Models**, **Choose a model** sets the API, context and 
 
 **Look up models on models.dev** fills in effort levels and sizes that a provider doesn't list. Nushi also uses the list to estimate API costs for any agent, including Codex on a subscription. It downloads the whole list without sending model names or usage. Turn it off under **Settings › Model providers** to stop downloads and lookups in the cached list.
 
+#### Context
+
+In a new chat, Deshi puts a `<context>` block before your first message, separate from the system prompt. It includes the chat folder, system, start date, [MCP server names](mcp-and-skills.md#deshi) and [skills](mcp-and-skills.md#skills-in-deshi) with short descriptions. A chat linked to Jira includes just the issue key in `<jira>`. Existing chats and their forks keep their original layout.
+
+In **Settings › Model providers › Context**, choose **Show example** to see the format with sample data. The example follows **Include project instructions**. It doesn't read project files or contact a model.
+
 #### Let Deshi trim old tool results
 
-In **Settings › Model providers**, turn on **Let Deshi trim old tool results** to let the model make room in long chats. It’s off by default. The setting applies to open Deshi chats too.
+In **Settings › Model providers › Context**, turn on **Let Deshi trim old tool results** to let the model make room in long chats. It’s off by default. The setting applies to open Deshi chats too.
 
-The model can replace large command outputs and tool images with file references in later requests. Deshi shows a notice and keeps the original results in your transcript. A shorter request can still cost more if the provider can’t reuse cached input.
+The model can replace large command outputs and tool images with file references in later requests. It can select up to 20 results at a time and repeat the selection in the same turn. Deshi shows a notice and keeps the original results in your transcript. A shorter request can still cost more if the provider can’t reuse cached input.
 
 Turning the switch off prevents further trimming by the model. It doesn’t restore earlier results to the model’s context. [Rewind](chats.md#rewind) to before the change to restore them. Automatic compaction works either way.
+
+#### Include project instructions
+
+By default, Deshi sends `AGENTS.md` or, if absent, `CLAUDE.md` from each folder between the repository root and the chat folder. To skip these files, turn off **Settings › Model providers › Context › Include project instructions** (`deshi.projectInstructions`). Deshi checks the switch on the first message, after a move and at compaction. It doesn't remove earlier messages or prevent the model from reading files.
+
+Your own instructions, skills and the assistant’s home `AGENTS.md` are separate.
 
 #### Use a ChatGPT plan
 
@@ -187,13 +199,15 @@ You can't sign in from the phone. Chats on the plan work there.
 
 Deshi sends the key as `Authorization: Bearer` or `X-Api-Key`, whichever the gateway takes.
 
-Gateways can group requests by the chat ID in `X-Session-Id`. To use another header, edit the entry's `headers` in `~/.deshi/connections.json`. For example, use `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
+Gateways can identify the app by `X-Title: Deshi` and group requests by the chat ID in `X-Session-Id`. To replace or remove either header, edit the provider’s `headers` in `~/.deshi/connections.json` or `$DESHI_HOME/connections.json`. For example, use `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
 
 #### System prompt
 
-A new chat reads Deshi's own text, Nushi's instructions and yours, in this order. **Settings › Model providers › Instructions** shows all three. Choose **Edit** beside **System prompt** to replace the first, up to 32,000 characters. Keep Deshi's sentence about `<note>` tags. **Reset** or an empty text brings Deshi's own back. Existing chats keep the text they started with. The [settings file](chats.md) stores yours as `deshi.prompt`.
+**Settings › Model providers › Instructions** shows the three parts of the system prompt in order. Choose **Show** beside **System prompt** to read the first part. The default explains how Deshi works. It asks the model to share progress, prefer the Nushi MCP server for user interaction and verify its work.
 
-Deshi's default asks it to give brief progress updates, try another approach if one fails and say what it couldn't verify. Nushi's instructions explain how to show images, when to ask you a question and how to recognize messages from other chats.
+**Edit** replaces that entire part for new chats (`deshi.prompt`, up to 32,000 characters). **Reset** or saving an empty box restores the default. Existing chats keep their original prompt.
+
+**Nushi's instructions** always follow. They explain how to show images and why a message from another agent is never your approval. To add your own rules without replacing the default, use **Your instructions**.
 
 #### Your instructions
 

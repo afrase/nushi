@@ -126,12 +126,12 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(open(), isTrue);
-    expect(find.textContaining('This chat runs in Nushi'), findsOne);
+    expect(find.textContaining('Show images with'), findsOne);
     expect(tester.getRect(button), at);
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets("Deshi's own text is there to read, and Edit makes it editable "
+  testWidgets('The default prompt is there to read, and Edit makes it editable '
       'where it is', (tester) async {
     final (_, d) = await _page(tester);
     expect(find.byKey(_prompt), findsNothing);
@@ -139,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
     TextField box() => tester.widget<TextField>(find.byKey(_prompt));
     expect(box().readOnly, isTrue);
-    expect(box().controller!.text, contains('{{.Folder}}'));
+    expect(box().controller!.text, FakeConnections().deshisPrompt);
     Rect words() => tester.getRect(
       find.descendant(
         of: find.byKey(_prompt),
@@ -152,7 +152,10 @@ void main() {
     expect(box().readOnly, isFalse);
     expect(words(), at);
     expect(tester.getRect(buttonLabeled('Edit')), edit);
-    expect(find.textContaining('Keep the line about <note>'), findsOne);
+    expect(
+      find.textContaining('Your text replaces the entire default prompt.'),
+      findsOne,
+    );
     // The caret is at its start.
     expect(box().focusNode!.hasFocus, isTrue);
     expect(box().controller!.selection.baseOffset, 0);
@@ -183,14 +186,17 @@ void main() {
     await tester.tap(buttonLabeled('Edit'));
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsNothing);
-    expect(find.textContaining('Keep the line about <note>'), findsOne);
+    expect(
+      find.textContaining('Your text replaces the entire default prompt.'),
+      findsOne,
+    );
     await tester.tap(_inPrompt('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.textContaining("in place of Deshi's own"), findsOne);
+    expect(find.textContaining('Custom prompt.'), findsOne);
 
     await tester.tap(buttonLabeled('Reset'));
     await tester.pumpAndSettle();
-    expect(find.text("Go back to Deshi's own prompt?"), findsOne);
+    expect(find.text('Use the default system prompt?'), findsOne);
     await tester.tap(buttonLabeled('Reset').last);
     await tester.pumpAndSettle();
     expect(fake.settingsValues, isNot(contains(_promptId)));
@@ -203,9 +209,7 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets("an empty text, or Deshi's own again, is a reset", (
-    tester,
-  ) async {
+  testWidgets('an empty text or the default prompt is a reset', (tester) async {
     final (fake, d) = await _page(tester);
     final own = FakeConnections().deshisPrompt;
     for (final text in ['  ', '$own\n']) {
@@ -386,6 +390,9 @@ void main() {
         list.complete(c.answer(ListConnectionsRequest()));
         await tester.pumpAndSettle();
         await look('none');
+        await tapInSight(tester, buttonLabeled('Show example'));
+        await look('context');
+        await tapInSight(tester, buttonLabeled('Done'));
         await tapInSight(tester, buttonLabeled('Template fields'));
         await look('fields');
         await tapInSight(tester, buttonLabeled('Done'));
@@ -418,9 +425,7 @@ void main() {
         const start = '$intro{{.Pr';
         const notes =
             '# While you work\nKeep the user informed. '
-            'Run focused tests before you finish.\n\n'
-            '# Notes\nText in <note> tags comes from the program, '
-            'not the user.';
+            'Run focused tests before you finish.';
         const after =
             '\nCheck for uncommitted changes before editing.\n'
             '{{end}}\n\n$notes';
@@ -468,7 +473,7 @@ void main() {
         await tester.enterText(
           find.byKey(_prompt),
           'You bake in {{.Folder}}. Today is {{.Date}}.\n\n'
-          'Text in <note> tags was added by the program that runs you.',
+          'Check the timers before you start.',
         );
         await tester.pumpAndSettle();
         await tapInSight(tester, _inPrompt('Save'));

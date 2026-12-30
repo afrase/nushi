@@ -23,3 +23,5 @@ A chat started from a Jira issue should let its agent read the issue, comment on
 - The client token for the tools server: it opens the whole API, terminals included.
 
 **Amendment (2026-12-25): Deshi gets the tools without the server.** Deshi runs in the daemon's own process ([0173](0173-an-agent-in-the-daemons-own-process.md)). Its adapter takes the key from the entry that names `nushid tools-mcp` and calls the tools with it as Go functions. That program isn't started, and the key is in no process's environment. What a key grants is unchanged. Deshi has no permission prompts, so its chats use the tools unasked, as Freehand's and OpenCode's do.
+
+**Amendment (2026-12-30): Deshi gets the issue key separately.** Its opening list contains no server instructions. Nushi supplies only the linked issue key from the grant in a `<jira>` block beside the first message and the next message after compaction. The issue text still comes only from a tool result. Other agents keep the server instructions.

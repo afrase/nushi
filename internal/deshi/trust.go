@@ -11,7 +11,7 @@ type Truster interface {
 }
 
 // Trust is deshi's side of the trust card (ADR 0023): the servers in a
-// project's .mcp.json. Its AGENTS.md goes to the model, as every agent's does.
+// project's .mcp.json. Project instructions have a separate setting.
 type Trust struct{ Host *Host }
 
 // Trusted is false: deshi keeps no trust of its own, so a folder is trusted

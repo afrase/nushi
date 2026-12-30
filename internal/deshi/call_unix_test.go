@@ -81,7 +81,7 @@ func TestRowsOfCalls(t *testing.T) {
 		"no arguments, said so": {`{"server":"shelf","tool":"seeds","arguments":null}`, harness.ToolResult{}, nil,
 			model.Item{Title: "Looked up seeds in shelf", Status: "completed", Text: "Gives seeds."}},
 		"what a server has": {`{"server":"shelf"}`, harness.ToolResult{}, nil,
-			model.Item{Title: "Looked up shelf", Status: "completed", Text: "- seeds(of)"}},
+			model.Item{Title: "Looked up shelf", Status: "completed", Text: "- seeds: Gives seeds."}},
 		"no such server": {`{"server":"cellar"}`, harness.ToolResult{}, nil,
 			model.Item{Title: "Looked up cellar", Status: "failed", Text: `there is no server "cellar"`}},
 	} {
@@ -100,7 +100,7 @@ func TestRowsOfCalls(t *testing.T) {
 				got.Input != c.want.Input || got.Status != c.want.Status || !strings.Contains(got.Text, c.want.Text) || c.want.Text == "" && got.Text != "" {
 				t.Errorf("the row is %+v", got)
 			}
-			if strings.Contains(got.Text, "[done in") || strings.Contains(got.Text, "[the tool") || strings.Contains(got.Text, "to have one explained") || strings.Contains(got.Text, "give its") {
+			if strings.Contains(got.Text, "[done in") || strings.Contains(got.Text, "[the tool") || strings.Contains(got.Text, "give `tool` without `arguments`") || strings.Contains(got.Text, "give its") {
 				t.Errorf("what only the model is told shows: %q", got.Text)
 			}
 			g.readAgain(sid, got)

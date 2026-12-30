@@ -128,8 +128,8 @@ class ProviderChecks extends ChangeNotifier {
   /// The API of the daemon that [listed] them; 0 when it wasn't known.
   int listedApi = 0;
 
-  /// What Nushi adds to the system prompt of new Deshi chats, and Deshi's own
-  /// text before it, as they came with them; empty before.
+  /// Nushi's fixed instructions and the editable default for new Deshi
+  /// chats, empty until the daemon sends them.
   String prompt = '';
   String deshisPrompt = '';
   List<DeshiTemplateField> templateFields = const [];

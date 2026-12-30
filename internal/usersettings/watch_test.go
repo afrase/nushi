@@ -148,11 +148,17 @@ func TestDeshisSettings(t *testing.T) {
 	if f.DeshiPrompt() != "" || f.DeshiInstructions() != "" || !f.DeshiModelsDev() {
 		t.Errorf("at first: %q, %q, %v", f.DeshiPrompt(), f.DeshiInstructions(), f.DeshiModelsDev())
 	}
+	if !f.DeshiProjectInstructions() {
+		t.Error("missing project instructions by default")
+	}
 	if f.DeshiPruneContext() {
 		t.Error("the model can prune without permission")
 	}
-	testcheck.Write(t, path, `{"deshi.prompt": "You bake.", "deshi.instructions": "Use rye.", "deshi.modelsDev": false, "deshi.pruneContext": true}`)
+	testcheck.Write(t, path, `{"deshi.prompt": "You bake.", "deshi.instructions": "Use rye.", "deshi.modelsDev": false, "deshi.pruneContext": true, "deshi.projectInstructions": false}`)
 	f.Look()
+	if f.DeshiProjectInstructions() {
+		t.Error("the setting didn't disable project instructions")
+	}
 	if !f.DeshiPruneContext() {
 		t.Error("the setting didn't enable pruning")
 	}

@@ -167,6 +167,7 @@ Deshi's library reads, changes, checks and signs in to servers inside the daemon
   - Switches change only your own `mcp.json`, even for a project server.
   - `mcp-tools.json` and `mcp.salt` in the same folder keep each reached server's tools, without its keys.
 - **Runs:** Opening the page starts or contacts each enabled server, up to eight at once, and ends them afterward. They run as you with the login environment.
+  - In a chat, a lookup can start a server and request its list of tools without running any tool. The model initially gets only the server name for a configured server.
   - Your programs run in an empty temporary folder, a project's in the folder of its `.mcp.json`. An untrusted project's aren't started ([Deshi's trust](trust.md#deshi)).
   - A sign-in opens the server's page with Mac `open` or Linux `xdg-open`. The address must be `http` or `https` and goes as one argument, never through a shell.
 - **Sends:** Requests to a server's address carry its headers and sign-in token. Entries can take values from your environment with `${NAME}`.

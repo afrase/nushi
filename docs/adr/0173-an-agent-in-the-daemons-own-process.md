@@ -140,3 +140,17 @@ Deshi, not Nushi, validates each selection and records the change in its log. It
 Deshi's native `view_image` lets the model inspect a screenshot or render that a command saved. Bash returns text, and `show` opens a preview for the user. Neither changes. Deshi owns the file read so it works without Nushi or a tool server. The adapter reports a file read, fits the image as for other tools and shows the saved copy on replay. Usage counts image reads separately from commands and MCP calls.
 
 [Deshi fixes the tool list at creation](https://github.com/afrase/deshi/blob/v0.2.0/docs/adr/0003-fixed-tools.md). Start a new chat for this tool. An older chat and its forks keep their original tools.
+
+## Amended 2026-12-30: prompt, context and tool discovery
+
+Deshi explains how it works. The host defines the experience. The user controls their instructions.
+
+Nushi extends Deshi’s default prompt with advice on progress updates, user interaction through its MCP server and verification. `ListConnections` returns this whole editable template. A custom `deshi.prompt` replaces it. Only the image format and the warning about messages from other agents stay in Nushi’s literal part. The user’s `deshi.instructions` follow.
+
+The environment, skills and project files belong with the messages. They can change without rewriting the system prompt. The host supplies a linked issue’s key in a separate `<jira>` block. Deshi needs no knowledge of Jira.
+
+A greeting used to cost several kilobytes of tool descriptions. Now `<mcp_servers>` lists names only, including `nushi`. The fixed `mcp` tool explains how to list tools, inspect one schema and make a call. The pruning switch changes the tools available on lookup and calls, not the prompt. Grants still apply on every call.
+
+## Amended 2026-12-30: optional project instructions (API 203)
+
+Deshi’s trust card covers project servers. It isn’t a choice about project text. The separate **Include project instructions** switch preserves the default and lets the user skip automatic file reads on the first message, moves and compaction. It leaves skills and saved history alone. The assistant always needs its own `AGENTS.md` to carry instructions and memory across sessions ([0168](0168-the-assistant-one-endless-chat.md)).

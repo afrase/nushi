@@ -80,7 +80,7 @@ Nushi edits only `mcp_servers` under Freehand's lock. It avoids `freehand mcp ad
 
 ### Deshi
 
-**Deshi calls MCP tools without asking.** A server starts when the model first uses it. Chats started before Deshi supported MCP servers can't use them. Start a new chat.
+**Deshi calls MCP tools without asking.** The first message lists only server names, including `nushi`. Deshi can look up a short description of each tool on a server, then the full description and inputs for one tool. A lookup can start a server but doesn’t run the tool. Chats started before Deshi supported MCP servers can't use them. Start a new chat.
 
 Deshi reads the nearest `.mcp.json` from the chat's folder up to the repository root. Outside a repository, it reads only the folder's own file. Claude and other tools read this file too, so additions, edits and removals affect them. If there is no file, Nushi creates one at the repository root. A project server replaces a user server with the same name.
 
@@ -147,7 +147,7 @@ Claude needs a relative link. Choose **⋯ › Link for Claude…** to create `.
 If a worktree's root lacks `.agents/skills`, Deshi uses the main checkout's. Of two skills with one name, the first counts. The page says why Deshi can't use a skill, such as a broken file.
 
 - **Load a skill yourself.** Start a message with `/name`, for example `/proof the rye page`. Quotes and review comments can come first. The chat shows **Load skill: proof** below your message. If the skill is off or broken, Nushi sends nothing to the model and says why.
-- **Let the model choose.** A short note lists names and descriptions. The model can read the file with Bash when useful. A very long list is shortened, your own skills first. The page marks skills that chats know only by name or not at all. `/name` still loads them.
+- **Let the model choose.** The first message lists skill names, file locations and descriptions of up to 80 characters each. The model can read the file with Bash when useful. A very long list is shortened, your own skills first. The page marks skills that chats know only by name or not at all. `/name` still loads them.
 - **Change a skill.** Open chats pick up changes with the next message, without a reload. A skill written during a turn joins the `/` menu when the turn ends. One added outside the chat works at once if you type its name.
 - **Turn a skill off.** The switch covers every skill of that name in all folders. Deshi keeps it in `~/.deshi/skills.json` or `$DESHI_HOME`, and `deshi skills` shares it. Skill files stay unchanged.
 

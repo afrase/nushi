@@ -356,6 +356,9 @@ func TestACommandInTheBackground(t *testing.T) {
 		bg := call(e).BackgroundCommand
 		return bg != nil && bg.State == model.RunRunning && strings.Contains(bg.Output, "watering")
 	})
+	if row := g.items()[0]; row.Text != "```\nwatering\n```" || !strings.Contains(g.sent(), `<job id=\"c1\" status=\"running\"`) {
+		t.Errorf("only the model should get the job handoff, showed %q", row.Text)
+	}
 	g.clear()
 	testcheck.Write(t, filepath.Join(g.folder, "stop"), "")
 	g.until("its end", func(e model.AgentEvent) bool {
@@ -366,6 +369,9 @@ func TestACommandInTheBackground(t *testing.T) {
 		end, ok := e.(model.TurnEnded)
 		return ok && end.Went != nil && end.Went.End == model.TurnDone && end.Went.Output > 0
 	})
+	if strings.Count(g.sent(), `<job id=\"c1\" status=\"completed\" exit=\"0\"`) != 1 {
+		t.Error("expected one completion notice for the model")
+	}
 	if !slices.ContainsFunc(g.all(), func(e model.AgentEvent) bool { s, ok := e.(model.TurnStarted); return ok && s.Shown }) {
 		t.Error("its start wasn't told")
 	}

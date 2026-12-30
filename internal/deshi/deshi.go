@@ -45,21 +45,24 @@ const ToolsServer = "nushi"
 
 // Tools are Nushi's own, which a chat's sessions get by a key (tools.Service).
 type Tools interface {
-	List(key string) (granted []tools.Tool, about string, err error)
+	Granted(key string) ([]tools.Tool, tools.Grant, error)
 	Call(ctx context.Context, key, tool string, arguments json.RawMessage) (string, error)
 	// Seen says that the key's session is one that a person sees, who can
 	// answer a question.
 	Seen(key string) bool
+	// IssueKey is the linked Jira key, or "" for an unlinked chat.
+	IssueKey(key string) string
 }
 
 // Wishes read what the user set for Deshi, each time it is needed. One that is
 // nil is as nothing set.
 type Wishes struct {
-	Prompt       func() string // in place of Deshi's own text; blank is Deshi's
-	Instructions func() string // after it and Nushi's part
-	PruneContext func() bool   // whether the model may omit old tool outputs
-	ModelsDev    func() bool   // whether models are looked up on models.dev
-	Catalog      string        // the address of that list (ModelsDev); "" for none
+	Prompt              func() string            // replaces the default for new chats in Nushi
+	Instructions        func() string            // after it and Nushi's part
+	ProjectInstructions func(folder string) bool // whether to load AGENTS.md or CLAUDE.md
+	PruneContext        func() bool              // whether the model may omit old tool outputs
+	ModelsDev           func() bool              // whether models are looked up on models.dev
+	Catalog             string                   // the address of that list (ModelsDev); "" for none
 }
 
 // ModelsDev is the address of the public list of models at models.dev.

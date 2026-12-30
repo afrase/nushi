@@ -70,8 +70,9 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Ultracode** | Claude Code’s standing multi-agent workflows for a chat. Off by default. | `ChatRecord.Ultracode`, `ultracodeID` | |
 | **Fast** | Claude’s fast mode in the agent options menu. | `ConfigOption` id `fast` | |
 | **Slash command** | A `/` command from the agent or Nushi. The app handles `/copy` and the daemon handles Claude’s `/plan`. | `Command`, `ChatCommands`, `TerminalCommands` | 0075, 0088 |
+| **Include project instructions** | Send `AGENTS.md` or the fallback `CLAUDE.md` to Deshi’s model automatically. | `deshi.projectInstructions` | 0173 |
 | **Let Deshi trim old tool results** | Allow the model to leave large tool outputs out of future requests. The transcript keeps the originals. | `deshi.pruneContext` | 0173 |
-| **Context** | What occupies the agent’s context window. The Context widget shows the breakdown. | `GetContextUsage`, `ContextUsage` | 0017 |
+| **Context** | What occupies the agent’s context window. The Context widget shows the breakdown. In **Model providers**, the Context group controls project instructions and trimming. **Show example** uses sample data. | `GetContextUsage`, `ContextUsage`, `connections/deshi_context.dart` | 0017, 0173 |
 | **Auto-compact at** | Claude’s per-model window for automatic summaries. The widget sends `/autocompact`. | `AutoCompact`, `AutoCompactRow`, `auto_compact.dart` | 0092 |
 | **Findings** | The transcript card with results from `/code-review`. | `Findings`, `Finding`, `FindingsCard` | |
 | **Trust card** | A list of hooks, MCP servers and extensions a folder can run. | `features/trust`, `CheckFolder`, `TrustCard` | 0023, 0029, 0031 |

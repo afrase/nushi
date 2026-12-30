@@ -18,8 +18,6 @@ import (
 )
 
 // askTool puts questions to the user on the card that every agent's stand on.
-// The note on Nushi's tools says of an argument with fields of its own only
-// that it is an object, so the description has its shape.
 var askTool = harness.Tool{
 	Name: questionTool,
 	Description: "Asks the user one to four questions on one card and waits for the answers. Each question is {question, title?, several?, options?: {label, description?, preview?}[]}. " +

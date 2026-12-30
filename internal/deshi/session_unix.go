@@ -36,11 +36,12 @@ type session struct {
 	// view is what is shown, under show: its timers show output too. It is
 	// never taken while mu is held, nor by what the chat calls with its own
 	// lock held (stop).
-	show   sync.Mutex
-	view   *view
-	last   int64 // the highest event the view has
-	other  bool  // another program's turn runs: what it did is read once it is over
-	closed bool  // no timer shows anything now
+	show    sync.Mutex
+	view    *view
+	jiraKey string // linked issue, not the issue text
+	last    int64  // the highest event the view has
+	other   bool   // another program's turn runs: what it did is read once it is over
+	closed  bool   // no timer shows anything now
 
 	// turns holds back a Stop and a new turn of Nushi's from each other, so
 	// a Stop never ends a turn that began after it was asked for.
