@@ -78,11 +78,22 @@ class Segmented<T> extends StatelessWidget {
     final scale = roomy ? ControlSize.large : ControlSize.of(context);
     final size = scale.text - 1;
     final corners = BorderRadius.circular(NushiTheme.inner(scale.radius, pad));
-    return Container(
-      padding: const EdgeInsets.all(pad),
-      decoration: BoxDecoration(
-        color: onCard ? t.lifted : t.raised,
-        borderRadius: BorderRadius.circular(scale.radius),
+    final track = TabLine(
+      value: (value,), // A null value is still a tab to slide to.
+      layout: (
+        scale,
+        roomy,
+        MediaQuery.textScalerOf(context),
+        Object.hashAll([
+          for (final (v, text) in segments) (v, text, badges[v], waits[v]),
+        ]),
+      ),
+      surface: BoxDecoration(
+        color: t.segment,
+        borderRadius: corners,
+        boxShadow: [
+          BoxShadow(color: t.shadow, blurRadius: 2, offset: const Offset(0, 1)),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -96,7 +107,7 @@ class Segmented<T> extends StatelessWidget {
                 tooltip: tooltip?.call(v) ?? '',
                 builder: (context, look) {
                   final picked = v == value;
-                  return Container(
+                  final face = Container(
                     // Compact, its label's line and a point either side
                     // (25 in all, as PlainTabs are); else the size's.
                     height: scale == ControlSize.compact
@@ -107,20 +118,8 @@ class Segmented<T> extends StatelessWidget {
                       vertical: scale == ControlSize.compact ? 1 : 0,
                     ),
                     decoration: BoxDecoration(
-                      color: picked
-                          ? t.segment
-                          : look.hover
-                          ? _tint(t, look)
-                          : null,
+                      color: !picked && look.hover ? _tint(t, look) : null,
                       borderRadius: corners,
-                      boxShadow: [
-                        if (picked)
-                          BoxShadow(
-                            color: t.shadow,
-                            blurRadius: 2,
-                            offset: const Offset(0, 1),
-                          ),
-                      ],
                     ),
                     foregroundDecoration: focusRing(t, look, radius: corners),
                     child: Row(
@@ -190,11 +189,20 @@ class Segmented<T> extends StatelessWidget {
                       ],
                     ),
                   );
+                  return TabFace(id: (v,), showing: picked, child: face);
                 },
               ),
             ),
         ],
       ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(pad),
+      decoration: BoxDecoration(
+        color: onCard ? t.lifted : t.raised,
+        borderRadius: BorderRadius.circular(scale.radius),
+      ),
+      child: track,
     );
   }
 }

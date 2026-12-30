@@ -8,6 +8,7 @@ import 'package:nushi/chats/chat_colors.dart';
 import 'package:nushi/chats/phase_pill.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
@@ -146,6 +147,56 @@ void main() {
     expect(tester.getSize(control).width, width);
     // Each label is there once, for what reads it.
     expect(find.text('Changes'), findsOne);
+  });
+
+  testWidgets('one raised segment glides under fixed labels and retargets', (
+    tester,
+  ) async {
+    Future<void> show(int value, {bool badge = false, bool still = false}) =>
+        tester.pumpWidget(
+          themed(
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Segmented(
+                value: value,
+                segments: _tabs,
+                roomy: true,
+                badges: {if (badge) 1: '3'},
+                onChanged: (_) {},
+              ),
+            ),
+            still: still,
+          ),
+        );
+    Rect face() => tester.getRect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).color == Tokens.dark.segment,
+      ),
+    );
+    await show(0);
+    final start = face();
+    final end = tester.getCenter(find.text('Pull request'));
+    await show(2);
+    expect(face(), start);
+    await tester.pump(Motion.standard ~/ 4);
+    final mid = face();
+    expect(mid.center.dx, inExclusiveRange(start.center.dx, end.dx));
+    expect(mid.width, greaterThan(start.width));
+    await render(tester, find.byType(Segmented<int>), 'tab-glide');
+    expect(tester.getCenter(find.text('Pull request')), end);
+    await show(1);
+    expect(face(), mid);
+    await show(1, badge: true);
+    final withBadge = face();
+    expect(withBadge.contains(tester.getCenter(find.text('3'))), isTrue);
+    await tester.pumpAndSettle();
+    expect(face(), withBadge);
+    await show(0, badge: true, still: true);
+    expect(face(), start);
+    expect(tester.hasRunningAnimations, isFalse);
   });
 
   testWidgets('a state’s pill says it in a word, capitalised, in the '

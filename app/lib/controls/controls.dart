@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:nushi/controls/line_icons.dart';
 import 'package:nushi/controls/loading.dart' show BusySpinner;
 import 'package:nushi/controls/menu.dart';
+import 'package:nushi/controls/tab_line.dart';
 import 'package:nushi/controls/widgets.dart' show tryOrShow;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/motion/motion.dart';
