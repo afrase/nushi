@@ -1,22 +1,9 @@
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/github/github_items.dart';
+import 'package:nushi/github/pulls/pull_commands.dart';
 
 export 'package:nushi/github/pulls/chat_pull.dart';
 export 'package:nushi/github/pulls/pull_polls.dart';
-
-/// Whether a tool call's lowercased title, input and tool, [what], push a
-/// branch: `git push`, options between the two words allowed. The daemon's
-/// gitPushRE (internal/features/chats/pushed.go) reads the same.
-bool pushesBranch(String what) =>
-    RegExp(r'\bgit\b[^\n|;&]*\spush\b').hasMatch(what);
-
-/// Whether a tool call's lowercased title, input and tool, [what], open a
-/// pull request: `gh pr create` in any spacing, or a `create_pull_request`
-/// tool. The daemon's opensPull (internal/features/chats/pushed.go) links
-/// the same calls.
-bool opensPull(String what) =>
-    RegExp(r'\bgh\s+pr\s+create\b').hasMatch(what) ||
-    what.contains('create_pull_request');
 
 /// Whether a tool call may have pushed the chat's branch or opened its
 /// pull request ([pushesBranch], [opensPull]), once it completed.
@@ -24,7 +11,7 @@ bool pushedOrOpened(Item it) {
   if (it.kind != ItemKind.ITEM_KIND_TOOL_CALL || it.status != 'completed') {
     return false;
   }
-  final what = '${it.title}\n${it.input}\n${it.tool}'.toLowerCase();
+  final what = pullCallText(it);
   return pushesBranch(what) || opensPull(what);
 }
 

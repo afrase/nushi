@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
@@ -55,7 +57,7 @@ Item _call(String id, String command, String output) => Item(
   id: id,
   kind: ItemKind.ITEM_KIND_TOOL_CALL,
   title: command,
-  input: '{"command": "$command"}',
+  input: jsonEncode({'command': command}),
   status: 'completed',
   text: output,
 );
@@ -184,6 +186,13 @@ void main() {
       )?.address.number,
       221,
     );
+    final multiline = _call('t', 'set -e …', 'Merged')
+      ..input = r'{"command":"set -e\ngh pr merge 215 --squash"}';
+    expect(livePullOf(multiline, c, known)?.address.number, 215);
+    final search = _call('t', 'rg "gh pr merge|merge_pull_request"', '');
+    expect(livePullOf(search, c, known), isNull);
+    final mcp = _call('t', 'GitHub', '')..mcpTool = 'merge_pull_request';
+    expect(livePullOf(mcp, c, known)?.merged, isTrue);
     // Not the chat's: no card.
     expect(livePullOf(_call('t', 'gh pr merge 9', ''), c, known), isNull);
     expect(

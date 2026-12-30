@@ -26,6 +26,8 @@ List<PullCall> pullCalls() {
           title: c['title'] as String? ?? '',
           input: c['input'] as String? ?? '',
           tool: c['tool'] as String? ?? '',
+          toolKind: c['toolKind'] as String? ?? '',
+          mcpTool: c['mcpTool'] as String? ?? '',
           text: 'https://github.com/a/b/pull/7',
         ),
         opens: c['opens']! as bool,

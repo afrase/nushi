@@ -29,14 +29,14 @@ func (w *branchWorktrees) Branch(context.Context, string) string { return w.bran
 // completed unless Status says otherwise, its output naming a pull
 // request; Opens says it links that pull request, Pushes that it pushed.
 type pullCall struct {
-	Title, Input, Tool, Status string
-	Opens, Pushes              bool
+	Title, Input, Tool, ToolKind, MCPTool, Status string
+	Opens, Pushes                                 bool
 }
 
 // item is c as the chat has it.
 func (c pullCall) item() model.Item {
 	return model.Item{Kind: model.ToolCall, Status: cmp.Or(c.Status, "completed"), Title: c.Title, Input: c.Input,
-		Tool: c.Tool, Text: "https://github.com/a/b/pull/7"}
+		Tool: c.Tool, ToolKind: c.ToolKind, MCPTool: c.MCPTool, Text: "https://github.com/a/b/pull/7"}
 }
 
 // pullCalls reads testdata/pull_calls.json.
@@ -240,5 +240,54 @@ func TestPushedFromChanges(t *testing.T) {
 	}
 	if err := svc.Pushed("no such chat", c.record.Folder, "sub"); err == nil {
 		t.Error("a chat that isn't")
+	}
+}
+
+// A chat working in a second checkout can link the tool's result even
+// while its own folder is on main. Neither a source search nor another
+// chat started in that folder gets to claim the example it printed.
+func TestPullFromMultilineCommand(t *testing.T) {
+	svc, _, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
+	c.mu.Lock()
+	c.gitHubHost = func(h string) bool { return h == "github.com" }
+	c.worktrees = &branchWorktrees{branch: "main"}
+	c.mu.Unlock()
+	run := func(id, script, output string) {
+		input, err := json.Marshal(map[string]string{"command": script})
+		testcheck.NoErr(t, err)
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.applyLocked(model.CallChanged{Item: model.Item{
+			ID: id, Kind: model.ToolCall, ToolKind: "execute", Tool: "bash",
+			Title: "cd ../orchard …", Input: string(input), Status: "completed", Text: output,
+		}})
+	}
+	run("lookup", "cd ../orchard\nrg 'gh pr create|create_pull_request' tests", "https://github.com/example/fixtures/pull/3")
+	s, err := svc.Session(c.id)
+	testcheck.NoErr(t, err)
+	if len(s.AllPulls()) != 0 || len(s.Pushed) != 0 {
+		t.Fatal("a source search claimed a push or a link")
+	}
+	run("open", `cd ../orchard
+cat >body <<'END'
+New fruit
+END
+gh pr create --body-file body && git status`,
+		"https://github.com/example/orchard/pull/17\nOn branch pears")
+	testcheck.NoErr(t, svc.FoundPull(c.id, "main", nil, time.Time{}))
+	s, err = svc.Session(c.id)
+	testcheck.NoErr(t, err)
+	if got := s.AllPulls(); len(got) != 1 || got[0].Number != 17 || !got[0].Opened {
+		t.Fatalf("linked: %+v", got)
+	}
+	other, err := svc.Start(t.Context(), "", s.Folder, false)
+	testcheck.NoErr(t, err)
+	p := s.AllPulls()[0]
+	p.Branch = "pears"
+	testcheck.NoErr(t, svc.FoundPull(other, p.Branch, &p, time.Now().Add(time.Minute)))
+	fresh, err := svc.Session(other)
+	testcheck.NoErr(t, err)
+	if len(fresh.AllPulls()) != 0 {
+		t.Fatal("another chat inherited the link")
 	}
 }

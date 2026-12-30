@@ -1,4 +1,7 @@
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +16,9 @@ import 'package:nushi/github/pulls/pull_link.dart';
 import 'package:nushi/github/pulls/pull_rows.dart';
 import 'package:nushi/github/pulls/pulls_chip.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/native/conventions.dart';
+import 'package:nushi/native/native.dart';
+import 'package:nushi/native/window_drag_linux.dart';
 import 'package:nushi/settings/settings.dart';
 
 import 'fake_daemon.dart';
@@ -118,6 +124,11 @@ Future<(Daemon, FakeDaemon)> _app(
   Map<int, GitHubItem>? items,
   GitHubPull Function(GitHubItem item)? whole,
 }) async {
+  if (defaultTargetPlatform == TargetPlatform.linux) {
+    native
+      ..window = const LinuxWindow()
+      ..conventions = linuxConventions;
+  }
   widgetOrder.value = ['Pull request'];
   final known = items ?? _stack;
   final c = chat('c', 'claude', 'Paginate the feed')
@@ -517,6 +528,57 @@ void main() {
     expect(itemReady(_item(1, 't', merge: 'behind')), isFalse);
     expect(itemReady(_item(1, 't', merge: 'unstable')), isTrue);
   });
+
+  testWidgets('Unlink works on each row even if GitHub returned no items', (
+    tester,
+  ) async {
+    final (d, fake) = await _app(tester, numbers: [221, 224], items: {});
+    // A tool links by address before GitHub can supply a node id.
+    final remaining = [_link(221)..clearId(), _link(224)..clearId()];
+    fake.on((request) {
+      if (request is LinkChatPullRequest) {
+        remaining.removeWhere((l) => l.number == request.unlink.number);
+        return LinkChatPullResponse();
+      }
+      if (request is FindChatPullRequest) {
+        return FindChatPullResponse(
+          pull: remaining.firstOrNull,
+          pulls: remaining,
+        );
+      }
+      return null;
+    });
+    await ChatPull.of(d, d.chats['c']!).refresh();
+    await tester.pumpAndSettle();
+    final row = find.byType(PullRow).first;
+    for (final n in [221, 224]) {
+      expect(find.text('$_repo#$n'), findsOne);
+      if (n == 221) {
+        await tester.tap(
+          find.descendant(of: row, matching: find.byTooltip('Pull request')),
+        );
+      } else {
+        await tester.tap(
+          row,
+          buttons: kSecondaryMouseButton,
+          kind: PointerDeviceKind.mouse,
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Merge…'), findsNothing);
+      expect(find.text('Unlink'), findsOne);
+      await tester.tap(find.text('Unlink'));
+      await tester.pumpAndSettle();
+      final sent = fake.calls.whereType<LinkChatPullRequest>().last;
+      expect(
+        (sent.unlink.repo, sent.unlink.number, sent.unlink.id),
+        (_repo, n, ''),
+      );
+      expect(find.text('$_repo#$n'), findsNothing);
+    }
+    expect(find.byType(PullRow), findsNothing);
+    await closeView(tester, d);
+  }, variant: macAndLinux);
 
   testWidgets('Unlink from a row unlinks that one', (tester) async {
     final (d, fake) = await _app(tester, numbers: [221, 224, 215]);
