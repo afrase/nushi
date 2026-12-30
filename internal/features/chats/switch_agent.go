@@ -127,7 +127,14 @@ func (s *Service) SwitchAgent(ctx context.Context, chatID, agent string, picks m
 	}
 	next.mu.Lock()
 	defer next.mu.Unlock()
-	next.statusChangedLocked() // asleep, on the new kind
+	// Open clients keep the chat across the switch. Replace the old
+	// session's controls and usage even when the new lists are empty
+	// (nil sends no event). Send status last: it carries the saved model
+	// while the sleeping agent has no options yet.
+	next.emitLocked(model.Event{ChatID: chatID, Config: append([]model.ConfigOption{}, next.configShownLocked()...)})
+	next.emitLocked(model.Event{ChatID: chatID, Commands: append([]model.Command{}, next.commandsLocked()...)})
+	next.usageChangedLocked()
+	next.statusChangedLocked()
 	return nil
 }
 
