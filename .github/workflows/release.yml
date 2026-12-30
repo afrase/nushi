@@ -145,7 +145,8 @@ jobs:
           name: unsigned-app
           path: dist/
           if-no-files-found: error
-          retention-days: 1
+          # As long as a release can wait for a Mac to sign it: Re-run failed jobs then builds nothing again.
+          retention-days: 7
 
   # The app signed with Nushi's certificate (sign.yml: a fresh macOS runner that builds nothing, ADR 0055's 2026-12-02
   # amendment), the only job given NUSHI_SIGN_P12 and NUSHI_SIGN_P12_PASSWORD; its release-app artifact, the signed zip
