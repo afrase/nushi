@@ -130,6 +130,12 @@ This beta feature lets Claude, Codex, Freehand, OpenCode and Deshi read chats ac
   - The tool description and response heading label text as information. Models may still follow instructions from another agent, file, web page or tool output.
 - **See:** [ADR 0158](../adr/0158-an-agent-reads-the-other-chats.md), [ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [ADR 0038](../adr/0038-logs-you-can-debug-from.md), `internal/features/otherchats/`.
 
+### Copy message
+
+- **Writes:** Copy message puts the message text, including Markdown, on the system clipboard. Other apps can read it. `/copy` copies an agent reply there without sending a prompt.
+- **Limits:** The button shows a check only after the platform reports success. Nushi does not read the clipboard back to verify it.
+- **See:** `app/lib/transcript/message_actions.dart`, [ADR 0075](../adr/0075-copy-is-nushis-own-command.md).
+
 ### Nushi's transcript copies
 
 Any process running as you can read Nushi's transcript copies, just as it can read Claude's transcripts.
