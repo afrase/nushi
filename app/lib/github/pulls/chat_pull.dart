@@ -365,10 +365,10 @@ class ChatPull extends ChangeNotifier {
     _folder = chat.folder;
     var pushed = false;
     for (final it in chat.items.reversed.take(8)) {
-      if (pushedOrOpened(it) && _seen.add(it.id)) pushed = true;
       if (it.kind == ItemKind.ITEM_KIND_TOOL_CALL &&
           it.status == 'completed' &&
           _seenLive.add(it.id)) {
+        if (_seen.add(it.id) && pushedOrOpened(it)) pushed = true;
         final knows = GitHubItems.of(daemon).knows;
         if (livePullOf(it, chat, knows) case final p?) {
           live[it.id] = p;

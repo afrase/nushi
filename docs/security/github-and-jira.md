@@ -86,7 +86,7 @@ Issue and pull request links in user or agent messages can trigger GitHub reques
 
 ### A chat's pull requests
 
-- **Reads:** Nushi detects completed `create_pull_request` calls and `gh pr create` in the tool name, title or input regardless of case and spacing.
+- **Reads:** For completed tool calls, Nushi checks the tool name for `create_pull_request` or looks for `gh pr create` at a command boundary in the decoded script. It uses the title when the command is missing. It skips quoted arguments, comments and common here-documents. This check does not execute the command or verify which parts of a script ran.
 - **Writes:** The first pull request URL on a known host in the output links to the chat. An agent can therefore choose a link.
 - **Limits:** Linking makes no GitHub request. Replay never adds links. Each chat allows 10 pull requests. Nushi remembers manual removals to prevent relinking.
 - **See:** [ADR 0117](../adr/0117-github-links-as-chips-and-a-chats-pull-requests.md)

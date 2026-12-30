@@ -8,6 +8,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/github/github_card.dart';
 import 'package:nushi/github/github_items.dart';
 import 'package:nushi/github/github_link_chip.dart';
+import 'package:nushi/github/pulls/pull_commands.dart';
 import 'package:nushi/github/pulls/pull_link.dart';
 import 'package:nushi/github/pulls/pull_rows.dart';
 import 'package:nushi/text/clock.dart';
@@ -40,11 +41,10 @@ LivePull? livePullOf(
   if (it.kind != ItemKind.ITEM_KIND_TOOL_CALL || it.status != 'completed') {
     return null;
   }
-  final what = '${it.title}\n${it.input}\n${it.tool}'.toLowerCase();
+  final what = pullCallText(it);
   final opened = opensPull(what);
-  final merged =
-      RegExp(r'\bgh\s+pr\s+merge\b').hasMatch(what) ||
-      what.contains('merge_pull_request');
+  final merge = mergeCommand(what);
+  final merged = merge != null || what == 'merge_pull_request';
   if (!opened && !merged) return null;
   final named = [
     for (final text in [
@@ -64,7 +64,7 @@ LivePull? livePullOf(
   // Merged: only a pull request of the chat's.
   GitHubLink? linked(bool Function(GitHubLink) test) =>
       chat.pulls.where(test).firstOrNull;
-  final number = RegExp(r'\bgh\s+pr\s+merge\s+#?(\d+)\b').firstMatch(what)?[1];
+  final number = merge?[1];
   final l = switch (named.firstOrNull) {
     (final a, _) => linked((l) => pullKey(l) == a.key),
     null when number != null => linked((l) => '${l.number}' == number),

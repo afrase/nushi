@@ -3,9 +3,7 @@ package chats
 import (
 	"context"
 	"path/filepath"
-	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/afrase/nushi/internal/model"
@@ -17,25 +15,12 @@ import (
 // doesn't take it (asked 2026-11-16: "When opening a new chat it
 // shouldn't include any PRs"; ADR 0059's amendment).
 
-// gitPushRE and prCreateRE are what a tool call that pushed or opened a
-// pull request ran, read from its lowercased text (callText).
-var (
-	gitPushRE  = regexp.MustCompile(`\bgit\b[^\n|;&]*\spush\b`)
-	prCreateRE = regexp.MustCompile(`\bgh\s+pr\s+create\b`)
-)
-
-// callText is a tool call's title, input and tool, lowercased: what
-// pushed and opensPull read.
-func callText(it model.Item) string {
-	return strings.ToLower(it.Title + "\n" + it.Input + "\n" + it.Tool)
-}
-
 // opensPull says a tool call's text (callText) opens a pull request: it
 // ran gh pr create, or was a create_pull_request tool (GitHub's MCP
-// server's). The app's opensPull (pull_link.dart) reads it the same
+// server's). The app's opensPull (pull_commands.dart) reads it the same
 // way; both sides' tests read testdata/pull_calls.json.
 func opensPull(what string) bool {
-	return prCreateRE.MatchString(what) || strings.Contains(what, "create_pull_request")
+	return prCreateRE.MatchString(what) || what == "create_pull_request"
 }
 
 // pushed says a completed tool call may have pushed the folder's branch:
