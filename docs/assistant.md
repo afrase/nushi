@@ -366,7 +366,9 @@ Open **Settings › Assistant › Agent › Change…**. Choose an agent and cli
 
 The switch waits for turns, questions, queued messages, scheduled work and consolidation. Close any side chat first. To cancel a pending switch, select the current agent again.
 
-The home, schedules, tasks and visible history stay intact. The next message starts a fresh session with the new agent's last mode and its own servers. Nushi restores that agent's previous assistant model and effort. The old agent keeps its own sessions, including Claude's under `~/.claude/projects/`.
+The home, schedules, tasks and visible history stay intact. When the switch takes effect, the previous agent's controls disappear from the prompt box. The new agent's controls appear when it wakes.
+
+The next message starts a fresh session with the new agent's last mode and its own servers. Nushi restores that agent's previous assistant model and effort. The old agent keeps its own sessions, including Claude's under `~/.claude/projects/`.
 
 ## The home
 

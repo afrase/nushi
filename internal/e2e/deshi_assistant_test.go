@@ -3,12 +3,14 @@
 package e2e
 
 import (
+	"cmp"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/afrase/deshi/fake"
 
@@ -124,7 +126,34 @@ func TestTheAssistantSwitchesToADeshiThatCanAnswer(t *testing.T) {
 	stays("no model is picked for Deshi")
 
 	deshiChat(as.a, t.TempDir())
+
+	// An open composer follows events rather than fetching the chat again.
+	// Even an empty list must replace the previous agent's controls.
+	seq := as.a.get(as.chat).Seq
 	testcheck.NoErr(t, to("deshi"))
-	as.a.say(as.chat, "How many?")
+	asleep := as.a.get(as.chat)
+	var config *nushiv1.ChatConfig
+	var commands *nushiv1.ChatCommands
+	var usage *nushiv1.Usage
+	status := as.a.waitFor("the switch to Deshi", func(e *nushiv1.EventsResponse) bool {
+		if e.ChatId != as.chat || e.Seq <= seq {
+			return false
+		}
+		config = cmp.Or(e.GetConfig(), config)
+		commands = cmp.Or(e.GetCommands(), commands)
+		usage = cmp.Or(e.GetUsage(), usage)
+		return e.GetStatus().GetAsleep() && e.GetStatus().GetCurrentModel().GetValue() == "oven/rye-1"
+	})
+	if !proto.Equal(config, &nushiv1.ChatConfig{Options: asleep.Config}) ||
+		!proto.Equal(commands, &nushiv1.ChatCommands{Commands: asleep.Commands}) ||
+		!proto.Equal(usage, asleep.Usage) {
+		t.Errorf("before status %d, got config %v, commands %v, usage %v; snapshot has %v, %v, %v",
+			status.Seq, config, commands, usage, asleep.Config, asleep.Commands, asleep.Usage)
+	}
+
+	as.a.send(as.chat, "How many?")
+	as.a.waitFor("Deshi's model picker", func(e *nushiv1.EventsResponse) bool {
+		return e.ChatId == as.chat && configValue(e.GetConfig().GetOptions(), "model") == "oven/rye-1"
+	})
 	as.answered("loaves")
 }
