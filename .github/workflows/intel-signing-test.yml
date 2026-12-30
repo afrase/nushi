@@ -1,0 +1,133 @@
+name: Intel signing test
+
+# Temporary, for this branch alone; never merged. Signs a release's ad hoc arm64 app on the Intel runner with a
+# certificate made for the run, through the scripts sign.yml runs. No repository secret, no write permission and no
+# input: the app is the unsigned-app artifact of release run 52714974403, read only and pinned by its SHA-256. Nothing
+# in it is run. The signed copy goes back as a one-day artifact, so an Apple silicon Mac can check it too.
+on:
+  push:
+    branches: [test/intel-signing]
+
+permissions: {}
+
+concurrency:
+  group: intel-signing-test
+
+jobs:
+  sign:
+    name: Sign with a disposable key
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # another run's artifact
+    env:
+      VERSION: 0.79.0
+      ZIP_SHA256: '7d2ee494e60b2011a47b17d9869dfaca6c6a4b21c9d68abc1f92e4c8dd663fff'
+    steps:
+      - name: The runner
+        run: |
+          date -u +%FT%TZ
+          uname -m
+          sw_vers
+          [ "$(uname -m)" = x86_64 ]
+      # sign.yml's checkout, and the script that makes a certificate.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            tools/check-bundle.sh
+            tools/make-signing-cert.sh
+            tools/sign-app.sh
+            tools/sign-keychain.sh
+            tools/sign-release.sh
+            packaging/signing-cert.sha256
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-app
+          path: dist
+          run-id: 52714974403
+          github-token: ${{ github.token }}
+      - name: Check the input is the pinned ad hoc app
+        run: |
+          echo "$ZIP_SHA256  dist/Nushi-$VERSION.zip" | shasum -a 256 -c -
+          ditto -x -k "dist/Nushi-$VERSION.zip" "$RUNNER_TEMP/unsigned"
+          codesign -dv "$RUNNER_TEMP/unsigned/Nushi.app" 2>&1 | tee "$RUNNER_TEMP/unsigned.txt"
+          grep -qx 'Signature=adhoc' "$RUNNER_TEMP/unsigned.txt"
+          rm -rf "$RUNNER_TEMP/unsigned"
+      # ci.yml's steps from here: a certificate for this run, imported, used and deleted.
+      - name: Make a certificate for this run
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/test-cert"
+          openssl rand -hex 24 > "$RUNNER_TEMP/test-cert/password"
+          tools/make-signing-cert.sh "$RUNNER_TEMP/test-cert/sign.p12" "$RUNNER_TEMP/test-cert/sha256" \
+            < "$RUNNER_TEMP/test-cert/password"
+      - name: Import the test certificate
+        id: import
+        run: |
+          NUSHI_SIGN_P12=$(base64 -i "$RUNNER_TEMP/test-cert/sign.p12")
+          NUSHI_SIGN_P12_PASSWORD=$(cat "$RUNNER_TEMP/test-cert/password")
+          export NUSHI_SIGN_P12 NUSHI_SIGN_P12_PASSWORD
+          rm "$RUNNER_TEMP/test-cert/sign.p12" "$RUNNER_TEMP/test-cert/password"
+          tools/sign-keychain.sh import "$RUNNER_TEMP/nushi-signing.keychain-db" >> "$GITHUB_OUTPUT"
+      # The committed fingerprint is the release certificate's, so this one must be refused, the zip untouched.
+      - name: The release's fingerprint refuses this certificate
+        env:
+          NUSHI_SIGN: ${{ steps.import.outputs.sha1 }}
+          NUSHI_SIGN_SHA256: ${{ steps.import.outputs.sha256 }}
+        run: |
+          export NUSHI_SIGN_KEYCHAIN="$RUNNER_TEMP/nushi-signing.keychain-db"
+          if tools/sign-release.sh "$VERSION" dist 2> "$RUNNER_TEMP/refused.txt"; then
+            echo "::error::signed with a certificate the committed fingerprint doesn't name"; exit 1
+          fi
+          grep "isn't the one" "$RUNNER_TEMP/refused.txt"
+          echo "$ZIP_SHA256  dist/Nushi-$VERSION.zip" | shasum -a 256 -c -
+      - name: Sign with the certificate
+        env:
+          NUSHI_SIGN: ${{ steps.import.outputs.sha1 }}
+          NUSHI_SIGN_SHA256: ${{ steps.import.outputs.sha256 }}
+        run: |
+          export NUSHI_SIGN_KEYCHAIN="$RUNNER_TEMP/nushi-signing.keychain-db"
+          export NUSHI_SIGN_FINGERPRINT="$RUNNER_TEMP/test-cert/sha256"
+          time tools/sign-release.sh "$VERSION" dist
+      - name: Delete the signing keychain
+        if: always()
+        run: |
+          tools/sign-keychain.sh delete "$RUNNER_TEMP/nushi-signing.keychain-db"
+          rm -rf "$RUNNER_TEMP/test-cert"
+          [ ! -e "$RUNNER_TEMP/nushi-signing.keychain-db" ]
+          if security list-keychains -d user | grep nushi-signing; then exit 1; fi
+      # What each part shows for each architecture, with the key already gone.
+      - name: Show each architecture's signature
+        env:
+          WANT: ${{ steps.import.outputs.sha256 }}
+        run: |
+          ditto -x -k "dist/Nushi-$VERSION.zip" "$RUNNER_TEMP/signed"
+          app=$RUNNER_TEMP/signed/Nushi.app
+          codesign --verify --deep --strict --all-architectures -v "$app"
+          for part in "$app"/Contents/Frameworks/*.framework "$app"/Contents/Frameworks/*.dylib \
+            "$app/Contents/Helpers/Nushi Daemon.app" "$app"; do
+            [ -e "$part" ] || continue
+            for arch in arm64 x86_64; do
+              rm -f "$RUNNER_TEMP"/cert[0-9]*
+              if ! codesign -d -a "$arch" --extract-certificates="$RUNNER_TEMP/cert" "$part" 2>/dev/null; then
+                echo "$arch none $(basename "$part")"
+                [ "$arch" != arm64 ] || exit 1
+                continue
+              fi
+              [ "$(shasum -a 256 "$RUNNER_TEMP/cert0" | cut -d ' ' -f 1)" = "$WANT" ]
+              echo "$arch signed $(basename "$part") $(codesign -d -a "$arch" -r- "$part" 2>/dev/null)"
+            done
+          done
+          # What codesign shows here without -a: the Intel code's signature.
+          for show in "" "-a x86_64" "-a arm64"; do
+            echo "app shown with '$show': $(codesign -dvvv $show "$app" 2>&1 | grep '^CDHash=')"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: disposable-key-test-not-a-release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
