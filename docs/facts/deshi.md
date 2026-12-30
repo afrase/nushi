@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [`b82df3a`](https://github.com/afrase/deshi/tree/b82df3a265f1471bce2c59d1c3169d3fba76a676) (2026-12-30), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.3.0](https://github.com/afrase/deshi/tree/v0.3.0) (`e318f2e`, 2026-12-30), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
