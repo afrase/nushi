@@ -254,6 +254,8 @@ On failure or cancellation, the release stays a draft. Fix the failure before **
 
 `make package` stamps `NUSHI_VERSION` or the newest tag and the commit count into the app, helper and daemon (`api.Release` and Ping’s `version`). The Mac minimum is macOS 13 (`MACOS_MIN`).
 
+The Mac package is for Apple silicon alone, on an Intel Mac too. The Makefile sets that for the daemon. `enable-macos-arm64-only` in `app/pubspec.yaml` sets it for Flutter's release and profile builds, so a profile build doesn't start on an Intel Mac. Debug builds are for the Mac that builds them. `tools/check-bundle.sh` fails on a package with Intel code.
+
 `tools/stamp-mac.sh X.Y.Z <build number> <commit> <dist folder>` turns CI's `Nushi-0.0.0-ci.zip` into a release's zip without building. It checks that the daemon was built from that commit, writes the version and build number into the app's and helper's `Info.plist`, and signs ad hoc. A Mac daemon compiled as `0.0.0-ci` takes its version from its helper. `tools/stamp-mac-check.sh`, with the same arguments, starts the stamped daemon on throwaway data and compares its answers. Run it only where the package was built, never on the signing Mac.
 
 ### Signing

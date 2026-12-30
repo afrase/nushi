@@ -48,6 +48,11 @@ dev_dependencies:
   very_good_analysis: ^11.1.0
 
 flutter:
+  config:
+    # Release and profile Mac builds for Apple silicon alone, as nushid is;
+    # Flutter compiles and ships Intel code too without it. Debug builds are
+    # for the Mac they run on. tools/check-bundle.sh checks the package.
+    enable-macos-arm64-only: true
   uses-material-design: true
   # mermaid.html, and mermaid.min.js put there by make mermaid (pinned in
   # tools/mermaid/mermaid.lock; not committed).

@@ -130,7 +130,7 @@ When no arm64 Mac takes the `app` job, the `intel` job builds the same commit on
   - One job has the `app` job's name in this run, attempt and commit, with its runner label. It ended as cancelled, had no runner and no steps, and began in this attempt. A re-run lists the jobs it keeps under its own number, with their old times.
   - GitHub's only failure annotation on it is `The job was not acquired by Runner of type hosted even after multiple attempts`.
   - A failed or timed-out build, a cancelled run and an incomplete answer never lead to an Intel build. Neither does a manual rebuild, whose tag can predate the Makefile's arm64 setting.
-  - `make package` builds the daemon for arm64 on any Mac. `tools/check-bundle.sh` refuses one that is not arm64 alone, before the upload and again on the signing Mac.
+  - `make package` builds the daemon, the app and its frameworks for arm64 on any Mac. `tools/check-bundle.sh` refuses a package in which one of them is not arm64 alone, before the upload and again on the signing Mac.
 - **Not covered:** As with `app`, no job runs the app it builds.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-31 amendment, `.github/workflows/release.yml`.
 
