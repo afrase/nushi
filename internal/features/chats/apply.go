@@ -93,6 +93,10 @@ func (c *chat) callLocked(call model.Item) {
 	if it.Workflow != nil {
 		call.Workflow, call.TaskID = it.Workflow, it.TaskID
 	}
+	if now := call.BackgroundCommand; c.kind.inProcess() && now != nil && it.BackgroundCommand != nil && it.BackgroundCommand.State == model.RunRunning &&
+		c.started.IsZero() && !c.ownTurn { // it answers one that ends between turns, as Claude does (commandTaskLocked)
+		c.taskEndedLocked(call.ID, now.State)
+	}
 	was := it.Status
 	*it = call
 	c.callChangedLocked(it, was, false)

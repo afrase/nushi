@@ -1,6 +1,6 @@
 # 0170. Agents start chats and message other chats
 
-Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat; `chat_rename`), 2026-12-26 (a turn an agent ended) and 2026-12-28 (into a running turn). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
+Status: accepted, 2026-12-17, as a beta; amended 2026-12-22 (a title, model and effort for a new chat; `chat_rename`), 2026-12-26 (a turn an agent ended), 2026-12-28 (into a running turn) and 2026-12-30 (background work). Supersedes [0158](0158-an-agent-reads-the-other-chats.md)'s turned-down "tool that starts a chat" and its amendment of 2026-12-13 that nobody starts a chat; builds on [0043](0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md), [0168](0168-the-assistant-one-endless-chat.md)'s scheduled turns.
 
 ## Context
 An agent can read the other chats (0158) but can't act on them: the user still copies a brief from the assistant into a project chat, or opens a chat by hand for work an agent split off. The request: let agents start chats and send messages to other chats, the assistant included, while keeping loops, fan-out and forged marks out.
@@ -91,3 +91,18 @@ An agent asked for "opus" passes that as the model. Most agents' ids are longer 
 - An untrusted folder is refused as for `chat_new`. Every session has the tool but a hidden one.
 - Efforts aren't listed: they are the model's, and only a session on that model has them. A wrong one is still refused with those it takes.
 - Matching part of a name was considered and turned down: a new model could change what the same words start.
+
+## Amendment (2026-12-30): a turn's background work
+A sender heard `end="done"` as the turn ended though a Monitor it had started still watched, and nothing when Claude had answered the watch and the work was really done. The ended turn had been told, and Claude's own turns were nobody's. A background command was left out on purpose, since one may never end. A chat near the hop limit had no other way to report, as its own `chat_send` was refused.
+
+- **The turn's work** is the background tasks it started, and those the agent's own turns on them start in turn. What ran before is not, nor is what other turns start.
+- **A Monitor known to end is waited for**, with the agent's answer, as a subagent is: Claude's result says both `persistent: false` and a timeout. A minute past the timeout, or with either unsaid, it counts as any command.
+- **Any other command is told of at once**: `background="2"` in the note says how many still run. One more note comes once all have ended and the agent has answered, at the same hop and on the same budget. It is the last, whatever still runs then.
+- **Beside a server the rest never all ends.** So 30 minutes after the last of them ended or was answered, the second note goes too, and says what runs on. Checks that run side by side and end closer together than that are told of together.
+- **One second note at a time**: a sender that asks again meanwhile hears of all its work together. A note asks for none itself.
+- **An own turn on that work that fails** is told at once as failed. One the user stops tells nothing, as does the user's stop of the last command and the user's archive. An agent's stop or archive tells that it failed, but not the chat that did it. The agent quitting tells that too. A sleep the user asks for tells only a sender that has heard nothing yet.
+- **The second note is a courtesy, not a hold**: it keeps no chat awake, holds no restart or archive of the sender, lives in memory only, and is dropped with the switch off or when the first was refused.
+- **An answer that never comes** ends the wait after its 30 seconds (0056). Before, the sender waited until something else changed in the chat.
+- Deshi answers a command that ended between its turns too, so its chat now waits for that answer as Claude's does, also before a sleep or restart. The other agents' background commands aren't seen, so a turn of theirs is told as it ends.
+
+Turned down: waiting for every command (a server would hold the note for good), a note for each that ends (a chat that polls would wake its sender without end), guessing from the command's words which one is a server, and a hop or budget of its own for the note.

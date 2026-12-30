@@ -105,6 +105,34 @@ func TestAChatSendsToAnotherAndItRuns(t *testing.T) {
 	}
 }
 
+// A message whose turn leaves a Monitor watching tells its sender once, when
+// the watch has ended and Claude's own turn on that has.
+func TestAChatHearsOnceAWatchIsDone(t *testing.T) {
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	lead := a.start(&nushiv1.StartChatRequest{Folder: t.TempDir()})
+	worker := a.start(&nushiv1.StartChatRequest{Agent: "claude-fake", Folder: t.TempDir()})
+	if text, failed := callTool(t, d, keyOf(d, lead), "chat_send", map[string]any{"id": worker, "text": "monitor the build", "notify": true}); failed {
+		t.Fatalf("chat_send: %q", text)
+	}
+	session := a.get(worker).Chat.SessionId
+	until(t, "the watch", func() bool { st := a.get(worker).Status; return !st.Busy && st.Background == 1 })
+	if !d.history.EndBackground(session) { // the watch ends
+		t.Fatal("nothing to end")
+	}
+	until(t, "the watch's end", func() bool { return a.get(worker).Status.Background == 0 })
+	if n := len(a.fromChats(lead)); n != 0 {
+		t.Errorf("told %d times before Claude answered", n)
+	}
+	d.history.EndBackground(session) // and Claude's own turn on it comes
+	until(t, "the ended turn's label", func() bool { return len(a.fromChats(lead)) == 1 })
+	a.settled(lead)
+	prompts := d.history.Prompts(a.get(lead).Chat.SessionId)
+	if last := prompts[len(prompts)-1]; len(last) != 1 || !strings.HasSuffix(last[0], ` end="done"/>`) {
+		t.Errorf("the ended turn's prompt: %q", last)
+	}
+}
+
 // One chat's agent starts a chat with chat_new in its own folder, on its
 // own agent: the chat records who started it and runs the first message
 // as a turn of its own. A folder whose code for the agent nobody trusted

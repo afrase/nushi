@@ -483,7 +483,7 @@ func TestChatMessagesOffDropsThem(t *testing.T) {
 	testcheck.NoErr(t, err)
 	testcheck.NoErr(t, p.svc.Prompt(t.Context(), p.cb.id, model.Message{Text: "mine"}, SendQueue))
 	p.cb.mu.Lock()
-	p.cb.ended = append(p.cb.ended, endedTurn{to: p.ca.id, end: model.ChatEndedDone})
+	p.cb.ended = append(p.cb.ended, &endedTurn{to: p.ca.id, end: model.ChatEndedDone})
 	p.cb.mu.Unlock()
 	off.Store(true)
 	p.svc.DropChatMessages()

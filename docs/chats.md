@@ -616,6 +616,13 @@ Disable **Settings › General › Chats › Agents can message chats** to block
 
 Click **From** to open the sender. A received message can't be rewound, recalled with ↑ or returned to your draft by **Stop**. With `notify`, the sender is told once the recipient finishes its work, in its running turn or in a new one. It can read the answer with `chat_read`.
 
+What the recipient's turn leaves in the background decides when the sender hears:
+
+- **Once, when all is done**, after subagents, workflows and Claude's Monitors with a timeout. Nushi waits for the agent's answer to them too.
+- **At once and at most once more** when another command still runs, because it may never end. The first notice says how many run. The second comes when they have ended and the agent has answered, or 30 minutes after the last one that ended if others run on. A server that never ends brings no second notice.
+
+You end the wait when you stop the agent's answer or the command, or archive the recipient. A restart of Nushi forgets a second notice. Nushi sees the background commands of Claude and Deshi only.
+
 Nushi limits consecutive turns started by other chats to 10 until you send a message or a schedule runs. A single request allows at most 100 messages and new chats combined. Agent permission settings apply. Freehand, OpenCode and Deshi can act without asking.
 
 ### What agents can change across chats

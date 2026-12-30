@@ -106,6 +106,7 @@ func (c *chat) endOwnTurnLocked(end model.TurnEnd, failure string) {
 	if !c.ownTurn {
 		return
 	}
+	c.wentOnLocked(end) // before the chat reads as settled
 	c.ownTurn, c.ownNoted = false, false
 	c.stopOwnQuietLocked()
 	c.lookRelatedLocked()
@@ -138,7 +139,8 @@ func (c *chat) beginOwnTurnLocked() {
 	c.ownTurn = true
 	c.beginUsageLocked()
 	c.turnFrom = len(c.items) // its notice, or its first step
-	c.answeredLocked()        // the turn holds the chat from here
+	c.ownBegan, c.ownOn = c.turnFrom, c.answering.calls
+	c.answeredLocked() // the turn holds the chat from here
 	c.statusChangedLocked()
 }
 

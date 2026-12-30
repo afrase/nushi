@@ -12,7 +12,8 @@ import (
 // take a while.
 
 // eachMinute records what the agents run (record.go), puts the chats that
-// idled long enough to sleep (doze), then lets go of the items of those no
+// idled long enough to sleep (doze), tells the chats that waited long enough
+// for another's background work, then lets go of the items of those no
 // client shows (letGoLocked), each minute until the service's life ends.
 func (s *Service) eachMinute() {
 	tick := time.NewTicker(time.Minute)
@@ -32,6 +33,7 @@ func (s *Service) eachMinute() {
 		}
 		for _, c := range open {
 			c.mu.Lock()
+			c.tellEndedLocked() // what waits for a time to pass (ended_turn.go)
 			c.letGoLocked()
 			c.mu.Unlock()
 		}

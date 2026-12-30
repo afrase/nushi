@@ -267,6 +267,7 @@ func (s *Service) StopTask(ctx context.Context, chatID, callID string) error {
 		c.mu.Unlock()
 		return errors.New("that task isn't running")
 	}
+	c.workStoppedLocked(callID)
 	if sa := call.Subagent; sa != nil && sa.Session != "" && c.agent != nil {
 		agent, sid := c.agent, sa.Session
 		c.logLocked().Info("stopping a subagent", "call", callID)

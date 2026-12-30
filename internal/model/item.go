@@ -455,10 +455,12 @@ type Message struct {
 // FromChat is the chat a message came from (ADR 0170): its id, and its
 // title when the message was sent, the fallback for its live one. Ended
 // is, on the label of a turn a chat was told ended (notify), how it
-// ended there: "done" or "failed"; "" on a message.
+// ended there: "done" or "failed"; "" on a message. Background is then how
+// many of the commands it started still ran as it was told.
 type FromChat struct {
-	ID, Title string
-	Ended     string `json:",omitempty"`
+	ID, Title  string
+	Ended      string `json:",omitempty"`
+	Background int    `json:",omitempty"`
 }
 
 // The ends a FromChat label says.
