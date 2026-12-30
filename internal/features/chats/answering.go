@@ -97,5 +97,6 @@ func (c *chat) answerQuietPassed(gen int) {
 	if c.started.IsZero() && !c.ownTurn { // else the turn's end does
 		c.wishedLocked(model.TurnDone)
 	}
+	c.tellEndedLocked()     // a turn another chat asked to hear of: no answer follows it (from_chat.go)
 	c.pendingChanceLocked() // an Ultracode that waited for the answer (pending.go)
 }

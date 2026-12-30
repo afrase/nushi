@@ -444,6 +444,34 @@ func TestNotifyWaitsForTheBackground(t *testing.T) {
 	eventually(t, p.ca, func() bool { return len(endedLabels(p.ca)) == 1 })
 }
 
+// A background subagent whose end the agent never answers keeps the sender
+// waiting for the answer's quiet, and no longer.
+func TestNotifyOnceNoAnswerCame(t *testing.T) {
+	q := &quiets{}
+	p := newChatPair(t, Options{Timing: Timing{AnswerAfter: q.after}})
+	p.b.gate = make(chan struct{})
+	_, err := p.svc.PromptFrom(t.Context(), p.cb.id, p.from(true), "Update the seed list.")
+	testcheck.NoErr(t, err)
+	eventually(t, p.cb, func() bool { return p.cb.turnRun != nil })
+	p.cb.mu.Lock()
+	p.cb.addLocked(model.Item{ID: "sort", Kind: model.ToolCall, Title: "Sort the seeds", Subagent: &model.Subagent{State: model.RunRunning}})
+	p.cb.mu.Unlock()
+	p.b.release()
+	idle(t, p.cb)
+	p.cb.mu.Lock()
+	p.cb.itemLocked("sort").Subagent = &model.Subagent{State: model.RunDone}
+	p.cb.taskEndedLocked("sort", model.RunDone)
+	p.cb.statusChangedLocked()
+	if len(p.cb.ended) != 1 {
+		t.Errorf("before the quiet passed: ended %+v", p.cb.ended)
+	}
+	p.cb.mu.Unlock()
+	if n := q.pass(); n != 1 {
+		t.Fatalf("%d waits for an answer passed, want 1", n)
+	}
+	eventually(t, p.ca, func() bool { return len(endedLabels(p.ca)) == 1 })
+}
+
 // The setting off drops every queued message from a chat, and every
 // ended turn not yet told; the user's stay. With it off, none is taken.
 func TestChatMessagesOffDropsThem(t *testing.T) {
