@@ -697,6 +697,8 @@ Press ⌃\` to show the terminals under a chat. Each new tab starts in the chat�
 
 Double-click and drag to select words, triple-click and drag for lines, or hold ⌥ for a block. ⇧-click extends the selection. Hold ⇧ while dragging if the program uses the mouse.
 
+⌘-click (Ctrl-click on Linux) a URL to open it in your browser. Click a file path the same way. A location such as `lib/main.dart:42:5` opens at line 42 in Changes if the file is in the chat’s folder. A path without a line opens in Changes if listed there. Other paths open in the file manager. Links can wrap across rows.
+
 [The daemon runs the shells](adr/0022-the-daemon-owns-terminals.md). You can quit the app and reconnect to a running command. The daemon keeps the last 1 MB of output in memory. [Cleared text stays hidden](https://github.com/afrase/nushi/issues/122) when you reconnect.
 
 A daemon restart ends the shells. Nushi [saves tab details](adr/0027-what-lives-only-in-memory.md) in `terminals.json`, including names, order and folders. It discards output, input and environment variables. When you use a restored tab, Nushi starts a new shell without repeating the command. Linux restores the last working folder. Other systems use the original folder. If that folder is gone, the shell starts in the chat’s folder.

@@ -26,12 +26,18 @@ final _stop = RegExp(r'''[\s"'`()<>\[\]{}|]''');
 String clickTarget(Terminal terminal, CellOffset at) =>
     terminal.hyperlinkAt(at) ?? wordAt(terminal, at);
 
-/// The word under [at] on its line.
+/// The word under [at], across soft wraps but never a newline. Split at a
+/// cell boundary, not a string index: a character can span two cells.
 String wordAt(Terminal terminal, CellOffset at) {
-  if (at.y < 0 || at.y >= terminal.buffer.lines.length) return '';
-  final line = terminal.buffer.lines[at.y];
-  final left = line.getText(0, at.x);
-  final right = line.getText(at.x);
+  final buffer = terminal.buffer;
+  final row = buffer.getLineBoundary(at);
+  if (row == null || !row.contains(at)) return '';
+  final line = buffer.lines[at.y];
+  final cell = at.x > 0 && line.getWidth(at.x - 1) == 2
+      ? CellOffset(at.x - 1, at.y)
+      : at;
+  final left = buffer.getText(BufferRangeLine(row.begin, cell));
+  final right = buffer.getText(BufferRangeLine(cell, row.end));
   final start = left.lastIndexOf(_stop) + 1;
   final end = right.indexOf(_stop);
   return left.substring(start) + (end < 0 ? right : right.substring(0, end));
@@ -55,26 +61,40 @@ String wordAt(Terminal terminal, CellOffset at) {
     path = '$folder/$path';
   }
   path = File(path).absolute.uri.normalizePath().toFilePath();
-  if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {
+  final type = FileSystemEntity.typeSync(path);
+  if (type == FileSystemEntityType.notFound) {
     return (url: null, path: null, line: null);
   }
-  return (url: null, path: path, line: int.tryParse(m[2] ?? ''));
+  final line = type == FileSystemEntityType.file
+      ? int.tryParse(m[2] ?? '')
+      : null;
+  return (
+    url: null,
+    path: path,
+    line: line != null && line > 0 && line < 1 << 31 ? line : null,
+  );
 }
+
+/// A file clicked in the terminal: absolute path and one-based line, or
+/// zero when the link didn't name a line.
+typedef TerminalLocation = ({String path, int line});
 
 /// Opens a URL in the browser, saying under [context] why when it doesn't
 /// open, or shows a file: in the Changes view when [showChange] takes it
-/// (it's changed), else in Finder.
+/// (a change or a line in the chat's folder), else in the file manager.
 Future<void> openLink(
   BuildContext context,
   String word,
   String folder,
-  Future<bool> Function(String path) showChange,
+  Future<bool> Function(TerminalLocation file) showChange,
 ) async {
   final link = linkOf(word, folder);
   if (link.url case final url?) {
     await openLinkOrSay(context, url);
   } else if (link.path case final path?) {
-    if (!await showChange(path)) await native.desktop.reveal(path);
+    if (!await showChange((path: path, line: link.line ?? 0))) {
+      await native.desktop.reveal(path);
+    }
   }
 }
 

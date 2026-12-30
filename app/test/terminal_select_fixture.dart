@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.connect.client.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' as pb;
+import 'package:nushi/terminals/terminal_find.dart';
 import 'package:nushi/terminals/terminal_panel.dart';
 import 'package:nushi/terminals/terminal_session.dart';
 import 'package:nushi/terminals/terminals.dart';
@@ -30,7 +31,7 @@ Future<(FakeShells, TermSession)> openTerminal(
   WidgetTester tester, {
   String? replay,
   String folder = '/tmp/veg',
-  Future<bool> Function(String path)? showChange,
+  Future<bool> Function(TerminalLocation file)? showChange,
 }) async {
   final fake = FakeDaemon([]);
   final info = pb.Terminal(
@@ -51,7 +52,7 @@ Future<void> showPanel(
   WidgetTester tester,
   Terminals terms,
   String chatId, {
-  Future<bool> Function(String path)? showChange,
+  Future<bool> Function(TerminalLocation file)? showChange,
 }) async {
   await tester.pumpWidget(
     themed(
