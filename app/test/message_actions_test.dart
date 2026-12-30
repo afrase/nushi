@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/toast.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/drawn.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/settings/settings.dart' show vimKeys;
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/transcript/items.dart';
+import 'package:nushi/transcript/message_actions.dart';
 import 'package:nushi/transcript/selection_lines.dart';
 
 import 'fake_daemon.dart';
@@ -66,7 +72,66 @@ Future<(Daemon, List<String>)> _hovered(
   return (d, copied);
 }
 
+final Finder _check = find.byWidgetPredicate(
+  (w) => w is CustomPaint && w.painter is CheckPainter,
+);
+
 void main() {
+  setUpAll(loadFonts);
+
+  testWidgets('Reduce Motion shows a still check; another copy renews it', (
+    tester,
+  ) async {
+    final copied = clipboardCopies(tester);
+    await tester.pumpWidget(
+      themed(const Center(child: CopyAction('tide')), still: true),
+    );
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Copy message'));
+      await tester.pump();
+      expect(_check, findsOne);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(_check, findsOne);
+    }
+    expect(copied, ['tide', 'tide']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byIcon(Icons.content_copy), findsOne);
+  });
+
+  for (final fail in [false, true]) {
+    testWidgets(
+      'a pending clipboard write waits for its result, failure: $fail',
+      (tester) async {
+        final write = Completer<void>();
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') await write.future;
+            return null;
+          },
+        );
+        await tester.pumpWidget(
+          themed(const Center(child: CopyAction('tide'))),
+        );
+        await tester.tap(find.byTooltip('Copy message'));
+        await tester.pump();
+        expect(find.bySemanticsLabel('Copied'), findsNothing);
+        expect(_check, findsNothing);
+        if (fail) {
+          write.completeError(
+            PlatformException(code: 'denied', message: 'No clipboard'),
+          );
+        } else {
+          await tester.pumpWidget(themed(const SizedBox()));
+          write.complete();
+        }
+        await tester.pumpAndSettle();
+        expect(_check, findsNothing);
+        expect(tester.widget<ToastLine>(find.byType(ToastLine)).failed, fail);
+        expect(find.text('Copied'), fail ? findsNothing : findsOne);
+      },
+    );
+  }
   test('a date and time as the tooltip says it', () {
     expect(fullTime(DateTime(2026, 11, 1, 8, 45)), 'Nov 1, 2026, 8:45 AM');
     expect(fullTime(DateTime(2026, 1, 9, 12, 5)), 'Jan 9, 2026, 12:05 PM');
@@ -92,9 +157,16 @@ void main() {
     await tester.pump();
     expect(copied, ['Run the suite']);
     await tester.pump();
-    expect(find.text('Copied'), findsOneWidget);
-    // Plain: a copy that worked is no failure (not the failure's look).
-    expect(tester.widget<ToastLine>(find.byType(ToastLine)).failed, isFalse);
+    await tester.pump(Motion.enter ~/ 3);
+    expect(find.byType(ToastLine), findsNothing);
+    expect(find.bySemanticsLabel('Copied'), findsOne);
+    expect(find.byIcon(Icons.content_copy), findsNothing);
+    await render(tester, find.byType(CopyAction), 'copy-flip');
+    await tester.pump(Motion.enter);
+    expect(_check, findsOne);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.content_copy), findsOne);
     await tester.tap(find.byTooltip('Rewind to here\u2002Esc Esc'));
     expect(rewound, 1);
     d.dispose();

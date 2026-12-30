@@ -40,7 +40,7 @@ Use fill to distinguish adjacent surfaces (ADR [0111](adr/0111-surfaces-and-floa
 
 Use `line` for internal dividers and the composer edge. Use `floatLine` for floating elements. Fields use `fieldBorder`, `fieldBorderHover`, `focus` with a caret and `crashed` for errors.
 
-Draw focus rings inside the composer in command mode and inside the transcript in Vim mode. The composer uses `codeBlock` and `focus` at 3:1 or better (`command_mode.dart`, ADR [0148](adr/0148-a-message-starting-with-bang-runs-a-command.md)). The Vim ring is 2 points wide.
+Draw focus rings inside the composer in command mode and inside the transcript in Vim mode. The composer uses `codeBlock` and `focus` at 3:1 or better (`command_mode.dart`, ADR [0148](adr/0148-a-message-starting-with-bang-runs-a-command.md)). On a user edit that enters command mode, trace both edges toward Run over `Motion.enter`. Keep the full ring visible from the start. The Vim ring is 2 points wide.
 
 Keep text greys at least 6 L* apart (`tokens_test`). Set `textMuted` at AA and `textSecondary` halfway to `text`. Published colours leave less separation in both Tokyo Night sets, Catppuccin Latte and dark Solarized.
 
@@ -70,7 +70,7 @@ Use `accent` for primary buttons and active switches, `accentPressed` during a p
 
 `ChatDot` and `PhaseDot` distinguish states by shape even with Reduce Motion. For a working chat, the dot and ring swell together every 2.4 seconds. The ring stays visible at rest so the mark still differs from Done.
 
-Every 3.9 seconds the background dots rotate twice, merge and separate. Keep them still in collapsed groups, in the background and with Reduce Motion. For sleeping chats, keep the dot slot empty. Use half-strength `textMuted` for the agent mark (`recededColor`). Keep the italic title (`recededTitle`) and the phone’s project name in full `textMuted` so they read at 4.5:1. Show the moon only in the header. Use `textSecondary` on `raised` for states that require no action.
+Every 3.9 seconds the background dots rotate twice, merge and separate. Keep them still in collapsed groups, in the background and with Reduce Motion. For sleeping chats, keep the dot slot empty. Use half-strength `textMuted` for the agent mark (`recededColor`). Keep the italic title (`recededTitle`) and the phone’s project name in full `textMuted` so they read at 4.5:1. Show the moon only in the header. When a message sent here wakes the chat, turn the moon into the working ripple as the word changes. Skip it on a reconnect. Use `textSecondary` on `raised` for states that require no action.
 
 Only `lib/github` uses `githubGood` and `githubGoodSoft` for GitHub’s green indicators. They match `done` unless the theme uses yellow, as in Tokyo Night, Nord, Solarized, Gruvbox and One Dark. Elsewhere, keep `done` for completed tasks and added lines.
 
@@ -218,7 +218,7 @@ A distinct `runningLabel` such as "Saving…" appears immediately after a small 
 | `SendButton` | Send actions. For a side chat, use `SplitButton` with `sendSplit`, a second menu row or a right-click menu (`send_where.dart`). | Use a quiet `Button` with an arrow beside the primary merge action (ADR [0137](adr/0137-the-pull-request-tab-follows-githubs-page.md)). |
 | `WideButton` | Full row on a window or pane. Its `KeyCap` yields to the label (`GivesWay`). | Keep outside cards and bars. |
 | `MenuField` | Pick a value on `lifted`. Use `compact` in headers and rows or `pill` in the composer. For `waiting`, replace ▾ with a clock in `accentInk`. Mark the menu row Queued (`MenuEntry.pillTone`, ADR 0060). | `MenuButton` for actions |
-| `Segmented` | Short choices, chat tabs (`roomy`), Settings and JSON, or form values. Use `onCard` on cards and dialogs. For `waits`, mute the label and add a `needs` icon that explains the wait. Keep the segment clickable. `busy` replaces the icon with a spinner. | `PlainTabs` for related views (ADR [0071](adr/0071-one-look-for-tabs.md)) |
+| `Segmented` | Short choices, chat tabs (`roomy`), Settings and JSON, or form values. Slide the raised face under the labels, with the same timing as a plain tab’s underline. Change the value at once. Use `onCard` on cards and dialogs. For `waits`, mute the label and add a `needs` icon that explains the wait. Keep the segment clickable. `busy` replaces the icon with a spinner. | `PlainTabs` for related views (ADR [0071](adr/0071-one-look-for-tabs.md)) |
 | `PlainTabs` (`plain_tabs.dart`), `InboxTabs` on the phone (`phone/inbox_parts.dart`) | Views of one subject, such as pull request sections or history filters. Files use `PaneTabs`. | `Segmented` for form values |
 | `AgentTabs` (`agent_tabs.dart`) | Installed agents (`Agent.path`) in daemon order. Give each a mark, name and focus stop. Use w500 widths on `raised`, with `text` on `segment` for the selection. Enter and Space select. | Move overflow into More. Keep the selected agent visible. A choice from More takes the last slot until another menu choice. Truncate the name before hiding More. |
 | `PathBar` (`path_bar.dart`) | Folder picker below the title. Use a filled `MenuField` with recent folders and Choose folder…. Show the last folder in `text` w500 and parents in `textSecondary`. Collapse the middle first, then the root. | `ScopeBar` gives the path two thirds of the row. Put search below it in narrow panes. For chats use `FolderButton`. |
@@ -305,7 +305,7 @@ New chat and Settings are `PhoneGroup`s (`phone/groups.dart`): rows on one `rais
 
 - Pick one of a group's rows with `PhoneChoice`: a mark, the label, its detail under it, both whole. The picked row has the `selected` fill and a check. Keep the check's room on the others.
 - On New chat, run dividers the full width of the choices. Align the bottom bar's contents with both edges of the Agent and Folder cards using `PhoneGroup.margin`.
-- New chat has the agents first, then the folders. It opens on the last used of each. Up to four agents all show. Of more, show three in their order, the one it opened on among them, then how many more there are, so another folder is in reach without a scroll. Asked for, they all show and stay. Show five folders with their paths, then how many more there are, No folder and a field for another path. The folders in sight always include the one it opened on.
+- New chat has the agents first, then the folders. It opens on the last used of each. Up to four agents all show. Of more, show three in their order, the one it opened on among them, then how many more there are, so another folder is in reach without a scroll. Asked for, they all show and stay. Show five folders with their paths, then how many more there are, No folder and a field for another path. The folders in sight always include the one it opened on. On a tap, unfold the older folders from the height of the More row over `Motion.standard`, no matter how many there are. Keep Start chat fixed and guard the rows that replace or move under the finger.
 - **Start chat** stays under the lists and over the keyboard (`StartBar`), with what it would start in words, as the picked rows may be out of sight. That is the agent "in" the folder's path, on one line. A path too long for it keeps its end after `…/`, and a screen reader has all of it. What it says is what starts: the agent stays the one shown until it's tapped or the computer's agents change, and then a press on its way starts nothing. On a phone's side both are on one line.
 - Why a start failed shows over the lists, above Start chat (`StartFailure`). It scrolls in the room there is with its × beside it, and goes with the next start or the screen. It takes no other toast along.
 - What a folder runs is asked in a `TrustDialog`. It comes where Start chat was, so its ways on start deaf to a finger (`Settled`). Cancel doesn't. What runs scrolls over the buttons with its thumb in sight (`ThumbScroll`), or with the buttons at its end where there's little room.
@@ -325,7 +325,11 @@ Use one level of cards without outlines (ADR [0111](adr/0111-surfaces-and-floati
 - Use `dot` for running agents, phases and worktrees without state text. Use `stalled` in `needs` with "no activity" for a stalled run. Removed worktrees use `muted` in `textMuted` and keep their final shape (`worktreeMark`, ADR [0081](adr/0081-related-worktrees.md)).
 - List future phases last (ADR [0141](adr/0141-a-workflow-shows-its-plan.md)). Use the `planned` ring (`StepRing`), a regular `textSecondary` title and "planned" in place of a count. After completion use "not reached". Omit the chevron if there is nothing to expand.
 
-Jump to latest shows ↓ on hover or focus. While work runs, use `Logo(turning:)` on `pulseClock` in `running` at 0.8 of the face with rings at least 1.5 thick. The amber Needs you pill takes priority.
+On a successful **Copy message**, flip the pages into a `done` check and announce “Copied”. Keep the check still under Reduce Motion. Use a toast instead for `/copy` or if the button has gone away.
+
+In a plan, update the count immediately and ease the progress bar over `Motion.standard`. As a step draws its check, pass the running dot to the next visible step. Don’t move the dot across skipped steps or between plans.
+
+Jump to latest shows ↓ on hover or focus. While work runs, use `Logo(turning:)` on `pulseClock` in `running` at 0.8 of the face with rings at least 1.5 thick. Straighten the outer ring into the arrow over `Motion.standard` and reverse on exit. Keep the target fixed. The amber Needs you pill takes priority.
 
 ### Vim mode
 

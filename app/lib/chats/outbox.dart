@@ -48,14 +48,20 @@ class Outbox {
   String? _answered;
   int _marks = 0;
 
+  /// The most recent local send, even to a sleeping chat (which doesn't
+  /// show a pending message). Its header can tell a send from a reconnect.
+  int? get lastSend => _lastSend;
+  int? _lastSend;
+
   /// Notes a message this app sends after [last], the chat's last item
   /// (null for none): what [unanswer] takes back with the token returned
   /// when no message comes of it.
   ({int mark, String? was}) answer(String? last) {
     final was = _answered;
     _answered = last;
+    final mark = _lastSend = ++_marks;
     _changed();
-    return (mark: ++_marks, was: was);
+    return (mark: mark, was: was);
   }
 
   /// No message came of the send [answer] noted for [token] (it failed,
@@ -64,6 +70,7 @@ class Outbox {
   void unanswer(({int mark, String? was}) token) {
     if (token.mark != _marks) return;
     _answered = token.was;
+    _lastSend = null;
     _changed();
   }
 

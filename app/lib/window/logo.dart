@@ -17,12 +17,17 @@ class Logo extends StatelessWidget {
     this.turning = false,
     this.outerTurn = LogoPainter.driftOuter,
     this.innerTurn = LogoPainter.driftInner,
+    this.arrow,
     super.key,
   });
 
   final Color color;
   final double size;
   final bool turning;
+
+  /// On the jump button, how far the rings have straightened into an
+  /// arrow, and the icon size they meet at.
+  final ({double progress, double size})? arrow;
 
   /// How long the outer ring takes to go round once, turning.
   final Duration outerTurn;
@@ -38,6 +43,7 @@ class Logo extends StatelessWidget {
       painter: LogoPainter(
         color,
         turning: turns,
+        arrow: arrow,
         outerTurn: outerTurn,
         innerTurn: innerTurn,
         repaint: turns ? loopRepaintOf(context) : null,
@@ -73,11 +79,16 @@ class LogoPainter extends CustomPainter {
     required this.turning,
     this.outerTurn = driftOuter,
     this.innerTurn = driftInner,
+    this.arrow,
     super.repaint,
   });
 
   final Color color;
   final bool turning;
+
+  /// On the jump button, how far the rings have straightened into an
+  /// arrow, and the icon size they meet at.
+  final ({double progress, double size})? arrow;
 
   /// How long the outer ring takes to go round once.
   final Duration outerTurn;
@@ -107,6 +118,8 @@ class LogoPainter extends CustomPainter {
     final u = size.shortestSide / 76;
     final c = size.center(Offset.zero);
     final (outer, inner) = turned;
+    final p = arrow?.progress ?? 0;
+    final left = 1 - p;
     double spin(double r) => r == _rings.first.$1 ? outer : inner;
     for (final (r, stroke, n, share, rot) in _rings) {
       final paint = Paint()
@@ -118,26 +131,81 @@ class LogoPainter extends CustomPainter {
       // Less the round caps' reach, so the gaps stay as wide.
       final sweep = period * share - paint.strokeWidth / (r * u);
       for (var k = 0; k < n; k++) {
-        canvas.drawArc(
-          Rect.fromCircle(center: c, radius: r * u),
-          rot * pi / 180 + k * period + spin(r),
-          sweep,
-          false,
-          paint,
-        );
+        final start = rot * pi / 180 + k * period + spin(r);
+        if (arrow case final target? when r == _rings.first.$1) {
+          _straighten(canvas, paint, c, r * u, start, sweep, k, target);
+        } else {
+          if (p > 0) {
+            paint.color = color.withValues(alpha: color.a * left * left);
+          }
+          canvas.drawArc(
+            Rect.fromCircle(center: c, radius: r * u * left),
+            start,
+            sweep,
+            false,
+            paint,
+          );
+        }
       }
     }
     final bead = Paint()..color = color;
     for (final (r, deg, s) in _beads) {
       final a = deg * pi / 180 + spin(r);
-      canvas.drawCircle(c + Offset(cos(a), sin(a)) * r * u, s * u, bead);
+      canvas.drawCircle(
+        c + Offset(cos(a), sin(a)) * r * u * left,
+        s * u * left,
+        bead,
+      );
     }
-    canvas.drawCircle(c, 5.6 * u, Paint()..color = _light);
+    final tip = p * (arrow?.size ?? 0) * 6.6 / 24;
+    canvas.drawCircle(
+      c + Offset(0, tip),
+      5.6 * u * (1 - p * p * p * p),
+      Paint()..color = _light,
+    );
+  }
+
+  // The outer arcs become the two halves of the shaft and the two wings,
+  // in the 24-unit grid of the arrow_downward icon. Sample only in flight.
+  static const List<(Offset, Offset)> _strokes = [
+    (Offset.zero, Offset(0, 6.6)),
+    (Offset(0, 6.6), Offset(-6.6, 0)),
+    (Offset(0, -7), Offset.zero),
+    (Offset(6.6, 0), Offset(0, 6.6)),
+  ];
+
+  void _straighten(
+    Canvas canvas,
+    Paint paint,
+    Offset center,
+    double radius,
+    double start,
+    double sweep,
+    int index,
+    ({double progress, double size}) to,
+  ) {
+    final (a, b) = _strokes[index];
+    final unit = to.size / 24;
+    final path = Path();
+    for (var i = 0; i <= 14; i++) {
+      final f = i / 14;
+      final arc = Offset.fromDirection(start + sweep * f, radius);
+      final line = Offset.lerp(a, b, f)! * unit;
+      final at = center + Offset.lerp(arc, line, to.progress)!;
+      if (i == 0) {
+        path.moveTo(at.dx, at.dy);
+      } else {
+        path.lineTo(at.dx, at.dy);
+      }
+    }
+    paint.strokeWidth = leastStroke + (2 * unit - leastStroke) * to.progress;
+    canvas.drawPath(path, paint);
   }
 
   @override
   bool shouldRepaint(LogoPainter old) =>
       old.color != color ||
+      old.arrow != arrow ||
       old.turning != turning ||
       old.outerTurn != outerTurn ||
       old.innerTurn != innerTurn;

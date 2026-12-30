@@ -120,6 +120,7 @@ class _PinnedPlanState extends State<PinnedPlan> {
   Widget build(BuildContext context) {
     final shown = _shown;
     final touch = TouchTargets.of(context);
+    final cardKey = ValueKey((widget.chat, shown?.id));
     // It grows and folds with its bottom edge where it is: the card
     // stands on the composer, and its steps on the summary line. Only the
     // fold eases its height, so a change inside shows at once rather than
@@ -131,6 +132,7 @@ class _PinnedPlanState extends State<PinnedPlan> {
           : touch
           ? _Card(
               shown,
+              key: cardKey,
               working: _working,
               open: _phoneOpen,
               onToggle: () => setState(() => _phoneOpen = !_phoneOpen),
@@ -139,6 +141,7 @@ class _PinnedPlanState extends State<PinnedPlan> {
               valueListenable: planCollapsed,
               builder: (context, collapsed, _) => _Card(
                 shown,
+                key: cardKey,
                 working: _working,
                 open: !collapsed,
                 onToggle: () => planCollapsed.value = !collapsed,
@@ -155,6 +158,7 @@ class _Card extends StatelessWidget {
     required this.working,
     required this.open,
     required this.onToggle,
+    super.key,
   });
 
   final Item plan;
@@ -375,6 +379,7 @@ class _StepsState extends State<_Steps> {
               e.status,
               working: widget.working,
               key: _keys[i],
+              previous: i == 0 ? null : widget.steps[i - 1].status,
             ),
         ],
       ),

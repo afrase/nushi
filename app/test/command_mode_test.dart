@@ -8,11 +8,13 @@ import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/command_mode.dart';
 import 'package:nushi/composer/completions.dart';
 import 'package:nushi/composer/composer.dart';
+import 'package:nushi/composer/composer_card.dart';
 import 'package:nushi/composer/output_card.dart';
 import 'package:nushi/controls/controls.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/spelling/spell_check.dart';
@@ -120,6 +122,68 @@ void main() {
 
     await _type(tester, ' !git status');
     expect(_inCommandMode(tester), isFalse, reason: 'a space first: a message');
+    await _end(tester, d);
+  }, variant: onMac);
+
+  testWidgets('only entering command mode by editing traces the ring', (
+    tester,
+  ) async {
+    final (_, _, d, chat) = await _box(tester);
+    final trace = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.foregroundPainter is CommandTrace,
+    );
+    chat.draft.restore({'text': '!pwd'});
+    await tester.pump();
+    expect(_inCommandMode(tester), isTrue);
+    expect(trace, findsNothing);
+    await _type(tester, '');
+    await _type(tester, '!');
+    expect(trace, findsOne);
+    expect(find.byTooltip(withKey('Run', '⏎')), findsOne);
+    await tester.pump();
+    await tester.pump(Motion.enter ~/ 2);
+    await _type(tester, '!pwd');
+    final ink =
+        tester.widget<CustomPaint>(trace).foregroundPainter! as CommandTrace;
+    expect(ink.ms, 120);
+    expect(
+      trace,
+      paints
+        ..path()
+        ..path()
+        ..path()
+        ..path()
+        ..path()
+        ..path(),
+    );
+    await render(tester, find.byType(BoxCard), 'command-trace');
+    await tester.pump(Motion.enter ~/ 2);
+    expect(trace, findsNothing);
+    await _type(tester, '!pwd ');
+    expect(trace, findsNothing);
+    await _type(tester, 'pwd');
+    await _type(tester, '!pwd');
+    expect(trace, findsOne);
+    await _type(tester, 'pwd');
+    expect(trace, findsNothing);
+    await _end(tester, d);
+  }, variant: onMac);
+
+  testWidgets('Reduce Motion keeps the command ring without the trace', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final (_, _, d, _) = await _box(tester);
+    await _type(tester, '!pwd');
+    expect(_inCommandMode(tester), isTrue);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.foregroundPainter is CommandTrace,
+      ),
+      findsNothing,
+    );
     await _end(tester, d);
   }, variant: onMac);
 

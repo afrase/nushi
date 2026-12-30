@@ -45,7 +45,7 @@ Use the left rail to jump to pinned replies. Claude's fast model titles Claude p
 
 ### Copy text
 
-- **Copy message** copies Markdown. Use `/copy` for the agent's latest reply or `/copy 2` for the preceding one ([ADR 0075](adr/0075-copy-is-nushis-own-command.md)).
+- **Copy message** copies Markdown. A check replaces the copy icon briefly when the clipboard write succeeds. Use `/copy` for the agent's latest reply or `/copy 2` for the preceding one ([ADR 0075](adr/0075-copy-is-nushis-own-command.md)).
 - **⌘C**, Vim `y` and **Copy** preserve Markdown structure across selections. Text entirely inside one formatted element copies as plain text. **⇧⌘C** copies the visible text, with tabs between table cells.
 - Swap the defaults under **Settings › General › Chats › Copy selected text as**. The phone offers both formats and defaults to Markdown. Markdown previews, GitHub and Jira use the same rules ([ADR 0161](adr/0161-a-selection-copies-as-markdown.md)).
 

@@ -5,6 +5,7 @@ import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/drawn.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/plan_relay.dart';
 import 'package:nushi/transcript/plan_view.dart';
 
 import 'fake_daemon.dart';
@@ -50,6 +51,19 @@ bool _ringing(WidgetTester tester) => tester
     .widgetList<CustomPaint>(find.byType(CustomPaint))
     .any((p) => p.painter is StatusMark && (p.painter! as StatusMark).ringing);
 
+double _fill(WidgetTester tester) => tester
+    .widget<FractionallySizedBox>(
+      find.descendant(
+        of: find.byType(PlanProgress),
+        matching: find.byType(FractionallySizedBox),
+      ),
+    )
+    .widthFactor!;
+
+final Finder _relay = find.byWidgetPredicate(
+  (w) => w is CustomPaint && w.painter is PlanRelay,
+);
+
 void main() {
   setUpAll(loadFonts);
 
@@ -75,6 +89,11 @@ void main() {
     await tester.pumpWidget(_app(PlanView(merged, chat)));
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 100));
+    final dot = tester.widget<CustomPaint>(_relay).painter! as PlanRelay;
+    expect(dot.offset.dx, closeTo(-9, 0.1));
+    expect(dot.offset.dy, closeTo(-dot.distance / 2, 0.1));
+    expect(_fill(tester), inExclusiveRange(1 / 3, 2 / 3));
+    await render(tester, find.byType(PlanView), 'plan-relay');
     final drawing = _checks(tester);
     expect(drawing.first, 1);
     expect(drawing.last, inExclusiveRange(0, 1));
@@ -82,7 +101,30 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(_checks(tester), [1, 1]);
+    expect(_relay, findsNothing);
+    expect(_fill(tester), 2 / 3);
     expect(tester.binding.hasScheduledFrame, isFalse); // nothing at rest
+  });
+
+  testWidgets('a jump skips the relay; a replacement starts at its own count', (
+    tester,
+  ) async {
+    final first = _plan([
+      ('One', 'in_progress'),
+      ('Two', 'pending'),
+      ('Three', 'pending'),
+    ]);
+    final chat = _chat(first);
+    await tester.pumpWidget(_app(PlanView(first, chat)));
+    await tester.pumpWidget(_app(PlanView(merged, chat)));
+    expect(_relay, findsNothing);
+    expect(_fill(tester), 0);
+    final next = _plan([('One', 'completed'), ('Two', 'in_progress')])
+      ..id = 'other';
+    await tester.pumpWidget(_app(PlanView(next, chat)));
+    expect(_checks(tester), [1]);
+    expect(_fill(tester), 0.5);
+    expect(_relay, findsNothing);
   });
 
   testWidgets('a loaded plan shows still', (tester) async {
@@ -121,6 +163,8 @@ void main() {
     chat.items[1] = merged;
     await tester.pumpWidget(_app(PlanView(merged, chat), still: true));
     expect(_checks(tester), [1, 1]); // whole at once
+    expect(_fill(tester), 2 / 3);
+    expect(_relay, findsNothing);
     await tester.pumpAndSettle();
   });
 

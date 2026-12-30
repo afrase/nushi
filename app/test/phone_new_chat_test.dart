@@ -271,10 +271,7 @@ void main() {
     final fake = _fake(manyFolders());
     final phone = await openNewChat(tester, fake, size: const Size(320, 568));
     expect(choice('dahlias'), findsNothing);
-    await tester.ensureVisible(find.text('3 more folders'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('3 more folders'));
-    await tester.pumpAndSettle();
+    await revealFolders(tester);
     expect(find.textContaining('more folders'), findsNothing);
     await pickRow(tester, 'dahlias');
     await tester.ensureVisible(find.text('Agent'));
@@ -338,10 +335,7 @@ void main() {
       final start = find.text('Start chat').hitTestable();
       expect(start, findsOne);
       expectTextInside(tester, width);
-      await tester.ensureVisible(find.text('3 more folders'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('3 more folders'));
-      await tester.pumpAndSettle();
+      await revealFolders(tester);
       expect(start, findsOne);
       expectTextInside(tester, width);
       // Each row can be scrolled to and picked.

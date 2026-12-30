@@ -6,10 +6,12 @@ import 'package:nushi/agents/trust_ask.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/phone_input.dart';
+import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/phone/chats_screen.dart';
+import 'package:nushi/phone/folder_fan.dart';
 import 'package:nushi/phone/groups.dart';
 import 'package:nushi/phone/history.dart';
 import 'package:nushi/phone/phone.dart';
@@ -81,7 +83,6 @@ class _NewChatScreenState extends State<NewChatScreen> {
       if (installed(a)) a.name,
   ];
   bool _starting = false;
-  bool _all = false; // every recent folder shows, as asked
   bool _allAgents = false;
 
   /// How many of them show at first; one more shows with them, as saying
@@ -236,7 +237,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
   );
 
   /// The row that shows the [count] more [what] there are.
-  Widget _more(int count, String what, VoidCallback onTap) => PhoneRow(
+  Widget _more(int count, String what, VoidCallback? onTap) => PhoneRow(
     key: ValueKey('more $what'),
     onTap: onTap,
     minHeight: touch + 4,
@@ -299,15 +300,15 @@ class _NewChatScreenState extends State<NewChatScreen> {
     final t = NushiTheme.of(context).t;
     final typed = _typed.text.trim().isNotEmpty;
     Widget icon(IconData icon) => Icon(icon, size: 20, color: t.textSecondary);
-    Widget folder(String f) {
+    Widget folder(String f, [double tilt = 0]) {
       final (name, parent) = folderParts(f, scratch: f.isEmpty);
       return PhoneChoice(
         name,
         key: ValueKey(f),
         detail: parent,
-        mark: icon(
-          f.isEmpty ? Icons.folder_off_outlined : Icons.folder_outlined,
-        ),
+        mark: f.isEmpty
+            ? icon(Icons.folder_off_outlined)
+            : Transform.rotate(angle: tilt, child: icon(Icons.folder_outlined)),
         picked: !typed && _folder == f,
         onTap: _starting
             ? null
@@ -321,31 +322,39 @@ class _NewChatScreenState extends State<NewChatScreen> {
       );
     }
 
-    final shown = _all ? _recent : _recent.take(_few).toList();
-    final more = _recent.length - shown.length;
+    final more = _recent.length - _few;
     return PhoneGroup(
       title: 'Folder',
       dividerInset: 0,
       rows: [
-        for (final f in shown) folder(f),
-        if (more > 0) _more(more, 'folders', () => setState(() => _all = true)),
-        folder(''),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-          child: TextField(
-            controller: _typed,
-            onChanged: (_) => setState(() {}),
-            readOnly: _starting,
-            autocorrect: false,
-            enableSuggestions: false,
-            // Its label too, clear of the bar under it.
-            scrollPadding: const EdgeInsets.all(16),
-            style: phoneText(context),
-            decoration: const InputDecoration(
-              hintText: 'Another folder: /Users/you/project',
-              hintMaxLines: 1,
+        for (final f in _recent.take(_few)) folder(f),
+        if (more > 0)
+          FolderFan(
+            count: more,
+            more: (show) => _more(more, 'folders', show),
+            row: (i, tilt) => folder(_recent[_few + i], tilt),
+          ),
+        Settled(
+          child: PhoneRows([
+            folder(''),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: TextField(
+                controller: _typed,
+                onChanged: (_) => setState(() {}),
+                readOnly: _starting,
+                autocorrect: false,
+                enableSuggestions: false,
+                // Its label too, clear of the bar under it.
+                scrollPadding: const EdgeInsets.all(16),
+                style: phoneText(context),
+                decoration: const InputDecoration(
+                  hintText: 'Another folder: /Users/you/project',
+                  hintMaxLines: 1,
+                ),
+              ).nativeOnPhone(context),
             ),
-          ).nativeOnPhone(context),
+          ]),
         ),
       ],
     );

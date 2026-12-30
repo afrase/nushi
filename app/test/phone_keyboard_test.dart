@@ -15,6 +15,7 @@ import 'package:nushi/phone/platform.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
+import 'new_chat_fixture.dart' show scrollToRow;
 
 final Chat _chat = chat('a', 'claude', 'Fix the flaky relay test');
 
@@ -271,8 +272,7 @@ void main() {
     await tester.pumpAndSettle();
     final field = find.byType(TextField);
     expect(tester.getRect(field).bottom, greaterThan(400), reason: 'low');
-    await tester.ensureVisible(field); // under the agents and the folders
-    await tester.pumpAndSettle();
+    await scrollToRow(tester, field);
     expect(tester.getRect(field).bottom, greaterThan(400), reason: 'still');
     await tester.tap(field);
     await tester.pump();
