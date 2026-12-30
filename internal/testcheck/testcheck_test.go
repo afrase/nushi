@@ -135,7 +135,8 @@ func TestOnlyTheAssistantNamesNushisFolder(t *testing.T) {
 func TestGitLeavesTheCallersRepositoryAlone(t *testing.T) {
 	caller, dir := t.TempDir(), t.TempDir()
 	Git(t, caller, "init", "-q")
-	Git(t, caller, "commit", "-q", "--allow-empty", "-m", "theirs")
+	// Without the maintenance a commit starts, whose lock file comes and goes.
+	Git(t, caller, "-c", "maintenance.auto=false", "commit", "-q", "--allow-empty", "-m", "theirs")
 	files := func() map[string]string {
 		all := map[string]string{}
 		in := os.DirFS(caller)
@@ -163,8 +164,9 @@ func TestGitLeavesTheCallersRepositoryAlone(t *testing.T) {
 	Git(t, dir, "add", ".")
 	Git(t, dir, "commit", "-q", "-m", "ours")
 
-	if !maps.Equal(files(), before) {
-		t.Error("the caller's repository changed")
+	if after := files(); !maps.Equal(after, before) {
+		t.Errorf("the caller's repository changed: it had %q, and has %q",
+			slices.Sorted(maps.Keys(before)), slices.Sorted(maps.Keys(after)))
 	}
 	if got := Git(t, dir, "log", "--format=%s %aI", "--name-only"); got != "ours 2026-01-02T03:04:05Z\n\nfile" {
 		t.Errorf("the test's repository has %q", got)
