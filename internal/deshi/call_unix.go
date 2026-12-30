@@ -4,13 +4,11 @@ package deshi
 
 import (
 	"encoding/json"
-	"strings"
 	"time"
 
 	harness "github.com/afrase/deshi"
 
 	"github.com/afrase/nushi/internal/model"
-	"github.com/afrase/nushi/internal/toolcall"
 )
 
 // toolServers is the library's one tool for the tools of all servers.
@@ -69,35 +67,19 @@ func wanted(input json.RawMessage) (server, tool string, arguments json.RawMessa
 	return in.Server, in.Tool, in.Arguments
 }
 
-// answered takes what the model is told of such a call.
+// answered takes what came of such a call.
 func (v *view) answered(c *command, b harness.CommandResult) {
 	if v.pictures != nil {
 		c.item.Images = v.pictures(c.item.ID, b.Images)
 	}
-	c.item.Status, c.item.Text = "completed", toolcall.Fence(b.Text)
-	switch {
-	case b.How == "stopped" && c.item.MCPTool == askTool.Name: // by a message or a Stop
+	c.item.Status = "completed"
+	if b.How == "stopped" && c.item.MCPTool == askTool.Name { // by a message or a Stop
 		c.item.Text = "The question was taken back."
-	case b.How != "ended":
-		c.item.Status = "failed"
-	case b.Failed:
-		c.item.Status, c.item.Text = "failed", toolcall.Fence(ownWords(b.Text, len(b.Images)))
-	default:
-		c.item.Text = ownWords(b.Text, len(b.Images))
+		return
 	}
-}
-
-// ownWords is what a tool said, without the lines that the library adds for the
-// model: the last one says how it went, and some before it name the pictures,
-// of which the row shows so many.
-func ownWords(text string, shown int) string {
-	text, _ = cutLast(text)
-	lines := strings.Split(text, "\n")
-	for i := len(lines) - 1; i >= 0 && shown > 0 && strings.HasPrefix(lines[i], "[image: "); i-- {
-		if strings.HasSuffix(lines[i], ", shown below]") {
-			lines = append(lines[:i], lines[i+1:]...)
-			shown--
-		}
+	out := written(b)
+	if b.How != "ended" || b.Failed {
+		c.item.Status, out = "failed", fenced(out)
 	}
-	return strings.Join(lines, "\n")
+	c.item.Text = paragraphs(outcome(b), out, unseen(b.Files))
 }

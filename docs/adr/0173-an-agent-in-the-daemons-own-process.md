@@ -145,6 +145,8 @@ Deshi's native `view_image` lets the model inspect a screenshot or render that a
 
 Deshi explains how it works. The host defines the experience. The user controls their instructions.
 
+Deshi owns what the model reads. Each host owns what its user reads. Rows and compaction lines use the fields that Deshi has for hosts (`Written`, `Reason`, `Files`, `Summary`) with words of Nushi’s around them. Nushi takes nothing out of text formatted for the model, so Deshi can change that text in any release.
+
 Nushi extends Deshi’s default prompt with advice on progress updates and user interaction through its MCP server. Verification is Deshi’s to ask for, in any host. `ListConnections` returns this whole editable template. A custom `deshi.prompt` replaces it. Only the image format and the warning about messages from other agents stay in Nushi’s literal part. The user’s `deshi.instructions` follow.
 
 The environment, skills and project files belong with the messages. They can change without rewriting the system prompt. The host supplies a linked issue’s key in a separate `<jira>` block. Deshi needs no knowledge of Jira.

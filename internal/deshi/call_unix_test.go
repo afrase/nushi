@@ -73,9 +73,9 @@ func TestRowsOfCalls(t *testing.T) {
 		"an error of the tool": {call, harness.ToolResult{Text: "No rye.", Failed: true}, nil,
 			model.Item{Title: "seeds (shelf)", MCPServer: "shelf", MCPTool: "seeds", Input: `{"of":"rye"}`, Status: "failed", Text: "```\nNo rye.\n```"}},
 		"nobody knows": {call, harness.ToolResult{}, errors.New("the shelf fell"),
-			model.Item{Title: "seeds (shelf)", MCPServer: "shelf", MCPTool: "seeds", Input: `{"of":"rye"}`, Status: "failed", Text: "the shelf fell. It may or may not have been done]"}},
+			model.Item{Title: "seeds (shelf)", MCPServer: "shelf", MCPTool: "seeds", Input: `{"of":"rye"}`, Status: "failed", Text: "Outcome unknown: the shelf fell"}},
 		"wrong arguments": {`{"server":"shelf","tool":"seeds","arguments":{}}`, harness.ToolResult{}, nil,
-			model.Item{Title: "seeds (shelf)", MCPServer: "shelf", MCPTool: "seeds", Input: `{}`, Status: "failed", Text: `[not run: "of" is missing]`}},
+			model.Item{Title: "seeds (shelf)", MCPServer: "shelf", MCPTool: "seeds", Input: `{}`, Status: "failed", Text: `Not run: "of" is missing`}},
 		"what a tool does": {`{"server":"shelf","tool":"seeds"}`, harness.ToolResult{}, nil,
 			model.Item{Title: "Looked up seeds in shelf", Status: "completed", Text: "Gives seeds."}},
 		"no arguments, said so": {`{"server":"shelf","tool":"seeds","arguments":null}`, harness.ToolResult{}, nil,
@@ -128,7 +128,7 @@ func (g *garden) readAgain(sid acp.SessionID, was model.Item) {
 }
 
 // A picture that a tool gives is in its row, made small enough for a server.
-// One that can't be read is only named.
+// One that can't be read is named, below a warning. The call didn't fail for it.
 func TestARowHasThePictures(t *testing.T) {
 	g := newGarden(t, asks(`{"server":"shelf","tool":"seeds","arguments":{"of":"rye"}}`), fake.Reply{fake.Text("Pretty.")})
 	sid := g.chat()
@@ -145,8 +145,9 @@ func TestARowHasThePictures(t *testing.T) {
 	if size, _, err := image.DecodeConfig(bytes.NewReader(row.Images[1].Data)); err != nil || size.Width > maxEdge {
 		t.Errorf("the large one is %+v, %v", size, err)
 	}
-	if !strings.HasPrefix(row.Text, "Rye.\n[image: ") || !strings.Contains(row.Text, "can't be read") || strings.Contains(row.Text, "shown below") {
-		t.Errorf("its text is %q", row.Text)
+	why, rest, _ := strings.Cut(row.Text, "\n\nRye.\n\nNot shown to the agent: `")
+	if row.Status != "completed" || why == "" || strings.Count(rest, "`") != 1 || strings.Contains(row.Text, "[image") {
+		t.Errorf("it is %s, %q", row.Status, row.Text)
 	}
 	g.readAgain(sid, row)
 }

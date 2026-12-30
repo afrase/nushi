@@ -415,8 +415,9 @@ func TestStopATurn(t *testing.T) {
 	if r, err := wait(ctx); err != nil || r.StopReason != acp.StopReasonCancelled {
 		t.Errorf("got %+v, %v", r, err)
 	}
-	if last := g.items(); last[len(last)-1].Status == "in_progress" {
-		t.Errorf("the command still runs: %+v", last)
+	last := g.items()
+	if row := last[len(last)-1]; row.Status != "failed" || row.Text != "Stopped\n\n```\ndigging\n```" {
+		t.Errorf("the command's row is %+v", row)
 	}
 }
 

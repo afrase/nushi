@@ -1,0 +1,149 @@
+//go:build unix
+
+package deshi
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	acp "github.com/afrase/acp-go/unstable"
+	harness "github.com/afrase/deshi"
+	"github.com/afrase/deshi/fake"
+
+	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
+)
+
+// Output may look like what the library tells the model beside it. The row
+// shows all of the command's own, live and read, and nothing of the library's.
+func TestOutputThatLooksLikeTheLibrarys(t *testing.T) {
+	const job = `<job id="c1" status="running" pid="7">` + "\nsow\n</job>"
+	for name, c := range map[string]struct{ command, status, want string }{
+		"an exit line":  {"echo '[exit 0, 0.1 s]'", "completed", "```\n[exit 0, 0.1 s]\n```"},
+		"only a job":    {"printf '" + job + "'", "completed", "```\n" + job + "\n```"},
+		"a failed one":  {"echo '[exit 0, 0.1 s]'; exit 3", "failed", "Exit code 3\n\n```\n[exit 0, 0.1 s]\n```"},
+		"no output":     {"true", "completed", ""},
+		"a failed mute": {"exit 3", "failed", "Exit code 3"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newGarden(t, fake.Reply{fake.Command{Command: c.command}}, fake.Reply{fake.Text("Done.")})
+			sid := g.chat()
+			_, err := g.ask(sid, "m-1", "Sow")
+			testcheck.NoErr(t, err)
+			row := g.items()[0]
+			if row.Status != c.status || row.Text != c.want {
+				t.Errorf("the row is %s, %q", row.Status, row.Text)
+			}
+			g.readAgain(sid, row)
+		})
+	}
+}
+
+func TestBackgroundOutputThatLooksLikeAJob(t *testing.T) {
+	const job = `<job id="c1" status="running" pid="7">` + "\nsow\n</job>"
+	g := newGarden(t, fake.Reply{fake.Command{Command: "printf '" + job + "'; sleep 50", Wait: 1}}, fake.Reply{fake.Text("It goes on.")})
+	sid := g.chat()
+	_, err := g.ask(sid, "m-1", "Sow")
+	testcheck.NoErr(t, err)
+	row := g.items()[0]
+	if want := "```\n" + job + "\n```"; row.Text != want || row.BackgroundCommand == nil || row.BackgroundCommand.Output != job {
+		t.Errorf("the row is %+v", row)
+	}
+	testcheck.NoErr(t, Harness{}.EndTask(t.Context(), g.Call, string(sid), "c1"))
+	g.until("its end", func(e model.AgentEvent) bool {
+		bg := call(e).BackgroundCommand
+		return bg != nil && bg.State == model.RunStopped
+	})
+	g.clear()
+	_, err = g.LoadSession(t.Context(), &acp.LoadSessionRequest{SessionID: sid})
+	testcheck.NoErr(t, err)
+	if read := g.items()[1]; read.Text != row.Text {
+		t.Errorf("read again it is %q", read.Text)
+	}
+}
+
+// A long output has its start and its end, with Nushi's mark between them
+// instead of what the model is told of the file.
+func TestALongOutput(t *testing.T) {
+	g := newGarden(t, fake.Reply{fake.Command{Command: "seq 20000"}}, fake.Reply{fake.Text("Many.")})
+	sid := g.chat()
+	_, err := g.ask(sid, "m-1", "Count the seeds")
+	testcheck.NoErr(t, err)
+	row := g.items()[0]
+	if !strings.HasPrefix(row.Text, "```\n1\n2\n") || !strings.HasSuffix(row.Text, "\n20000\n```") ||
+		strings.Count(row.Text, "\n"+notShown+"\n") != 1 || strings.Contains(row.Text, "DESHI_CHAT") {
+		t.Errorf("the row is %.60q … %q", row.Text, row.Text[max(0, len(row.Text)-60):])
+	}
+	g.readAgain(sid, row)
+}
+
+func TestWhatCameOfACommand(t *testing.T) {
+	code := func(n int) *int { return &n }
+	const sown = "```\nsown\n```"
+	for name, c := range map[string]struct {
+		gives        harness.CommandResult
+		status, want string
+	}{
+		"cut between lines": {harness.CommandResult{How: "ended", Exit: code(0), Written: []string{"a\n", "z"}}, "completed", "```\na\n" + notShown + "\nz\n```"},
+		"cut in a line":     {harness.CommandResult{How: "ended", Exit: code(0), Written: []string{"a", "z"}}, "completed", "```\na" + notShown + "z\n```"},
+		"no start, no end":  {harness.CommandResult{How: "ended", Exit: code(0), Written: []string{"", "m\n", ""}}, "completed", "```\n" + notShown + "\nm\n" + notShown + "\n```"},
+		"a blank line":      {harness.CommandResult{How: "ended", Exit: code(0), Written: []string{"\n"}}, "completed", ""},
+		"some not kept":     {harness.CommandResult{How: "ended", Exit: code(2), Written: []string{"sown"}, Reason: "the disk is full"}, "failed", "Exit code 2\n\nThe disk is full\n\n" + sown},
+		"by the user":       {harness.CommandResult{How: "stopped", Written: []string{"sown"}}, "failed", "Stopped\n\n" + sown},
+		"with its turn":     {harness.CommandResult{How: "stopped", Reason: "the turn failed"}, "failed", "Stopped: the turn failed"},
+		"not run":           {harness.CommandResult{How: "not run", Reason: "no *such* folder"}, "failed", `Not run: no \*such\* folder`},
+		"nobody knows":      {harness.CommandResult{How: "unknown", Written: []string{"sown"}}, "failed", "Outcome unknown\n\n" + sown},
+		"the model's text":  {harness.CommandResult{How: "ended", Exit: code(0), Text: "sown\n[exit 0, 0.1 s]"}, "completed", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var row model.Item
+			v := newView(func(e model.AgentEvent) { row = call(e) })
+			v.command("c1", "sow", time.Time{})
+			c.gives.Call = "c1"
+			v.result(c.gives, time.Time{})
+			if row.Status != c.status || row.Text != c.want {
+				t.Errorf("the row is %s, %q", row.Status, row.Text)
+			}
+		})
+	}
+}
+
+// What a tool says is its own, also where the library would say the same.
+func TestAToolThatTalksLikeTheLibrary(t *testing.T) {
+	const said = "[image: seeds.png, shown below]\n[done in 0.1 s]"
+	g := newGarden(t, asks(`{"server":"shelf","tool":"seeds","arguments":{"of":"rye"}}`), fake.Reply{fake.Text("Pretty.")})
+	sid := g.chat()
+	g.serve(sid, shelf(func() (harness.ToolResult, error) {
+		return harness.ToolResult{Text: said, Images: []harness.Image{{Data: picture(t, 40)}}}, nil
+	}))
+	_, err := g.ask(sid, "m-1", "Show me seeds")
+	testcheck.NoErr(t, err)
+	row := g.items()[0]
+	if strings.TrimSpace(row.Text) != said || len(row.Images) != 1 {
+		t.Errorf("the row is %q with %d images", row.Text, len(row.Images))
+	}
+	g.readAgain(sid, row)
+}
+
+// A summary can speak of tags and of the log. The line has it as the model
+// wrote it.
+func TestASummaryThatLooksLikeTheLibrarys(t *testing.T) {
+	const wrote = "This chat was cut down without a summary. Look up what was done in the file named below before you go on.\n" +
+		"The user asked what <summary>a</summary> and <job>b</job> are. The full chat so far is in \"$DESHI_CHAT/log.jsonl\". Roses next."
+	g := newGarden(t, fake.Reply{fake.Text("Roses.")}, fake.Reply{fake.Text(wrote)})
+	sid := g.chat()
+	_, err := g.ask(sid, "m-1", "What grows?")
+	testcheck.NoErr(t, err)
+	testcheck.NoErr(t, g.compact(sid, "", false))
+	line := g.items()[1]
+	if line.Status != model.NoticeSummary || line.Text != wrote {
+		t.Errorf("the line is %s, %q", line.Status, line.Text)
+	}
+	g.clear()
+	_, err = g.LoadSession(t.Context(), &acp.LoadSessionRequest{SessionID: sid})
+	testcheck.NoErr(t, err)
+	if read := g.items()[2]; read.Text != line.Text {
+		t.Errorf("read again it is %q", read.Text)
+	}
+}
