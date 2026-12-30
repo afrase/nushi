@@ -22,6 +22,7 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
   - `tag` validates the version and resolves the commit. Releases and manual rebuilds do not read CI status or start tests. A publisher can ship a commit with missing or failing checks.
   - On a published release's first attempt, `reuse` looks for [an app CI built](#signing-an-app-ci-built). With one, `app` is skipped.
   - `app`, `linux`, `windows` and `relay` build the tagged code with `tools/release.sh`. `publish` attaches artifacts for both manual and published runs.
+  - If GitHub finds no arm64 Mac for `app`, an Intel Mac [builds it instead](#building-on-an-intel-mac).
   - When you manually rebuild a tag that predates the Windows installer, the workflow rebuilds only the artifacts that tag supported.
   - If a checksum tool fails or returns an invalid SHA-256 digest, the build stops before upload.
   - Only release events run `draft`, `undraft` and `withdraw`. `draft` checks the latest release and newest beta before hiding the release during builds. It leaves existing public releases with files visible. If it fails, nothing is attached.
@@ -86,7 +87,7 @@ The Mac app, its frameworks and the daemon helper share a self-signed certificat
 Only the release `sign` job uses the signing key. Publishing a release here or requesting a manual run requires write access.
 
 - **Runs:** `release.yml` passes the secrets to `.github/workflows/sign.yml`. A fresh GitHub-hosted Intel Mac handles signing without installing dependencies or compiling code.
-  - The `app` job, or CI's Mac job on `main`, builds Flutter, plugins, Go and dependencies without those secrets. It transfers only an ad hoc signed zip.
+  - The `app` or `intel` job, or CI's Mac job on `main`, builds Flutter, plugins, Go and dependencies without those secrets. It transfers only an ad hoc signed zip.
   - `tools/stamp-mac.sh` [checks and stamps CI's app](#stamping-cis-mac-package) before the key import. The job never runs the app.
   - A sparse checkout retrieves the tag's signing scripts and `packaging/signing-cert.sha256`.
   - `tools/sign-keychain.sh` imports the key into a dedicated keychain. `tools/sign-release.sh` signs the bundle. An `always()` step immediately locks and removes the keychain.
@@ -117,6 +118,21 @@ A release can sign the Mac app that CI's Mac job packaged on `main`, so it needs
 - **Not covered:** CI's lint and tests run on the same runner after the upload. The time and digest checks catch a replaced artifact, not a compromised build.
   - If signing refuses CI's app, the release stays a draft. **Re-run failed jobs** takes the same app again. **Re-run all jobs** builds from the tag.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-30 amendments, `tools/release-mac-package.sh`, `.github/workflows/release.yml`.
+
+### Building on an Intel Mac
+
+When no arm64 Mac takes the `app` job, the `intel` job builds the same commit on a GitHub-hosted Intel Mac. `unassigned` decides that.
+
+- **Reads:** GitHub's record of the run's attempt, its `app` job and that job's annotations.
+- **Runs:** `unassigned` runs one step of the workflow with a token that has `actions: read` and `checks: read`. It has no checkout. `intel` runs the `app` job's own steps, with `contents: read` and no secrets. `sign` signs the result as it signs any other.
+- **Limits:** All of this must hold, or nothing is built and the release stays a draft:
+  - The run is a published release's and was not cancelled. `reuse` found no app.
+  - One job has the `app` job's name in this run, attempt and commit, with its runner label. It ended as cancelled, had no runner and no steps, and began in this attempt. A re-run lists the jobs it keeps under its own number, with their old times.
+  - GitHub's only failure annotation on it is `The job was not acquired by Runner of type hosted even after multiple attempts`.
+  - A failed or timed-out build, a cancelled run and an incomplete answer never lead to an Intel build. Neither does a manual rebuild, whose tag can predate the Makefile's arm64 setting.
+  - `make package` builds the daemon for arm64 on any Mac. `tools/check-bundle.sh` refuses one that is not arm64 alone, before the upload and again on the signing Mac.
+- **Not covered:** As with `app`, no job runs the app it builds.
+- **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md)'s 2026-12-31 amendment, `.github/workflows/release.yml`, `internal/homebrew/release_unassigned_test.go`.
 
 ### Stamping CI's Mac package
 

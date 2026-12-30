@@ -160,10 +160,19 @@ func TestCIKeepsAnAppOnlyFromMain(t *testing.T) {
 	}
 }
 
+// releaseRun is what a run of release.yml meets: the build number reuse
+// gives with CI's app, what unassigned finds, the job after which someone
+// cancelled the run, and the results of jobs that run and don't succeed.
+type releaseRun struct {
+	event, attempt, build, unassigned string
+	cancelledAfter                    string
+	ends                              map[string]string
+}
+
 // runRelease walks release.yml's jobs as GitHub would: a job without a
 // status function in its condition also needs every job before it, however
-// far, to have succeeded. fail names the jobs that fail if they run.
-func runRelease(t *testing.T, event, attempt, build string, fail ...string) map[string]string {
+// far, to have succeeded.
+func runRelease(t *testing.T, run releaseRun) map[string]string {
 	t.Helper()
 	jobs := readWorkflow(t, "release.yml").Jobs
 	results := map[string]string{}
@@ -182,11 +191,14 @@ func runRelease(t *testing.T, event, attempt, build string, fail ...string) map[
 				continue
 			}
 			values := map[string]any{
-				"github.event_name": event, "github.run_attempt": attempt, "always": true, "cancelled": false,
-				"needs.reuse.outputs.build": "", "needs.casks.outputs.casks": "nushi",
+				"github.event_name": run.event, "github.run_attempt": run.attempt, "always": true, "cancelled": results[run.cancelledAfter] != "",
+				"needs.reuse.outputs.build": "", "needs.casks.outputs.casks": "nushi", "needs.unassigned.outputs.app": "",
 			}
 			if results["reuse"] == "success" {
-				values["needs.reuse.outputs.build"] = build
+				values["needs.reuse.outputs.build"] = run.build
+			}
+			if results["unassigned"] == "success" {
+				values["needs.unassigned.outputs.app"] = run.unassigned
 			}
 			var needed []string
 			for _, n := range j.Needs {
@@ -203,8 +215,8 @@ func runRelease(t *testing.T, event, attempt, build string, fail ...string) map[
 			switch {
 			case !runs:
 				results[job] = "skipped"
-			case slices.Contains(fail, job):
-				results[job] = "failure"
+			case run.ends[job] != "":
+				results[job] = run.ends[job]
 			default:
 				results[job] = "success"
 			}
@@ -215,7 +227,7 @@ func runRelease(t *testing.T, event, attempt, build string, fail ...string) map[
 
 // What runs when CI's app is found and when it isn't: one of the two makes
 // the app, the release is finished either way, and a failed one is
-// withdrawn.
+// withdrawn. The last job says how it went, whatever happened.
 func TestReleaseSkipsTheMacBuildOnlyWithCIsApp(t *testing.T) {
 	const finished = "publish casks undraft tap"
 	for _, tc := range []struct {
@@ -223,27 +235,39 @@ func TestReleaseSkipsTheMacBuildOnlyWithCIsApp(t *testing.T) {
 		fail                        []string
 		ran, skipped                string
 	}{
-		{"CI's app", "release", "1", "4321", nil, "reuse sign " + finished, "app withdraw"},
+		{"CI's app", "release", "1", "4321", nil, "reuse sign report " + finished, "app withdraw"},
 		{"no app of CI's", "release", "1", "", nil, "reuse app sign " + finished, "withdraw"},
 		{"a failed look for one", "release", "1", "4321", []string{"reuse"}, "app sign " + finished, "withdraw"},
 		{"run again from the start", "release", "2", "4321", nil, "app sign " + finished, "reuse withdraw"},
-		{"by hand", "workflow_dispatch", "1", "4321", nil, "app sign publish casks tap", "draft reuse undraft withdraw"},
+		{"by hand", "workflow_dispatch", "1", "4321", nil, "app sign publish casks tap report", "draft reuse undraft withdraw"},
 		{"CI's app, not signed", "release", "1", "4321", []string{"sign"}, "withdraw", "app " + finished},
 		{"CI's app, no Linux", "release", "1", "4321", []string{"linux"}, "sign withdraw", "app " + finished},
-		{"CI's app, not attached", "release", "1", "4321", []string{"publish"}, "sign withdraw", "app casks undraft tap"},
-		{"a failed build", "release", "1", "", []string{"app"}, "withdraw", "sign " + finished},
-		{"no tag", "release", "1", "", []string{"tag"}, "withdraw", "reuse app sign " + finished},
+		{"CI's app, not attached", "release", "1", "4321", []string{"publish"}, "sign withdraw report", "app casks undraft tap"},
+		{"a failed build", "release", "1", "", []string{"app"}, "withdraw report", "sign " + finished},
+		{"no tag", "release", "1", "", []string{"tag"}, "withdraw", "reuse app sign report " + finished},
+		{"not made a draft", "release", "1", "4321", []string{"draft"}, "sign withdraw report", "app " + finished},
 	} {
-		results := runRelease(t, tc.event, tc.attempt, tc.build, tc.fail...)
-		for job := range strings.FieldsSeq(tc.ran) {
-			if results[job] != "success" {
-				t.Errorf("%s: %s is %s, want it run", tc.name, job, results[job])
-			}
+		ends := map[string]string{}
+		for _, job := range tc.fail {
+			ends[job] = "failure"
 		}
-		for job := range strings.FieldsSeq(tc.skipped) {
-			if results[job] != "skipped" {
-				t.Errorf("%s: %s is %s, want it skipped", tc.name, job, results[job])
-			}
+		results := runRelease(t, releaseRun{event: tc.event, attempt: tc.attempt, build: tc.build, unassigned: "unassigned", ends: ends})
+		wantJobs(t, tc.name, results, tc.ran, tc.skipped+" unassigned intel")
+	}
+}
+
+// wantJobs checks that the jobs ran names succeeded and those skipped names
+// didn't start.
+func wantJobs(t *testing.T, name string, results map[string]string, ran, skipped string) {
+	t.Helper()
+	for job := range strings.FieldsSeq(ran) {
+		if results[job] != "success" {
+			t.Errorf("%s: %s is %s, want it run", name, job, results[job])
+		}
+	}
+	for job := range strings.FieldsSeq(skipped) {
+		if results[job] != "skipped" {
+			t.Errorf("%s: %s is %s, want it skipped", name, job, results[job])
 		}
 	}
 }
@@ -308,6 +332,7 @@ func TestCIsAppHasItsOwnArtifact(t *testing.T) {
 	for _, tc := range []struct{ file, job, action, want string }{
 		{"release.yml", "reuse", "upload", "unsigned-ci-app"},
 		{"release.yml", "app", "upload", "unsigned-app"},
+		{"release.yml", "intel", "upload", "unsigned-app"},
 		{"sign.yml", "sign", "download", "${{ inputs.build != '' && 'unsigned-ci-app' || 'unsigned-app' }}"},
 	} {
 		if got := names(tc.file, tc.job, tc.action); !slices.Equal(got, []string{tc.want}) {

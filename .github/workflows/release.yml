@@ -171,21 +171,24 @@ jobs:
     env:
       SHA: ${{ needs.tag.outputs.sha }}
       VERSION: ${{ needs.tag.outputs.version }}
-    steps:
+    # The intel job's too.
+    steps: &app-steps
       # Full history: the build number is the commit count.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.SHA }}
           fetch-depth: 0
           persist-credentials: false
+      # Go's and Flutter's caches on arm64 alone: Intel's would take 2 GB more of the repository's 10 for each tag.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: ${{ runner.arch == 'ARM64' }}
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: true
+          cache: ${{ runner.arch == 'ARM64' }}
       # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock, as CI's
       # the Mac checks job keeps it.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -202,17 +205,94 @@ jobs:
           # As long as a release can wait for a Mac to sign it: Re-run failed jobs then builds nothing again.
           retention-days: 7
 
+  # Whether GitHub gave up finding an arm64 Mac for app (15 minutes in its queue), the one case the intel job builds in.
+  # needs can't say: after such a job its result is neither 'failure' nor 'cancelled', whatever the API shows, and the
+  # run isn't cancelled. So GitHub's record of app has to, in full: a build that started, a cancelled run, an earlier
+  # attempt's job and anything unclear give nothing here, and the release stays a draft. A run by hand has no fallback,
+  # since its tag can be older than the Makefile that builds an arm64 daemon on Intel. It checks nothing out.
+  unassigned:
+    name: Check whether app got a Mac
+    needs: [tag, reuse, app]
+    if: >-
+      !cancelled() && github.event_name == 'release' && needs.tag.result == 'success' &&
+      needs.reuse.outputs.build == '' && needs.app.result != 'success' && needs.app.result != 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+    outputs:
+      app: ${{ steps.check.outputs.app }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          SHA: ${{ needs.tag.outputs.sha }}
+          APP: Build the app (macOS)
+          LABEL: macos-26
+          LOST: The job was not acquired by Runner of type hosted even after multiple attempts
+        run: |
+          attempt=repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT
+          # When this attempt began, unless the run has ended or was cancelled.
+          began() { gh api "$attempt" --jq 'select(.conclusion == null) | .run_started_at | strings'; }
+          # The id of the one job named so in this attempt, if no runner took it. A re-run lists the jobs it keeps too,
+          # with a new id, its own number and a new created_at: only their times are from before it began.
+          lost() {
+            gh api "$attempt/jobs?per_page=100" --jq '
+              [.jobs[] | select(.name == env.APP)] | select(length == 1) | .[0] |
+              select((.run_id | tostring) == env.RUN and (.run_attempt | tostring) == env.ATTEMPT and
+                .head_sha == env.SHA and .labels == [env.LABEL] and .status == "completed" and
+                .conclusion == "cancelled" and .runner_id == 0 and .runner_name == "" and .steps == [] and
+                .started_at >= env.BEGAN and .completed_at >= .started_at) | .id | numbers'
+          }
+          # GitHub's word that it gave up, and its only one: a cancelled run says so in its place.
+          gave_up() {
+            gh api "repos/$GITHUB_REPOSITORY/check-runs/$1/annotations?per_page=100" --jq '
+              [.[] | select(.annotation_level == "failure") | .message] == [env.LOST]'
+          }
+          # The record can be a moment behind the job.
+          for wait in 10 10 10 0; do
+            if BEGAN=$(began) && [ -n "$BEGAN" ] && export BEGAN && job=$(lost) && [ -n "$job" ] &&
+              [ "$(gave_up "$job")" = true ]; then
+              echo "app=unassigned" >> "$GITHUB_OUTPUT"
+              echo "::notice::No arm64 Mac took the app's build (job $job), so an Intel Mac builds it. GitHub may mark this run failed even so: its summary says whether the release is public."
+              exit 0
+            fi
+            sleep "$wait"
+          done
+          echo "Nothing shows that GitHub found no Mac for the app's build, so no other Mac builds it."
+
+  # The app job on a standard Intel Mac, which has a queue of its own: the same steps, the daemon built for arm64 by the
+  # Makefile. It takes three times as long (25 minutes on 2026-12-30), so an arm64 Mac is always asked first. GitHub
+  # plans to end Intel Macs in fall 2027 (sign.yml).
+  intel:
+    name: Build the app (Intel Mac)
+    needs: [tag, unassigned]
+    if: "!cancelled() && needs.tag.result == 'success' && needs.unassigned.outputs.app == 'unassigned'"
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      SHA: ${{ needs.tag.outputs.sha }}
+      VERSION: ${{ needs.tag.outputs.version }}
+    steps: *app-steps
+
   # The app signed with Nushi's certificate (sign.yml: a fresh macOS runner that builds nothing, ADR 0055's 2026-12-02
   # amendment), the only job given NUSHI_SIGN_P12 and NUSHI_SIGN_P12_PASSWORD; its release-app artifact, the signed zip
   # and its .sha256, is what publish attaches and casks hashes. Without the secret the zip goes on signed ad hoc, unless
   # packaging/signing-cert.sha256 is there.
   sign:
     name: Sign the app (macOS)
-    needs: [tag, reuse, app]
-    # app is skipped when reuse found one, and then a job after it runs only if its own condition says so.
+    needs: [tag, reuse, app, intel]
+    # app is skipped when reuse found one, and then a job after it runs only if its own condition says so. app and intel
+    # name their artifact alike: only one of them can succeed in an attempt, and sign downloads the newest.
     if: >-
       !cancelled() && needs.tag.result == 'success' &&
-      (needs.app.result == 'success' || (needs.app.result == 'skipped' && needs.reuse.outputs.build != ''))
+      (needs.app.result == 'success' || needs.intel.result == 'success' ||
+      (needs.app.result == 'skipped' && needs.reuse.outputs.build != ''))
     permissions:
       contents: read
     uses: ./.github/workflows/sign.yml
@@ -413,13 +493,14 @@ jobs:
   # A published release whose run ended before undraft made it public stays a draft: draft made it one, and this job
   # makes it one when draft itself failed. Re-running the failed jobs finishes it (undraft makes it public); publishing
   # the draft again builds it all again. A release that a run finished stays public, since the tap names it: that is any
-  # with its app's zip, and any public one when draft did its work, in this attempt or an earlier one. So does one
-  # GitHub gives no clear answer about. The job checks nothing out: its one step is this file's.
+  # with its app's zip, and any public one when draft did its work, in this attempt or an earlier one (GitHub can offer
+  # Re-run failed jobs on a release that intel finished). So does one GitHub gives no clear answer about. The job checks
+  # nothing out: its one step is this file's.
   withdraw:
     name: Keep the release a draft
     needs: [draft, undraft]
     # undraft comes after every job a release needs. Not whether one of them failed or was cancelled: the result of a job
-    # no runner took says neither.
+    # no runner took says neither, and app is such a job in a release that intel finished.
     if: always() && github.event_name == 'release' && needs.undraft.result != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -602,7 +683,8 @@ jobs:
           git commit -m "$CASKS $VERSION"
           git push
 
-  # Whether the release is out, as GitHub shows it to anyone, on the run's summary page.
+  # Whether the release is out, as GitHub shows it to anyone, on the run's summary page: GitHub may mark a run failed
+  # whose release is public (app got no Mac and intel built it), and running that one again only builds it again.
   report:
     name: Say whether the release is public
     needs: [tag, publish, casks, undraft, tap, withdraw]

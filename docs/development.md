@@ -242,15 +242,15 @@ The lead architect chooses the commit to release from `main`. Agents working on 
 Publishing `vX.Y.Z` runs `.github/workflows/release.yml` (ADR 0055). Releases and manual rebuilds never wait for CI, need its results or start lint or tests.
 
 1. `draft` hides the release until its files and casks are ready. `tag` validates the version and resolves the commit for all builds.
-2. `reuse` looks once for the Mac app that CI kept from `main` at the release's exact commit. With one, `app` is skipped and `sign` stamps CI's app. Without one, `app` builds it from the tag.
+2. `reuse` looks once for the Mac app that CI kept from `main` at the release's exact commit. With one, `app` is skipped and `sign` stamps CI's app. Without one, `app` builds it from the tag. If GitHub finds no arm64 Mac for `app` in 15 minutes, `unassigned` confirms it and `intel` builds the app on an Intel Mac, in about 25 minutes.
 3. Parallel jobs build the Mac app, Linux packages (`nushi-X.Y.Z-linux-<arch>.tar.gz`), the Windows installer (`nushi-X.Y.Z-windows-amd64-setup.exe`, ADR 0177) and relays with the web app (ADR 0113). Ubuntu 22.04 builds each architecture natively since Flutter cannot cross-build. Run `tools/release.sh X.Y.Z <part>` for one part. Without a part, the script writes local builds to `dist/`.
 4. A separate job signs the app. The workflow attaches files and writes casks before `undraft` restores publication. Prereleases retain their status. The tap update uses `packaging/homebrew/nushi.rb`, `afrase/homebrew-tap` and `HOMEBREW_TAP_TOKEN`.
 
 To have an app ready, you can run **Mac CI** on `main` before tagging its latest commit. This is optional. A push keeps no app, so a release builds one unless a nightly or manual run did.
 
-**Read the run's summary page before you run anything again.** `report` writes there whether the release is public and what is left to do.
+**Read the run's summary page before you run anything again.** `report` writes there whether the release is public and what is left to do. GitHub may mark a run failed although `intel` built the app and the release is public. Re-running that one only builds it again.
 
-On failure or cancellation, the release stays a draft. Fix the failure before **Re-run failed jobs**. That keeps an unsigned app from `app` or `reuse`, for up to seven days. If signing refused CI's app, choose **Re-run all jobs** instead, which builds it from the tag. A code fix requires deleting the draft and using a new tag. Republishing a draft rebuilds everything. Manual builds and reruns of complete releases preserve publication state.
+On failure or cancellation, the release stays a draft. Fix the failure before **Re-run failed jobs**. That keeps an unsigned app from `app` or `reuse`, for up to seven days. An app from `intel` is built again, on arm64 first. If signing refused CI's app, choose **Re-run all jobs** instead, which builds it from the tag. A code fix requires deleting the draft and using a new tag. Republishing a draft rebuilds everything. Manual builds and reruns of complete releases preserve publication state.
 
 `make package` stamps `NUSHI_VERSION` or the newest tag and the commit count into the app, helper and daemon (`api.Release` and Ping’s `version`). The Mac minimum is macOS 13 (`MACOS_MIN`).
 
@@ -260,7 +260,7 @@ On failure or cancellation, the release stays a draft. Fix the failure before **
 
 The Mac release uses one self-signed certificate to retain permissions across upgrades. See ADR 0055 (2026-12-02 amendment) and [release security](security/updates-and-releases.md).
 
-1. The `app` job runs `tools/release.sh X.Y.Z app` with ad hoc signing and uploads `unsigned-app`. If `reuse` found CI's app, it uploads that as `unsigned-ci-app` instead, and `sign` runs `tools/stamp-mac.sh` on it before the key import.
+1. The `app` job, or `intel` in its place, runs `tools/release.sh X.Y.Z app` with ad hoc signing and uploads `unsigned-app`. If `reuse` found CI's app, it uploads that as `unsigned-ci-app` instead, and `sign` runs `tools/stamp-mac.sh` on it before the key import.
 2. The `sign` job (`sign.yml`) uses a fresh Intel runner (`macos-26-intel`) with only signing scripts. `tools/sign-keychain.sh import` imports `NUSHI_SIGN_P12` into a temporary keychain.
 3. `tools/sign-release.sh` uses `tools/sign-app.sh` to sign each component and regenerate the zip and `.sha256`. If `packaging/signing-cert.sha256` exists, a missing secret or fingerprint mismatch fails the release.
 4. The job deletes the temporary keychain and uploads `release-app`.
