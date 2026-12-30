@@ -20,12 +20,14 @@ import (
 
 // workflow is a workflow file's jobs, as far as these tests read them.
 type workflow struct {
-	Jobs map[string]struct {
-		Needs  names             `yaml:"needs"`
-		If     string            `yaml:"if"`
-		RunsOn string            `yaml:"runs-on"`
-		Env    map[string]string `yaml:"env"`
-		Steps  []struct {
+	Permissions map[string]string `yaml:"permissions"`
+	Jobs        map[string]struct {
+		Needs       names             `yaml:"needs"`
+		If          string            `yaml:"if"`
+		RunsOn      string            `yaml:"runs-on"`
+		Permissions map[string]string `yaml:"permissions"`
+		Env         map[string]string `yaml:"env"`
+		Steps       []struct {
 			Name string            `yaml:"name"`
 			If   string            `yaml:"if"`
 			Uses string            `yaml:"uses"`

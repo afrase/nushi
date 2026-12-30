@@ -256,7 +256,7 @@ On failure or cancellation, `withdraw` leaves a draft. Fix the failure before **
 The Mac release uses one self-signed certificate to retain permissions across upgrades. See ADR 0055 (2026-12-02 amendment) and [release security](security/updates-and-releases.md).
 
 1. The `app` job runs `tools/release.sh X.Y.Z app` with ad hoc signing and uploads `unsigned-app`. If `reuse` found CI's app, it uploads that as `unsigned-ci-app` instead, and `sign` runs `tools/stamp-mac.sh` on it before the key import.
-2. The `sign` job (`sign.yml`) uses a fresh runner with only signing scripts. `tools/sign-keychain.sh import` imports `NUSHI_SIGN_P12` into a temporary keychain.
+2. The `sign` job (`sign.yml`) uses a fresh Intel runner (`macos-26-intel`) with only signing scripts. `tools/sign-keychain.sh import` imports `NUSHI_SIGN_P12` into a temporary keychain.
 3. `tools/sign-release.sh` uses `tools/sign-app.sh` to sign each component and regenerate the zip and `.sha256`. If `packaging/signing-cert.sha256` exists, a missing secret or fingerprint mismatch fails the release.
 4. The job deletes the temporary keychain and uploads `release-app`.
 

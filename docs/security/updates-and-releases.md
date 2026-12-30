@@ -85,7 +85,7 @@ The Mac app, its frameworks and the daemon helper share a self-signed certificat
 
 Only the release `sign` job uses the signing key. Publishing a release here or requesting a manual run requires write access.
 
-- **Runs:** `release.yml` passes the secrets to `.github/workflows/sign.yml`. A fresh macOS runner handles signing without installing dependencies or compiling code.
+- **Runs:** `release.yml` passes the secrets to `.github/workflows/sign.yml`. A fresh GitHub-hosted Intel Mac handles signing without installing dependencies or compiling code.
   - The `app` job, or CI's Mac job on `main`, builds Flutter, plugins, Go and dependencies without those secrets. It transfers only an ad hoc signed zip.
   - `tools/stamp-mac.sh` [checks and stamps CI's app](#stamping-cis-mac-package) before the key import. The job never runs the app.
   - A sparse checkout retrieves the tag's signing scripts and `packaging/signing-cert.sha256`.
@@ -136,6 +136,7 @@ A release can sign the Mac app that CI's Mac job packaged on `main`, so it needs
 A valid signature establishes continuity with earlier releases using the same key.
 
 - **Limits:** With the secret present, `tools/check-bundle.sh` uses `NUSHI_SIGN_SHA256` to check every component before packaging and again after extracting the new zip. Any mismatch fails the release.
+  - `codesign` signs and verifies every architecture. The certificate and requirement are read from the arm64 code, which users run. A manual rebuild of an older tag uses that tag's script, which reads the Intel code of a part that has both.
   - If `packaging/signing-cert.sha256` exists, the certificate must match it. A missing secret then fails the release.
   - With neither file nor secret, as in a fork, the app retains its ad hoc signature.
   - Casks use the final signed zip's `.sha256`. CI exercises the signing scripts with a disposable certificate.
