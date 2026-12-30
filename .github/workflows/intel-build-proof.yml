@@ -1,0 +1,118 @@
+name: Intel build proof
+
+# Temporary, for this branch alone; never merged. Can a standard Intel Mac build the release's Mac app when there is no
+# app of CI's to sign? release.yml's app job, on macos-26-intel, at the main commit below, whose files it leaves as they
+# are. It has no repository secret, no write permission and no signing key, saves no cache, touches no release, and runs
+# nothing from the app it builds.
+on:
+  push:
+    branches: [test/intel-build]
+
+permissions: {}
+
+concurrency:
+  group: intel-build-proof
+
+env:
+  SHA: 125257c500ac9c3a48177978622877d2b88a8c5e
+  # The version CI packages as: its arm64 build of the same inputs is what this one is compared with.
+  VERSION: 0.0.0-ci
+  NUSHI_FLUTTER_VERSION: 3.50.4
+
+jobs:
+  app:
+    name: Build the app (Intel Mac)
+    runs-on: macos-26-intel
+    # release.yml's is 20 on arm64; this one's time is what is being measured.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: The runner
+        run: |
+          uname -m
+          sw_vers
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          xcodebuild -version
+          [ "$(uname -m)" = x86_64 ]
+      # Full history: the build number is the commit count.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      # No caches, here or below: a release finds none for its Mac build either.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
+          cache: false
+      # In front of go for the build step alone: arm64 and cgo for ./cmd/nushid and no other command, since make also
+      # runs go tools on this Mac. It stands in for the same two variables on the Makefile's nushid line.
+      - name: Build nushid for arm64
+        run: |
+          mkdir "$RUNNER_TEMP/arm64-nushid"
+          cat > "$RUNNER_TEMP/arm64-nushid/go" <<EOF
+          #!/bin/bash
+          for arg in "\$@"; do
+            if [ "\$arg" = ./cmd/nushid ]; then
+              export GOARCH=arm64 CGO_ENABLED=1
+              echo "nushid: GOARCH=arm64 CGO_ENABLED=1" >&2
+            fi
+          done
+          exec "$(command -v go)" "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/arm64-nushid/go"
+          cat "$RUNNER_TEMP/arm64-nushid/go"
+      - name: Build the app
+        run: |
+          [ "$(git rev-parse HEAD)" = "$SHA" ]
+          export PATH="$RUNNER_TEMP/arm64-nushid:$PATH"
+          time tools/release.sh "$VERSION" app
+          git status --porcelain
+      # Before the checks: the app is there to look at if one fails.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: intel-build-proof
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+      # Reads the zip as the sign job gets it, and runs nothing from it.
+      - name: Check the app's architectures, links and signatures
+        run: |
+          set -o pipefail
+          (cd dist && shasum -a 256 -c "Nushi-$VERSION.zip.sha256")
+          ditto -x -k "dist/Nushi-$VERSION.zip" "$RUNNER_TEMP/app"
+          app=$RUNNER_TEMP/app/Nushi.app
+          helper="$app/Contents/Helpers/Nushi Daemon.app"
+          nushid=$helper/Contents/MacOS/nushid
+          tools/check-bundle.sh --mac "$app"
+          codesign --verify --deep --strict --all-architectures -v "$app"
+          bad=0
+          while IFS= read -r file; do
+            archs=$(lipo -archs "$file" 2>/dev/null) || continue
+            archs=$(printf '%s\n' $archs | sort | xargs)
+            want='arm64 x86_64'
+            [ "$file" != "$nushid" ] || want=arm64
+            echo "$archs: ${file#"$app/"}"
+            [ "$archs" = "$want" ] || { echo "::error::${file#"$app/"} is $archs, not $want"; bad=1; }
+            codesign -d -a arm64 --verbose=2 "$file" 2>&1 | grep -Fx 'Signature=adhoc' || bad=1
+            for arch in $archs; do
+              vtool -arch "$arch" -show-build "$file" | grep -E 'minos|sdk' | xargs echo "  $arch"
+              # Only the system's libraries and the app's own.
+              if otool -arch "$arch" -L "$file" | tail -n +2 | awk '{print $1}' |
+                grep -vE '^(/usr/lib/|/System/Library/|@rpath/)'; then
+                echo "::error::${file#"$app/"} links something else"; bad=1
+              fi
+            done
+          done < <(find "$app" -type f)
+          go version -m "$nushid" | tee "$RUNNER_TEMP/nushid.txt"
+          for setting in GOARCH=arm64 CGO_ENABLED=1 "vcs.revision=$SHA" vcs.modified=false; do
+            grep -Fq "$setting" "$RUNNER_TEMP/nushid.txt" || { echo "::error::nushid isn't built with $setting"; bad=1; }
+          done
+          vtool -show-build "$nushid" | grep -Eq 'minos 13\.0$' || { echo "::error::nushid isn't for macOS 13.0"; bad=1; }
+          [ "$bad" = 0 ]
