@@ -7,18 +7,17 @@
   if (!ctx) return;
   const hero = sky.closest('.intro');
   const sun = sky.querySelector('.sun');
-  const pause = hero.querySelector('.pause');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduced = motion.matches;
   const tau = Math.PI * 2;
   const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
   const inner = { radius: .59, depth: .19, rate: 1.52, offset: .86 };
   const outer = { radius: 1, depth: .28, rate: 1, offset: Math.PI - .23 };
   let w = 0, h = 0, above = 0, radius = 0, scale = 1;
   let angle = 0, velocity = 0, clock = 0, tilt = 0, pitch = 0;
-  let visible = false, paused = false, frame = 0, last = 0;
+  let visible = false, frame = 0, last = 0;
   let drag, hovered, focused, pinned, wave;
   const pointer = { x: 0, y: 0, inside: false };
-  const still = () => paused || reduce.matches;
 
   // Each column of planets.webp is lit from the left. The last is the sun.
   const colors = ['#ffc683', '#a6cfff', '#ffe5c4', '#ff9162'];
@@ -92,7 +91,7 @@
   }));
   function sparkle(grain, x, y, opacity, follow) {
     let dx = 0, dy = 0;
-    if (pointer.inside && !still()) {
+    if (pointer.inside && !reduced) {
       const vx = x - pointer.x, vy = y - pointer.y;
       const push = Math.max(0, 1 - Math.hypot(vx, vy) / 88) ** 2;
       dx = (vx - vy * .65) * push * 2;
@@ -138,7 +137,7 @@
       ctx.globalAlpha = (1 - wave.age) ** 2;
       ctx.fillRect(-w / 2, -above, w, above + h / 2);
     }
-    const follow = still() ? 1 : 1 - Math.exp(-dt * 12);
+    const follow = reduced ? 1 : 1 - Math.exp(-dt * 12);
     ctx.fillStyle = '#ffe6c8';
     for (const star of stars) {
       const x = star.u * w + tilt * 230 * star.size;
@@ -172,7 +171,7 @@
       wave.age += dt;
       if (wave.age >= 1) wave = null;
     }
-    if (!drag && !pinned && !hovered && !focused) {
+    if (!drag?.moved && !pinned && !hovered && !focused) {
       angle += (.057 + velocity) * dt;
       velocity *= Math.exp(-3.3 * dt);
     }
@@ -188,8 +187,8 @@
   function sync() {
     cancelAnimationFrame(frame);
     last = 0;
-    pause.hidden = reduce.matches;
-    if (still()) {
+    sun.disabled = reduced;
+    if (reduced) {
       velocity = 0;
       wave = null;
     } else if (visible && !document.hidden) frame = requestAnimationFrame(tick);
@@ -207,18 +206,15 @@
     velocity = 0;
     light();
   }
+  function ripple(x = 0, y = 0) {
+    if (!reduced) wave = { x, y, age: 0 };
+  }
   function reset() {
     select(null);
     angle = tilt = pitch = 0;
-    if (!still()) wave = { x: 0, y: 0, age: 0 };
+    ripple();
     draw(0);
   }
-  pause.addEventListener('click', () => {
-    paused = !paused;
-    pause.setAttribute('aria-label', paused ? 'Play animation' : 'Pause animation');
-    pause.classList.toggle('paused', paused);
-    sync();
-  });
 
   // One tab stop for all the planets. Arrow keys move the light and focus
   // together; Enter and Space work through the native buttons.
@@ -255,7 +251,6 @@
     // The far arc travels in the opposite direction under the same drag.
     const sign = (p ? p.depth : pointer.y) < 0 ? 1 : -1;
     drag = { id: e.pointerId, x: e.clientX, time: e.timeStamp, moved: false, rate: sign / (p?.orbit.rate || 1) };
-    velocity = 0;
     e.target.setPointerCapture(e.pointerId);
   });
   hero.addEventListener('pointermove', e => {
@@ -277,16 +272,16 @@
     }
     const delta = drag.rate * dx * tau / w;
     angle += delta;
-    velocity = still() ? 0 : clamp(delta * 1000 / Math.max(12, e.timeStamp - drag.time), -5, 5);
+    velocity = reduced ? 0 : clamp(delta * 1000 / Math.max(12, e.timeStamp - drag.time), -5, 5);
     drag.time = e.timeStamp;
     drag.x = e.clientX;
-    if (still()) draw(0);
+    if (reduced) draw(0);
   });
   let dragged = false;
   function release(e) {
     if (e.pointerId !== drag?.id) return;
     dragged = drag.moved;
-    if (e.type === 'pointercancel' || e.timeStamp - drag.time > 90) velocity = 0;
+    if (dragged && (e.type === 'pointercancel' || e.timeStamp - drag.time > 90)) velocity = 0;
     drag = null;
     pointer.inside = false;
     sky.classList.remove('dragging');
@@ -297,10 +292,13 @@
   hero.addEventListener('pointerleave', () => { pointer.inside = false; hovered = null; light(); });
   sky.addEventListener('click', e => {
     if (dragged && e.detail) return;
-    if (sun.contains(e.target)) { reset(); return; }
+    if (sun.contains(e.target)) {
+      ripple();
+      return;
+    }
     const p = planetAt(e.target);
     select(p);
-    if (!still()) wave = { x: p?.x ?? pointer.x, y: p?.y ?? pointer.y, age: 0 };
+    ripple(p?.x ?? pointer.x, p?.y ?? pointer.y);
   });
 
   sky.hidden = false;
@@ -320,5 +318,8 @@
   resize.observe(sky);
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(hero);
   document.addEventListener('visibilitychange', sync);
-  reduce.addEventListener('change', sync);
+  motion.addEventListener('change', e => {
+    reduced = e.matches;
+    sync();
+  });
 })();

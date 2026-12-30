@@ -125,11 +125,6 @@ h1 span {
   position: absolute; z-index: -1; top: 0; left: 50%; transform: translateX(-50%);
   width: 100vw; height: 100%; pointer-events: none;
 }
-.orbit-hint {
-  position: absolute; left: 3%; bottom: calc(100% - 8px); line-height: 36px;
-  color: #c0b7b1; font-size: 12px; letter-spacing: .01em;
-}
-.orbit-hint svg { margin-right: 6px; }
 .sun, .planet {
   position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer; touch-action: pan-y pinch-zoom;
@@ -139,7 +134,8 @@ h1 span {
   background: #ffbc58 url(planets.webp) right center / 500% 100% no-repeat;
   box-shadow: 0 0 5px #fff2a0, 0 0 22px #ffb03e, 0 0 70px #ff861599;
 }
-.sun:hover, .sun:focus-visible { filter: brightness(1.15); }
+.sun:disabled { cursor: default; }
+.sun:enabled:hover, .sun:focus-visible { filter: brightness(1.15); }
 .planet i {
   width: var(--size); aspect-ratio: 1; border-radius: 50%; pointer-events: none;
   background: var(--tint) url(planets.webp) var(--sprite) center / 500% 100% no-repeat;
@@ -164,12 +160,6 @@ h1 span {
 }
 .ringed::after { clip-path: inset(50% -3px -3px); }
 .orrery.dragging, .orrery.dragging button { cursor: grabbing; }
-.pause {
-  position: absolute; right: 3%; bottom: calc(var(--plane) - 8px); width: 36px; height: 36px;
-  border-radius: 50%; background: #090a0d88; border: 1px solid #ffffff47;
-}
-.pause svg { stroke-width: 2.5; width: 16px; height: 16px; vertical-align: -2px; }
-.pause:not(.paused) path + path, .paused path:first-child { display: none; }
 
 /* The edge picks up the light above the window. */
 .screen {
@@ -278,9 +268,6 @@ footer .brand { margin-right: auto; font-size: 20px; }
   .fine { font-size: 12px; text-wrap: balance; }
   .fine span { margin-inline: 1px; }
   .sky { height: 650px; background-size: 720px 100%; }
-  .orbit-hint { bottom: auto; top: 0; font-size: 11px; }
-  .orbit-hint svg { width: 15px; margin-right: 4px; }
-  .pause { bottom: calc(var(--plane) - 36px); }
   .planet { width: 32px; height: 32px; }
   .system a { gap: 6px; font-size: 13px; }
   .ways code { font-size: clamp(11px, 2.8vw, 13px); }
