@@ -195,6 +195,14 @@ type Item struct {
 	// InBackground says its input asked for that.
 	TaskID       string
 	InBackground bool
+	// TaskLimit is the longest that command may run, when the agent says it
+	// ends by then (a Monitor with a timeout); 0 when nothing says so. Only
+	// the daemon has it, for as long as it runs.
+	TaskLimit time.Duration `json:"-"`
+	// TaskEvents says that command is a watch: each line of its output can
+	// start a turn of the agent's own, where any other's end alone does. Only
+	// the daemon has it, too.
+	TaskEvents bool `json:"-"`
 	// Stops is, for a call that stops one of the agent's background tasks
 	// (Claude's TaskStop), the task's id: a subagent's AgentID or a
 	// background command's BackgroundCommand.ID.
@@ -451,10 +459,12 @@ type Message struct {
 // FromChat is the chat a message came from (ADR 0170): its id, and its
 // title when the message was sent, the fallback for its live one. Ended
 // is, on the label of a turn a chat was told ended (notify), how it
-// ended there: "done" or "failed"; "" on a message.
+// ended there: "done" or "failed"; "" on a message. Background is then how
+// many of the commands it started still ran as it was told.
 type FromChat struct {
-	ID, Title string
-	Ended     string `json:",omitempty"`
+	ID, Title  string
+	Ended      string `json:",omitempty"`
+	Background int    `json:",omitempty"`
 }
 
 // The ends a FromChat label says.

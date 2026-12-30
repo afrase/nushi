@@ -96,8 +96,12 @@ func (c *chat) workflowLiveLocked() bool {
 // reopen's replay, before the transcript is restored) takes the end
 // when it is.
 func (c *chat) workflowTaskLocked(task model.TaskUpdate, call string) {
+	was := c.tasks[task.ID].state
 	if !c.heardTaskLocked(task).state.Ended() {
 		return
+	}
+	if !was.Ended() && (len(c.ended) > 0 || c.turnAskedLocked()) { // its answer isn't a watch's, nor the chat settled before it (ended_turn.go)
+		c.taskEndedLocked(call, task.State)
 	}
 	if f := c.following[call]; f != nil {
 		select {

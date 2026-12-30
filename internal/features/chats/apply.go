@@ -93,6 +93,7 @@ func (c *chat) callLocked(call model.Item) {
 	if it.Workflow != nil {
 		call.Workflow, call.TaskID = it.Workflow, it.TaskID
 	}
+	c.watchedEndLocked(call)
 	was := it.Status
 	*it = call
 	c.callChangedLocked(it, was, false)

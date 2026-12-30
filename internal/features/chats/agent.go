@@ -400,9 +400,10 @@ func (s *Service) watch(c *chat, agent Agent) {
 // background, which are "stopped" when Nushi stopped the agent, and
 // prompts and questions no agent waits on, "cancelled".
 func (c *chat) orphanLocked(stopped bool) {
-	c.pokeWorkflowsLocked() // they went with the agent
-	c.answeredLocked()      // no answer can come now
-	c.wish = nil            // nor the end of one (self_archive.go)
+	c.pokeWorkflowsLocked()  // they went with the agent
+	c.workCutLocked(stopped) // before the answers it waits for are forgotten
+	c.answeredLocked()       // no answer can come now
+	c.wish = nil             // nor the end of one (self_archive.go)
 	for i, it := range c.items {
 		running := callRunning(it.Status) || it.Subagent != nil && it.Subagent.State == model.RunRunning
 		if it.Kind == model.ToolCall && running {

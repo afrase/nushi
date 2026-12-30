@@ -33,7 +33,7 @@ func newListed(ready []string) tools.Tool {
 		" model and effort are the new chat's alone; left out, that agent's remembered ones, and always its remembered mode. " +
 		"One the agent doesn't offer is refused with the list of those it does, and starts no chat. agents_list has the ids of the models each agent offers; the model chats_list shows can be another name. " +
 		"The other agent gets only the text, after a tag naming this chat, so write a complete request. " +
-		"notify works as chat_send's. Returns the chat's id, model and effort.",
+		"notify works as chat_send's, with the same <nushi-chat-ended/> message. Returns the chat's id, model and effort.",
 		InputSchema: tools.Schema(fmt.Sprintf(`"text":{"type":"string","minLength":1,"maxLength":%d,"description":"The first message."},`+
 			`"title":{"type":"string","minLength":1,"maxLength":%d,"description":"The new chat's title: a few words, what sets this chat apart first, as the sidebar cuts a long one short. Chats started for parts of one job each name their part."},`+
 			`"project":{"type":"string","maxLength":%d,"description":"A folder or project from chats_list; this chat's folder when left out."},`+
@@ -41,7 +41,7 @@ func newListed(ready []string) tools.Tool {
 			`"model":{"type":"string","maxLength":%d,"description":"A model that agent offers, by its exact id from agents_list. Only when the user or the task asks for one; the agent's remembered model when left out."},`+
 			`"effort":{"type":"string","maxLength":%d,"description":"A reasoning effort that model offers, such as low or high; the remembered one when left out."},`+
 			`"worktree":{"type":"boolean","description":"True starts it in a new worktree on a branch of its own."},`+
-			`"notify":{"type":"boolean","description":"True to be told once the new chat's turn has ended."}`, maxMessage, maxTitle, maxFolder, maxAgent, maxModel, maxEffort), "text", "title")}
+			`"notify":{"type":"boolean","description":"True to be told once the new chat's turn has ended, and once more if commands it started ran on."}`, maxMessage, maxTitle, maxFolder, maxAgent, maxModel, maxEffort), "text", "title")}
 }
 
 // readyTitles are the titles of the agents a chat can start now.

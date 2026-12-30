@@ -60,7 +60,10 @@ func (c *chat) stopByLocked(by model.FromChat) (<-chan struct{}, error) {
 	c.logLocked().Info("turn stopped", "by", by.ID)
 	if !runs { // such a stop leaves no notice of its own
 		c.noticeLocked(model.NoticeCancelled, stoppedByText(by))
-		return nil, c.cancelLocked()
+		c.endedBy = by.ID // whoever hears of the work it was on is told it failed
+		err := c.cancelLocked()
+		c.endedBy = ""
+		return nil, err
 	}
 	c.endedBy, c.stoppedBy = by.ID, &by
 	return c.done, c.cancelLocked()

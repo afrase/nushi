@@ -151,6 +151,7 @@ func (c *chat) sendRunLocked(m model.Message, r *promptRun) {
 // run that did may have acted, so the scheduler doesn't try it again. Every run that never got its turn ends
 // with Acted false.
 func (c *chat) runEndLocked(e model.ScheduledEnd) (held bool) {
+	c.steered.work = c.turnWorkLocked()
 	r := c.turnRun
 	defer c.steeredEndLocked(r, e) // after the one that began the turn
 	if r == nil {

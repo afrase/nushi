@@ -20,10 +20,12 @@ type steeredRuns struct {
 	taken []*promptRun // the agent has their messages
 
 	// How the last turn ended, for a message the agent took just then: who
-	// ended it (endedBy), and which chats were told of it.
+	// ended it (endedBy), which chats were told of it, and the calls whose
+	// background tasks it started (turnWorkLocked).
 	last  model.ScheduledEnd
 	by    string
 	heard map[string]bool
+	work  []string
 }
 
 // steerableLocked is the place of the queue's message that goes into the

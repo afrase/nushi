@@ -3,10 +3,10 @@ package chats
 import (
 	"cmp"
 	"context"
-	"log/slog"
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -25,10 +25,7 @@ import (
 // keeps the hop and budget of the turn that sent it (chain), so a loop
 // between chats ends at the hop limit and a fan-out at the budget, both
 // counted by the tools (internal/features/otherchats). A sender that
-// asked to be told (Notify) gets, once the chat settles after the turn,
-// a message in the same way: the note <nushi-chat-ended id="…" title="…"
-// end="done"/> alone, sent the same way, at the hop of the turn that
-// sent the message.
+// asked to be told (Notify) hears how its turn ended (ended_turn.go).
 
 // Errors of PromptFrom, beside the prompt's own (ErrRestarting, an
 // archived chat's): model's, which the tools tell apart.
@@ -50,21 +47,15 @@ type chain struct {
 	budget *model.ChatBudget
 }
 
-// endedTurn is a turn another chat asked to be told of, not yet told:
-// the chat to tell, the hop and budget of its turn that sent the
-// message, and how the turn ended (model.ChatEndedDone or Failed).
-type endedTurn struct {
-	to     string
-	hop    int
-	budget *model.ChatBudget
-	end    string
-}
-
 // fromNote is the note before another chat's message, or, alone, an
 // ended turn's label.
 func fromNote(f model.FromChat) string {
 	if f.Ended != "" {
-		return note("chat-ended", "id", f.ID, "title", f.Title, "end", f.Ended)
+		attrs := []string{"id", f.ID, "title", f.Title, "end", f.Ended}
+		if f.Background > 0 {
+			attrs = append(attrs, "background", strconv.Itoa(f.Background))
+		}
+		return note("chat-ended", attrs...)
 	}
 	return note("from-chat", "id", f.ID, "title", f.Title)
 }
@@ -96,10 +87,12 @@ func fromChat(text string) *model.FromChat {
 					f.Title = v
 				case "end":
 					f.Ended = v
+				case "background":
+					f.Background, _ = strconv.Atoi(v)
 				}
 			}
 			if m[1] == "from-chat" {
-				f.Ended = ""
+				f.Ended, f.Background = "", 0
 			} else if f.Ended == "" {
 				f.Ended = model.ChatEndedDone
 			}
@@ -181,79 +174,6 @@ func (c *chat) letGoForLocked(r *promptRun, how Send) bool {
 	}
 	c.held = false
 	return len(c.queue) > 0
-}
-
-// chatRunEndedLocked notes how another chat's message's turn ended: a
-// done or failed one, or a reopen that failed before it, is told to its
-// sender once the chat settles, when it asked (Notify). A stop, an
-// unqueue or the chat closing tells nothing: the user ended it there. When
-// an agent did, stopping, archiving or deleting the chat (endedBy), the user may not
-// know, so the sender is told that it failed, unless it is the one that did.
-func (c *chat) chatRunEndedLocked(r *model.ChatRun, e model.ScheduledEnd, reopenFailed bool) {
-	if !r.Notify || r.From.Ended != "" {
-		return
-	}
-	var end string
-	switch {
-	case e.End == model.TurnDone:
-		end = model.ChatEndedDone
-	case e.End == model.TurnFailed, reopenFailed:
-		end = model.ChatEndedFailed
-	case c.endedBy != "" && c.endedBy != r.From.ID && !e.Unqueued:
-		end = model.ChatEndedFailed
-	default:
-		return
-	}
-	c.ended = append(c.ended, endedTurn{to: r.From.ID, hop: max(r.Hop-1, 0), budget: r.Budget, end: end})
-}
-
-// settledLocked says nothing more follows the chat's last turn: no turn
-// or own turn runs, nothing is queued, nobody is asked, and no subagent
-// or workflow runs on in the background, whose end would start an own
-// turn. A background command running on doesn't count: one may never end.
-func (c *chat) settledLocked() bool {
-	return c.quietBesidesBackgroundLocked() && !slices.ContainsFunc(c.items, func(it model.Item) bool {
-		return it.Subagent != nil && it.Subagent.State == model.RunRunning || it.Workflow.Runs()
-	})
-}
-
-// tellEndedLocked tells each chat that asked of a turn here that it
-// ended, once the chat has settled: in the background, each once. Each
-// counts in telling till the chat told holds it, so a restart can't
-// begin in between (holdsRestartLocked) and refuse it.
-func (c *chat) tellEndedLocked() {
-	if len(c.ended) > 0 && c.settledLocked() {
-		c.tellAllLocked()
-	}
-}
-
-// tellAllLocked is tellEndedLocked's telling, settled or not.
-func (c *chat) tellAllLocked() {
-	ended, from := c.ended, model.FromChat{ID: c.id, Title: c.nameLocked()}
-	c.ended = nil
-	s := c.svc
-	for _, e := range ended {
-		f := from
-		f.Ended = e.end
-		c.telling++
-		if !s.later(func() { s.tellEnded(c, e, f) }) {
-			c.telling-- // the service is closing: nothing is told
-		}
-	}
-}
-
-// tellEnded sends e's chat the ended turn's label f, for c. A chat that
-// takes no message now (stopped, archived, the setting off) isn't told.
-//
-//nolint:contextcheck // runs on the service's life, after the turn that ended
-func (s *Service) tellEnded(c *chat, e endedTurn, f model.FromChat) {
-	_, err := s.PromptFrom(s.ctx, e.to, model.ChatRun{From: f, Hop: e.hop, Budget: e.budget}, "")
-	c.mu.Lock()
-	c.telling-- // told: the chat told holds its turn or queue now
-	c.mu.Unlock()
-	if err != nil {
-		slog.Info("ended turn not told", "chat", e.to, "from", f.ID, "err", err)
-	}
 }
 
 // nameLocked is the chat's title as other chats read it: "Assistant"
@@ -357,7 +277,7 @@ func (s *Service) Unstart(ctx context.Context, id string) error {
 func (s *Service) DropChatMessages() {
 	for _, c := range s.openChats() {
 		c.mu.Lock()
-		c.ended = nil
+		c.dropEndedLocked()
 		n := len(c.queue)
 		c.queue = slices.DeleteFunc(c.queue, func(m model.Message) bool {
 			r := c.runs[m.ID]
