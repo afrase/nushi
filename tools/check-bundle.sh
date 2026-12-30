@@ -64,7 +64,9 @@ windows() {
 # certificate, ADR 0055), every part signed with the certificate of that
 # SHA-256, not ad hoc, and the app's and the helper's designated requirement
 # their identifier and that certificate, which macOS's privacy settings
-# hold on to across updates.
+# hold on to across updates. codesign verifies every architecture but
+# shows the host's, so both are read from the arm64 code, what users' Macs
+# run, wherever this runs (the release signs on an Intel runner).
 mac() {
   helper="$app/Contents/Helpers/Nushi Daemon.app"
   key() { plutil -extract "$2" raw -o - "$1/Contents/Info.plist" 2>/dev/null || true; }
@@ -93,7 +95,7 @@ mac() {
     done
     for part in "$helper" "$app"; do
       sha1=$(signed_by "$part" "$want")
-      dr=$(codesign -d -r- "$part" 2>&1 | sed -n 's/^#* *designated => //p')
+      dr=$(codesign -d -a arm64 -r- "$part" 2>&1 | sed -n 's/^#* *designated => //p')
       [ "$dr" = "identifier \"$(key "$part" CFBundleIdentifier)\" and certificate leaf = H\"$sha1\"" ] ||
         fail "$part's designated requirement is $dr, not its identifier and the certificate"
     done
@@ -102,13 +104,15 @@ mac() {
   echo "check-bundle: $app is laid out and signed"
 }
 
-# signed_by checks that the part $1 is signed with the certificate whose
-# SHA-256 is $2, not ad hoc, and prints that certificate's SHA-1, the hash
-# a designated requirement names it by. The certificate is the one in the
-# signature (codesign extracts it), hashed as it is (DER).
+# signed_by checks that the part $1 has arm64 code signed with the
+# certificate whose SHA-256 is $2, not ad hoc, and prints that
+# certificate's SHA-1, the hash a designated requirement names it by. The
+# certificate is the one in the signature (codesign extracts it), hashed as
+# it is (DER).
 signed_by() {
+  codesign -d -a arm64 "$1" >/dev/null 2>&1 || fail "$1 has no signed arm64 code"
   dir=$(mktemp -d)
-  codesign -d --extract-certificates="$dir/cert" "$1" 2>/dev/null || true
+  codesign -d -a arm64 --extract-certificates="$dir/cert" "$1" 2>/dev/null || true
   if [ ! -f "$dir/cert0" ]; then
     rm -rf "$dir"
     fail "$1 is signed ad hoc, not with the certificate"
