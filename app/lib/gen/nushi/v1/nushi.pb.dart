@@ -44952,8 +44952,8 @@ class ListConnectionsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearPrompt() => $_clearField(3);
 
-  /// Deshi's own text, which comes first and which the user can replace (the
-  /// setting deshi.prompt). API 190. From API 198 both deshi.prompt and
+  /// The editable default for new Deshi chats in Nushi. A custom deshi.prompt
+  /// replaces it. API 190. From API 198 both deshi.prompt and
   /// deshi.instructions accept Go text templates for new chats.
   @$pb.TagNumber(4)
   $core.String get deshisPrompt => $_getSZ(3);

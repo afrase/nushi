@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [`5c53f4b`](https://github.com/afrase/deshi/tree/5c53f4b513f6fda53a96babf82f8703e8f82aacf) (2026-12-30), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [`8ac1a2f`](https://github.com/afrase/deshi/tree/8ac1a2f19ca73874f16aae33f3f996840003cce9) (2026-12-30), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -49,7 +49,9 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 
 ## Messages
 - `Send` is `ErrRunning` while a turn runs. `Steer` puts a message into that turn with the next request, and returns false when the turn ended first. Nushi then sends it, or, after a Stop, puts it back in the chat's queue (seen). A command that then runs 10 s more goes on in the background (read).
-- Notes beside a message reach the model as `<note kind="...">`. Nushi's own notes and attached files' paths go that way, apart from the user's words (seen).
+- New chats use log format 4. Earlier versions can read but cannot continue them. Older chats and their forks keep their original system prompt, tool definitions and saved messages, including `<note kind="...">` blocks (read).
+- The first user message and the first after compaction carry `<environment>` with `cwd`, `system` and `started`. A move can add `<cwd>`. Project files have their own `<instructions file="…">` blocks. `Note.Kind` names a block such as `<nushi>`, separate from what the user typed (seen).
+- For a linked chat the adapter adds `<jira>` with the issue key to the first message and the next message after compaction. Nushi replays the same events to decide what to send after a restart (seen).
 - An image has to be PNG, JPEG, GIF or WebP, at most 2,000 pixels on its long edge and 5 MB in base64. The library sends what it gets, so Nushi scales it first (`imagefit`).
 - `Config.ProjectInstructions` controls automatic reads on the first message, moves and compaction. Nushi enables them by default and always enables them in the assistant’s home (seen). The library reads each `AGENTS.md`, or else `CLAUDE.md`, from the repository's top down to the chat's folder, 32 KB a file and 64 KB in all, through no link that leads out of the repository.
 
@@ -57,17 +59,16 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 
 - `view_image` takes a local `path`. The model receives image content, not a preview link. A regular file of up to 16 MiB goes through `Config.Fit`. Nushi decodes and shrinks it as for attachments. Deshi saves the fitted image for replay. A failed read or fit copies no file into the chat.
 - `CommandStarted` names the tool with no server or PID. Its result has the same images live and on reopen, even after deleting the source. Usage counts `view_image` separately from Bash and MCP.
-- New chats use log format 3. Older Deshi versions can read them but cannot run them. Existing chats and their forks retain their original tools.
 
 ## Tool servers (read, seen)
 - `Session.Serve` gives an open chat servers of the program's own: a name, a list of tools and a call. They last until the chat is closed. A fork and a chat opened again have none, so Nushi serves its own at each New, Load and Fork.
-- The opening note names each server, without tool descriptions or schemas. Deshi checks for changes before each message. Host servers can add up to 512 bytes of context. Nushi suggests its MCP tools for user interaction, names the linked Jira issue if any and mentions `prune_context` only when enabled (seen).
+- The opening `<mcp_servers>` lists only names, including `nushi`. Deshi checks for changes before each message. Switching pruning on or off announces a change to `nushi`, not the name or description of `prune_context` (seen).
 - `mcp` with `server` lists tools with up to 160 characters of each description's first line. Adding `tool` returns its full description and input schema. Both lookups can connect to a server. Only adding `arguments` calls a tool (seen).
 - A call that lacks a required argument, or names a tool that isn't there, never reaches the server. The model gets the explanation, or the names there are.
 - A result ends with a line of the library's in brackets, for how the call ended (`[done in 1.2 s]`). Nushi takes it off, else a row whose text is JSON couldn't be read (seen).
 - Pictures of a result go after it, in the same message. Each goes through `Config.Fit` first, which is Nushi's `imagefit`. One that can't be read is left out, and the model is told (seen).
 - A tool with `Asks` waits for a person. A steered message ends it at once, and what the model called after it in the same reply isn't run (seen). A Stop ends every call.
-- `Config.Prompt` is asked for a new chat's first text, in place of `DefaultPrompt()`. Deshi renders a Go text template over `prompt.Data` at creation. It still fills in `{folder}`, `{system}` and `{date}` in literal text. `AGENTS.md` and the tools come in notes, so another text leaves them alone (seen). Deshi's own says what `<note>` tags are, which another one should say too.
+- `Config.Prompt` supplies the editable template. Nushi uses `DefaultPrompt()` plus four lines on progress, user interaction and verification, or the user's `deshi.prompt` instead. Deshi renders the Go template over `prompt.Data` at creation. It still fills in `{folder}`, `{system}` and `{date}` in literal text (seen).
 - `Config.System` is asked for a new chat's text of the program's, after the library's own. It stands in the chat's first line and stays, in a fork too. It is asked for a hidden session as for any other.
 - `Config.System` stays literal. `Config.Instructions` receives the same `prompt.Data` as the first part. Nushi uses `prompt.Render` there for `deshi.instructions` and `prompt.Check` on both settings before saving them (seen). The latter checks syntax and field names without executing the template.
 - A chat begun with an earlier version has no `mcp` tool, for good.
@@ -95,7 +96,7 @@ Read at commit `611895c`.
 - Of two with one name the first counts, also when it is turned off, and the other one has it as `HiddenBy` (seen). A broken one hides none. Two ways to one file count once (seen).
 - A place or a skill's folder may be a link that leads anywhere, also in a project (seen). What it leads to has to be a plain file named `SKILL.md`, of 1 MB at most. A place with over 2,000 entries has an error.
 - Of the front matter it reads `name`, `description`, `when_to_use`, `argument-hint`, `disable-model-invocation` and `user-invocable`. The last two take only true or false, else the skill is broken. Without a description the first line of the text stands in (seen).
-- A note beside the first message lists the skills with their descriptions and folders, and later ones only what changed since. After a compaction all of it comes again, with the last three that the user named. A chat begun with an earlier version gets it too. There is no tool: the model reads the file with a command (seen).
+- `<skills>` lists file locations, names and short descriptions with the first message. Later lists show changes only. After a compaction all of it comes again, with the last three that the user named. A chat begun with an earlier version gets it too. There is no tool: the model reads the file with a command (seen).
 - The list takes 16 KB at most, and less with a small window. Descriptions are cut first, then left out, then names. The nearest place is cut last. `Skill.Told` says how a chat with a large window has it (seen).
 - `Prompt.Slash` is the part of a message that may begin with `/name`, of the skill or of its folder. The skill's text goes beside the message as it is then, whole up to 32 KB, or less with a small window. Nushi gives it what follows the cards of replies (seen). So it does for a schedule's message and one from another chat, but not for a hidden turn's.
 - A skill that is off or broken is a `SkillError`, and nothing is sent (seen). A name that no skill has is plain text, and so is one with `user-invocable: false`.
@@ -116,6 +117,7 @@ Read at commit `611895c`.
 
 ## Commands (read, seen)
 - Each runs in bash, in the chat's folder, in a process group of its own, for 120 s unless the model says another time (an hour at most). After that it goes on in the background, and its end comes as `CommandEnded`.
+- The handoff ends the result with a `<job>` block. A later block gives the outcome with end time and duration to milliseconds when known. The body names `$DESHI_CHAT/out/<call>.txt` under the session folder. Nushi shows the command output and the state from events instead of the handoff block (seen).
 - The model gets an output of up to 32 KB as it is, or less with a small window. Of a longer one it gets the start and the end, with lines over 2,000 bytes cut.
 - `Stop` ends the turn and the command it waits for, not those in the background. `StopCommand` ends one of those.
 - `Close` ends the turn and every command of the chat: a kill 2 s after the first signal.

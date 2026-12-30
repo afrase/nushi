@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
-	"strings"
 
 	acp "github.com/afrase/acp-go/unstable"
 	harness "github.com/afrase/deshi"
@@ -37,12 +36,27 @@ func (s *session) serve(id acp.SessionID, ask Ask, entries []acp.MCPServer) {
 			continue
 		}
 		if i := slices.IndexFunc(e.Stdio.Env, func(v acp.EnvVariable) bool { return v.Name == mcpserver.KeyEnv }); i >= 0 {
+			key := e.Stdio.Env[i].Value
+			issue := from.IssueKey(key)
+			s.show.Lock()
+			s.jiraKey = issue
+			s.show.Unlock()
 			s.chat.Serve(nushi{
-				name: e.Stdio.Name, key: e.Stdio.Env[i].Value, tools: from, id: id, ask: ask, shown: s.asks,
+				name: e.Stdio.Name, key: key, tools: from, id: id, ask: ask, shown: s.asks,
 				prune: s.host.wished().PruneContext,
 			})
 			return
 		}
+	}
+}
+
+// addIssue supplies the key separately from tool discovery. A new chat
+// or a chat after compaction need not name its issue in the message.
+func (s *session) addIssue(p *harness.Prompt) {
+	s.show.Lock()
+	defer s.show.Unlock()
+	if s.jiraKey != "" && !s.view.hasMessage {
+		p.Notes = append(p.Notes, harness.Note{Kind: "jira", Text: s.jiraKey})
 	}
 }
 
@@ -55,24 +69,17 @@ func (n nushi) Tools(context.Context) (string, []harness.Tool, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	var hints []string
 	var out []harness.Tool
 	if !grant.Hidden {
-		hints = append(hints, "When interacting with the user, prefer Nushi MCP tools.")
 		out = append(out, askTool)
 	}
-	if grant.Issue != nil {
-		// The first message need not name the issue. Never include its text.
-		hints = append(hints, "Jira issue: "+grant.Issue.Key+".")
-	}
 	if n.prune != nil && n.prune() {
-		hints = append(hints, "When space is tight, prune_context trims tool results without changing history.")
 		out = append(out, harness.PruneContextTool())
 	}
 	for _, t := range granted {
 		out = append(out, harness.Tool{Name: t.Name, Description: t.Description, Schema: t.InputSchema})
 	}
-	return strings.Join(hints, " "), out, nil
+	return "", out, nil
 }
 
 // Call runs a tool. Its error is the tool's own word, which the model reads.

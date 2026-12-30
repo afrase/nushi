@@ -181,8 +181,8 @@ func (f *File) CheckUpdates() bool { return boolOf(f.values(), CheckForUpdates) 
 // (chat_send, chat_new; ADR 0170).
 func (f *File) AgentsMessageChats() bool { return boolOf(f.values(), AgentsMessageChats) }
 
-// DeshiPrompt is the user's text in place of Deshi's own in the system prompt of
-// new chats; "" for Deshi's.
+// DeshiPrompt replaces the default system prompt for new chats in Nushi.
+// An empty string keeps the default.
 func (f *File) DeshiPrompt() string { return Str(f.values(), DeshisPrompt) }
 
 // DeshiInstructions is the user's own text for the system prompt of new Deshi

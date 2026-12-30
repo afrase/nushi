@@ -113,13 +113,15 @@ const (
 // was given and what the library tells it are left out: they are no news to
 // the user.
 func summary(text string) string {
-	if rest, ok := strings.CutPrefix(text, `<note kind="summary">`); ok {
+	if rest, ok := strings.CutPrefix(text, "<summary>"); ok {
+		text, _, _ = strings.Cut(rest, "</summary>")
+	} else if rest, ok := strings.CutPrefix(text, `<note kind="summary">`); ok {
 		text, _, _ = strings.Cut(rest, "</note>")
 	}
 	if i := strings.LastIndex(text, tellsWhere); i >= 0 {
 		text = text[:i]
 	}
-	text = strings.TrimPrefix(text, tellsPlain)
+	text = strings.TrimPrefix(strings.TrimSpace(text), tellsPlain)
 	return strings.TrimSpace(text)
 }
 

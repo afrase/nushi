@@ -34419,8 +34419,8 @@ type ListConnectionsResponse struct {
 	// What Nushi itself adds to the system prompt of every new Deshi chat,
 	// before the user's own (the setting deshi.instructions). API 189.
 	Prompt string `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
-	// Deshi's own text, which comes first and which the user can replace (the
-	// setting deshi.prompt). API 190. From API 198 both deshi.prompt and
+	// The editable default for new Deshi chats in Nushi. A custom deshi.prompt
+	// replaces it. API 190. From API 198 both deshi.prompt and
 	// deshi.instructions accept Go text templates for new chats.
 	DeshisPrompt string `protobuf:"bytes,4,opt,name=deshis_prompt,json=deshisPrompt,proto3" json:"deshis_prompt,omitempty"`
 	// Suggestions for the two editable templates, in display order. API 199.

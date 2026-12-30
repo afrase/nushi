@@ -175,6 +175,16 @@ func (s *Service) Seen(key string) bool {
 	return err == nil && !g.Hidden
 }
 
+// IssueKey returns only the key of the linked Jira issue. Opening an
+// in-process session must not have to ask every tool set for its list.
+func (s *Service) IssueKey(key string) string {
+	g, err := s.grant(key)
+	if err != nil || g.Issue == nil {
+		return ""
+	}
+	return g.Issue.Key
+}
+
 // Logged is a Set's error whose text the agent sees but the log
 // mustn't (it quotes the chat's folder's files): the log has what Logged
 // says instead, fixed words.

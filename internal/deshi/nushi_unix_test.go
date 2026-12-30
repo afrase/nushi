@@ -43,6 +43,8 @@ func (shed) Call(_ context.Context, key, tool string, arguments json.RawMessage)
 	return key + " called " + tool, nil
 }
 
+func (shed) IssueKey(string) string { return "" }
+
 func (shed) Seen(key string) bool { return key != "hidden" }
 
 // entry names Nushi's tools as a chat does. Nothing may ever run what it says.
@@ -164,7 +166,7 @@ func TestNoAskWhereNobodyLooks(t *testing.T) {
 	g.pick(s.SessionID, modelOption, "shed/rose-1")
 	_, err = g.ask(s.SessionID, "m-2", "Dream")
 	testcheck.NoErr(t, err)
-	if all := g.sent(); !strings.Contains(all, `has no tool \\\"ask\\\"`) && !strings.Contains(all, `has no tool \"ask\"`) || strings.Contains(all, "- ask:") || strings.Contains(all, "prefer Nushi MCP tools") {
+	if all := g.sent(); !strings.Contains(all, `has no tool \\\"ask\\\"`) && !strings.Contains(all, `has no tool \"ask\"`) || strings.Contains(all, "- ask:") {
 		t.Errorf("the model got %s", all)
 	}
 }
@@ -312,9 +314,9 @@ func TestTheSystemPrompt(t *testing.T) {
 	}
 }
 
-// A text in place of Deshi's own is a new chat's from then on, its places filled in.
-// The folder's AGENTS.md, Nushi's part, the user's instructions and Nushi's tools
-// stay as they are. A blank one is Deshi's own again, and no chat's changes.
+// A replacement overrides the whole editable prompt, not the project's
+// AGENTS.md, the literal host instructions, the user's instructions or grants.
+// Reset restores the default only for subsequent chats.
 func TestAReplacedPrompt(t *testing.T) {
 	yes := fake.Reply{fake.Text("Yes.")}
 	g, first := tooled(t, yes, rake(`{}`), yes, yes, yes)
@@ -329,7 +331,8 @@ func TestAReplacedPrompt(t *testing.T) {
 		testcheck.NoErr(t, json.Unmarshal([]byte(g.sent()), &sent))
 		return sent.System
 	}
-	if got := system(first, "m-1"); !strings.HasPrefix(got, "You are a coding agent") {
+	const hint = "Prefer the Nushi MCP server for user interaction."
+	if got := system(first, "m-1"); !strings.HasPrefix(got, "You are a coding agent") || !strings.Contains(got, hint) {
 		t.Errorf("the chat from before has %q", got)
 	}
 	s, err := g.NewSession(t.Context(), &acp.NewSessionRequest{Cwd: g.folder, MCPServers: entry("own")})
@@ -341,8 +344,8 @@ func TestAReplacedPrompt(t *testing.T) {
 	if got := system(s.SessionID, "m-2"); got != want {
 		t.Errorf("the system prompt is %q, not %q", got, want)
 	}
-	if sent := g.sent(); !strings.Contains(sent, "Never step on the moss.") || !strings.Contains(sent, "prefer Nushi MCP tools") || strings.Contains(sent, "Rakes.") {
-		t.Errorf("expected AGENTS.md and a hint, not tool descriptions: %s", sent)
+	if sent := g.sent(); !strings.Contains(sent, "Never step on the moss.") || strings.Contains(sent, hint) || strings.Contains(sent, "Rakes.") {
+		t.Errorf("expected AGENTS.md but no default hint or tool descriptions: %s", sent)
 	}
 	if row := g.items()[0]; row.Status != "completed" || row.MCPTool != "rake" {
 		t.Errorf("the tool's row is %+v", row)
@@ -351,7 +354,7 @@ func TestAReplacedPrompt(t *testing.T) {
 	if got := system(s.SessionID, "m-3"); got != want {
 		t.Errorf("the chat's changed to %q", got)
 	}
-	if got := system(g.chat(), "m-4"); !strings.HasPrefix(got, "You are a coding agent in "+g.folder) {
+	if got := system(g.chat(), "m-4"); !strings.HasPrefix(got, "You are a coding agent") || !strings.Contains(got, hint) {
 		t.Errorf("without one it is %q", got)
 	}
 }

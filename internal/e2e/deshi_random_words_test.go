@@ -122,10 +122,9 @@ func (p *baker) words(items []*nushiv1.Item) []string {
 	return words
 }
 
-var (
-	noteForm    = regexp.MustCompile(`(?s)<note.*?</note>`)
-	summaryForm = regexp.MustCompile(`(?s)<note kind="summary">(.*?)</note>`)
-)
+// These chats use the current format. Keep summary text, but ignore
+// job notices and folders that may happen to contain a generated word.
+var contextForm = regexp.MustCompile(`(?s)<job .*?</job>|<environment>.*?</environment>|<cwd>.*?</cwd>`)
 
 // sentWords are those of a request: of messages, replies, results and the
 // summary, not of other notes and of the commands themselves.
@@ -139,8 +138,7 @@ func sentWords(t *testing.T, body []byte) []string {
 	testcheck.NoErr(t, json.Unmarshal(body, &req))
 	words := []string{}
 	add := func(text string) {
-		text = summaryForm.ReplaceAllString(text, "$1")
-		words = append(words, wordForm.FindAllString(noteForm.ReplaceAllString(text, ""), -1)...)
+		words = append(words, wordForm.FindAllString(contextForm.ReplaceAllString(text, ""), -1)...)
 	}
 	var in func(raw json.RawMessage)
 	in = func(raw json.RawMessage) {

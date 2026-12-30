@@ -303,7 +303,7 @@ func TestDeshisHiddenSessionAsksNobody(t *testing.T) {
 }
 
 // The system prompt of a chat has what the settings file says as it begins: the
-// user's text or Deshi's own, Nushi's part and the user's instructions. The app
+// user's text or the default, Nushi's part and the user's instructions. The app
 // hears the two that aren't the user's. A chat that began before keeps what it had.
 func TestDeshisSystemPrompt(t *testing.T) {
 	b := newBakery(t, fake.Reply{fake.Text("Yes.")}, fake.Reply{fake.Text("Yes.")})
@@ -328,8 +328,9 @@ func TestDeshisSystemPrompt(t *testing.T) {
 		return sent.System
 	}
 	told := must(b.c.ListConnections(t.Context(), connect.NewRequest(&nushiv1.ListConnectionsRequest{})))
-	deshis, _, found := strings.Cut(told.DeshisPrompt, "{{.Folder}}")
-	if got := system(b.id); !found || told.Prompt == "" || deshis == "" || !strings.HasPrefix(got, deshis) || !strings.HasSuffix(got, "\n"+told.Prompt) || strings.Contains(got, "\n\n") {
+	const hint = "Prefer the Nushi MCP server for user interaction."
+	if got := system(b.id); !strings.Contains(told.DeshisPrompt, hint) || told.Prompt == "" || strings.Contains(told.Prompt, hint) ||
+		got != told.DeshisPrompt+"\n\n"+told.Prompt {
 		t.Errorf("the chat from before has %q", got)
 	}
 	testcheck.Write(t, filepath.Join(b.folder, ".git"), "")
@@ -350,7 +351,7 @@ func TestAnotherChatWritesToDeshi(t *testing.T) {
 		t.Fatal(text)
 	}
 	b.sees("On it.")
-	if sent := b.model(); !strings.Contains(sent, `<note kind=\"nushi\"><nushi-from-chat id=\"`+from) || !strings.Contains(sent, `"text":"Bake at noon"`) {
+	if sent := b.model(); !strings.Contains(sent, `<nushi>\n<nushi-from-chat id=\"`+from) || !strings.Contains(sent, `"text":"Bake at noon"`) {
 		t.Errorf("the model got %s", sent)
 	}
 }

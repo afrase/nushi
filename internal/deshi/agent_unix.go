@@ -82,9 +82,9 @@ func (a *Agent) LoadSession(ctx context.Context, req *acp.LoadSessionRequest) (*
 	id := string(req.SessionID)
 	if s, err := a.session(req.SessionID); err == nil {
 		defer s.listCommands(false)
+		s.serve(req.SessionID, a.ask, req.MCPServers)
 		s.show.Lock()
 		defer s.show.Unlock()
-		s.serve(req.SessionID, a.ask, req.MCPServers)
 		if err := s.history(ctx); err != nil {
 			return nil, said(err)
 		}
@@ -165,6 +165,7 @@ func (a *Agent) StartPrompt(ctx context.Context, req *acp.PromptRequest) (func(c
 	if err != nil { // over an image
 		return nil, messageError{err}
 	}
+	s.addIssue(&p)
 	wait, err := s.send(ctx, p, nil)
 	if err != nil {
 		return nil, s.refused(err)

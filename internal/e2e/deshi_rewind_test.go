@@ -103,7 +103,7 @@ func TestDeshiForksAfterACommandRanOn(t *testing.T) {
 	b.say(b.id, "Bake it")
 	fork := must(b.c.ForkAsChat(t.Context(), connect.NewRequest(&nushiv1.ForkAsChatRequest{ChatId: b.id}))).ChatId
 	got := transcript(b.get(fork).Items)
-	if !strings.Contains(got, "NOTICE:Stopped:cancelled\nUSER_MESSAGE:Bake it:") || strings.Contains(got, "still running") {
+	if !strings.Contains(got, "NOTICE:Stopped:cancelled\nUSER_MESSAGE:Bake it:") || strings.Contains(got, "still running") || strings.Contains(got, "<job ") {
 		t.Errorf("the fork shows\n%s", got)
 	}
 }

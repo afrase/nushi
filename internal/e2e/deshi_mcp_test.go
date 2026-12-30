@@ -42,6 +42,7 @@ func TestDeshiUsesTheUsersAndAProjectsServers(t *testing.T) {
 		t.Error("the chat has to be reloaded")
 	}
 	b.say(b.id, "Weigh the rye")
+	opening(t, modelRequests(b.server)[0], b.folder, "- nushi\n- scales")
 	if got := transcript(b.get(b.id).Items); !strings.Contains(got, "750 grams") {
 		t.Errorf("with the user's server:\n%s", got)
 	}

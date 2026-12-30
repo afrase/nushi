@@ -29,12 +29,13 @@ type view struct {
 	// pictures reads those that a call gave, for its item; nil: they aren't read.
 	pictures func(item string, files []harness.InputImage) []model.Image
 
-	request  int64 // the one whose reply comes in
-	text     string
-	thinking string
-	waiting  bool   // for the next try
-	summing  string // the notice that it is for a summary; "": it isn't
-	summed   bool   // the last one was for a summary, which hasn't come
+	hasMessage bool  // a message on the current path since the last compaction
+	request    int64 // the one whose reply comes in
+	text       string
+	thinking   string
+	waiting    bool   // for the next try
+	summing    string // the notice that it is for a summary; "": it isn't
+	summed     bool   // the last one was for a summary, which hasn't come
 
 	// The log puts changes to effort or API before the reply. Show these
 	// lines after its text, which may already have streamed to the chat.
@@ -108,6 +109,7 @@ func (v *view) take(e harness.Event) {
 	case harness.Input:
 		v.sent(e.N, b)
 		if b.ID != "" || strings.TrimSpace(b.Text) != "" || len(b.Images) > 0 { // else notes alone: nobody's message
+			v.hasMessage = true
 			v.tell(model.MessagePiece{Kind: model.UserMessage, ID: v.messageID(e.N, b), Text: b.Text, Sent: e.Time, Rewindable: true})
 		}
 		v.loaded(e.N, b)
@@ -136,6 +138,7 @@ func (v *view) take(e harness.Event) {
 	case harness.CommandEnded:
 		v.ended(b, e.Time)
 	case harness.Compacted:
+		v.hasMessage = false
 		v.compacted(e.N, b)
 	case harness.Shrunk:
 		v.line(v.id("s", e.N), shrunk(b))

@@ -50,12 +50,14 @@ type Tools interface {
 	// Seen says that the key's session is one that a person sees, who can
 	// answer a question.
 	Seen(key string) bool
+	// IssueKey is the linked Jira key, or "" for an unlinked chat.
+	IssueKey(key string) string
 }
 
 // Wishes read what the user set for Deshi, each time it is needed. One that is
 // nil is as nothing set.
 type Wishes struct {
-	Prompt              func() string            // in place of Deshi's own text; blank is Deshi's
+	Prompt              func() string            // replaces the default for new chats in Nushi
 	Instructions        func() string            // after it and Nushi's part
 	ProjectInstructions func(folder string) bool // whether to load AGENTS.md or CLAUDE.md
 	PruneContext        func() bool              // whether the model may omit old tool outputs

@@ -29,6 +29,7 @@ func TestDeshiPruneContext(t *testing.T) {
 	b := newBakery(t,
 		fake.Reply{fake.Command{Command: "cat flour"}, fake.Command{Command: "cat loaves"}},
 		fake.Reply{fake.Text("Counted.")},
+		listNushi(),
 		fake.Reply{toNushi("prune_context", `{}`)},
 		fake.Reply{toNushi("prune_context", `{"calls":["c1"]}`)},
 		fake.Reply{fake.Text("Kept the loaves.")},
@@ -45,7 +46,8 @@ func TestDeshiPruneContext(t *testing.T) {
 	b.allowPruning(true)
 	b.say(b.id, "Keep the loaves")
 	requests := modelRequests(b.server)
-	if len(requests) != 5 || !strings.Contains(string(requests[2].Body), "prune_context") || !strings.Contains(string(requests[3].Body), "0 cat flour") {
+	if len(requests) != 6 || !strings.Contains(string(requests[2].Body), "- nushi (tools changed)") || strings.Contains(string(requests[2].Body), "prune_context") ||
+		!strings.Contains(string(requests[3].Body), "- prune_context: ") || !strings.Contains(string(requests[4].Body), "0 cat flour") {
 		t.Fatal("the open chat didn't receive the pruning tool and candidates")
 	}
 	check := func(body string) {
@@ -54,7 +56,7 @@ func TestDeshiPruneContext(t *testing.T) {
 			t.Error("only the selected output should be replaced by a file reference")
 		}
 	}
-	check(string(requests[4].Body))
+	check(string(requests[5].Body))
 	shown := transcript(b.get(b.id).Items)
 	if !strings.Contains(shown, flour) || !strings.Contains(shown, "The model omitted 1 older output") || strings.Contains(shown, "server refused") {
 		t.Error("expected the original result and a pruning notice, not a server refusal")
@@ -62,10 +64,10 @@ func TestDeshiPruneContext(t *testing.T) {
 	b.allowPruning(false)
 	b.say(b.id, "Check again")
 	requests = modelRequests(b.server)
-	if len(requests) != 7 || !strings.Contains(string(requests[6].Body), "has no tool") {
+	if len(requests) != 8 || !strings.Contains(string(requests[7].Body), "has no tool") {
 		t.Fatal("the chat could still call the tool after disabling pruning")
 	}
-	check(string(requests[6].Body))
+	check(string(requests[7].Body))
 	was := b.items(b.id)
 	b.reopen(b.id)
 	if b.items(b.id) != was {
