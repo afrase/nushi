@@ -112,9 +112,7 @@ class TerminalScreen extends StatelessWidget {
             builder: (context, _) => Stack(
               children: [
                 TerminalSelect(
-                  key: ObjectKey(s.terminal),
-                  terminal: s.terminal,
-                  controller: s.controller,
+                  session: s,
                   ended: info.exited,
                   builder: (context, view, click) => TerminalView(
                     s.terminal,

@@ -9,6 +9,7 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart' as pb;
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/terminals/terminal_clear.dart';
 import 'package:nushi/terminals/terminal_find.dart';
+import 'package:nushi/terminals/terminal_scroll.dart';
 import 'package:nushi/terminals/terminals.dart' show terminalPlatform;
 import 'package:xterm2/xterm.dart';
 
@@ -33,7 +34,7 @@ class TermSession extends ChangeNotifier {
   int? _place;
   final controller = TerminalController();
   final focus = FocusNode();
-  final scroll = ScrollController();
+  final scroll = TerminalScroll();
 
   /// Its find (⌘F); the bar shows while it has a query.
   late final find = TerminalFind(this);
