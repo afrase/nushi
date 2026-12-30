@@ -79,6 +79,7 @@ Use focused checks locally or let GitHub Actions run them. Agents run `make chec
 - golangci-lint includes gofmt and goimports. govulncheck needs network access to vuln.go.dev. It fails when the daemon, relay or tools call vulnerable code.
 - `make lint-linux` checks packages and tests with `GOOS=linux CGO_ENABLED=0`. Keep Mac code in `_darwin.go`. Linux checks include `_linux.go` (ADRs 0097 and 0101).
 - `make lint-windows` checks amd64 packages and tests with `GOOS=windows CGO_ENABLED=0`. Isolate Unix calls in `_unix.go` or `_unix_test.go`. This check includes `_windows.go` (ADR 0124).
+- `make lint-darwin` checks the packages with Darwin-only files using `GOOS=darwin CGO_ENABLED=0`, on any host. It leaves out `cmd/nushid` and `internal/keychain`, which need cgo and the Mac SDK. On a Mac, `make lint-go` checks everything, so `make lint` does not run this target.
 
 ### Dart and protocol checks
 
@@ -148,7 +149,7 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 
 ### Platform jobs
 
-- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-portable`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
+- Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-portable`, `make lint-linux`, `make lint-windows` and `make lint-darwin` (ADRs 0101, 0124 and 0129).
 - **App goldens (Linux)** compares Linux x64 images on app changes. It keeps failed comparisons and, if rendering succeeds, suggested replacements for seven days. It never commits them or changes a failed result.
 - Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
 - Windows builds the daemon and runs selected tests. Go and app changes also build the installer with `tools/release.sh 0.0.0-ci windows`, which compiles the C++ runner with the pinned WebView2 SDK (ADR 0125). `tools/windows-installer-smoke.ps1` then installs it for the runner's account, upgrades it and uninstalls it with a daemon running, without launching the app (ADR 0177). The job keeps the installer as the `windows-installer` artifact. The job also runs the registry and browser tab tests (ADRs 0180 and 0176).
@@ -161,7 +162,7 @@ Mac goldens and packaging share one complete Flutter SDK and the Go lint cache. 
 
 ### Test distribution and replay
 
-Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List packages with runtime-only Mac behavior in `mac_runtime` in `tools/ci-changes.sh`. The Mac test job reads the same list.
+Both Go jobs use `make test-go-ci`. The Mac job selects packages with Darwin-specific source or test files and runs them without `-race`. List packages with runtime-only Mac behavior in the macOS branch of `tools/ci-go.sh`.
 
 The job log and summary show the 25 slowest top-level tests. Download `go-test-times-Linux` or `go-test-times-macOS` within 14 days for every test and subtest (seconds, package, name, result, tab-separated). Parent times include subtests. Parallel tests overlap.
 

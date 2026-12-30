@@ -599,7 +599,7 @@ jobs:
 
   # Beside Linux's tests, not after them: the two lints took as long as the tests (2026-11-16).
   linux-lint:
-    name: Go lint (Linux, Windows)
+    name: Go lint (Linux, Windows, Darwin)
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
@@ -633,6 +633,9 @@ jobs:
       # Everything type-checks, vets and lints for Windows, tests included: what macOS and Linux share stays in _unix.go files (ADR 0124).
       - if: ${{ !cancelled() }}
         run: make lint-windows
+      # The Darwin-only files, but for cmd/nushid's and internal/keychain's, which need cgo and the Mac SDK (Mac CI).
+      - if: ${{ !cancelled() }}
+        run: make lint-darwin
       # Older refs may not have a separate lint-portable target.
       - name: Go rules and vulnerability checks
         if: ${{ !cancelled() }}

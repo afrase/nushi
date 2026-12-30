@@ -42,4 +42,5 @@ A full CI run took 10–16 minutes (median 12) on 2026-11-16, and `make check` p
   - `ci.yml` keeps the Mac job, and only `mac.yml` runs it, with every check it had. On `main` it still keeps its app for a release to sign.
   - This replaces the choice of a Mac by path and the reuse of a pull request's Mac result, both above. Nothing is left to choose or reuse, so their code is gone.
   - What is given up: a change that breaks only macOS, or leaves a Mac image out of date, passes its pull request. The nightly run, a local test or a release finds it. The nightly run can miss a day for want of a runner.
+  - Linux lints the Darwin-only Go files without cgo (`make lint-darwin`), all but those of `cmd/nushid` and `internal/keychain`, which need the Mac SDK. Only Mac CI lints those two for Darwin, checks the Darwin build for known vulnerabilities, checks go-rules' Darwin types and runs any test on macOS.
   - Running a Mac only for native files was the other choice. It would have taken one for 3 of the last 40 merged pull requests, down from 22, but those would still have waited for a runner.
