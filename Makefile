@@ -89,9 +89,9 @@ mermaid:
 # A release app with nushid inside, in a background-only helper app
 # (ADR 0036), signed with $(SIGN). The app starts it when no daemon is running,
 # and launchd at login through start-daemon when Start at login is on.
-# nushid alone is built for arm64 wherever this runs: an Intel Mac builds
-# a release's when no arm64 one is free (release.yml), and Go would build
-# for that Mac, and leave out cgo for another. The app is universal.
+# nushid is built for arm64 wherever this runs: an Intel Mac builds a
+# release's when no arm64 one is free (release.yml), and Go would build
+# for that Mac, and leave out cgo for another.
 package: mermaid
 	cd app && flutter build macos --release --build-name "$(firstword $(subst -, ,$(VERSION)))" --build-number "$(BUILD)"
 	rm -rf "$(RELEASE)/Contents/MacOS/nushid" "$(RELEASE)/Contents/Helpers"
