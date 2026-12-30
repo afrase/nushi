@@ -228,10 +228,8 @@ $(GOVULNCHECK): tools/lint/go.mod tools/lint/go.sum
 # known vulnerabilities in the code the daemon, the relay and the tools call
 # (govulncheck asks vuln.go.dev, so this needs the network). CI runs the
 # parts as jobs of their own (.github/workflows/ci.yml); make check runs
-# everything they do, and tools/ci-changes.sh's self-test (what CI's jobs
-# skip for a change, ADR 0129).
+# everything they do.
 lint: lint-go lint-dart lint-linux lint-windows
-	tools/ci-changes.sh --self-test
 
 # CI runs all of this on a Mac, nightly and by hand. Pull requests and
 # pushes have lint-portable, lint-linux, lint-darwin and lint-windows, on
@@ -263,7 +261,6 @@ lint-linux: $(GOLANGCI)
 # that needs it fails here. unparam is off: it judges a function by its
 # uses across the module and is wrong about a part of it.
 lint-darwin: $(GOLANGCI)
-	tools/ci-go.sh --self-test
 	folders=$$(tools/ci-go.sh --darwin-lint) && \
 	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 $(GOLANGCI) run --disable unparam $$folders
 

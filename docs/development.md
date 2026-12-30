@@ -23,7 +23,7 @@ Make and CI still work without mise. When you update Go in `go.mod` or either li
 ```sh
 make run         # starts nushid in the background (if it isn't running), then the app
 make stop        # stops nushid
-make lint        # the linters and format checks, below (lint-go, lint-dart, lint-linux, lint-windows, ci-changes.sh's self-test)
+make lint        # the linters and format checks, below (lint-go, lint-dart, lint-linux, lint-windows)
 make check       # optional full local run of lint, twins, every test and the desktop build
 make test-go     # Go's tests (also test-packages, test-app, test-web without Chrome a skip, test-window)
 make stress      # the Go tests the change touches (from BASE, origin/main by default), many times (agents/testing.md)
@@ -135,7 +135,7 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 - Docs (`docs/`, root Markdown, `LICENSE`) and `site/` run Changes and Twins without build or test jobs.
 - Go and Dart paths select the corresponding Linux and Windows jobs. Shared fixtures can trigger both.
 - Workflow files, packaging, the Makefile, build tools and unknown paths select every Linux and Windows job. So do missing history and an unreadable diff.
-- Run `tools/ci-changes.sh --self-test` to check the rules. From the checked-out branch, use `tools/ci-changes.sh pull_request origin/main HEAD` to see the job flags. A PR checks the branch, not just its latest commit.
+- From the checked-out branch, use `tools/ci-changes.sh pull_request origin/main HEAD` to see the job flags. A PR checks the branch, not just its latest commit.
 
 `make twins` (`tools/twins`) checks every push and pull request on Linux. A partial change to a group in `tools/twins/twins.txt` requires a `Twins:` line. Stale entries also fail. See [Twins](agents/conventions.md#twins).
 

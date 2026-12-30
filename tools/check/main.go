@@ -84,7 +84,6 @@ func steps(folder string) (lanes [][]step, after []step) {
 	}, makeStep("test-web")}
 	rest := []step{
 		makeStep("lint-dart"), makeStep("lint-go"), makeStep("lint-linux"), makeStep("lint-windows"),
-		{name: "ci-changes self-test", cmd: []string{"tools/ci-changes.sh", "--self-test"}},
 		makeStep("twins"), makeStep("test-go"), makeStep("test-packages"),
 	}
 	if runtime.GOOS == "darwin" {

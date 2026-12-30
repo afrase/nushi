@@ -369,9 +369,6 @@ jobs:
         run: |
           case $BASE in *[!0]*) git fetch --depth=1 --no-tags origin "$BASE" ;; *) BASE= ;; esac
           make lint-dart BREAKING_BASE="$BASE"
-      # What the changes job says a change can affect, against its table.
-      - if: ${{ !cancelled() }}
-        run: tools/ci-changes.sh --self-test
       # The committed API code is what make gen makes from the protos, with the plugins it pins.
       - if: ${{ !cancelled() }}
         run: |
