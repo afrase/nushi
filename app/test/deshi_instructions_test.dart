@@ -87,7 +87,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(total(4));
     await tester.pumpAndSettle();
-    expect(find.text('Estimated input tokens'), findsOne);
+    final heading = find.text('Estimated input tokens');
+    expect(heading, findsOne);
+    final diagram = find
+        .ancestor(of: heading, matching: find.byType(Column))
+        .first;
+    expect(
+      tester.getCenter(diagram).dx,
+      closeTo(tester.getCenter(total(4)).dx, 2),
+    );
     expect(find.text('1'), findsOne);
     expect(find.text('3'), findsOne);
     expect(find.text('$fixed'), findsOne);

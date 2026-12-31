@@ -356,7 +356,11 @@ class _PromptBoxState extends State<PromptBox> {
                   Flexible(child: footer(_text.text)),
               ],
             ),
-            false when widget.footer != null => widget.footer!(_text.text),
+            // Anchor the tooltip to the count, not all the space before Save.
+            false when widget.footer != null => Align(
+              alignment: Alignment.centerLeft,
+              child: widget.footer!(_text.text),
+            ),
             false => Text(
               widget.fields.isEmpty
                   ? widget.advice
