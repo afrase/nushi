@@ -7,19 +7,8 @@ import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_broken_notice.dart';
 import 'package:nushi/settings/settings_fonts.dart';
 import 'package:nushi/settings/settings_rows.dart';
-import 'package:nushi/terminals/terminal_find.dart' show terminalStyle;
+import 'package:nushi/settings/terminal_preview.dart';
 import 'package:nushi/theme/theme.dart';
-
-/// What Settings › Terminal shows in the picked font: a prompt with a
-/// folder and a branch, `ls` with file-type icons (folder, Go, Dart,
-/// Markdown) and a test's output, its icons drawn as the terminal's.
-/// A nonbreaking space keeps each icon with its name on narrow lines.
-const terminalPreview =
-    '\u{f07b}\u00a0~/nushi  \u{f418}\u00a0main \$ ls\n'
-    '\u{e5ff}\u00a0cmd  \u{e65e}\u00a0main.go  '
-    '\u{e64c}\u00a0l10n.dart  \u{f48a}\u00a0NOTES.md\n'
-    '\u{f07b}\u00a0~/nushi  \u{f418}\u00a0main \$ go test ./app\n'
-    'ok  nushi/app  0.42s';
 
 const _sizes = [10.0, 11.0, 12.0, 12.5, 13.0, 14.0, 15.0, 16.0, 18.0, 20.0];
 
@@ -41,74 +30,101 @@ class _TerminalSectionState extends State<TerminalSection> {
   );
 
   @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    return ListenableBuilder(
-      listenable: Listenable.merge([terminalFont, terminalFontSize]),
-      builder: (context, _) => SettingsPage(
-        title: 'Terminal',
+  Widget build(BuildContext context) => SettingsPage(
+    title: 'Terminal',
+    children: [
+      if (widget.daemon case final d?) SettingsBrokenNotice(d),
+      SettingsGroup(
         children: [
-          if (widget.daemon case final d?) SettingsBrokenNotice(d),
-          SettingsGroup(
-            children: [
-              SettingsRow(
-                'Font',
-                setting: 'terminal.font',
-                description: 'Nerd Font icons come from a bundled font.',
-                control: FontField(
-                  picked: terminalFont,
-                  bundled: NushiTheme.codeFont,
-                  families: _families,
-                ),
-              ),
-              const SettingsRow(
-                'Size',
-                setting: 'terminal.fontSize',
-                control: TerminalSizeField(),
-              ),
-              // On code's sunk surface, the group's last row.
-              Container(
-                color: t.codeBlock,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                // The terminal's style, its fallback too: ? boxes here are
-                // the terminal's (docs/history/decisions-2026-10.md,
-                // [controls]).
-                child: Text(
-                  terminalPreview,
-                  key: const ValueKey('terminal-preview'),
-                  style: terminalStyle().toTextStyle(color: t.text),
-                ),
-              ),
-            ],
+          SettingsRow(
+            'Font family',
+            setting: 'terminal.font',
+            description: 'Nushi adds Nerd Font icons automatically.',
+            control: FontField(
+              picked: terminalFont,
+              bundled: NushiTheme.codeFont,
+              families: _families,
+            ),
+          ),
+          const SettingsRow(
+            'Font size',
+            setting: 'terminal.fontSize',
+            control: TerminalSizeField(steps: true),
           ),
         ],
       ),
-    );
-  }
+      const TerminalPreview(),
+    ],
+  );
 }
 
-/// The terminal's font size, a menu of [_sizes]: in Settings › Terminal
-/// and in Appearance's Fonts, one setting ([terminalFontSize]).
+/// Appearance shares the menu. Terminal also steps through the same sizes
+/// so the preview stays visible while comparing them.
 class TerminalSizeField extends StatelessWidget {
-  const new({super.key});
+  const new({this.steps = false, super.key});
+
+  final bool steps;
+
+  static String _label(double size) =>
+      '$size'.replaceFirst(RegExp(r'\.0$'), '');
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: terminalFontSize,
-    builder: (context, size, _) => MenuField(
-      entries: [
-        for (final s in _sizes)
-          MenuEntry(
-            '$s'.replaceAll('.0', ''),
-            checked: size == s,
-            onPick: () => terminalFontSize.value = s,
-          ),
-      ],
-      label: Text('$size'.replaceAll('.0', '')),
-    ),
+    builder: (context, size, _) {
+      final label = Text(_label(size), textAlign: TextAlign.center);
+      final menu = MenuField(
+        entries: [
+          for (final s in _sizes)
+            MenuEntry(
+              _label(s),
+              checked: size == s,
+              onPick: () => terminalFontSize.value = s,
+            ),
+        ],
+        label: steps
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 30),
+                child: label,
+              )
+            : label,
+        compact: steps,
+      );
+      if (!steps) return menu;
+      final t = NushiTheme.of(context).t;
+      final scale = ControlSize.of(context);
+      // A size from JSON can fall between two menu entries.
+      Widget step(IconData icon, String tooltip, double? next) => IconTap(
+        icon,
+        tooltip: tooltip,
+        padding: (scale.height - 16) / 2,
+        onTap: next == null ? null : () => terminalFontSize.value = next,
+      );
+      final divider = Container(color: t.segment, width: 1, height: 16);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: t.lifted,
+          borderRadius: BorderRadius.circular(scale.radius),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            step(
+              Icons.remove,
+              'Decrease font size',
+              _sizes.where((s) => s < size).lastOrNull,
+            ),
+            divider,
+            menu,
+            divider,
+            step(
+              Icons.add,
+              'Increase font size',
+              _sizes.where((s) => s > size).firstOrNull,
+            ),
+          ],
+        ),
+      );
+    },
   );
 }

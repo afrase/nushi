@@ -55,8 +55,8 @@ void main() {
     }
 
     for (final (section, control, label) in [
-      (SettingsSection.terminal, 'JetBrains Mono', 'Font'),
-      (SettingsSection.terminal, '12.5', 'Size'),
+      (SettingsSection.terminal, 'JetBrains Mono', 'Font family'),
+      (SettingsSection.terminal, '12.5', 'Font size'),
       (SettingsSection.general, 'After 30 minutes', 'Sleep idle chats'),
       (SettingsSection.logs, 'Show logs', 'Debug lines'),
     ]) {

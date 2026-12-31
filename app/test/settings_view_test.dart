@@ -84,7 +84,7 @@ void main() {
     // inside the group's padding.
     final group = tester.getRect(find.byType(SettingsGroup).first);
     final nav = tester.getRect(find.byType(SettingsNav));
-    expect(tester.getRect(find.text('Font')).left, group.left + 14);
+    expect(tester.getRect(find.text('Font family')).left, group.left + 14);
     expect(group.left - nav.right, SettingsPage.gutter);
     // The modal's width less the nav's and the gutters (ADR 0087).
     expect(group.width, lessThanOrEqualTo(SettingsPage.maxWidth));
