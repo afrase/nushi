@@ -187,17 +187,19 @@ func (s *Service) ask(agent string, a *account, ask func(context.Context) (model
 	now := time.Now()
 	s.limitsMu.Lock()
 	a.busy, a.asking = false, false
-	fails := a.fails
-	if err != nil {
+	fails, late := a.fails, asked.Before(a.loginAt) // late: another login was told meanwhile
+	r.Agent = agent
+	taken := err == nil && a.take(r, asked, now)
+	if taken {
+		s.keepLocked(agent, a)
+	}
+	if err != nil && !late {
 		a.failed(now)
 	} else {
-		r.Agent = agent
-		if a.take(r, asked, now) {
-			s.keepLocked(agent, a)
-		}
-		// Also when the login changed meanwhile, or only a process of the
-		// login before is left to ask: the next ask has its time.
-		a.asked, a.fails, a.retry, a.behind = asked, 0, time.Time{}, false
+		// Also when only a process of the login before is left to ask: the
+		// next ask has its time. After one that came late, the next look or
+		// turn asks for the login there is now.
+		a.asked, a.fails, a.retry, a.behind = asked, 0, time.Time{}, late && !taken
 	}
 	publish := s.publish
 	s.limitsMu.Unlock()

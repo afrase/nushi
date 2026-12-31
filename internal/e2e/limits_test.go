@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -112,6 +113,36 @@ func TestCodexAccountLimits(t *testing.T) {
 	_, err := openAt(t, d.devices).c.GetAccountLimits(t.Context(), connect.NewRequest(&nushiv1.GetAccountLimitsRequest{}))
 	if ce := new(connect.Error); !errors.As(err, &ce) || ce.Code() != connect.CodePermissionDenied {
 		t.Errorf("the phone's call: %v", err)
+	}
+}
+
+// A sign-out that Codex tells of while it reads the limits counts: the
+// answer is of the login before, and brings nothing of it back.
+func TestCodexSignsOutWhileAsked(t *testing.T) {
+	d := startDaemon(t, t.TempDir(), &acptest.History{})
+	a := open(t, d)
+	a.start(&nushiv1.StartChatRequest{Agent: "codex", Folder: t.TempDir()})
+	d.codexes.mu.Lock()
+	codex := d.codexes.fakes[0]
+	d.codexes.mu.Unlock()
+	answer := make(chan struct{})
+	codex.On("account/rateLimits/read", func(json.RawMessage) (any, error) {
+		<-answer
+		return map[string]any{"rateLimits": map[string]any{"limitId": "codex", "primary": map[string]any{"usedPercent": 15, "windowDurationMins": 300}}}, nil
+	})
+	a.limits("codex")
+	_, err := codex.Await(t.Context(), "account/rateLimits/read", 0)
+	testcheck.NoErr(t, err)
+	codex.On("account/read", appservertest.Reply(map[string]any{"account": nil, "requiresOpenaiAuth": true}))
+	codex.Notify("account/updated", map[string]any{"authMode": nil, "planType": nil})
+	a.told("the sign-out")
+	if got := a.limits("codex"); shown(got) != "SIGNED_OUT" || !got.GetRefreshing() {
+		t.Errorf("signed out: %s", testcheck.JSON(t, got))
+	}
+	close(answer)
+	a.told("the answer")
+	if got := a.limits("codex"); shown(got) != "SIGNED_OUT" {
+		t.Errorf("after the answer: %s", testcheck.JSON(t, got))
 	}
 }
 
