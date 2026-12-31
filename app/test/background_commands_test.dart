@@ -6,6 +6,16 @@ import 'package:nushi/tasks/background_commands.dart';
 import 'harness.dart';
 
 void main() {
+  test('only omit a directory change before another command', () {
+    for (final title in ['cd', 'cd || make check']) {
+      expect(backgroundTitle(Item(commandSummary: title)), title);
+    }
+    expect(
+      backgroundTitle(Item(title: 'cd client && run')),
+      'cd client && run',
+    );
+  });
+
   test('a background command in a few words', () {
     Item command(
       String state, {

@@ -131,12 +131,16 @@ func (b *shellOutline) call(args []*syntax.Word) {
 		b.WriteString(" -0")
 		return
 	}
-	if name != "git" && name != "go" && name != "gh" {
+	// Keep the task or subcommand so builds and tests are distinct.
+	switch name {
+	case "git", "go", "gh", "make", "flutter", "dart", "npm", "pnpm", "yarn", "cargo":
+	default:
 		return
 	}
 	if sub := args[1].Lit(); commandWord.MatchString(sub) {
 		b.WriteString(" " + sub)
-		if name == "gh" && len(args) > 2 && commandWord.MatchString(args[2].Lit()) {
+		script := (name == "npm" || name == "pnpm" || name == "yarn") && sub == "run"
+		if (name == "gh" || script) && len(args) > 2 && commandWord.MatchString(args[2].Lit()) {
 			b.WriteString(" " + args[2].Lit())
 		}
 	}

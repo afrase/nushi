@@ -97,6 +97,7 @@ Widget _row(
   required String id,
   required String tooltip,
   Widget? stop,
+  Color? iconColor,
 }) {
   final t = NushiTheme.of(context).t;
   return ValueListenableBuilder(
@@ -109,12 +110,12 @@ Widget _row(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       child: child!,
     ),
-    child: SizedBox(
-      height: _stopRoom,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _stopRoom),
       child: Row(
         spacing: 8,
         children: [
-          Icon(icon, size: 15, color: t.textMuted),
+          Icon(icon, size: 15, color: iconColor ?? t.textMuted),
           Expanded(child: name),
           time,
           SizedBox.square(
@@ -173,10 +174,11 @@ class _CommandRow extends StatelessWidget {
     return _row(
       context,
       icon: Icons.terminal,
+      iconColor: sh.state == 'failed' ? theme.t.crashed : theme.t.toolAccent,
       name: Text(
-        it.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+        backgroundTitle(it),
+        maxLines: it.commandSummary.isEmpty ? 1 : null,
+        overflow: it.commandSummary.isEmpty ? TextOverflow.ellipsis : null,
         style: theme.code(theme.t.text, size: 12),
       ),
       time: _time(

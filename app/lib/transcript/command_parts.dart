@@ -58,22 +58,31 @@ final _exit = RegExp(r'^Exit code -?\d+(?=\n\n|$)');
 /// Independent disclosures: a large script can be closed without losing
 /// its output. No nested code cards for shell text.
 class CommandParts extends StatelessWidget {
-  const new(this.item, {super.key});
+  const new(this.item, {super.key, this.background = false});
+  final bool background;
   final Item item;
 
   @override
   Widget build(BuildContext context) {
-    final (exit, output, plain) = _output(item.text);
+    // Background output is the live terminal tail, not fenced Markdown.
+    final (exit, output, plain) = background
+        ? (null, item.backgroundCommand.output, true)
+        : _output(item.text);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Part(text: commandTextOf(item), command: true, initial: true),
-        if (item.text.trim().isNotEmpty)
+        if (background || item.text.trim().isNotEmpty)
           _Part(
             text: output,
-            exit: exit,
+            note: background && output.isEmpty
+                ? (item.backgroundCommand.state == 'running'
+                      ? 'None yet'
+                      : 'None')
+                : exit,
             markdown: !plain,
             initial:
+                background ||
                 item.status == 'failed' ||
                 item.backgroundCommand.state == 'failed',
           ),
@@ -86,12 +95,12 @@ class _Part extends StatefulWidget {
   const new({
     required this.text,
     required this.initial,
-    this.exit,
+    this.note,
     this.command = false,
     this.markdown = false,
   });
   final String text;
-  final String? exit;
+  final String? note;
   final bool initial;
   final bool command;
   final bool markdown;
@@ -113,7 +122,9 @@ class _PartState extends State<_Part> implements FoldControl {
     final t = theme.t;
     final text = widget.text;
     final label = widget.command ? 'Command' : 'Output';
-    final lines = widget.command ? 0 : '\n'.allMatches(text).length + 1;
+    final lines = widget.command
+        ? 0
+        : '\n'.allMatches(text).length + (text.endsWith('\n') ? 0 : 1);
     final hasBody = text.isNotEmpty;
     final count = lines == 1 ? '1 line' : '$lines lines';
     final style = theme.ui(t.textSecondary, size: 12);
@@ -157,11 +168,11 @@ class _PartState extends State<_Part> implements FoldControl {
                               style: style,
                             ),
                           ),
-                          if (widget.exit case final exit?)
+                          if (widget.note case final note?)
                             Flexible(
                               child: Align(
                                 alignment: Alignment.centerRight,
-                                child: Marks(child: Text(exit, style: style)),
+                                child: Marks(child: Text(note, style: style)),
                               ),
                             ),
                           FoundCount(found),

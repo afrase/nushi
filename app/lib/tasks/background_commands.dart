@@ -8,6 +8,7 @@ import 'package:nushi/tasks/subagents.dart';
 import 'package:nushi/tasks/task_pane.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/transcript/command_parts.dart';
 
 /// The tool calls that left a command running in the background, in order.
 List<Item> backgroundCommandsOf(List<Item> items) => [
@@ -38,6 +39,13 @@ String commandState(Item it) {
     ].join(', '),
   };
 }
+
+/// In a narrow list, lead with the job, not a shared working directory.
+/// Only shorten a parsed outline, never the recorded command.
+String backgroundTitle(Item it) => it.commandSummary.isEmpty
+    ? it.title
+    : it.commandSummary.replaceFirst(_leadingDirectory, '');
+final _leadingDirectory = RegExp('^(?:cd(?:; | && ))+');
 
 /// The command's last line of output, if it wrote any.
 String lastLine(Item it) =>
@@ -88,7 +96,6 @@ class BackgroundCommandPane extends StatelessWidget {
         final it = backgroundCommandsOf(chat.withRunning)
             .where((it) => it.id == id)
             .firstOrNull;
-        final small = theme.ui(t.textMuted, size: 12);
         final code = theme.code(t.text, size: 12);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -99,11 +106,17 @@ class BackgroundCommandPane extends StatelessWidget {
               id: id,
               title: Row(
                 children: [
-                  Icon(Icons.terminal, size: 14, color: t.textSecondary),
+                  Icon(
+                    Icons.terminal,
+                    size: 14,
+                    color: it?.backgroundCommand.state == 'failed'
+                        ? t.crashed
+                        : t.toolAccent,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      it?.title ?? '',
+                      it == null ? '' : backgroundTitle(it),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: code,
@@ -118,73 +131,58 @@ class BackgroundCommandPane extends StatelessWidget {
               child: it == null
                   ? const PaneGone('This command is no longer in the chat.')
                   : SelectionArea(
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: t.codeBlock,
-                              borderRadius: BorderRadius.circular(
-                                NushiTheme.control,
-                              ),
-                            ),
-                            child: Text('\$ ${it.title}', style: code),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            spacing: 6,
-                            children: [
-                              Flexible(
-                                child: commandStateText(context, it, small),
-                              ),
-                              TaskMark(it.backgroundCommand.state),
-                            ],
-                          ),
-                          if (it.backgroundCommand.state == 'started')
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                'It may still run: its agent stopped first.',
-                                style: small,
-                              ),
-                            ),
-                          const SizedBox(height: 14),
-                          Text(
-                            commandRunning(it) ? 'Output so far' : 'Output',
-                            style: theme.ui(
-                              t.textSecondary,
-                              size: 12,
-                              weight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: t.codeBlock,
-                              borderRadius: BorderRadius.circular(
-                                NushiTheme.control,
-                              ),
-                            ),
-                            child: Text(
-                              it.backgroundCommand.output.isNotEmpty
-                                  ? it.backgroundCommand.output
-                                  : commandRunning(it)
-                                  ? 'None yet'
-                                  : 'None',
-                              style: it.backgroundCommand.output.isEmpty
-                                  ? small
-                                  : code,
-                            ),
-                          ),
-                        ],
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(12),
+                        child: _CommandCard(it),
                       ),
                     ),
             ),
           ],
         );
       },
+    );
+  }
+}
+
+class _CommandCard extends StatelessWidget {
+  const new(this.it);
+  final Item it;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final small = theme.ui(t.textMuted, size: 12);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: t.codeBlock,
+        borderRadius: BorderRadius.circular(NushiTheme.control),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              spacing: 6,
+              children: [
+                Expanded(child: commandStateText(context, it, small)),
+                TaskMark(it.backgroundCommand.state),
+              ],
+            ),
+          ),
+          if (it.backgroundCommand.state == 'started')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'It may still run: its agent stopped first.',
+                style: small,
+              ),
+            ),
+          CommandParts(it, background: true),
+        ],
+      ),
     );
   }
 }
