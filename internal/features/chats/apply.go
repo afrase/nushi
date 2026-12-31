@@ -17,7 +17,7 @@ func (c *chat) applyLocked(e model.AgentEvent) {
 	case model.AgentNotice:
 		c.agentNoticeLocked(e)
 	case model.PlanSet:
-		c.planLocked(e.Entries)
+		c.planLocked(e)
 	case model.CallChanged:
 		c.callLocked(e.Item)
 	case model.TaskTold:
@@ -193,31 +193,16 @@ func (c *chat) agentNoticeLocked(n model.AgentNotice) {
 	c.noticeLocked(reason, n.Text)
 }
 
-// planLocked shows the agent's plan: it replaces the plan of the current
-// turn (since the last user message), or starts one, unless the plan is
-// the chat's latest unchanged. Claude sends its plan again as each prompt
-// starts (docs/facts/claude.md), which session/load doesn't replay: a
-// card for it would repeat the plan in every turn, and live and a reload
-// would differ.
-func (c *chat) planLocked(plan []model.PlanEntry) {
-	turn := true // still in the current turn, going back
-	for i := len(c.items) - 1; i >= 0; i-- {
-		switch it := &c.items[i]; {
-		case it.Kind == model.UserMessage:
-			turn = false
-		case it.Kind == model.Plan && turn:
-			it.Plan = plan
-			c.publishLocked(*it)
-			return
-		case it.Kind == model.Plan:
-			if slices.Equal(it.Plan, plan) {
-				return
-			}
-			c.addLocked(model.Item{Kind: model.Plan, Plan: plan})
-			return
-		}
+// planLocked shows the agent's plan where model.PlacePlan says.
+func (c *chat) planLocked(e model.PlanSet) {
+	switch at, ok := model.PlacePlan(c.items, e.Entries); {
+	case !ok:
+	case at < len(c.items):
+		c.items[at].Plan = e.Entries
+		c.publishLocked(c.items[at])
+	default:
+		c.addLocked(model.Item{ID: e.ID, Kind: model.Plan, Plan: e.Entries})
 	}
-	c.addLocked(model.Item{Kind: model.Plan, Plan: plan})
 }
 
 func (c *chat) publishLocked(it model.Item) {

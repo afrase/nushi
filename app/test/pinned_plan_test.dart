@@ -167,6 +167,20 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('a plan the agent cleared folds at once, never as one with no '
+      'steps', (tester) async {
+    final (d, fake) = await _app(tester);
+    expect(_pinned('Plan 2 of 4 done'), findsOneWidget);
+    _item(fake, plan([]));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(_pinned('0 of 0'), findsNothing);
+    await _settle(tester);
+    expect(_pinned('Plan'), findsNothing);
+    expect(_inTranscript('Plan cleared'), findsOneWidget);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets('the pinned dot crosses the actual gap after a wrapped step', (
     tester,
   ) async {

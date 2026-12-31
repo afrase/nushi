@@ -135,6 +135,15 @@ void main() {
     expect(_checks(tester), [1, 1]);
   });
 
+  testWidgets('a cleared plan is a line, with no count or bar', (tester) async {
+    final cleared = _plan([]);
+    await tester.pumpWidget(_app(PlanView(cleared, _chat(cleared))));
+    expect(find.text('Plan cleared'), findsOneWidget);
+    expect(find.textContaining('done', findRichText: true), findsNothing);
+    expect(find.byType(PlanProgress), findsNothing);
+    await render(tester, find.byType(PlanView), 'plan-cleared');
+  });
+
   testWidgets('the running step shines only while the agent works on it', (
     tester,
   ) async {
