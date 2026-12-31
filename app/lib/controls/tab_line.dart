@@ -77,7 +77,7 @@ class _TabLineState extends State<TabLine> with SingleTickerProviderStateMixin {
   Rect _from = Rect.zero;
   Rect _to = Rect.zero;
 
-  bool get _moving => _run.isAnimating;
+  bool get _moving => !_run.isCompleted;
 
   /// Where [value]'s tab's line lies in this box as last laid out.
   Rect? _lineOf(Object? value) {
@@ -116,7 +116,12 @@ class _TabLineState extends State<TabLine> with SingleTickerProviderStateMixin {
     }
     _from = from;
     _to = to;
-    _run.forward(from: 0).ignore();
+    // Mounting the new pane can take most of a slide. Start the clock
+    // on the next vsync, not at the start of this frame.
+    _run.reset();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _run.isDismissed) _run.forward().ignore();
+    });
   }
 
   @override
@@ -129,15 +134,19 @@ class _TabLineState extends State<TabLine> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final surface = widget.surface;
-    final slide = AnimatedBuilder(
-      animation: _curved,
-      builder: (context, child) => Positioned.fromRect(
-        rect: Rect.lerp(_from, _to, _curved.value)!,
-        child: IgnorePointer(child: child),
+    // Tight bounds stop layout here. Only the indicator needs to lay
+    // out and paint on a tick, not the labels or the pane below them.
+    final slide = Positioned.fill(
+      child: RepaintBoundary(
+        child: IgnorePointer(
+          child: CustomSingleChildLayout(
+            delegate: _Slide(_from, _to, _curved),
+            child: surface == null
+                ? ColoredBox(color: NushiTheme.of(context).t.textMuted)
+                : DecoratedBox(decoration: surface),
+          ),
+        ),
       ),
-      child: surface == null
-          ? ColoredBox(color: NushiTheme.of(context).t.textMuted)
-          : DecoratedBox(decoration: surface),
     );
     return _TabLineScope(
       state: this,
@@ -152,6 +161,30 @@ class _TabLineState extends State<TabLine> with SingleTickerProviderStateMixin {
       ),
     );
   }
+}
+
+/// Sizes and places just the moving line or raised segment.
+class _Slide extends SingleChildLayoutDelegate {
+  new(this.from, this.to, this.progress) : super(relayout: progress);
+
+  final Rect from;
+  final Rect to;
+  final Animation<double> progress;
+
+  Rect get rect => Rect.lerp(from, to, progress.value)!;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints.tight(rect.size);
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => rect.topLeft;
+
+  @override
+  bool shouldRelayout(_Slide oldDelegate) =>
+      from != oldDelegate.from ||
+      to != oldDelegate.to ||
+      progress != oldDelegate.progress;
 }
 
 class _TabLineScope extends InheritedWidget {
