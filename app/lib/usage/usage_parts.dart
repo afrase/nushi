@@ -68,6 +68,7 @@ class _UsageTotalsCardState extends State<UsageTotalsCard> {
     final none = r.noCost.isEmpty
         ? null
         : 'Cost unknown for ${andList(r.noCost.map(agentTitle))}';
+    final showMissing = measure.costs || !measure.showCosts;
     final message = switch (metric) {
       UsageMetric.cost => [
         if (u.amounts.length > 1) 'Chart in ${measure.currency}',
@@ -150,8 +151,12 @@ class _UsageTotalsCardState extends State<UsageTotalsCard> {
                 child: Wrap(
                   spacing: 6,
                   children: [
-                    if (message.isNotEmpty) Text(message, style: note),
-                    if (none != null && (measure.costs || !measure.showCosts))
+                    if (message.isNotEmpty)
+                      Text(
+                        none != null && showMissing ? '$message.' : message,
+                        style: note,
+                      ),
+                    if (none != null && showMissing)
                       Text(
                         none,
                         key: const ValueKey('usage-no-cost-note'),
@@ -205,8 +210,7 @@ class _UsageTotalsCardState extends State<UsageTotalsCard> {
               spacing: 5,
               children: [
                 if (detail != null) Text(detail, style: note),
-                if (none != null && !measure.costs && measure.showCosts)
-                  Text(none, style: note),
+                if (none != null && !showMissing) Text(none, style: note),
                 UsageFootnote(
                   widget.earliest,
                   costs: measure.showCosts,

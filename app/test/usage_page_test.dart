@@ -779,7 +779,7 @@ void main() {
       size: const Size(720, 900),
     );
     await _sample(tester, 'cached');
-    final line = find.text('under 1% of all input, 123M written');
+    final line = find.textContaining('under 1% of all input, 123M written');
     expect(line, findsOneWidget);
     final paragraph = tester.renderObject<RenderParagraph>(line);
     expect(paragraph.didExceedMaxLines, isFalse);
@@ -792,6 +792,24 @@ void main() {
     expect(turns.left, greaterThanOrEqualTo(cached.right));
     await closeView(tester, d);
   }, variant: onMac);
+
+  testWidgets('sort arrows leave every column heading on one line', (
+    tester,
+  ) async {
+    final (_, d) = await _open(
+      tester,
+      cachedUsage(),
+      size: const Size(640, 1700),
+    );
+    final header = find.byType(UsageTableRow).first;
+    final height = tester.getSize(header).height;
+    for (final id in ['cached', 'turns', 'tokens', 'name', 'spend']) {
+      await tester.tap(find.byKey(ValueKey('sort-$id')));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(header).height, height, reason: id);
+    }
+    await closeView(tester, d);
+  }, variant: macAndLinux);
 
   testWidgets("a chat's title at the modal's narrowest: one line, cut "
       'with an ellipsis, the whole title under the pointer', (tester) async {

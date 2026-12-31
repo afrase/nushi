@@ -160,9 +160,9 @@ class UsageTableRow extends StatelessWidget {
         final narrow = box.maxWidth < 540;
         final gap = narrow ? 6.0 : 12.0;
         double width(UsageMetric m) => switch (m) {
-          UsageMetric.cost => narrow ? 80 : 112,
+          UsageMetric.cost => narrow ? 74 : 112,
           UsageMetric.turns => narrow ? 48 : 78,
-          _ => narrow ? 56 : 92,
+          _ => narrow ? 59 : 92,
         };
         return Padding(
           padding: EdgeInsets.symmetric(
@@ -224,9 +224,13 @@ class UsageTableRow extends StatelessWidget {
               color: t.textSecondary,
             ),
           Flexible(
-            child: Text(
-              name,
-              style: theme.ui(t.textMuted, size: 12, weight: FontWeight.w600),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                name,
+                maxLines: 1,
+                style: theme.ui(t.textMuted, size: 12, weight: FontWeight.w600),
+              ),
             ),
           ),
         ],
