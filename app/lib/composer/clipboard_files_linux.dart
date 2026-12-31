@@ -17,5 +17,6 @@ class LinuxClipboardFiles implements ClipboardFiles {
       await _clipboard.invokeListMethod<String>('files') ?? [];
 
   @override
-  Future<Uint8List?> image() => _clipboard.invokeMethod<Uint8List>('image');
+  Future<Uint8List?> image({void Function()? onLoading}) =>
+      _clipboard.invokeMethod<Uint8List>('image');
 }

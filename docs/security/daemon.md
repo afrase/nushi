@@ -105,6 +105,7 @@ Clients can list folders within a chat folder or worktree.
 
 ### Mentioned and attached files
 
+- **Reads:** On ⌘V, the Mac checks the pasteboard for file URLs first. For a picture without text, it checks the pasteboard change count before converting the image to PNG so a new copy cannot replace the pending picture.
 - **Sends:** Nushi sends the agent a `file://` link for each mention or attachment, including paths outside the folder. The agent's own rules govern file reads.
   - On Windows the link includes the server name for a network share. Pi and Ante keep that name when converting the link back to a path, including shares on `localhost`.
 - **See:** [ADR 0091](../adr/0091-attached-files-go-as-links.md).

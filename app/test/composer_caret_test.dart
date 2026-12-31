@@ -36,7 +36,7 @@ class _NoFiles implements ClipboardFiles {
   Future<List<String>> files() async => const [];
 
   @override
-  Future<Uint8List?> image() async => null;
+  Future<Uint8List?> image({void Function()? onLoading}) async => null;
 }
 
 /// ⌘V of [text] into the focused box, as the system's clipboard holds it.

@@ -14,10 +14,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/clipboard_files.dart';
+import 'package:nushi/composer/clipboard_files_macos.dart';
 import 'package:nushi/composer/composer.dart';
 import 'package:nushi/composer/composer_plus.dart';
 import 'package:nushi/composer/file_cards.dart';
 import 'package:nushi/composer/pasted_files.dart';
+import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -98,10 +100,11 @@ class _ReadCount extends XFile {
 
 /// [pickFiles] and [sendWhole] as they were, after the test.
 void _restoreFakes() {
-  final (pick, whole) = (pickFiles, sendWhole);
+  final (pick, whole, clipboard) = (pickFiles, sendWhole, native.clipboard);
   addTearDown(() {
     pickFiles = pick;
     sendWhole = whole;
+    native.clipboard = clipboard;
   });
 }
 
@@ -122,7 +125,10 @@ class _Clipboard implements ClipboardFiles {
   Future<List<String>> files() => onFiles();
 
   @override
-  Future<Uint8List?> image() async => await onImage?.call();
+  Future<Uint8List?> image({void Function()? onLoading}) async {
+    if (onImage != null) onLoading?.call();
+    return await onImage?.call();
+  }
 }
 
 Future<void> _openMenu(WidgetTester tester) async {
@@ -453,6 +459,50 @@ void main() {
       'the picture pasted: a message sends 20 MB at most',
     );
     expect(chat.draft.images.value, hasLength(5));
+    _end();
+  }, variant: onMac);
+
+  testWidgets('a picture has a removable card before its bytes arrive', (
+    tester,
+  ) async {
+    final (_, _, chat) = await _box(tester);
+    final read = Completer<Uint8List>();
+    native.clipboard = const MacClipboardFiles();
+    const channel = MethodChannel('nushi/clipboard');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    Object? requested;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'files':
+          return <String>[];
+        case 'imageChange':
+          return 42;
+        case 'image':
+          requested = call.arguments;
+          return await read.future;
+        default:
+          fail(call.method);
+      }
+    });
+    final pasted = pasteFiles(chat);
+    await tester.pump();
+    await tester.pump();
+    expect(requested, 42);
+    expect(find.byType(Shimmer), findsOne);
+    expect(chat.draft.images.value, isEmpty);
+    await tester.pump(Motion.standard);
+    await checkView(tester, find.byType(MaterialApp), 'composer_loading_image');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Thumbnails),
+        matching: find.byIcon(Icons.close),
+      ),
+    );
+    await tester.pump();
+    expect(chat.draft.images.cardCount, 0);
+    read.complete(_png);
+    expect(await pasted, '');
+    expect(chat.draft.images.value, isEmpty);
     _end();
   }, variant: onMac);
 

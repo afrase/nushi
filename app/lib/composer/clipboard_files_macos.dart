@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'package:nushi/composer/clipboard_files.dart';
@@ -15,5 +16,14 @@ class MacClipboardFiles implements ClipboardFiles {
       await _clipboard.invokeListMethod<String>('files') ?? [];
 
   @override
-  Future<Uint8List?> image() => _clipboard.invokeMethod<Uint8List>('image');
+  Future<Uint8List?> image({void Function()? onLoading}) async {
+    final change = await _clipboard.invokeMethod<int>('imageChange');
+    if (change == null) return null;
+    if (onLoading != null) {
+      onLoading();
+      // Paint before AppKit asks the pasteboard owner for the pixels.
+      await SchedulerBinding.instance.endOfFrame;
+    }
+    return await _clipboard.invokeMethod<Uint8List>('image', change);
+  }
 }
