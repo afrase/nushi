@@ -32,8 +32,8 @@ type Codex struct {
 	// Run finds the codex the chats run and their environment, or why
 	// Codex can't run.
 	Run func() (model.AgentRun, error)
-	// spawn starts the app-server (nil: the real one, spawn); a test's
-	// is a fake.
+	// spawn starts the app-server (nil: codex.SpawnServer); a test's is a
+	// fake.
 	spawn appserver.Spawner
 }
 

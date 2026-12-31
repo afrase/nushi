@@ -17,6 +17,7 @@ import (
 
 	"github.com/afrase/codex-acp-go/appserver"
 
+	"github.com/afrase/nushi/internal/codex"
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
@@ -218,7 +219,7 @@ func copyHomes(t *testing.T, c *Codex) func() [][]string {
 	var mu sync.Mutex
 	var homes [][]string
 	c.spawn = func(s appserver.Spec) (appserver.Proc, error) {
-		p, err := spawnBound(s)
+		p, err := codex.SpawnServer(s)
 		home := ""
 		for _, kv := range s.Env {
 			if h, ok := strings.CutPrefix(kv, "CODEX_HOME="); ok {
