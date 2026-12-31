@@ -102,8 +102,10 @@ copy ["p1<g1"]
 > {"sessionUpdate":"usage_update","used":100,"size":1000,"_meta":{"_claude/model":"small-1"}}
 event {"Usage":{"Size":1000,"Used":100}}
 > {"sessionUpdate":"usage_update","used":200,"size":1000,"cost":{"amount":0.1,"currency":"USD"},"_meta":{"_claude/model":"small-1","_claude/rateLimit":{"status":"allowed","rateLimitType":"five_hour","utilization":0.5,"resetsAt":1798000000}}}
-meter limits claude [{"Kind":"five_hour","ResetsAt":"2026-12-23 04:26:40","Seen":"2000-01-01 00:00:00","Status":"allowed","Utilization":0.5}]
 event {"Usage":{"Cost":0.1,"Currency":"USD","Size":1000,"Used":200}}
+meter limits {"Agent":"claude","Limits":[{"Kind":"five_hour","ResetsAt":"2026-12-23 04:26:40","Status":"allowed","Utilization":0.5,"Window":18000000000000}],"State":1}
+> {"sessionUpdate":"session_info_update","_meta":{"_claude/account":"b4ker","_claude/rateLimit":{"status":"rejected","rateLimitType":"five_hour","resetsAt":1798000000,"unifiedWindows":{"five_hour":{"status":"rejected","utilization":1,"resetsAt":1798000000},"seven_day":{"status":"allowed","utilization":0.4,"resetsAt":1798300000}}}}}
+meter limits {"Agent":"claude","Limits":[{"Kind":"five_hour","ResetsAt":"2026-12-23 04:26:40","Status":"rejected","Utilization":1,"Window":18000000000000},{"Kind":"seven_day","ResetsAt":"2026-12-26 15:46:40","Status":"allowed","Utilization":0.4,"Window":604800000000000}],"Login":"b4ker","State":1}
 > rest
 > {"sessionUpdate":"session_info_update","title":"Bake and watch"}
 saved {"title":"Bake and watch"}

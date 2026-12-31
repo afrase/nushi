@@ -47,10 +47,11 @@ func costOf(chat string, total float64, in int64) model.TurnUsage {
 
 // memStore keeps rows in memory, for what a test reads of them in order.
 type memStore struct {
-	began time.Time
-	mu    sync.Mutex
-	rows  []model.UsageRow
-	fail  int // AddUsage fails while above 0, counting down
+	began  time.Time
+	mu     sync.Mutex
+	rows   []model.UsageRow
+	limits map[string][]model.Limit // by agent
+	fail   int                      // AddUsage fails while above 0, counting down
 }
 
 func (m *memStore) Began() time.Time { return m.began }
@@ -77,7 +78,25 @@ func (m *memStore) LastTotal(_ context.Context, chat string) (float64, bool, err
 	return 0, false, nil
 }
 
-func (m *memStore) SetLimits(context.Context, []model.Limit) error { return nil }
+func (m *memStore) SetLimits(_ context.Context, agent string, limits []model.Limit) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.limits == nil {
+		m.limits = map[string][]model.Limit{}
+	}
+	m.limits[agent] = limits
+	return nil
+}
+
+func (m *memStore) Limits(context.Context) ([]model.Limit, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []model.Limit
+	for _, l := range m.limits {
+		out = append(out, l...)
+	}
+	return out, nil
+}
 
 func (m *memStore) Usage(context.Context, time.Time, time.Time, *time.Location, int) (model.UsageReport, error) {
 	return model.UsageReport{}, nil
@@ -229,7 +248,7 @@ func TestReport(t *testing.T) {
 	codex.Agent, codex.Costed, codex.Currency = "codex", false, ""
 	s.Turn(codex)
 	s.Turn(costOf("gone", 0.25, 1))
-	s.Limits("claude", []model.Limit{{Kind: "five_hour", Status: "allowed", Seen: time.UnixMilli(1000)}})
+	s.Limits(model.LimitsReport{Agent: "claude", State: model.LimitsRead, Limits: []model.Limit{{Kind: "five_hour", Status: "allowed"}}})
 	r, err := s.Report(t.Context(), time.Time{})
 	testcheck.NoErr(t, err)
 	if r.Totals.Turns != 3 || r.Totals.Cost["USD"] != 0.75 || r.Totals.Input != 111 {
@@ -245,7 +264,7 @@ func TestReport(t *testing.T) {
 	if !reflect.DeepEqual(titles, map[string]string{"c1": "Its name", "c2": "Codex's", "gone": ""}) || r.Chats[0].ID != "c1" {
 		t.Errorf("chats %+v", r.Chats)
 	}
-	if len(r.Limits) != 1 || r.Limits[0].Agent != "claude" {
+	if len(r.Limits) != 1 || r.Limits[0].Agent != "claude" || r.Limits[0].Seen.IsZero() {
 		t.Errorf("limits %+v", r.Limits)
 	}
 }
@@ -273,11 +292,15 @@ func TestConcurrentTurns(t *testing.T) {
 	}
 }
 
-// Without its database nothing is kept and nothing breaks.
+// Without its database nothing is kept and nothing breaks; the limits are
+// known until the daemon stops.
 func TestWithoutADatabase(t *testing.T) {
 	s := New(nil, nil)
 	s.Turn(costOf("c1", 1, 1))
-	s.Limits("claude", nil)
+	s.Limits(model.LimitsReport{Agent: "claude", State: model.LimitsRead, Limits: []model.Limit{{Kind: "five_hour", Status: "allowed"}}})
+	if l := s.allLimits(); len(l) != 1 {
+		t.Errorf("limits %+v", l)
+	}
 	if _, err := s.Report(t.Context(), time.Time{}); !errors.Is(err, ErrOff) {
 		t.Errorf("err %v", err)
 	}

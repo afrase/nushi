@@ -4,10 +4,10 @@ github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/afrase/acp-go v0.6.0 h1:FKa+R5r0CM9W/bg/KOJbnsG296otiwGxrrqN8GEMaH4=
 github.com/afrase/acp-go v0.6.0/go.mod h1:2hnKbsiivwv5De01NUb/0wuTZkmgxxp+kBHasqMuSwM=
-github.com/afrase/claude-acp-go v0.9.5 h1:e3VCCzYcibcxcDWImHBo/AQQRFkUJ+ideKao4ieIw7M=
-github.com/afrase/claude-acp-go v0.9.5/go.mod h1:Xy0X76gNo1ja/Bx6l71KpkmpzZy5A7H1DJjq+ncnss8=
-github.com/afrase/codex-acp-go v0.7.0 h1:Ojo7NdImQfNSc6WyxyASARXX1ROOYIBK4ydiEo62jic=
-github.com/afrase/codex-acp-go v0.7.0/go.mod h1:RKb/uKlHWPmiBqJAg2amq2o3s3+Dl/3AFw4aETfH3zo=
+github.com/afrase/claude-acp-go v0.10.0 h1:QIYxZ6X0oVBOgpvyGF4vCPR5gj9QNk1M/nW349jq+9Y=
+github.com/afrase/claude-acp-go v0.10.0/go.mod h1:Xy0X76gNo1ja/Bx6l71KpkmpzZy5A7H1DJjq+ncnss8=
+github.com/afrase/codex-acp-go v0.8.0 h1:PRDAwwTvm8jTmth2BFVmaG4P/wBExjrr/wW7qcZ3yoE=
+github.com/afrase/codex-acp-go v0.8.0/go.mod h1:RKb/uKlHWPmiBqJAg2amq2o3s3+Dl/3AFw4aETfH3zo=
 github.com/afrase/deshi v0.4.3 h1:v5ocZdlI22H1FvcCTX6mMsbzFnuU7q9VRGdWIcP7WCE=
 github.com/afrase/deshi v0.4.3/go.mod h1:RleNlea9hL5m+VYlHyzG+D4O8/XT7QT+X/WWdihFlhQ=
 github.com/andybalholm/brotli v1.3.0 h1:IdkhjSe/+34U+fP7FSR2Q6Poj1hnHUa2GoWmzXJd6qY=

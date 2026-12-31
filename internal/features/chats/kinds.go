@@ -33,7 +33,7 @@ type Kind struct {
 	// that keeps word of its agent's sessions (agy's gate); nil: none.
 	Deleted func(session string)
 	// Run is what starting the agent's CLI takes, for a harness that runs
-	// it outside a chat (SessionMover); nil: it can't.
+	// it outside a chat (SessionMover, LimitsLoner); nil: it can't.
 	Run func() (model.AgentRun, error)
 }
 
@@ -81,6 +81,9 @@ type kind struct {
 	worktreeFinder WorktreeFinder
 	workflows      WorkflowReader
 	usageReader    UsageReader
+	limitsTeller   LimitsTeller
+	limitsAsker    LimitsAsker
+	limitsLoner    LimitsLoner
 	workReader     WorkReader
 	mover          SessionMover
 }
@@ -94,7 +97,8 @@ func newKind(k Kind) *kind {
 		childSessions: can[ChildSessions](h), background: can[BackgroundTasks](h), terminalCmds: can[TerminalCommands](h), commandHider: can[CommandHider](h), contextAsker: can[ContextAsker](h), taskStopper: can[TaskStopper](h), takeBacker: can[TakeBacker](h), titleMaker: can[TitleMaker](h), readOnly: can[ReadOnly](h), noAsk: can[NoAsk](h), compactions: can[CompactionReader](h), goneReader: can[GoneReader](h),
 		openFinder: can[OpenFinder](h), forkFinder: can[ForkFinder](h), searcher: can[SessionSearcher](h), historyChecker: can[HistoryChecker](h),
 		messageDater: can[MessageDater](h), sentReader: can[SentReader](h), worktreeFinder: can[WorktreeFinder](h), workflows: can[WorkflowReader](h),
-		usageReader: can[UsageReader](h), workReader: can[WorkReader](h), mover: can[SessionMover](h)}
+		usageReader: can[UsageReader](h), limitsTeller: can[LimitsTeller](h), limitsAsker: can[LimitsAsker](h), limitsLoner: can[LimitsLoner](h),
+		workReader: can[WorkReader](h), mover: can[SessionMover](h)}
 }
 
 // can is h as a capability, a nil T when h hasn't it. Harnesses are values,

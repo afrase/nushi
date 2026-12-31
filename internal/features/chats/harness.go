@@ -99,10 +99,27 @@ type UsageReader interface {
 	// UsageModel is the model a usage report's _meta names; "" when it
 	// names none.
 	UsageModel(meta Meta) string
-	// Limits are the account limits a usage report's _meta carries, as the
-	// agent reported them (Agent and Seen left to the chat); none when it
-	// carries none.
-	Limits(meta Meta) []model.Limit
+	// Limits reads what a usage report's _meta says of the account's
+	// limits, or a session_info_update's; ok is false when it says
+	// nothing.
+	Limits(meta Meta) (r model.LimitsReport, ok bool)
+}
+
+// LimitsTeller reads what an agent says of its account's limits in a
+// notification outside ACP (Codex's, for a client that asks for them in
+// HarnessInfo.InitMeta); ok is false for any other notification.
+type LimitsTeller interface {
+	LimitsUpdate(method string, params json.RawMessage) (r model.LimitsReport, ok bool)
+}
+
+// LimitsAsker can be asked for all of its account's limits: AccountLimits
+// asks, with call (an extension of the agent's: Agent.Call), of session
+// sessionID's process. The agent asks its service with its own login: no
+// turn runs, no model is called and nothing is left in the session. An
+// error is an ask that failed and may work later; an account without
+// limits, or no account, is a report that says so (ADR 0183).
+type LimitsAsker interface {
+	AccountLimits(ctx context.Context, call func(ctx context.Context, method string, params, result any) error, sessionID string) (model.LimitsReport, error)
 }
 
 // Subagents tells of the agent's subagents.
@@ -314,6 +331,14 @@ type GoneReader interface {
 // isn't. The original stays as it was.
 type SessionMover interface {
 	MoveSession(ctx context.Context, run model.AgentRun, sid, from, to string) (model.MovedSession, error)
+}
+
+// LimitsLoner asks for the account's limits with no chat (LimitsAsker):
+// LimitsAlone runs the agent's CLI as run says, only for that. It opens no
+// session and signs nobody in. An agent whose CLI can't without a session
+// hasn't it.
+type LimitsLoner interface {
+	LimitsAlone(ctx context.Context, run model.AgentRun) (model.LimitsReport, error)
 }
 
 // The agent's own files and processes on this Mac: the interfaces below are

@@ -2,7 +2,7 @@
 
 ## The Go agent (codex-acp-go's `codexacp`)
 
-Nushi runs `nushid codex-acp` with `codex-acp-go` v0.7.0. It retired the Node adapter on 2026-12-07 before all the checks in ADR 0142 were complete.
+Nushi runs `nushid codex-acp` with `codex-acp-go` v0.8.0. It retired the Node adapter on 2026-12-07 before all the checks in ADR 0142 were complete.
 
 `internal/codex` starts the user's native Codex through `CODEX_PATH`. For npm installations, `codex.Native` bypasses `codex.js` and supplies `CODEX_MANAGED_PACKAGE_ROOT` and `CODEX_MANAGED_BY_NPM`. The binary needs its package files. Homebrew and standalone installations already supply a native executable.
 
@@ -77,6 +77,19 @@ One provider on 0.172.0 repeated reasoning as `item/reasoning/textDelta` and `su
 A fake provider omitted `total_tokens` from `response.completed` on 2026-12-24. Codex 0.172.0 made six requests in about 6 s, repeating the text each time. The five retries used `willRetry: true` with the reason in `additionalDetails`. Each model request had its own retry count. One successful response let the turn continue. Exhaustion produced `willRetry: false`, `systemError` and a failed `turn/completed`. The thread still accepted the next prompt.
 
 Through v0.4.3, the agent returned `end_turn` and showed the error as text. Since v0.4.4, a failed prompt carries `data.details`, `codexErrorInfo` and `data.usage`. Nushi counts those tokens through `failedUsage` and offers Try again or Continue. A spent limit has no usage. Autonomous goal turns have no prompt to fail, so the agent displays the error as text.
+
+## Account limits
+
+Read in the source of Codex 0.180.0. The CLI ran offline on 2026-12-31 with an empty home, signed out and with a made-up API key. Nobody has run this on a real login yet.
+
+- `account/rateLimits/read` needs no thread and calls no model. Codex asks its service with its own login. `rateLimitsByLimitId` has every limit, and `rateLimits` repeats the main one (`codex`) for older clients.
+- A limit has a `primary` and a `secondary` window with `usedPercent`, `windowDurationMins` and `resetsAt`. `individualLimit` is what the user may spend. Any of them can be null. Don't assume how long a window is.
+- Before 0.160 the call took no params. An older CLI answers -32601, or -32600 with "unknown variant".
+- Signed out, on an API key or with a provider that tells no usage, it answers -32600. When its service fails it answers -32603 and quotes the service's reply, which codex-acp-go cuts off.
+- `account/rateLimits/updated` follows a model's response. It names no thread and leaves out what didn't come, often a limit's name and always the spending limit. The protocol says that clears nothing. A thread can repeat its own older figure after another thread told a newer one, so codex-acp-go passes each reading on once.
+- Only a 429 sets `rateLimitReachedType`. It covers credits and a workspace's spending limit, which have no window.
+- `account/updated` also comes for the login Codex already had. A running app-server keeps its login after `codex login` runs elsewhere.
+- `account/usage/read` counts the account's tokens by day in every client, Nushi's turns included. Nushi doesn't use it.
 
 ## Skill discovery
 

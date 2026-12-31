@@ -1198,6 +1198,7 @@ class ChatState extends ChangeNotifier {
           EventsResponse_Kind.assistant ||
           EventsResponse_Kind.schedulesChanged ||
           EventsResponse_Kind.todoChanged ||
+          EventsResponse_Kind.limitsChanged ||
           EventsResponse_Kind.notSet:
         return false; // the daemon keeps a chat's title and folder
     }

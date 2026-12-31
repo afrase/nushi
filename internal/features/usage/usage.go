@@ -1,8 +1,8 @@
-// Package usage keeps turns, tokens, reported costs, estimates and
-// the account limits agents report, and sums
+// Package usage keeps turns, tokens, reported costs and estimates, and sums
 // them for the Usage page (ADR 0136). The chats tell it of each turn as
-// it ends (Turn, Limits); it writes them on a goroutine of its own, so a
-// slow disk never holds a turn.
+// it ends (Turn); it writes them on a goroutine of its own, so a
+// slow disk never holds a turn. It also keeps the agents' account limits
+// as they last reported them, and asks for them again (ADR 0183).
 package usage
 
 import (
@@ -24,7 +24,11 @@ type Store interface {
 	// LastTotal is the session total a chat's last costed turn was
 	// measured against; ok is false when there's none.
 	LastTotal(ctx context.Context, chat string) (total float64, ok bool, err error)
-	SetLimits(ctx context.Context, limits []model.Limit) error
+	// SetLimits keeps limits as all there are of agent's, in place of those
+	// kept before; Limits are those of all agents.
+	SetLimits(ctx context.Context, agent string, limits []model.Limit) error
+	Limits(ctx context.Context) ([]model.Limit, error)
+	// Usage leaves the report's Limits to the service.
 	Usage(ctx context.Context, from, to time.Time, loc *time.Location, top int) (model.UsageReport, error)
 }
 
@@ -58,24 +62,50 @@ type Service struct {
 	// (Meter), and whether writes fail now (logged as it starts and ends).
 	totals  map[string]float64
 	failing bool
+
+	// limitsMu guards what is known of each agent's account limits
+	// (limits.go) and who is asked for them (refresh.go). It is taken under
+	// a chat's lock, and mu under it.
+	limitsMu sync.Mutex
+	accounts map[string]*account // by agent
+	asker    Asker
+	publish  func(model.Event)
+	asks     sync.WaitGroup
+	ctx      context.Context //nolint:containedctx // the asks' own, which Close ends
+	stop     context.CancelFunc
 }
 
 // job is one thing for the writer: a turn, an agent's limits, or a wait
 // for what came before (synced is closed once it is written).
 type job struct {
 	turn   *model.TurnUsage
-	limits []model.Limit
+	limits *agentLimits
 	synced chan struct{}
+}
+
+// agentLimits are all of an agent's limits, to keep.
+type agentLimits struct {
+	agent string
+	rows  []model.Limit
 }
 
 // New returns the service on store; with a nil store (it couldn't be
 // opened) nothing is kept and Report answers ErrOff.
 func New(store Store, records Records) *Service {
-	s := &Service{store: store, records: records, jobs: make(chan job, queued), done: make(chan struct{}), totals: map[string]float64{}}
+	s := &Service{store: store, records: records, jobs: make(chan job, queued), done: make(chan struct{}), totals: map[string]float64{}, accounts: map[string]*account{}}
+	s.ctx, s.stop = context.WithCancel(context.Background())
 	if store == nil {
 		s.closed = true
 		close(s.done)
 		return s
+	}
+	kept, err := store.Limits(s.ctx)
+	if err != nil {
+		slog.Warn("reading the kept account limits", "err", err)
+	}
+	for _, l := range kept {
+		a := s.accountLocked(l.Agent)
+		a.rows = append(a.rows, l)
 	}
 	go s.write()
 	return s
@@ -83,14 +113,9 @@ func New(store Store, records Records) *Service {
 
 // Turn records a turn's usage (chats.Meter). It never waits: when the
 // writer is that far behind, the turn is dropped, and said once.
-func (s *Service) Turn(t model.TurnUsage) { s.queue(job{turn: &t}) }
-
-// Limits records an agent's limits as it reported them (chats.Meter).
-func (s *Service) Limits(agent string, limits []model.Limit) {
-	for i := range limits {
-		limits[i].Agent = agent
-	}
-	s.queue(job{limits: limits})
+func (s *Service) Turn(t model.TurnUsage) {
+	s.queue(job{turn: &t})
+	s.turnEnded(t.Agent)
 }
 
 func (s *Service) queue(j job) {
@@ -109,10 +134,14 @@ func (s *Service) queue(j job) {
 	}
 }
 
-// Close writes what is queued and stops the writer; what comes after is
-// dropped. The daemon closes it after the chats, whose last turns end as
-// they close.
+// Close ends the asks, writes what is queued and stops the writer; what
+// comes after is dropped. The daemon closes it after the chats, whose last
+// turns end as they close.
 func (s *Service) Close() {
+	s.limitsMu.Lock()
+	s.stop() // under the lock no ask begins after it
+	s.limitsMu.Unlock()
+	s.asks.Wait()
 	s.mu.Lock()
 	if !s.closed {
 		s.closed = true
@@ -136,6 +165,7 @@ func (s *Service) Report(ctx context.Context, from time.Time) (model.UsageReport
 	if err != nil {
 		return r, err
 	}
+	r.Limits = s.allLimits()
 	if len(r.Chats) > 0 {
 		recs, err := s.records.Sessions()
 		if err != nil {
@@ -201,7 +231,7 @@ func (s *Service) write() {
 // writeBatch writes a batch's turns and limits, then tells its waiters.
 func (s *Service) writeBatch(ctx context.Context, batch []job) {
 	var rows []model.UsageRow
-	var limits []model.Limit
+	limits := map[string][]model.Limit{} // the last of each agent's
 	totals := map[string]float64{}
 	for _, j := range batch {
 		switch {
@@ -210,7 +240,7 @@ func (s *Service) writeBatch(ctx context.Context, batch []job) {
 				rows = append(rows, r)
 			}
 		case j.limits != nil:
-			limits = append(limits, j.limits...)
+			limits[j.limits.agent] = j.limits.rows
 		}
 	}
 	var err error
@@ -220,8 +250,8 @@ func (s *Service) writeBatch(ctx context.Context, batch []job) {
 	if err == nil { // the rows are kept, and with them their totals (row)
 		maps.Copy(s.totals, totals)
 	}
-	if len(limits) > 0 {
-		err = errors.Join(err, s.store.SetLimits(ctx, limits))
+	for agent, l := range limits {
+		err = errors.Join(err, s.store.SetLimits(ctx, agent, l))
 	}
 	switch {
 	case err != nil && !s.failing:

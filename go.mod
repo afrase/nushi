@@ -6,8 +6,8 @@ require (
 	connectrpc.com/connect v1.21.1
 	github.com/BurntSushi/toml v1.6.0
 	github.com/afrase/acp-go v0.6.0
-	github.com/afrase/claude-acp-go v0.9.5
-	github.com/afrase/codex-acp-go v0.7.0
+	github.com/afrase/claude-acp-go v0.10.0
+	github.com/afrase/codex-acp-go v0.8.0
 	github.com/afrase/deshi v0.4.3
 	github.com/andybalholm/brotli v1.3.0
 	github.com/creack/pty v1.1.24

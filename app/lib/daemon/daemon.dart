@@ -34,6 +34,7 @@ import 'package:nushi/settings/remote.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/terminals/terminals.dart';
+import 'package:nushi/usage/account_limits.dart';
 import 'package:nushi/window/place.dart';
 import 'package:nushi/window/visits.dart';
 import 'package:nushi/window/where_you_were.dart';
@@ -89,7 +90,7 @@ int dataDirOnWeb = 0;
 String? get appFiles => kIsWeb ? null : dataDir;
 
 /// The API version this app was built with (`internal/api.Version`).
-const apiVersion = 208;
+const apiVersion = 209;
 
 /// The oldest daemon API this app works with (ADR 0004): below it the Mac
 /// shows only its Restart screen (`OutdatedScreen`) until the daemon has
@@ -124,6 +125,10 @@ const deshiSampleValuesApi = 207;
 
 /// Show global skills and MCP server names in the local example.
 const deshiGlobalsApi = 208;
+
+/// GetAccountLimits tells the agents' account limits. Below it only
+/// GetUsage's limits do, with no word on how old is too old.
+const accountLimitsApi = 209;
 
 /// The app's link to nushid. [connected] follows a ping every few seconds;
 /// while connected, daemon events keep [chats] current. When no daemon
@@ -293,6 +298,9 @@ class Daemon extends ChangeNotifier {
   /// it's on, for the To do page, Today's card and the sidebar's count.
   late final todo = TodoWatch(this);
 
+  /// The agents' account limits (API 209), the Mac's only.
+  late final accountLimits = AccountLimitsWatch(this);
+
   /// Whether [chats] has been listed once: a chat not in it is gone.
   bool chatsListed = false;
 
@@ -457,6 +465,7 @@ class Daemon extends ChangeNotifier {
       f();
     }
     todo.dispose();
+    accountLimits.dispose();
     _timer?.cancel();
     for (final t in _loadRetries.values) {
       t.cancel();

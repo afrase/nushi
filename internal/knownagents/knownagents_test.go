@@ -160,11 +160,14 @@ func TestEveryAgentIsWhole(t *testing.T) {
 			t.Errorf("%s: Moves %v, want %v (ADR 0014)", n, info.Moves, moves)
 		}
 		// Claude's sessions have theirs (its subagents' text comes with
-		// the subagents capability); opencode's initialize alone asks for
-		// its subagents' updates.
-		claudes := n == "claude"
-		if (info.InitMeta != nil) != (n == "opencode") || (info.SessionMeta != nil) != claudes || (info.UltracodeMeta != nil) != claudes {
-			t.Errorf("%s: _meta %v, %v, %v, only Claude's sessions and opencode's initialize have any", n, info.InitMeta, info.SessionMeta, info.UltracodeMeta)
+		// the subagents capability); opencode's initialize asks for its
+		// subagents' updates, Codex's for its account's limits.
+		claudes, asks := n == "claude", n == "opencode" || n == "codex"
+		if (info.InitMeta != nil) != asks || (info.SessionMeta != nil) != claudes || (info.UltracodeMeta != nil) != claudes {
+			t.Errorf("%s: _meta %v, %v, %v, only Claude's sessions and opencode's and Codex's initialize have any", n, info.InitMeta, info.SessionMeta, info.UltracodeMeta)
+		}
+		if beside := n == "codex"; info.LimitsInTurn != beside {
+			t.Errorf("%s: LimitsInTurn %v, want %v (ADR 0183)", n, info.LimitsInTurn, beside)
 		}
 	}
 	if !slices.Equal(names, []string{"claude", "codex", "ante", "omp", "opencode", "pi", "pig", "freehand", "antigravity", "deshi"}) {
@@ -183,6 +186,7 @@ var capabilities = map[string]func(chats.Harness) bool{
 	"SessionSearcher": has[chats.SessionSearcher], "CommandHider": has[chats.CommandHider], "WorkflowReader": has[chats.WorkflowReader],
 	"UsageReader": has[chats.UsageReader], "WorkReader": has[chats.WorkReader], "SessionMover": has[chats.SessionMover],
 	"NoAsk": has[chats.NoAsk], "CompactionReader": has[chats.CompactionReader],
+	"LimitsTeller": has[chats.LimitsTeller], "LimitsAsker": has[chats.LimitsAsker], "LimitsLoner": has[chats.LimitsLoner],
 }
 
 // Every capability chats declares is in capabilities, so a harness can't
@@ -220,9 +224,9 @@ func listed(h chats.Harness) []string {
 // tests run Harness, so they can never read the user's files.
 func TestEachHarnessHasWhatItHasAndNoMore(t *testing.T) {
 	want := map[string]struct{ harness, local []string }{
-		"claude": {[]string{"BackgroundTasks", "CompactionReader", "ContextAsker", "DefaultReader", "Forker", "GoneReader", "NoAsk", "NoticeReader", "ReadOnly", "SentReader", "SubagentMessages", "SubagentOutput", "Subagents", "TakeBacker", "TaskStopper", "TerminalCommands", "TitleMaker", "ToolReader", "Transcript", "UsageReader", "WorkReader"},
+		"claude": {[]string{"BackgroundTasks", "CompactionReader", "ContextAsker", "DefaultReader", "Forker", "GoneReader", "LimitsAsker", "NoAsk", "NoticeReader", "ReadOnly", "SentReader", "SubagentMessages", "SubagentOutput", "Subagents", "TakeBacker", "TaskStopper", "TerminalCommands", "TitleMaker", "ToolReader", "Transcript", "UsageReader", "WorkReader"},
 			[]string{"ForkFinder", "HistoryChecker", "OpenFinder", "SessionSearcher", "WorkflowReader", "WorktreeFinder"}},
-		"codex":       {[]string{"Forker", "GoneReader", "ReadOnly", "ToolReader", "TurnTeller"}, []string{"ForkFinder", "OpenFinder", "SessionSearcher"}},
+		"codex":       {[]string{"Forker", "GoneReader", "LimitsAsker", "LimitsTeller", "ReadOnly", "ToolReader", "TurnTeller"}, []string{"ForkFinder", "LimitsLoner", "OpenFinder", "SessionSearcher"}},
 		"ante":        {[]string{"ContextAsker", "Forker", "Subagents", "ToolReader", "UsageReader"}, []string{"MessageDater", "OpenFinder"}},
 		"omp":         {[]string{"ToolReader"}, []string{"ForkFinder", "OpenFinder", "SessionMover"}},
 		"opencode":    {[]string{"ChildSessions", "CommandHider", "GoneReader", "SubagentOutput", "ToolReader"}, []string{"SessionMover"}},

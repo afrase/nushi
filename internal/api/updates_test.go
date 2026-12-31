@@ -100,6 +100,8 @@ func (f failingUsage) Report(context.Context, time.Time) (model.UsageReport, err
 	return model.UsageReport{}, f.err
 }
 
+func (failingUsage) AccountLimits() []model.AccountLimits { return nil }
+
 // A check or a report that fails is refused, not Unavailable, which the
 // app reads as the daemon gone (errors.dart's daemonGone).
 func TestOwnFailuresArentUnavailable(t *testing.T) {

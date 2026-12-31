@@ -97,6 +97,11 @@ type HarnessInfo struct {
 	// RewindsInPlace says a rewind goes back within the session, to a message
 	// or to a step of the agent's, and can be undone (chats.Rewinder).
 	RewindsInPlace bool
+	// LimitsInTurn says the agent can be asked for its account's limits
+	// while a turn runs, which neither waits for the other (Codex's service
+	// answers beside its threads). Else it is asked between turns
+	// (chats.LimitsAsker).
+	LimitsInTurn bool
 	// InitMeta is its _meta beyond ACP in initialize's client capabilities.
 	InitMeta Meta
 	// SessionMeta is its _meta beyond ACP in session/new, session/load and

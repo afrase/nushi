@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the API version reported by Ping. Bump it when methods are added.
-const Version = 208
+const Version = 209
 
 // Release is the version a release build stamps in (make package's
 // VERSION, through -ldflags -X), "" in a build that isn't packaged
@@ -205,8 +205,10 @@ var macOnly = map[string]bool{
 	nushiv1connect.NushiServiceGetWorkflowProcedure:      true,
 	nushiv1connect.NushiServiceGetWorkflowAgentProcedure: true,
 	// The phone has no Usage page, and the page names project folders and
-	// chats' titles (ADR 0136).
-	nushiv1connect.NushiServiceGetUsageProcedure: true,
+	// chats' titles (ADR 0136). Nor is it told how the user's accounts
+	// stand (ADR 0183).
+	nushiv1connect.NushiServiceGetUsageProcedure:         true,
+	nushiv1connect.NushiServiceGetAccountLimitsProcedure: true,
 	// Inspection can show the full retained text, including tool output.
 	nushiv1connect.NushiServiceInspectSessionProcedure:   true,
 	nushiv1connect.NushiServiceGetDeshiSpendingProcedure: true,
@@ -263,8 +265,9 @@ var macOnly = map[string]bool{
 // handshake has authenticated: all of it but this computer's own calls.
 func ForDevices(sv Services) http.Handler { return serve(sv, "device") }
 
-// localGuard refuses macOnly's calls, streaming ones too, unless the
-// server is the local socket's. Its zero value refuses them.
+// localGuard refuses macOnly's calls, streaming ones too, and keeps back
+// the events that lead to them (deviceStream), unless the server is the local
+// socket's. Its zero value refuses them.
 type localGuard struct{ local bool }
 
 // refuse is the guard's answer to a call: nil when it may go on. The
@@ -294,8 +297,22 @@ func (g localGuard) WrapStreamingHandler(next connect.StreamingHandlerFunc) conn
 		if err := g.refuse(conn.Spec()); err != nil {
 			return err
 		}
+		if !g.local {
+			conn = deviceStream{conn}
+		}
 		return next(ctx, conn)
 	}
+}
+
+// deviceStream is a stream to a device, without word that the account limits
+// changed: GetAccountLimits is macOnly.
+type deviceStream struct{ connect.StreamingHandlerConn }
+
+func (c deviceStream) Send(msg any) error {
+	if e, ok := msg.(*nushiv1.EventsResponse); ok && e.GetLimitsChanged() {
+		return nil
+	}
+	return c.StreamingHandlerConn.Send(msg)
 }
 
 // WithToken refuses requests to h that don't carry token.

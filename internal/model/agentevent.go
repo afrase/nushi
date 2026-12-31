@@ -22,6 +22,7 @@ func (CommandsListed) agentEvent() {}
 func (OptionsListed) agentEvent()  {}
 func (ModeChanged) agentEvent()    {}
 func (UsageTold) agentEvent()      {}
+func (LimitsTold) agentEvent()     {}
 func (Titled) agentEvent()         {}
 func (TurnStarted) agentEvent()    {}
 func (TurnEnded) agentEvent()      {}
@@ -75,7 +76,7 @@ type OptionsListed struct{ Options []ConfigOption }
 // ModeChanged says the agent went to another of its modes.
 type ModeChanged struct{ Mode string }
 
-// UsageTold is what the agent reports of the context and the account.
+// UsageTold is what the agent reports of the context and the cost.
 type UsageTold struct {
 	Used, Size int64 // the context's tokens in use, and its window
 	// Cost is the session's so far, in Currency, when Costed; else the
@@ -88,8 +89,11 @@ type UsageTold struct {
 	Currency     string
 	Before       *float64 // what the session had cost before the turn, when told (SpentBefore)
 	Model        string   // the model the figures are of; "" when not told
-	Limits       []Limit  // the account's, their Agent and Seen left to the chat
 }
+
+// LimitsTold is what the agent reports of its account's limits. It is no
+// part of the chat, which passes it on. Agent and Since are left to it.
+type LimitsTold struct{ Report LimitsReport }
 
 // Titled says the agent titled its session.
 type Titled struct{ Title string }

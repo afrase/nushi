@@ -52,34 +52,10 @@ func (d *DB) LastTotal(ctx context.Context, chat string) (total float64, ok bool
 	return total, true, nil
 }
 
-// SetLimits keeps the latest of each agent's limits.
-func (d *DB) SetLimits(ctx context.Context, limits []model.Limit) error {
-	tx, err := d.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("keeping limits: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	for _, l := range limits {
-		var resets sql.NullInt64
-		if !l.ResetsAt.IsZero() {
-			resets = sql.NullInt64{Int64: l.ResetsAt.UnixMilli(), Valid: true}
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO limits (agent, kind, status, utilization, resets_at, seen) VALUES (?, ?, ?, ?, ?, ?)
-			ON CONFLICT (agent, kind) DO UPDATE SET status = excluded.status, utilization = excluded.utilization, resets_at = excluded.resets_at, seen = excluded.seen`,
-			l.Agent, l.Kind, l.Status, l.Utilization, resets, l.Seen.UnixMilli()); err != nil {
-			return fmt.Errorf("keeping limits: %w", err)
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("keeping limits: %w", err)
-	}
-	return nil
-}
-
 // Usage sums the turns that ended in [from, to) (a zero time leaves that
 // side open): in all, by day in loc, by agent, model and folder, and the
-// top costliest chats; with the agents with no known cost, the first
-// turn kept and the latest limits. Chats' titles are left to the caller.
+// top costliest chats; with the agents with no known cost and the first
+// turn kept. Chats' titles and the limits are left to the caller.
 // loc is a time zone database's zone, or time.Local, whose name is "Local".
 func (d *DB) Usage(ctx context.Context, from, to time.Time, loc *time.Location, top int) (model.UsageReport, error) {
 	fromMs, toMs := int64(math.MinInt64), int64(math.MaxInt64)
@@ -122,8 +98,7 @@ func (d *DB) Usage(ctx context.Context, from, to time.Time, loc *time.Location, 
 	if first.Valid {
 		r.Earliest = time.UnixMilli(first.Int64)
 	}
-	r.Limits, err = d.limits(ctx)
-	return r, err
+	return r, nil
 }
 
 // sums is the columns a group's totals are read from, by currency.
@@ -209,37 +184,6 @@ func (d *DB) noCost(ctx context.Context, fromMs, toMs int64) ([]string, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("reading usage: %w", err)
-	}
-	return out, nil
-}
-
-// limits reads the latest of each agent's limits.
-func (d *DB) limits(ctx context.Context) ([]model.Limit, error) {
-	rows, err := d.db.QueryContext(ctx, `SELECT agent, kind, status, utilization, resets_at, seen FROM limits ORDER BY agent, kind`)
-	if err != nil {
-		return nil, fmt.Errorf("reading limits: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []model.Limit
-	for rows.Next() {
-		var l model.Limit
-		var used sql.NullFloat64
-		var resets sql.NullInt64
-		var seen int64
-		if err := rows.Scan(&l.Agent, &l.Kind, &l.Status, &used, &resets, &seen); err != nil {
-			return nil, fmt.Errorf("reading limits: %w", err)
-		}
-		if used.Valid {
-			l.Utilization = &used.Float64
-		}
-		if resets.Valid {
-			l.ResetsAt = time.UnixMilli(resets.Int64)
-		}
-		l.Seen = time.UnixMilli(seen)
-		out = append(out, l)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("reading limits: %w", err)
 	}
 	return out, nil
 }

@@ -26,7 +26,8 @@ import (
 // Nothing here reads Codex's files: Local adds that.
 type Harness struct{}
 
-// Local is Harness with what reads Codex's files on this Mac (sessions.go).
+// Local is Harness with what reads Codex's files on this Mac (sessions.go)
+// and runs its CLI outside a chat (LimitsAlone).
 // Tests use Harness alone.
 type Local struct{ Harness }
 
@@ -35,6 +36,7 @@ type Local struct{ Harness }
 // Codex finds a session by its id whatever the folder, so it Moves.
 func (Harness) Info() model.HarnessInfo {
 	return model.HarnessInfo{Name: "codex", Title: "Codex", Resume: "codex resume", ClientMCP: true, DeleteArchives: true, OneWriter: true, Moves: true,
+		LimitsInTurn: true, InitMeta: model.Decoded(initMeta{Limits: true}),
 		OtherSuffix: "_note",          // "Additional answer or note" after a question
 		OtherNotes:  model.NotesOnOne} // after the choice as "user_note: …" (codex-acp-go's askQuestions)
 }

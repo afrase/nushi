@@ -38,6 +38,8 @@ func (c *chat) applyLocked(e model.AgentEvent) {
 		}
 	case model.UsageTold:
 		c.usageToldLocked(e)
+	case model.LimitsTold:
+		c.limitsToldLocked(e.Report)
 	case model.Titled:
 		c.agentTitleLocked(e.Title)
 		c.titled = true

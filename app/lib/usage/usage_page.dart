@@ -24,8 +24,9 @@ import 'package:nushi/usage/usage_rows.dart';
 /// of days ([usageRange]), as the daemon summed it: the totals, the
 /// account limits an agent reported (only when one did), a chart by day,
 /// the breakdowns by agent, model and project, and the costliest chats,
-/// which open on a click. Asked for when the page opens and when the span
-/// changes; nothing polls. The Mac's only: the phone has no such page.
+/// which open on a click. Asked for when the page opens, when the span
+/// changes and when the account limits do; nothing else polls. The Mac's
+/// only: the phone has no such page.
 class UsageSection extends StatefulWidget {
   const new({required this.daemon, super.key});
 
@@ -54,12 +55,18 @@ class _UsageSectionState extends State<UsageSection> {
   void initState() {
     super.initState();
     usageRange.addListener(_rangeChanged);
-    unawaited(_load());
+    // The daemon asks the agents for their limits again when those it has
+    // are old, once it hears that someone looks (ADR 0183).
+    daemon.accountLimits.addListener(_limitsChanged);
+    minuteClock.addListener(daemon.accountLimits.refresh);
+    unawaited(_load().then((_) => daemon.accountLimits.refresh()));
   }
 
   @override
   void dispose() {
     usageRange.removeListener(_rangeChanged);
+    daemon.accountLimits.removeListener(_limitsChanged);
+    minuteClock.removeListener(daemon.accountLimits.refresh);
     _again.cancel();
     _slow.dispose();
     super.dispose();
@@ -92,6 +99,11 @@ class _UsageSectionState extends State<UsageSection> {
     if (!mounted) return;
     setState(() {});
     unawaited(_load());
+  }
+
+  /// The report has the account limits too: it is read again for them.
+  void _limitsChanged() {
+    if (mounted) unawaited(_load());
   }
 
   @override

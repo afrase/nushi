@@ -623,7 +623,7 @@ func (a *Agent) usage(session string) {
 	a.say(session, "Used some.")
 	a.update(session, map[string]any{"sessionUpdate": "usage_update", "used": 100, "size": 1000, "cost": map[string]any{"amount": total, "currency": "USD"},
 		"_meta": map[string]any{"_claude/model": "claude-fake", "_claude/origin": map[string]any{"kind": "human"},
-			"_claude/rateLimit": map[string]any{"status": "allowed_warning", "rateLimitType": "five_hour", "utilization": 0.9, "resetsAt": 1700000000}}})
+			"_claude/rateLimit": map[string]any{"status": "allowed_warning", "rateLimitType": "five_hour", "utilization": 0.9, "resetsAt": time.Now().Add(2 * time.Hour).Unix()}}})
 }
 
 // stopTask answers _session/stopTask as claude-acp-go does: {}, and for a

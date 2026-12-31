@@ -53,7 +53,7 @@ func TestUsage(t *testing.T) {
 		t.Errorf("chats %s", testcheck.JSON(t, c))
 	}
 	if l := u.GetLimits(); len(l) != 1 || l[0].GetAgent() != "claude-fake" || l[0].GetKind() != "five_hour" || l[0].GetStatus() != "allowed_warning" ||
-		l[0].GetUtilization() != 0.9 || l[0].GetResetsAt() != 1_700_000_000_000 || l[0].GetSeen() == 0 {
+		l[0].GetUtilization() != 0.9 || l[0].GetResetsAt() < before.UnixMilli() || l[0].GetSeen() == 0 {
 		t.Errorf("limits %s", testcheck.JSON(t, l))
 	}
 	if len(u.GetNoCost()) != 0 || u.GetEarliest() == 0 {
