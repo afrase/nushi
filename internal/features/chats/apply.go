@@ -39,7 +39,7 @@ func (c *chat) applyLocked(e model.AgentEvent) {
 	case model.UsageTold:
 		c.usageToldLocked(e)
 	case model.Titled:
-		c.saveLocked(func(s *model.ChatRecord) { s.Title = e.Title })
+		c.agentTitleLocked(e.Title)
 		c.titled = true
 		c.nameBranchLocked() // when it came between turns; else at the turn's end
 	case model.TurnStarted:

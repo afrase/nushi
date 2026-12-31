@@ -157,6 +157,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		Sleep: set, Timing: l.Timing(), Meter: usageSvc, ChatMessages: set.AgentsMessageChats})
 	shows.UseChats(chatSvc)
 	chatTools.Use(chatSvc)
+	chatSvc.UseTitles(titles(known, set))
 	// The assistant (ADR 0168), before any prompt: the chats ask it
 	// whether its chat rolls first. One whose state can't be read is
 	// left out, the chats go on, and GetAssistant answers it off with why
@@ -192,7 +193,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		owned = append(owned, ownedAssistant(set, asst.svc)...)
 		owned = append(owned, ownedOffers(follow, set, asst.svc))
 	}
-	set.OnChange(settingsChanged(l.Debug, updateSvc, chatSvc.DropChatMessages, lookUp(known), owned)) //nolint:contextcheck // what a change starts outlives it
+	set.OnChange(settingsChanged(l.Debug, updateSvc, chatSvc.DropChatMessages, chatSvc.DropTitles, lookUp(known), owned)) //nolint:contextcheck // what a change starts outlives it
 	takeOwned(set, owned)
 	go set.Run(follow)
 	runners := restart.Together{termSvc, srvSvc, updateSvc}

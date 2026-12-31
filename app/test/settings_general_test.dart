@@ -268,8 +268,6 @@ void main() {
     }
     // Check now: a button on the version's row, not a link.
     final version = find.widgetWithText(SettingsRow, 'Nushi 1.2.0');
-    await tester.ensureVisible(version);
-    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       version,
       100,
@@ -280,6 +278,8 @@ void main() {
           )
           .first,
     );
+    await tester.ensureVisible(version);
+    await tester.pumpAndSettle();
     expect(
       find.descendant(of: version, matching: find.textContaining('up to date')),
       findsOne,

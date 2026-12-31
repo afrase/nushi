@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [94a61d3](https://github.com/afrase/deshi/tree/94a61d3b1bb0) (2026-12-31), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.4.2](https://github.com/afrase/deshi/tree/v0.4.2) (2026-12-31), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -110,12 +110,13 @@ Read at commit `611895c`.
 ## Compact, rewind, fork, ask (read, seen)
 - `Compact` runs as a turn of its own, with the cause `compact` and no message. The model writes a summary, or, asked for a plain one, nobody does: the library lists the user's messages. `Compacted.Text` is what the model goes on from, with the library's own sentences. `Compacted.Summary` is the summary as the model wrote it, and empty for a plain one. Nushi shows `Summary`, and words of its own for a plain one (seen).
 - The library also compacts by itself, in the middle of a turn. A 413 on a compaction makes it take the plain way by itself. A 400 doesn't, as it may mean anything: the chat stays as it was and the user decides.
-- `PruneContextTool()` adds `prune_context` to a host’s tool list. Deshi runs it in the calling session. The model can list and select up to 20 eligible outputs per call and repeat both steps in one turn. Deshi can replace text that saves at least 4 KiB and tool images with file references. It keeps the calls and their status. `Shrunk.Why == ShrinkByModel` marks the change in live events and history (seen). On Messages with signed thinking, lists skip queued outputs. Deshi applies the queue only if the turn succeeds (read).
+- `PruneContextTool()` adds `prune_context` to a host’s tool list. Deshi runs it in the calling session. The model can list and select up to 100 eligible outputs per call and repeat both steps in one turn. Deshi can replace text that saves at least 4 KiB and tool images with file references. It keeps the calls and their status. `Shrunk.Why == ShrinkByModel` marks the change in live events and history (seen). On Messages with signed thinking, lists skip queued outputs. Deshi applies the queue only if the turn succeeds (read).
 - `Rewind` takes the number of a message of the user's, of a step's event or of a rewind. It goes to before the message, to after the whole step (all its calls), or to before that rewind. No file is changed back.
 - The log only grows. A rewind is an event, and `History` leaves out what it took away. After an undo the history is the old one again: the undone `Rewound` isn't in it, only the one that undid it, which can be undone in turn.
 - A command that runs on when its call was rewound stays in the history, after the `Rewound`, with its end.
 - `Fork` copies the log line by line, so events keep their numbers and times, up to a step or to the last finished one. It may be asked while a turn runs. Commands in the background stay with the chat they are of.
 - `Ask` asks the model one question over the chat as it stands, beside a running turn too. It has no tools, and neither the question nor the answer is written to the chat.
+- `Harness.Complete` asks one model for one text with no chat: the instructions, the text and the connection's own settings go out, with no tools (seen). It asks for the lowest effort the model is known to take and at most 1,024 tokens. ChatGPT plans and servers that reject the token limit run without it. It leaves no session, tries no other model, and its error can repeat words of the text (read).
 
 ## Commands (read, seen)
 - Each runs in bash, in the chat's folder, in a process group of its own, for 120 s unless the model says another time (an hour at most). After that it goes on in the background, and its end comes as `CommandEnded`.

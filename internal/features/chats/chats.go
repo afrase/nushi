@@ -36,21 +36,23 @@ type Service struct {
 	uploads    string        // the folder that holds chats' uploaded files (uploads.go)
 	publish    func(model.Event)
 
-	terminals Terminals   // set once at startup, if there are any
-	servers   Servers     // set once at startup, if there are any
-	gitHub    GitHub      // set once at startup
-	rolls     Rolls       // set once at startup, if the assistant is (roll.go)
-	viewers   Viewers     // Options', for chats done while nobody looked (seen.go)
-	procs     Processes   // Options', for whether a command's shell runs and the crash record
-	record    Record      // Options', if agents' processes are recorded (record.go)
-	prefs     SleepPrefs  // Options', if chats sleep
-	copies    Copies      // Options', if chats keep copies of their transcripts
-	copiesOn  func() bool // whether they write them now
-	copyDays  func() int  // Options' CopyDays
-	timing    Timing      // Options'
-	meter     Meter       // Options', if usage is kept (usage.go)
-	prices    Prices      // optional public rates, set before Run
-	begun     time.Time   // when it was made: the daemon's start (dormant)
+	terminals Terminals     // set once at startup, if there are any
+	servers   Servers       // set once at startup, if there are any
+	gitHub    GitHub        // set once at startup
+	rolls     Rolls         // set once at startup, if the assistant is (roll.go)
+	viewers   Viewers       // Options', for chats done while nobody looked (seen.go)
+	procs     Processes     // Options', for whether a command's shell runs and the crash record
+	record    Record        // Options', if agents' processes are recorded (record.go)
+	prefs     SleepPrefs    // Options', if chats sleep
+	copies    Copies        // Options', if chats keep copies of their transcripts
+	copiesOn  func() bool   // whether they write them now
+	copyDays  func() int    // Options' CopyDays
+	timing    Timing        // Options'
+	meter     Meter         // Options', if usage is kept (usage.go)
+	prices    Prices        // optional public rates, set before Run
+	titles    Titles        // set once at startup, if chats' titles can be generated (chat_titles.go)
+	titleRoom chan struct{} // how many are generated at once
+	begun     time.Time     // when it was made: the daemon's start (dormant)
 	// chatMessages says agents may message other chats (ADR 0170):
 	// PromptFrom is refused while it says no.
 	chatMessages func() bool
@@ -285,6 +287,7 @@ type chat struct {
 	tails      map[string]bool  // rows whose running command's output alone changed since: only a turn's or the agent's end writes them (copies.go)
 	titling    map[string]bool  // pins whose title the agent is making, by item (pin_titles.go)
 	titleSlots chan struct{}    // and how many it makes at once
+	naming     *naming          // the title being generated for the chat, if one is (chat_titles.go)
 	replaying  bool             // a session/load's replay goes to replay, not the transcript (restore.go)
 	replay     []model.Item
 	// replaySent is when the replay's messages were sent, as its chunks

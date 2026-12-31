@@ -75,7 +75,7 @@ func (s *Service) othersIn(c *chat, folder string) ([]string, error) {
 		if sess.ID == c.id || sess.Archived || !realpath.Within(sess.Folder, folder) {
 			continue
 		}
-		titles = append(titles, cmp.Or(sess.Name, sess.Title, "a chat without a title"))
+		titles = append(titles, cmp.Or(sess.DisplayTitle(), "a chat without a title"))
 	}
 	return titles, nil
 }

@@ -53,10 +53,12 @@ func MCPTools(t *tools.Service, exe, socket string) chats.Tools {
 // checks start or forget what they found, agents messaging chats turned
 // off drops the messages from chats still queued (chatsOff), and an
 // owned setting's service gets its new value, and Deshi's models are looked
-// up or no longer (lookUp). The rest are read where
+// up or no longer (lookUp), and the titles being generated for chats are
+// called off once another model makes them or none does (titlesOff). The rest
+// are read where
 // they're used. It runs under the file's lock: what it calls never edits
 // the file.
-func settingsChanged(debug func(on bool), up *updates.Service, chatsOff, lookUp func(), settings []owned) func(was, now map[string]json.RawMessage) {
+func settingsChanged(debug func(on bool), up *updates.Service, chatsOff, titlesOff, lookUp func(), settings []owned) func(was, now map[string]json.RawMessage) {
 	return func(was, now map[string]json.RawMessage) {
 		for _, o := range settings {
 			if usersettings.Changed(was, now, o.id) {
@@ -77,6 +79,9 @@ func settingsChanged(debug func(on bool), up *updates.Service, chatsOff, lookUp 
 			slog.Info("agents messaging chats", "on", on)
 			chatsOff()
 		}
+		if usersettings.Changed(was, now, usersettings.GenerateTitles) || usersettings.Changed(was, now, usersettings.TitleModel) {
+			titlesOff()
+		}
 		if usersettings.Changed(was, now, usersettings.DeshisModelsDev) {
 			go lookUp() // it reads the file
 		}
@@ -93,6 +98,18 @@ func lookUp(known []knownagents.Agent) func() {
 			}
 		}
 	}
+}
+
+// titles has the user's title model make new chats' titles, with the agents
+// that can.
+func titles(known []knownagents.Agent, set *usersettings.File) chats.Titles {
+	can := map[string]chats.Completer{}
+	for _, a := range known {
+		if a.Completer != nil {
+			can[a.Agent.Name] = a.Completer
+		}
+	}
+	return chats.Titles{From: set.TitleMaker, Completers: can}
 }
 
 // newMCP is the MCP servers of each agent whose config Nushi knows

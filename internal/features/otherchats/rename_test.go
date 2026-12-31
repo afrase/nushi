@@ -46,15 +46,16 @@ func TestChatRename(t *testing.T) {
 // user gave can be too long to put back, and is told whole.
 func TestAnOldTitleCanBePutBack(t *testing.T) {
 	prompt := "Fix the menu page.\nThe rye loaf shows twice, " + strings.Repeat("once for each oven, ", 8) + "and the prices are last year's."
-	for _, tc := range []struct{ name, title, old, back string }{
-		{"a short title", "Cart review", "Cart review", "Cart review"},
-		{"a whole prompt", prompt, "Fix the menu page. The rye loaf shows twice, once for each oven, once for each …", ""},
-		{"a tab in it", "Bread\tcakes", "Bread cakes", ""},
-		{"Nushi's own words", "[Nushi] moved", "[Nushi] moved", ""},
+	for _, tc := range []struct{ name, title, made, old, back string }{
+		{"a short title", "Cart review", "", "Cart review", "Cart review"},
+		{"a whole prompt", prompt, "", "Fix the menu page. The rye loaf shows twice, once for each oven, once for each …", ""},
+		{"a tab in it", "Bread\tcakes", "", "Bread cakes", ""},
+		{"Nushi's own words", "[Nushi] moved", "", "[Nushi] moved", ""},
+		{"a generated title", prompt, "Menu page loaves", "Menu page loaves", "Menu page loaves"},
 	} {
 		s, f := sendSet()
 		i := slices.IndexFunc(f.records, func(r model.ChatRecord) bool { return r.ID == "review" })
-		f.records[i].Name, f.records[i].Title = "", tc.title
+		f.records[i].Name, f.records[i].Title, f.records[i].GeneratedTitle = "", tc.title, tc.made
 		var got renameResult
 		call := func(title string) {
 			t.Helper()

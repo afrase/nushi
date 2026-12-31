@@ -50,6 +50,23 @@ This beta feature defaults to on. A message runs as instructions under the recei
   - Instructions from files or web pages can pass through one chat into a third. The counters limit propagation. A single message can still cause harm.
 - **See:** [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md), `internal/features/otherchats/send.go`, `newchat.go`, `internal/features/chats/from_chat.go`.
 
+### Generated chat titles
+
+Off by default. A model the user picks titles their new chats from the first message. Its provider can be another than the chat's, so a message meant for one provider reaches two.
+
+- **Sends:** With `chats.generateTitles` on and a `chats.titleModel` picked, fixed instructions and the first message's typed text go to that provider in one request. It names no chat, folder or project.
+  - Reply cards, commands and their output, files, images, Nushi's notes and the link of the chat's issue stay out. Nushi skips a message whose parts it can't tell apart.
+- **Writes:** The answer becomes `GeneratedTitle` in the chat's record. It never enters a Git branch, a prompt or the agent's history. The chat tools show it to agents, as they show other titles.
+- **Limits:** One request per first message, cut at 2,000 characters. Nushi skips a message over 256 KiB. A request ends after a minute, and four run at once.
+  - Only the picked connection and model are asked. A failure never falls back to another.
+  - Only chats the user starts count, and not those of Claude, Antigravity, OpenCode or Freehand.
+  - The answer must be one line of at most 6 words, 80 characters and 1 KiB. Nushi removes Markdown, control and format characters.
+  - A rename, archive, delete, rewind, name given in the agent or change of either setting cancels the request. A late answer is dropped.
+  - The log says only that no title was made. Neither the text, the answer nor the provider's error enters it.
+- **Not covered:** Typed secrets are sent unmasked, as they are to the chat's own provider. Text Nushi put in the message box counts as typed. A cancelled request may have reached the provider.
+  - A message can steer its own title, and the Usage page doesn't count these requests.
+- **See:** [ADR 0182](../adr/0182-a-model-can-title-new-chats.md), `internal/features/chats/chat_titles.go`, `internal/deshi/complete_unix.go`.
+
 ### Renaming a chat (`chat_rename`)
 
 Agents with Nushi's tools can rename any eligible chat, including their own. A misleading title can result from instructions an agent reads.

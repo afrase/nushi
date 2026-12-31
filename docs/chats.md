@@ -150,6 +150,19 @@ Search across providers by name or full model ID. To start with a number, click 
 
 When Deshi uses your ChatGPT plan, the menu says **Using ChatGPT plan**. Choose **Manage usage** to open the plan's usage page.
 
+### Generate titles
+
+A chat is titled by its first message until its agent gives a title. For agents that don't, a model can write one. Turn on **Settings › General › Chat titles › Generate titles for new chats** and choose a **Title model** from Deshi's [model providers](agent-setup.md#deshi).
+
+**Your first message then goes to that model's provider, which can be another than the chat's.** Nushi sends only the text you typed, up to 2,000 characters. It leaves out reply cards, commands and their output, files, images and the chat's issue link ([security](security/chats-and-transcripts.md#generated-chat-titles)).
+
+- It works for new chats you start. Claude, Antigravity, OpenCode and Freehand title their own chats. Forks, side chats and the assistant's chat are left out.
+- The turn doesn't wait. If the model fails, the chat keeps its title and no other model is asked.
+- **A name you give always wins**, even if you clear it before the answer comes.
+- Branches keep their names from your message or the agent's title.
+
+It is off by default and never goes back to older chats ([ADR 0182](adr/0182-a-model-can-title-new-chats.md)). The phone shows the titles but can't change these settings. The Usage page doesn't count the requests.
+
 ### Changes while the agent works
 
 A picker applies supported changes immediately. A clock and **Queued** mean the change must wait for a turn, reopen or move. Ultracode also waits for background tasks and side chats ([ADR 0060](adr/0060-a-chat-keeps-its-picks.md)).

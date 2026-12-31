@@ -176,13 +176,14 @@ func (c *chat) letGoForLocked(r *promptRun, how Send) bool {
 	return len(c.queue) > 0
 }
 
-// nameLocked is the chat's title as other chats read it: "Assistant"
-// for the assistant's, else its name or title.
+// nameLocked is the chat's title as the notes to other chats' agents have
+// it: "Assistant" for the assistant's, else its name or title, never one
+// that was generated.
 func (c *chat) nameLocked() string {
 	if c.record.Assistant {
 		return assistantName
 	}
-	return cmp.Or(c.record.Name, c.record.Title)
+	return c.record.WrittenTitle()
 }
 
 // Chain is the hop and budget of the chat's current or last turn, for a

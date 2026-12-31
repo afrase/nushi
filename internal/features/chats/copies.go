@@ -1,7 +1,6 @@
 package chats
 
 import (
-	"cmp"
 	"context"
 	"log/slog"
 	"slices"
@@ -223,7 +222,7 @@ func (s *Service) ListCopies() ([]CopyEntry, error) {
 			if hides(sess) {
 				continue
 			}
-			e.Title, e.Agent = cmp.Or(sess.Name, sess.Title), sess.Agent
+			e.Title, e.Agent = sess.DisplayTitle(), sess.Agent
 		}
 		out = append(out, e)
 	}

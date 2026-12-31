@@ -1,7 +1,6 @@
 package otherchats
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -124,14 +123,15 @@ func archivedAt(r model.ChatRecord) time.Time {
 // its pushes and notices name it (ADR 0168).
 const assistantTitle = "Assistant"
 
-// title is a chat's name, or its title when it has none; the
-// assistant's chat is "Assistant", whatever its record holds (a record
-// from before it was named, or renamed through the API).
+// title is a chat's title as the user sees it, a generated one too, so an
+// agent finds the chat they mean; the assistant's chat is "Assistant",
+// whatever its record holds (a record from before it was named, or renamed
+// through the API).
 func title(r model.ChatRecord) string {
 	if r.Assistant {
 		return assistantTitle
 	}
-	return cmp.Or(r.Name, r.Title)
+	return r.DisplayTitle()
 }
 
 // changed is when a chat last changed: a message or a turn's end, else

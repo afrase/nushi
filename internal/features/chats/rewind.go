@@ -158,12 +158,15 @@ func (c *chat) rewind(ctx context.Context, itemID string, r rewindStart) (model.
 		related := c.rewoundLocked(c.items[:i])
 		c.items = c.items[:i]
 		c.cutCopyLocked(cut)
+		if first {
+			c.dropTitleLocked()
+		}
 		c.emitLocked(model.Event{ChatID: c.id, Config: c.configShownLocked()})
 		c.saveLocked(func(s *model.ChatRecord) {
 			s.Earlier = append(s.Earlier, model.AgentSession{ID: s.SessionID, Folder: s.Folder, Agent: s.Agent})
 			s.SessionID, s.Failed = next, false
 			if first { // a chat without messages again
-				s.Title, s.HasMessages = "", false
+				s.Title, s.GeneratedTitle, s.HasMessages = "", "", false
 			}
 			s.Pins = pinsIn(s.Pins, c.items) // a message cut takes its pin
 			s.RelatedWorktrees = related     // their points moved back to what's kept (issue #118)

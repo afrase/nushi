@@ -31,8 +31,10 @@ func (s *Service) listed(id string) (*chat, error) {
 	return c, err
 }
 
-// Rename sets the title the user gave a chat, which wins over the agent's.
-// An empty name goes back to the agent's title.
+// Rename sets the title the user gave a chat, or its agent did as they asked
+// (chat_rename), which wins over every other. An empty name goes back to the
+// title it would have without one. Either way a title being generated is no
+// longer wanted.
 func (s *Service) Rename(chatID, name string) error {
 	c, err := s.listed(chatID)
 	if err != nil {
@@ -40,6 +42,7 @@ func (s *Service) Rename(chatID, name string) error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.dropTitleLocked()
 	c.saveLocked(func(s *model.ChatRecord) { s.Name = strings.TrimSpace(name) })
 	return nil
 }
@@ -118,6 +121,7 @@ func (s *Service) archive(chatID string, b *byAgent) error {
 // nothing from its queue starts before putAway stops the agent.
 func (c *chat) archiveLocked(b *byAgent) {
 	c.wish, c.stopping, c.archiving = nil, true, true
+	c.dropTitleLocked()
 	if b != nil {
 		c.endedBy = b.From.ID
 		if !c.started.IsZero() && !c.stopped { // else the user's own stop winds down
@@ -185,6 +189,7 @@ func (s *Service) halt(chatID string, b *byAgent) (*chat, error) {
 		return nil, err
 	}
 	c.wish, c.halting = nil, true
+	c.dropTitleLocked()
 	if b != nil {
 		c.endedBy = b.From.ID
 	}

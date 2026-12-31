@@ -41,6 +41,8 @@ void main() {
       'page its row names, and nothing else is marked', (tester) async {
     settingsMoved.value = true;
     final fake = settingsFake();
+    // The model picker shows only when chat titles are on.
+    fake.settingsValues['chats.generateTitles'] = 'true';
     // The bots' rows show only while findings are on.
     fake.settingsValues['github.reviewBots.showFindings'] = 'true';
     // The assistant's Offers row shows only while it is on.

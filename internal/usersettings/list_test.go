@@ -47,7 +47,7 @@ func TestListEntriesAreWhole(t *testing.T) {
 			t.Errorf("%s: only the daemon's services keep a file of their own", s.ID)
 		}
 		if old := s.Program + " " + s.OldFile + " " + s.Old; s.Old == "" {
-			if !strings.HasPrefix(s.ID, "deshi.") { // newer than the old files
+			if !strings.HasPrefix(s.ID, "deshi.") && s.ID != GenerateTitles && s.ID != TitleModel { // newer than the old files
 				t.Errorf("%s: its key in the old file", s.ID)
 			}
 		} else if olds[old] {

@@ -18,6 +18,8 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Go agent** | Nushi’s ACP implementation for `claude` or `codex`. The Go agents run without Node. | `claudeacp`, `nushid claude-acp`, `codexacp`, `nushid codex-acp` | 0066, 0142 |
 | **ACP** | Agent Client Protocol. The daemon uses it to communicate with agents. | `github.com/afrase/acp-go` | 0041 |
 | **Chat** | A session plus the title, folder, worktree and picks Nushi keeps. | `model.ChatRecord`, `model.Chat`, proto `Chat` | 0008 |
+| **Generated title** | A chat's title from the **Title model**, shown when you gave the chat no name. | `ChatRecord.GeneratedTitle`, `chats.Completer` | 0182 |
+| **Title model** | The agent, provider and model that get a new chat's first message to title it. | `chats.generateTitles`, `chats.titleModel` | 0182 |
 | **Session** | The conversation the agent saves. Move or Rewind can give the same chat a new session. | `SessionID`, `AgentSession`, ACP `session/*` | 0008 |
 | **Session started elsewhere** | A session you start in a terminal and open from **New chat › Sessions**. | `ListAgentSessions`, `OpenAgentSession`, `FoundSession` | 0035 |
 | **Turn** | One message and the work the agent does in response. Stop ends the turn. | `ChatStatus.busy`, `CancelTurn` | 0044 |

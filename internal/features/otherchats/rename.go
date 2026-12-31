@@ -73,7 +73,7 @@ func (s *Set) rename(g tools.Grant, raw []byte) (string, error) {
 	case records[i].Archived:
 		return "", errArchived
 	}
-	own, cut := ownTitle(records[i].Title)
+	own, cut := ownTitle(cmp.Or(records[i].GeneratedTitle, records[i].Title))
 	name, err := titleOf(args.Title)
 	shown := name
 	if cut && own != "" && strings.TrimSpace(args.Title) == own {

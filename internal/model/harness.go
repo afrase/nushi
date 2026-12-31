@@ -47,6 +47,12 @@ type HarnessInfo struct {
 	// a short first turn): a worktree's branch waits for that title, a
 	// turn at most, rather than take the prompt's line.
 	NamesSessions bool
+	// OwnTitles says the agent makes a title for a new session with a model
+	// call of its own, so Nushi has none generated (ADR 0182). It says more
+	// than NamesSessions, which only holds back a branch's name: OpenCode's
+	// title comes during the first turn, and Freehand keeps its title to
+	// its own list.
+	OwnTitles bool
 	// SubagentSessions says the agent can show its subagents as sessions
 	// of their own (ACP's subagents RFD, which initialize advertises): it
 	// then says when each ends, and stops one when its session is

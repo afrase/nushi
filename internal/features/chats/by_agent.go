@@ -78,7 +78,7 @@ func (s *Service) outsideHold(chatID string) string {
 			continue
 		}
 		o.mu.Lock()
-		owes, name := o.owesLocked(chatID), o.nameLocked()
+		owes, name := o.owesLocked(chatID), cmp.Or(o.record.DisplayTitle(), o.nameLocked())
 		o.mu.Unlock()
 		if owes {
 			return "it waits to hear from " + quoted(name)

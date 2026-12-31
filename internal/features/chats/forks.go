@@ -229,7 +229,7 @@ func (c *chat) forkedLocked(items []model.Item) {
 // agent's own title for it changes nothing. A worktree's branch is shared,
 // never renamed after either chat.
 func forkRecord(id, sid string, of model.ChatRecord) model.ChatRecord {
-	r := model.ChatRecord{ID: id, SessionID: sid, Agent: of.Agent, Folder: of.Folder, Title: forkTitle(of.Title), Name: forkTitle(of.Name),
+	r := model.ChatRecord{ID: id, SessionID: sid, Agent: of.Agent, Folder: of.Folder, Title: forkTitle(of.Title), GeneratedTitle: forkTitle(of.GeneratedTitle), Name: forkTitle(of.Name),
 		Mode: of.Mode, Created: time.Now(), HasMessages: true, Issue: of.Issue, GitHub: of.GitHub, Pull: of.Pull, Pulls: slices.Clone(of.Pulls), NoPulls: slices.Clone(of.NoPulls),
 		Pushed: slices.Clone(of.Pushed), Since: cmp.Or(of.Since, of.Created),
 		Color: of.Color, Pins: slices.Clone(of.Pins), Ultracode: of.Ultracode, Picks: maps.Clone(of.Picks),
@@ -361,10 +361,13 @@ func (s *Service) keepSide(ctx context.Context, id string, archive bool) (string
 	c.record.TakenOut = taken
 	c.record.Mode, c.record.Picks = mode, picks
 	if archive {
-		c.record.Archived, c.record.ArchivedAt, c.record.Name, c.record.Title = true, time.Now(), "", sideTitle(of)
+		c.record.Archived, c.record.ArchivedAt, c.record.Name, c.record.Title = true, time.Now(), "", sideTitle(of.WrittenTitle())
+		if c.record.GeneratedTitle = ""; of.Name == "" && of.GeneratedTitle != "" {
+			c.record.GeneratedTitle = sideTitle(of.GeneratedTitle)
+		}
 		c.record.SideOf = &model.SideOf{Chat: p.id, Base: len(base)}
 		if todo != "" { // a focus chat stays its item's, to come back when it is opened
-			c.record.Title, c.record.Todo = todoTitle, todo
+			c.record.Title, c.record.GeneratedTitle, c.record.Todo = todoTitle, "", todo
 		}
 	}
 	c.lastItem = lastItem
@@ -379,10 +382,10 @@ func (s *Service) keepSide(ctx context.Context, id string, archive bool) (string
 }
 
 // sideTitle is an archived side chat's title: it names the chat it came
-// from, as the user calls it.
-func sideTitle(of model.ChatRecord) string {
-	if t := cmp.Or(of.Name, of.Title); t != "" {
-		return "Side chat of " + t
+// from by of, its title.
+func sideTitle(of string) string {
+	if of != "" {
+		return "Side chat of " + of
 	}
 	return "Side chat"
 }

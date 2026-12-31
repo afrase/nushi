@@ -128,7 +128,7 @@ func (s *Service) inCheckout(c *chat, list []model.WorktreeEntry, folder string)
 		}
 		var title string
 		release, err := holdFolder(switching, func(o *chat) error {
-			if title = cmp.Or(o.record.Name, o.record.Title, "a chat without a title"); !o.quietLocked() {
+			if title = cmp.Or(o.record.DisplayTitle(), "a chat without a title"); !o.quietLocked() {
 				return fmt.Errorf("“%s” is working in this folder: switch the branch once it's done", title)
 			}
 			return nil

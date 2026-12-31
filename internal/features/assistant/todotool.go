@@ -207,7 +207,7 @@ func (s *Service) addFromChat(rec model.ChatRecord, text, due, note string) (str
 // chat's title, and Nushi's own From line marks the chat in an HTML
 // comment), 80 characters at most.
 func fromTitle(rec model.ChatRecord) string {
-	title := strings.NewReplacer(`"`, "'", "<", "", ">", "").Replace(oneLine(cmp.Or(rec.Name, rec.Title, "untitled")))
+	title := strings.NewReplacer(`"`, "'", "<", "", ">", "").Replace(oneLine(cmp.Or(rec.WrittenTitle(), "untitled")))
 	if r := []rune(title); len(r) > maxFromTitle {
 		title = strings.TrimSpace(string(r[:maxFromTitle]))
 	}
