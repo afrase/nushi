@@ -354,14 +354,10 @@ class _NushisState extends State<_Nushis> {
       children: [
         SettingsRow(
           "Nushi's instructions",
-          labelEnd: Tooltip(
-            message:
-                'Read only. Nushi updates these instructions with the app.',
-            child: Icon(
-              Icons.lock_outline,
-              size: 14,
-              color: NushiTheme.of(context).t.textMuted,
-            ),
+          labelEnd: tooltip(
+            context,
+            'Read only. Nushi updates these instructions with the app.',
+            Icon(Icons.lock_outline, size: 14, color: t.textMuted),
           ),
           control: _Fold(
             key: const ValueKey('deshi-instructions-fold'),

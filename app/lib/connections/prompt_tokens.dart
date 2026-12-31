@@ -56,86 +56,68 @@ class PromptTokens extends StatelessWidget {
             'About one token per four characters before template '
             'expansion. Excludes project files, tools and chat history. '
             'Counts vary by model and language.';
-        return Tooltip(
-          preferBelow: false,
-          excludeFromSemantics: true,
-          padding: const EdgeInsets.all(13),
-          richMessage: WidgetSpan(
-            child: SizedBox(
-              width: 246,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                spacing: 7,
-                children: [
-                  Text(
-                    'Estimated input tokens',
-                    style: theme.ui(t.text, weight: FontWeight.w600),
-                  ),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: Row(
-                      spacing: 2,
-                      children: [
-                        for (final (_, count, color) in parts)
-                          if (count > 0)
-                            Expanded(
-                              flex: count,
-                              child: Container(height: 6, color: color),
-                            ),
-                      ],
-                    ),
-                  ),
-                  for (final (label, count, color) in parts)
-                    Row(
-                      spacing: 7,
-                      children: [
-                        Icon(Icons.circle, color: color, size: 8),
-                        Expanded(
-                          child: Text(
-                            label,
-                            style: theme.ui(t.textSecondary, size: 12),
+        return helpTooltip(
+          message: [...parts.map((p) => '${p.$1}: ${p.$2}'), detail].join('\n'),
+          diagram: SizedBox(
+            width: 246,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 7,
+              children: [
+                Text(
+                  'Estimated input tokens',
+                  style: theme.ui(t.text, weight: FontWeight.w600),
+                ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(NushiTheme.pill),
+                  child: Row(
+                    spacing: 2,
+                    children: [
+                      for (final (_, count, color) in parts)
+                        if (count > 0)
+                          Expanded(
+                            flex: count,
+                            child: Container(height: 6, color: color),
                           ),
+                    ],
+                  ),
+                ),
+                for (final (label, count, color) in parts)
+                  Row(
+                    spacing: 7,
+                    children: [
+                      Icon(Icons.circle, color: color, size: 8),
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: theme.ui(t.textSecondary, size: 12),
                         ),
-                        Text('$count', style: theme.ui(t.text, size: 12)),
-                      ],
-                    ),
-                  Text(detail, style: theme.ui(t.textMuted, size: 12)),
-                ],
-              ),
+                      ),
+                      Text('$count', style: theme.ui(t.text, size: 12)),
+                    ],
+                  ),
+                Text(detail, style: theme.ui(t.textMuted, size: 12)),
+              ],
             ),
           ),
-          child: Semantics(
-            tooltip: [
-              ...parts.map((p) => '${p.$1}: ${p.$2}'),
-              detail,
-            ].join('\n'),
-            child: Builder(
-              builder: (context) => Pressable(
-                onTap: () => context
-                    .findAncestorStateOfType<TooltipState>()!
-                    .ensureTooltipVisible(),
-                builder: (context, look) => Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 5,
-                  children: [
-                    Icon(
-                      Icons.layers_outlined,
-                      size: 15,
-                      color: theme.t.textMuted,
-                    ),
-                    Text(
-                      '≈ ${system + nushi + user} input tokens',
-                      style: theme.ui(theme.t.textSecondary, size: 12),
-                    ),
-                    Icon(
-                      Icons.keyboard_arrow_up,
-                      size: 14,
-                      color: theme.t.textMuted,
-                    ),
-                  ],
+          builder: (show) => Pressable(
+            onTap: show,
+            builder: (context, look) => Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 5,
+              children: [
+                Icon(Icons.layers_outlined, size: 15, color: theme.t.textMuted),
+                Text(
+                  '≈ ${system + nushi + user} input tokens',
+                  style: theme.ui(theme.t.textSecondary, size: 12),
                 ),
-              ),
+                Icon(
+                  Icons.keyboard_arrow_up,
+                  size: 14,
+                  color: theme.t.textMuted,
+                ),
+              ],
             ),
           ),
         );

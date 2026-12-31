@@ -10,21 +10,15 @@ class ProviderHelp extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) => helpTooltip(
     message: message,
-    constraints: const BoxConstraints(maxWidth: 300),
-    padding: const EdgeInsets.all(10),
-    child: Builder(
-      builder: (context) => IconTap(
-        Icons.info_outline,
-        tooltip: '',
-        size: 15,
-        padding: 3,
-        color: NushiTheme.of(context).t.textMuted,
-        onTap: () => context
-            .findAncestorStateOfType<TooltipState>()!
-            .ensureTooltipVisible(),
-      ),
+    builder: (show) => IconTap(
+      Icons.info_outline,
+      tooltip: '',
+      size: 15,
+      padding: 3,
+      color: NushiTheme.of(context).t.textMuted,
+      onTap: show,
     ),
   );
 }
