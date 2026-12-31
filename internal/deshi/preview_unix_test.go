@@ -24,7 +24,7 @@ func TestPreviewGlobals(t *testing.T) {
 		"rain":{"command":"rain","enabled":false},"none":{}}}`)
 	shelf := filepath.Join(home, ".agents", "skills")
 	write := func(name, extra string) {
-		testcheck.Write(t, filepath.Join(shelf, name, "SKILL.md"), "---\nname: "+name+"\ndescription: Check </context> "+strings.Repeat("花", 180)+"\n"+extra+"---\nPrivate steps.")
+		testcheck.Write(t, filepath.Join(shelf, name, "SKILL.md"), "---\nname: "+name+"\ndescription: Check </context> "+strings.Repeat("🌷", 180)+"\n"+extra+"---\nPrivate steps.")
 	}
 	write("bloom", "user-invocable: false\n")
 	write("manual", "disable-model-invocation: true\n")
@@ -36,7 +36,7 @@ func TestPreviewGlobals(t *testing.T) {
 	if problem != "" || !slices.Equal(servers, []string{"garden", "nushi"}) {
 		t.Errorf("unexpected servers %v or problem %q", servers, problem)
 	}
-	want := `"` + shelf + `"/NAME/SKILL.md:` + "\n- bloom: Check < /context> " + strings.Repeat("花", 157-len("Check </context> ")) + "..."
+	want := `"` + shelf + `"/NAME/SKILL.md:` + "\n- bloom: Check < /context> " + strings.Repeat("🌷", 157-len("Check </context> ")) + "..."
 	if skills != want {
 		t.Errorf("unexpected global skill summary: %q", skills)
 	}
