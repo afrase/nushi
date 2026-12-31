@@ -294,7 +294,8 @@ func TestTheDefaultPrompt(t *testing.T) {
 	got, nushis := h.Prompts()
 	ours, ok := strings.CutPrefix(got, "You are running inside Nushi.\n\n"+harness.DefaultPrompt()+"\n\n")
 	if !ok || !strings.Contains(ours, "Before your first tool call of each turn") ||
-		!strings.Contains(ours, "When you move to another task") || !strings.Contains(ours, "Nushi MCP server") {
+		!strings.Contains(ours, "When you switch tasks") || !strings.Contains(ours, "update_plan") ||
+		!strings.Contains(ours, "Prefer the Nushi MCP server") {
 		t.Errorf("the default prompt is %q", got)
 	}
 	whole := got + "\n\n" + nushis
