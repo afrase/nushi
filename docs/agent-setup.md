@@ -172,7 +172,7 @@ In **Settings › Model providers › Context**, choose **Show example** to see 
 
 In **Settings › Model providers › Context**, turn on **Let Deshi trim old tool results** to let the model make room in long chats. It’s off by default. The setting applies to open Deshi chats too.
 
-The model can replace large command outputs and tool images with file references in later requests. It can select up to 20 results at a time and repeat the selection in the same turn. Deshi shows a notice and keeps the original results in your transcript. A shorter request can still cost more if the provider can’t reuse cached input.
+The model can replace large command outputs and tool images with file references in later requests. It can select up to 100 results at a time and repeat the selection in the same turn. Deshi shows a notice and keeps the original results in your transcript. A shorter request can still cost more if the provider can’t reuse cached input.
 
 Turning the switch off prevents further trimming by the model. It doesn’t restore earlier results to the model’s context. [Rewind](chats.md#rewind) to before the change to restore them. Automatic compaction works either way.
 

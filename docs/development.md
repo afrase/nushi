@@ -255,7 +255,7 @@ Publishing `vX.Y.Z` runs `.github/workflows/release.yml` (ADR 0055). Releases an
 1. `draft` hides the release until its files and casks are ready. `tag` validates the version and resolves the commit for all builds.
 2. `reuse` looks once for the Mac app that CI kept from `main` at the release's exact commit. With one, `app` is skipped and `sign` stamps CI's app. Without one, `app` builds it from the tag. If GitHub finds no arm64 Mac for `app` in 15 minutes, `unassigned` confirms it and `intel` builds the app on an Intel Mac, in about 25 minutes.
 3. Parallel jobs build the Mac app, Linux packages (`nushi-X.Y.Z-linux-<arch>.tar.gz`), the Windows installer (`nushi-X.Y.Z-windows-amd64-setup.exe`, ADR 0177) and relays with the web app (ADR 0113). Ubuntu 22.04 builds each architecture natively since Flutter cannot cross-build. Run `tools/release.sh X.Y.Z <part>` for one part. Without a part, the script writes local builds to `dist/`.
-4. A separate job signs the app. The workflow attaches files and writes casks before `undraft` restores publication. Prereleases retain their status. The tap update uses `packaging/homebrew/nushi.rb`, `afrase/homebrew-tap` and `HOMEBREW_TAP_TOKEN`.
+4. A separate job signs the app. The workflow attaches files and writes casks before `undraft` restores publication. Prereleases retain their status. The tap update uses `packaging/homebrew/nushi.rb`, `afrase/homebrew-tap` and the `homebrew` environment’s `HOMEBREW_TAP_SSH_KEY` deploy key.
 
 To have an app ready, you can run **Mac CI** on `main` before tagging its latest commit. This is optional. A push keeps no app, so a release builds one unless a nightly or manual run did.
 
