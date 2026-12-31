@@ -12,6 +12,7 @@ import 'package:nushi/settings/history_table.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/sidebar/status_bar.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/usage/usage_breakdown.dart';
 import 'package:nushi/window/nothing_open.dart';
 
 import 'assistant_fixture.dart';
@@ -288,8 +289,14 @@ void main() {
       SettingsSection.usage,
       size: const Size(1000, 1700),
     );
-    expect(find.text('Release notes', findRichText: true), findsWidgets);
-    expect(find.text(_title, findRichText: true), findsNothing);
+    Finder inBreakdown(String text) => find.descendant(
+      of: find.byType(UsageBreakdown),
+      matching: find.text(text),
+    );
+    await tester.tap(inBreakdown('Chats'));
+    await tester.pumpAndSettle();
+    expect(inBreakdown('Release notes'), findsOneWidget);
+    expect(inBreakdown(_title), findsNothing);
     await closeView(tester, d);
   });
 
