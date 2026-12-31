@@ -14,7 +14,9 @@ Deshi chats share the **Nushi daemon** process. The number beside each awake Des
 
 In **Settings › Usage**, pick a date range and select a total to chart it by day. **Tokens** counts new input and output. **Cached** counts reads and shows writes separately. Hover over a day for its numbers. The chart shows one currency at a time, the one with the highest total.
 
-**≈** marks any amount that includes an estimate. **Cost details** shows **Reported cost** and **Estimated API cost** separately when both contribute. Hover over a marked amount in a row or the sidebar for the breakdown. **Unknown** means neither amount is available. Positive amounts under one cent appear as `<$0.01` for USD. If the period has no positive cost, the chart starts on tokens.
+**≈** marks any amount that includes an estimate. **Cost details** shows **Reported cost** and **Estimated API cost** separately when both contribute. Hover over a marked amount in a row or the sidebar for the breakdown. A dash in the Cost column means neither amount is available. Positive amounts under one cent appear as `<$0.01` for USD. If the period has no positive cost, the chart starts on tokens.
+
+In **Breakdown**, switch between **Agents**, **Models**, **Projects** and **Chats**. Click a heading to sort, then click again to reverse the order. **Chats** lists up to 20 chats, chosen by cost and then tokens. Sorting changes the order of this list, not which chats it includes. Select a chat to open it.
 
 **Settings › Usage › Deshi › View costs** groups all saved Deshi sessions by model provider and working folder, including command-line sessions. Each worktree has its own folder. Open **Skill and tool activity** for totals across those sessions. This report covers all dates and excludes deleted sessions. The regular Usage totals above it count turns observed by Nushi in the selected date range. Old turns don’t acquire estimates when prices become available.
 

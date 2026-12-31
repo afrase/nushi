@@ -10,8 +10,8 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/settings/settings.dart';
-import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/usage/usage_breakdown.dart';
 import 'package:nushi/usage/usage_chart.dart';
 import 'package:nushi/usage/usage_page.dart';
 import 'package:nushi/usage/usage_range.dart';
@@ -63,6 +63,24 @@ Future<void> _sample(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _group(WidgetTester tester, String name) async {
+  final tab = find.descendant(
+    of: find.byType(UsageBreakdown),
+    matching: find.text(name),
+  );
+  await tester.ensureVisible(tab);
+  await tester.pumpAndSettle();
+  await tester.tap(tab);
+  await tester.pumpAndSettle();
+}
+
+List<String> _names(WidgetTester tester) => [
+  for (final row in tester.widgetList<UsageTableRow>(
+    find.byType(UsageTableRow),
+  ))
+    if (row.entry case final e?) e.label,
+];
+
 void main() {
   setUpAll(loadFonts);
 
@@ -102,12 +120,14 @@ void main() {
     }
     await _sample(tester, 'spend');
     expect(find.byType(UsageDayChart), findsOne);
-    expect(find.text('Costliest chats'), findsOneWidget);
-    expect(find.text('Unknown'), findsWidgets);
+    expect(find.text('Breakdown'), findsOneWidget);
+    expect(find.text('—'), findsWidgets);
     expect(find.text(r'$0.00'), findsNothing);
     // A project by the sidebar's name, its path under the pointer.
+    await _group(tester, 'Projects');
     expect(find.text('lumen-docs'), findsOneWidget);
     expect(find.text('/Users/me/src/lumen-docs'), findsNothing);
+    await _group(tester, 'Chats');
     expect(find.text('Deleted chat'), findsOneWidget);
     expect(find.byKey(const ValueKey('usage-footnote')), findsNothing);
     await _sample(tester, 'details');
@@ -144,9 +164,29 @@ void main() {
     await closeView(tester, d);
   }, variant: macAndLinux);
 
-  testWidgets('estimates count in the total, ranking, bars and days', (
-    tester,
-  ) async {
+  testWidgets(
+    'switching and sorting groups is local, unknown costs sort last',
+    (tester) async {
+      final (fake, d) = await _open(tester, busyUsage());
+      expect(_names(tester).first, 'Claude');
+      await tester.tap(find.byKey(const ValueKey('sort-spend')));
+      await tester.pumpAndSettle();
+      expect(_names(tester), ['OpenCode', 'PiG', 'Claude', 'Codex', 'Ante']);
+      await tester.tap(find.byKey(const ValueKey('sort-name')));
+      await tester.pumpAndSettle();
+      expect(_names(tester).first, 'Ante');
+      await _sample(tester, 'turns');
+      expect(_names(tester), ['Claude', 'Codex', 'PiG', 'Ante', 'OpenCode']);
+      await _group(tester, 'Chats');
+      expect(find.textContaining('Up to 20 chats'), findsOne);
+      expect(_asked(fake), hasLength(1));
+      expect(fake.settingsEdits, isEmpty);
+      await closeView(tester, d);
+    },
+    variant: macAndLinux,
+  );
+
+  testWidgets('estimates count in the total, ranking and days', (tester) async {
     final (_, d) = await _open(
       tester,
       estimatedUsage(),
@@ -168,22 +208,17 @@ void main() {
     );
     expect(find.textContaining('Spend'), findsNothing);
     expect(find.text(r'$112.60'), findsOne);
-    expect(find.text(r'≈$120.50'), findsNWidgets(3)); // agent, model, chat
+    expect(_names(tester).first, 'Codex');
+    for (final group in ['Agents', 'Models', 'Chats']) {
+      await _group(tester, group);
+      expect(find.text(r'≈$120.50'), findsOne);
+    }
+    await _group(tester, 'Projects');
     expect(find.text(r'≈$161.70'), findsOne); // project, mixed
     expect(
       find.byTooltip(r'Reported cost: $41.20. Estimated API cost: $120.50'),
       findsOne,
     );
-    final rows = tester.widgetList<UsageBarRow>(find.byType(UsageBarRow));
-    expect(rows.first.label, 'Codex');
-    final bars = tester.widgetList<ShareBar>(
-      find.descendant(
-        of: find.byType(UsageBarRow),
-        matching: find.byType(ShareBar),
-      ),
-    );
-    expect(bars.first.share, 1);
-    expect(bars.elementAt(1).share, closeTo(112.60 / 120.50, 1e-9));
     expectTextInside(tester, 640);
 
     final chart = find.byType(UsageDayChart);
@@ -217,7 +252,7 @@ void main() {
     expect(find.textContaining('Estimated API cost'), findsOne);
     await _sample(tester, 'tokens');
     expect(find.text(r'≈$0.00'), findsNWidgets(2));
-    expect(find.text('Unknown'), findsWidgets);
+    expect(find.text('—'), findsWidgets);
     expect(
       tester.widget<UsageDayChart>(find.byType(UsageDayChart)).measure.metric,
       UsageMetric.tokens,
@@ -334,32 +369,30 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('every breakdown ends in a Cached column, its figures under '
-      'its name, blank where a row read nothing', (tester) async {
+  testWidgets('each group aligns cache reads and leaves missing ones blank', (
+    tester,
+  ) async {
     final (_, d) = await _open(tester, cachedUsage());
-    final heads = find.descendant(
-      of: find.byType(UsageColumnsHead),
-      matching: find.text('Cached'),
-    );
-    // By agent, model and project, and the chats.
-    expect(heads, findsNWidgets(4));
-    final right = tester.getRect(heads.first).right;
-    for (final h in heads.evaluate()) {
-      expect(tester.getRect(find.byWidget(h.widget)).right, right);
-    }
-    final cells = find.byKey(const ValueKey('usage-cached-cell'));
-    // 4 agents, 4 models, 3 folders, 3 chats.
-    expect(cells, findsNWidgets(14));
-    for (final c in cells.evaluate()) {
-      final box = tester.getRect(find.byWidget(c.widget));
-      expect(box.right, right);
+    final heads = find.byKey(const ValueKey('sort-cached'));
+    final right = tester.getRect(heads).right;
+    for (final (name, count) in [
+      ('Agents', 4),
+      ('Models', 4),
+      ('Projects', 3),
+      ('Chats', 3),
+    ]) {
+      await _group(tester, name);
+      expect(tester.getRect(heads).right, right);
+      final cells = find.byKey(const ValueKey('usage-cached-cell'));
+      expect(cells, findsNWidgets(count));
+      for (final c in cells.evaluate()) {
+        expect(tester.getRect(find.byWidget(c.widget)).right, right);
+      }
     }
     Finder cellOf(String row) => find.descendant(
       of: find.ancestor(
         of: find.text(row),
-        matching: find.byWidgetPredicate(
-          (w) => w is UsageBarRow || w is UsageChatRow,
-        ),
+        matching: find.byWidgetPredicate((w) => w is UsageTableRow),
       ),
       matching: find.byKey(const ValueKey('usage-cached-cell')),
     );
@@ -369,13 +402,15 @@ void main() {
       final e when e.isEmpty => '',
       final e => (e.single.widget as Text).data!,
     };
+    await _group(tester, 'Agents');
     expect(said('Claude'), '85.7M');
     expect(said('Codex'), '9.4M');
     expect(said('Ante'), ''); // blank: no dash, no 0
+    await _group(tester, 'Chats');
     expect(said('Release notes'), '');
     expect(said('Fix the login redirect'), '38.2M');
     expect(find.text('–'), findsNothing);
-    expect(find.text('—'), findsNothing);
+
     d.dispose();
   });
 
@@ -386,19 +421,10 @@ void main() {
       f.totals.cacheReadTokens = Int64.ZERO;
     }
     final (_, d) = await _open(tester, some);
-    final heads = find.descendant(
-      of: find.byType(UsageColumnsHead),
-      matching: find.text('Cached'),
-    );
-    expect(heads, findsNWidgets(3));
-    final projects = find.ancestor(
-      of: find.text('By project'),
-      matching: find.byType(SettingsGroup),
-    );
-    expect(
-      find.descendant(of: projects, matching: find.text('Cached')),
-      findsNothing,
-    );
+    final heads = find.byKey(const ValueKey('sort-cached'));
+    expect(heads, findsOne);
+    await _group(tester, 'Projects');
+    expect(heads, findsNothing);
     d.dispose();
   });
 
@@ -426,6 +452,7 @@ void main() {
       expect(text, isNot(contains(' – ')), reason: text);
     }
     expect(find.text('Claude 5-hour'), findsOneWidget);
+    await _group(tester, 'Projects');
     // A twin project: its parent's name after its own, muted, with no
     // separator.
     final twin = find.byWidgetPredicate(
@@ -452,7 +479,7 @@ void main() {
     );
     final pig = find.ancestor(
       of: find.text('PiG'),
-      matching: find.byType(UsageBarRow),
+      matching: find.byType(UsageTableRow),
     );
     expect(
       find.descendant(of: pig, matching: find.text('\$21.30\n2.00 EUR')),
@@ -502,7 +529,7 @@ void main() {
       tester.widget<UsageDayChart>(find.byType(UsageDayChart)).measure.metric,
       UsageMetric.tokens,
     );
-    expect(find.text('Chats that used the most'), findsOneWidget);
+    expect(find.text('Breakdown'), findsOneWidget);
     expect(find.text('11.4M'), findsOneWidget);
     d.dispose();
   });
@@ -521,7 +548,7 @@ void main() {
     );
     expect(find.byKey(const ValueKey('usage-limits')), findsNothing);
     expect(find.byKey(const ValueKey('usage-footnote')), findsNothing);
-    expect(find.text('By agent'), findsNothing);
+    expect(find.byType(UsageBreakdown), findsNothing);
     d.dispose();
   });
 
@@ -603,6 +630,7 @@ void main() {
     tester,
   ) async {
     final (_, d) = await _open(tester, busyUsage());
+    await _group(tester, 'Chats');
     // A deleted chat's row, or one no longer here, opens nothing.
     expect(find.byKey(const ValueKey('usage-chat-gone')), findsNothing);
     await tester.ensureVisible(find.byKey(const ValueKey('usage-chat-a')));
@@ -711,6 +739,7 @@ void main() {
           size: const Size(1100, 900),
         );
         if (foot) {
+          await _group(tester, 'Chats');
           await tester.drag(
             find
                 .descendant(
@@ -756,7 +785,7 @@ void main() {
           _expectLabelsKeepRoom(
             tester,
             '$w',
-            built: foot ? ['Release notes'] : ['Claude', 'big-model'],
+            built: foot ? ['Release notes'] : ['Claude'],
           );
         },
         reopen: reopen,
@@ -800,8 +829,9 @@ void main() {
       cachedUsage(),
       size: const Size(640, 2400),
     );
+    await _group(tester, 'Chats');
     final title = find.descendant(
-      of: find.byType(UsageChatRow),
+      of: find.byType(UsageTableRow),
       matching: find.text('Fix the login redirect'),
     );
     final text = tester.widget<Text>(title);
@@ -809,11 +839,6 @@ void main() {
     expect(text.overflow, TextOverflow.ellipsis);
     // One line high, as a project's row is.
     final line = tester.getSize(title).height;
-    final project = find.descendant(
-      of: find.byType(UsageBarRow),
-      matching: find.text('lumen'),
-    );
-    expect(line, tester.getSize(project).height);
     expect(
       find.ancestor(
         of: title,
@@ -823,6 +848,12 @@ void main() {
       ),
       findsOneWidget,
     );
+    await _group(tester, 'Projects');
+    final project = find.descendant(
+      of: find.byType(UsageTableRow),
+      matching: find.text('lumen'),
+    );
+    expect(line, tester.getSize(project).height);
     d.dispose();
   });
 
@@ -838,11 +869,16 @@ void main() {
     expect(tester.takeException(), isNull);
     expectTextInside(tester, 640);
     _expectFiguresTwoByTwo(tester, '640');
-    _expectLabelsKeepRoom(
-      tester,
-      '640',
-      built: ['Claude', 'big-model', 'lumen', 'Release notes'],
-    );
+    for (final (group, name) in [
+      ('Agents', 'Claude'),
+      ('Models', 'big-model'),
+      ('Projects', 'lumen'),
+      ('Chats', 'Release notes'),
+    ]) {
+      await _group(tester, group);
+      _expectLabelsKeepRoom(tester, '640', built: [name]);
+      expectTextInside(tester, 640);
+    }
     d.dispose();
   });
 
@@ -904,7 +940,7 @@ void _expectLabelsKeepRoom(
   required List<String> built,
 }) {
   final rows = find.byWidgetPredicate(
-    (w) => w is UsageBarRow || w is UsageChatRow,
+    (w) => w is UsageTableRow,
     skipOffstage: false,
   );
   for (final label in ['Claude', 'big-model', 'lumen', 'Release notes']) {

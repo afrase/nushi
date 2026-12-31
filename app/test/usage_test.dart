@@ -107,27 +107,29 @@ void main() {
     expect(spendOf(usageTotals(estimate: 0.003)), r'≈<$0.01');
   });
 
-  testWidgets('only a known zero gets an empty cost track', (tester) async {
+  testWidgets('known zero and unknown costs stay distinct', (tester) async {
     for (final width in [360.0, 660.0]) {
       Future<void> show(double? usd) => tester.pumpWidget(
         themed(
           Center(
             child: SizedBox(
               width: width,
-              child: UsageBarRow(
-                label: 'Grove',
-                totals: usageTotals(usd: usd, input: 48),
+              child: UsageTableRow(
+                entry: UsageEntry('Grove', usageTotals(usd: usd, input: 48)),
+                heading: 'Project',
+                sort: UsageMetric.cost,
+                descending: true,
+                onSort: (_) {},
                 measure: const UsageMeasure('USD'),
-                top: 10,
               ),
             ),
           ),
         ),
       );
       await show(null);
-      final row = find.byType(UsageBarRow);
+      final row = find.byType(UsageTableRow);
       final height = tester.getSize(row).height;
-      final missing = find.text('Unknown');
+      final missing = find.text('—');
       expect(
         tester.widget<Text>(missing).semanticsLabel,
         'Grove, cost unknown',
@@ -137,11 +139,11 @@ void main() {
         tester.getCenter(missing).dy,
       );
       expect(find.text('48'), findsOne);
-      expect(find.byType(ShareBar), findsNothing);
+      expect(find.byTooltip('Cost unknown'), findsOne);
       await show(0);
       expect(tester.getSize(row).height, height);
       expect(find.text(r'$0.00'), findsOne);
-      expect(tester.widget<ShareBar>(find.byType(ShareBar)).share, 0);
+      expect(find.byTooltip('Cost unknown'), findsNothing);
     }
   });
 

@@ -2,12 +2,8 @@ import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
-import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/usage/usage.dart';
-
-// Settings › Usage's rows (ADR 0136): a group's rows with a bar to scale,
-// a costly chat's row, and an account limit's.
 
 /// Figures that line up down a column, whatever their digits.
 TextStyle tabular(TextStyle s) =>
@@ -91,7 +87,6 @@ final class UsageMeasure {
     UsageMetric.turns,
   ];
 
-  String get costLabel => 'Cost';
   UsageMeasure forRows(Iterable<UsageTotals> rows) => UsageMeasure(
     currency,
     metric: metric,
@@ -99,7 +94,7 @@ final class UsageMeasure {
   );
 
   /// No amount is not a reported zero.
-  double? amount(UsageTotals t) => switch (metric) {
+  double? amount(UsageTotals t, {UsageMetric? by}) => switch (by ?? metric) {
     UsageMetric.cost => t.amounts[currency],
     UsageMetric.tokens => tokensOf(t).toDouble(),
     UsageMetric.cached => t.cacheReadTokens.toDouble(),
@@ -111,218 +106,6 @@ final class UsageMeasure {
     if (!costs || c == null) return tokens(v.round());
     if (totals != null) return totals.formatCost(c, v);
     return v == 0 ? '0' : money(v, c);
-  }
-}
-
-/// A row's columns at its end: spend ([measure]'s money, if any), tokens
-/// and what was read from the cache (if the span read any; blank for a
-/// row that read none), at fixed widths so they line up down a group.
-List<Widget> usageColumns(
-  BuildContext context,
-  UsageTotals t,
-  UsageMeasure measure, {
-  required String agentWords,
-}) {
-  final theme = NushiTheme.of(context);
-  final tt = theme.t;
-  final style = tabular(theme.ui(tt.text, weight: FontWeight.w500));
-  final muted = tabular(theme.ui(tt.textMuted, size: 12));
-  final spent = t.costLines;
-  Widget cost = Text(
-    spent.isEmpty ? 'Unknown' : spent.join('\n'),
-    key: spent.isEmpty ? const ValueKey('usage-no-cost') : null,
-    textAlign: TextAlign.right,
-    maxLines: spent.isEmpty ? 1 : spent.length,
-    overflow: TextOverflow.ellipsis,
-    style: spent.isEmpty ? muted : style,
-    semanticsLabel: spent.isEmpty ? '$agentWords, cost unknown' : null,
-  );
-  if (t.breakdown case final note?) cost = tooltip(context, note, cost);
-  return [
-    if (measure.showCosts) ...[
-      const SizedBox(width: 12),
-      SizedBox(width: UsageBarRow.spendWidth, child: cost),
-    ],
-    const SizedBox(width: 12),
-    SizedBox(
-      width: UsageBarRow.tokensWidth,
-      child: Text(
-        tokens(tokensOf(t)),
-        textAlign: TextAlign.right,
-        maxLines: 1,
-        style: measure.costs ? muted : style,
-      ),
-    ),
-    if (measure.cached) ...[
-      const SizedBox(width: 12),
-      SizedBox(
-        key: const ValueKey('usage-cached-cell'),
-        width: UsageBarRow.cachedWidth,
-        child: t.cacheReadTokens > 0
-            ? Text(
-                tokens(t.cacheReadTokens.toInt()),
-                textAlign: TextAlign.right,
-                maxLines: 1,
-                style: muted,
-              )
-            : null,
-      ),
-    ],
-  ];
-}
-
-/// The names of [usageColumns]' columns, over a group's rows at the end
-/// of its title's line, each over its column.
-class UsageColumnsHead extends StatelessWidget {
-  const new(this.measure, {super.key});
-
-  final UsageMeasure measure;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final style = theme.ui(theme.t.textMuted, size: 11.5);
-    Widget head(String name, double width) => SizedBox(
-      width: width,
-      child: Text(name, textAlign: TextAlign.right, style: style),
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (measure.showCosts) head(measure.costLabel, UsageBarRow.spendWidth),
-        const SizedBox(width: 12),
-        head('Tokens', UsageBarRow.tokensWidth),
-        if (measure.cached) ...[
-          const SizedBox(width: 12),
-          head('Cached', UsageBarRow.cachedWidth),
-        ],
-        const SizedBox(width: 14), // the rows' own padding
-      ],
-    );
-  }
-}
-
-/// A row of a group's breakdown (by agent, model or project): [lead] (an
-/// agent's mark), [label], a bar of its share at [measure]'s scale up to
-/// [top], its spend and its tokens. Narrow, the bar goes under the label.
-class UsageBarRow extends StatelessWidget {
-  const new({
-    required this.label,
-    required this.totals,
-    required this.measure,
-    required this.top,
-    super.key,
-    this.lead,
-    this.tip = '',
-    this.after = '',
-    this.muted = false,
-  });
-
-  /// Room for the cost or “Unknown”.
-  static const spendWidth = 80.0;
-
-  /// The tokens column's width: "123.4M".
-  static const tokensWidth = 56.0;
-
-  /// The cached column's width, a token count as the tokens'.
-  static const double cachedWidth = tokensWidth;
-
-  /// The row's width under which the bar goes under the label.
-  static const stackBelow = 440.0;
-
-  final String label;
-  final UsageTotals totals;
-  final UsageMeasure measure;
-  final double top;
-  final Widget? lead;
-
-  /// The label's tooltip (a project's path).
-  final String tip;
-
-  /// Muted words after the label, a space between: a twin project's
-  /// parent ("lumen" then "work").
-  final String after;
-
-  /// The label in muted text: a name that's no name ("No folder").
-  final bool muted;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    final amount = measure.amount(totals);
-    Widget name = Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: label),
-          if (after.isNotEmpty)
-            TextSpan(text: ' $after', style: theme.ui(t.textMuted)),
-        ],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: theme.ui(muted ? t.textMuted : t.text),
-    );
-    if (tip.isNotEmpty) name = tooltip(context, tip, name);
-    const gap = 5.0;
-    final bar = amount == null
-        ? null
-        : ShareBar(top <= 0 ? 0 : (amount / top).clamp(0.0, 1.0));
-    return LayoutBuilder(
-      builder: (context, box) {
-        final stacked = box.maxWidth < stackBelow;
-        return Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: stacked ? 8 : 12,
-          ),
-          child: Row(
-            children: [
-              if (stacked) ...[
-                if (lead case final l?) ...[
-                  SizedBox(width: 16, child: Center(child: l)),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  // Keep the row's height and center a name with no track.
-                  child: bar == null
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: (gap + ShareBar.height) / 2,
-                          ),
-                          child: name,
-                        )
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: gap,
-                          children: [name, bar],
-                        ),
-                ),
-              ] else ...[
-                // The mark is in the label's share, so every group's bars
-                // start at the same place, marked or not.
-                Expanded(
-                  flex: 4,
-                  child: Row(
-                    children: [
-                      if (lead case final l?) ...[
-                        SizedBox(width: 16, child: Center(child: l)),
-                        const SizedBox(width: 10),
-                      ],
-                      Expanded(child: name),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(flex: 5, child: bar ?? const SizedBox.shrink()),
-              ],
-              ...usageColumns(context, totals, measure, agentWords: label),
-            ],
-          ),
-        );
-      },
-    );
   }
 }
 
@@ -365,56 +148,202 @@ class ShareBar extends StatelessWidget {
   }
 }
 
-/// A costly chat's row: its agent's mark, its title ("Deleted chat" when
-/// it's gone; one line, whole under the pointer), its spend and tokens.
-/// [onOpen] opens it (null: it's gone).
-class UsageChatRow extends StatelessWidget {
-  const new(this.chat, {required this.measure, super.key, this.onOpen});
-
-  final UsageChat chat;
-  final UsageMeasure measure;
+/// One row of the selected breakdown. Titles and agent marks belong to
+/// the label column, including for chats that can no longer be opened.
+class UsageEntry {
+  const new(
+    this.label,
+    this.totals, {
+    this.agent,
+    this.tip = '',
+    this.parent = '',
+    this.muted = false,
+    this.chatId,
+    this.onOpen,
+  });
+  final String label;
+  final UsageTotals totals;
+  final String? agent;
+  final String tip;
+  final String parent;
+  final bool muted;
+  final String? chatId;
   final VoidCallback? onOpen;
+}
+
+/// Header and data rows share the available width. At the smallest
+/// settings width save space for the more important leading label.
+class UsageTableRow extends StatelessWidget {
+  const new({
+    required this.measure,
+    required this.sort,
+    required this.heading,
+    required this.descending,
+    required this.onSort,
+    this.entry,
+    super.key,
+  });
+  final UsageMeasure measure;
+  final UsageEntry? entry;
+  final String heading;
+  final UsageMetric? sort;
+  final bool descending;
+  final ValueChanged<UsageMetric?> onSort;
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
-    final t = theme.t;
-    final gone = chat.title.isEmpty;
-    // One line, as a project's row: where the columns leave a narrow page
-    // little room the title is cut, and shows whole under the pointer.
-    Widget title = Text(
-      gone ? 'Deleted chat' : plainName(chat.title),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: theme
-          .ui(gone ? t.textMuted : t.text)
-          .copyWith(fontStyle: gone ? FontStyle.italic : null),
+    final row = entry;
+    final tableRow = LayoutBuilder(
+      builder: (context, box) {
+        final narrow = box.maxWidth < 540;
+        final gap = narrow ? 6.0 : 12.0;
+        double width(UsageMetric m) => switch (m) {
+          UsageMetric.cost => narrow ? 80 : 112,
+          UsageMetric.turns => narrow ? 48 : 78,
+          _ => narrow ? 56 : 92,
+        };
+        return Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: narrow ? 10 : 20,
+            vertical: row == null ? 0 : 12,
+          ),
+          child: Row(
+            spacing: gap,
+            children: [
+              Expanded(
+                child: row == null
+                    ? _header(theme, null)
+                    : _label(context, theme, row),
+              ),
+              for (final m in measure.columns)
+                SizedBox(
+                  width: width(m),
+                  child: row == null
+                      ? _header(theme, m)
+                      : _cell(context, theme, row, m),
+                ),
+            ],
+          ),
+        );
+      },
     );
-    if (!gone) title = tooltip(context, plainName(chat.title), title);
-    final row = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    if (row?.onOpen == null) return tableRow;
+    return Tap(
+      key: ValueKey('usage-chat-${row!.chatId}'),
+      radius: 0,
+      tooltip: 'Open chat',
+      onTap: row.onOpen,
+      child: tableRow,
+    );
+  }
+
+  Widget _header(NushiTheme theme, UsageMetric? metric) {
+    final t = theme.t;
+    final name = metric?.label ?? heading;
+    final active = metric == sort;
+    return Tap(
+      key: ValueKey('sort-${metric?.id ?? 'name'}'),
+      onTap: () => onSort(metric),
+      radius: 0,
+      tooltip: active
+          ? 'Sort ${descending ? 'ascending' : 'descending'}'
+          : 'Sort by $name',
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
+        mainAxisAlignment: metric == null
+            ? MainAxisAlignment.start
+            : MainAxisAlignment.end,
+        spacing: 2,
         children: [
-          SizedBox(width: 16, child: Center(child: AgentMark(chat.agent))),
-          const SizedBox(width: 10),
-          Expanded(child: title),
-          ...usageColumns(
-            context,
-            chat.totals,
-            measure,
-            agentWords: chat.title,
+          if (active)
+            Icon(
+              descending ? Icons.arrow_downward : Icons.arrow_upward,
+              size: 12,
+              color: t.textSecondary,
+            ),
+          Flexible(
+            child: Text(
+              name,
+              style: theme.ui(t.textMuted, size: 12, weight: FontWeight.w600),
+            ),
           ),
         ],
       ),
     );
-    return onOpen == null
-        ? row
-        : Tap(
-            key: ValueKey('usage-chat-${chat.chatId}'),
-            radius: 0, // the group's corners cut it
-            tooltip: 'Open chat',
-            onTap: onOpen,
-            child: row,
-          );
+  }
+
+  Widget _label(BuildContext context, NushiTheme theme, UsageEntry row) {
+    final t = theme.t;
+    Widget label = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: row.label),
+          if (row.parent.isNotEmpty)
+            TextSpan(text: ' ${row.parent}', style: theme.ui(t.textMuted)),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme
+          .ui(row.muted ? t.textMuted : t.text)
+          .copyWith(
+            fontStyle: row.chatId != null && row.muted
+                ? FontStyle.italic
+                : null,
+          ),
+    );
+    if (row.tip.isNotEmpty) label = tooltip(context, row.tip, label);
+    return Row(
+      spacing: 8,
+      children: [
+        if (row.agent case final a?)
+          SizedBox(width: 16, child: Center(child: AgentMark(a))),
+        Expanded(child: label),
+      ],
+    );
+  }
+
+  Widget _cell(
+    BuildContext context,
+    NushiTheme theme,
+    UsageEntry row,
+    UsageMetric metric,
+  ) {
+    final t = theme.t;
+    final totals = row.totals;
+    final cost = metric == UsageMetric.cost;
+    final missing = cost && totals.amounts.isEmpty;
+    final cached = metric == UsageMetric.cached;
+    final value = cost
+        ? totals.costLines.join('\n')
+        : usageFigure(metric, totals);
+    final words = missing ? '${row.label}, cost unknown' : null;
+    Widget figure = Text(
+      missing ? '—' : value,
+      key: missing ? const ValueKey('usage-no-cost') : null,
+      semanticsLabel: words,
+      textAlign: TextAlign.right,
+      style: tabular(
+        theme.ui(
+          missing ? t.textMuted : t.text,
+          weight: !missing && metric == sort ? FontWeight.w600 : null,
+        ),
+      ),
+    );
+    if (cost) {
+      final note = missing ? 'Cost unknown' : totals.breakdown;
+      if (note != null) figure = tooltip(context, note, figure);
+    }
+    return SizedBox(
+      key: cached ? const ValueKey('usage-cached-cell') : null,
+      child: cached && totals.cacheReadTokens == 0
+          ? null
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: figure,
+            ),
+    );
   }
 }
