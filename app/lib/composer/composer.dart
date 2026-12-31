@@ -46,6 +46,7 @@ import 'package:nushi/spelling/spell_check.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/chat_column.dart';
 import 'package:nushi/transcript/plan_view.dart' show pinnedPlan;
+import 'package:nushi/web/web_find.dart' show focusedPageFind, pageFinds;
 import 'package:nushi/worktrees/worktree.dart';
 
 /// What the assistant's box says while its chat is idle (ADR 0168).
@@ -321,6 +322,16 @@ class _ComposerState extends State<Composer> {
     return browser
         ? KeyEventResult.skipRemainingHandlers
         : KeyEventResult.ignored;
+  }
+
+  // A click in WebKit can leave Flutter's focus here. Letters reach this
+  // field, but Space still presses the page's button. Asking the focused
+  // field for the keyboard again makes it the Mac's first responder.
+  Future<void> _reclaimKeyboard() async {
+    final page = await focusedPageFind();
+    if (page != null && mounted && _focus.hasPrimaryFocus && !_locked) {
+      _editable()?.requestKeyboard();
+    }
   }
 
   EditableTextState? _editable() =>
@@ -663,7 +674,10 @@ class _ComposerState extends State<Composer> {
               skipTraversal: true,
               child: ComposerField(
                 chat,
-                onChanged: (_) => _edits++,
+                onChanged: (_) {
+                  _edits++;
+                  if (pageFinds.isNotEmpty) unawaited(_reclaimKeyboard());
+                },
                 text: _text,
                 focus: _focus,
                 hint: boxHint(
