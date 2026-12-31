@@ -48,6 +48,7 @@ const (
 type command struct {
 	item  model.Item
 	asked bool
+	plan  bool // it sets the plan, so it has no row unless it fails (planned)
 	tail  []byte
 	cut   bool        // tail lacks the start
 	next  *time.Timer // shows what came since; nil: nothing did
@@ -88,7 +89,11 @@ func firstLine(s string) string {
 	return line
 }
 
-func (v *view) show(c *command) { v.tell(model.CallChanged{Item: c.item}) }
+func (v *view) show(c *command) {
+	if !c.plan {
+		v.tell(model.CallChanged{Item: c.item})
+	}
+}
 
 // started takes the start of a call. A command whose reply a rewind took back is
 // in the history all the same, just after the rewind, while it ran on.
@@ -160,9 +165,12 @@ func (v *view) result(b harness.CommandResult, at time.Time) {
 	}
 	c.still()
 	if c.asked {
-		v.answered(c, b)
-		c.item.Ended = at
 		delete(v.commands, b.Call)
+		if v.planned(c, b) {
+			return
+		}
+		v.answered(c, b)
+		c.item.Ended, c.plan = at, false
 		v.show(c)
 		return
 	}

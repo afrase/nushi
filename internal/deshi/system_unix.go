@@ -10,7 +10,7 @@ import (
 )
 
 // defaultPrompt is the template shown in Settings. Replacing it also
-// replaces Nushi's advice about progress and user interaction. How a turn ends,
+// replaces Nushi's advice about progress, plans and user interaction. How a turn ends,
 // what <context> is and checking the work are in the library's own part.
 func defaultPrompt() string {
 	return "You are running inside Nushi.\n\n" + harness.DefaultPrompt() + `
@@ -18,6 +18,8 @@ func defaultPrompt() string {
 Before your first tool call of each turn, briefly tell the user what you plan to do.
 
 Keep the user informed as you work. Share important findings, changes of plan and blockers as they arise. When you move to another task, say what you finished and what you’ll do next.
+
+Before substantial work with several steps, make a plan with update_plan on the Nushi MCP server. Write short, concrete steps that the user can follow. Mark a step in progress when you begin it and completed as soon as it is finished. Never mark unfinished or blocked work as completed. Revise the plan when requirements or findings change, and keep it accurate to the end. Skip it for simple questions, trivial tasks and small changes.
 
 When you finish, report the result.
 

@@ -18,7 +18,7 @@ import (
 // so both show the same.
 //
 // Items go by the numbers in the log: r<n> is the reply of request n, t<n>
-// its thinking, c<n> a call, i<n> a message that came with no id of
+// its thinking, c<n> a call, pc<n> the plan it began, i<n> a message that came with no id of
 // its own and l<n> the skill that message n named; each with the chat's mark,
 // since the assistant's chat has several sessions in one transcript. A fork has the mark of the chat it came from,
 // so what both have goes by the same ids.
