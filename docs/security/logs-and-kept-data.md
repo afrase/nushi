@@ -244,7 +244,7 @@ Menu choices can expose these values when you share dotfiles.
 
 ### Font names
 
-Any process running as you can change `app.json`. Nushi checks family names for App font, Code font and the terminal before use.
+Any process running as you can change `app.json`. Nushi checks family names for App font, Code font and the terminal before use. The Terminal previews use fixed sample text. They don't start a shell, read terminal output or save the selected preview.
 
 - **Reads:** The app reads stored names or lists system fonts through NSFontManager on Mac and `fc-list` on Linux.
 - **Limits:** Only Settings and the text engine use these names. A name never serves as a path, opens a font file or reaches a command.

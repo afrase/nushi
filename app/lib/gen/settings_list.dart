@@ -239,7 +239,7 @@ const settingsList = <SettingInfo>[
     nullable: true,
     description:
         'Set the terminal font. Use null for the bundled JetBrains Mono.',
-    row: 'Terminal › Font',
+    row: 'Terminal › Font family',
     program: 'app',
   ),
   SettingInfo(
@@ -249,7 +249,7 @@ const settingsList = <SettingInfo>[
     minimum: 10,
     maximum: 20,
     description: 'The terminal\'s font size, in points.',
-    row: 'Terminal › Size',
+    row: 'Terminal › Font size',
     program: 'app',
   ),
   SettingInfo(

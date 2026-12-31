@@ -111,7 +111,9 @@ A [Claude workflow](adr/0127-claudes-workflows-show-in-the-chat.md) reports toke
 
 ## Themes
 
-**Settings › Appearance** controls layout, themes and [fonts](adr/0114-app-and-code-fonts.md). Terminals have separate font settings. Published themes retain their original contrast. The phone uses bundled fonts and its own light or dark mode.
+**Settings › Appearance** controls layout, themes and [fonts](adr/0114-app-and-code-fonts.md). Published themes retain their original contrast. The phone uses bundled fonts and its own light or dark mode.
+
+**Settings › Terminal** has its own font family and size. Use **−** and **+** to compare sizes or click the number to pick one. **Shell** previews a sample session in the current theme. **Characters** compares similar letters and numbers, punctuation, operators and Nerd Font icons. Neither preview runs commands.
 
 ### Customize a theme
 
