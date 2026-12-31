@@ -14,6 +14,7 @@ import (
 	harness "github.com/afrase/deshi"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/secrets"
 	"github.com/afrase/nushi/internal/toolcall"
 )
 
@@ -57,7 +58,7 @@ type command struct {
 func (v *view) called(c harness.Call, at time.Time) {
 	var cmd *command
 	if c.Tool == "" {
-		cmd = v.command(c.Call, c.Command, at)
+		cmd = v.command(c, at)
 	} else {
 		cmd = v.toolCall(c, at)
 	}
@@ -66,12 +67,17 @@ func (v *view) called(c harness.Call, at time.Time) {
 	v.show(cmd)
 }
 
-func (v *view) command(call, text string, at time.Time) *command {
+func (v *view) command(request harness.Call, at time.Time) *command {
+	call, text := request.Call, request.Command
 	input, _ := json.Marshal(struct { // a string always marshals
 		Command string `json:"command"`
 	}{text})
 	c := &command{item: model.Item{ID: call + v.mark, Kind: model.ToolCall, Title: firstLine(text), ToolKind: "execute",
 		Tool: "bash", Status: "pending", Input: string(input), Started: at}}
+	// Discard oversized hints instead of splitting a potential secret.
+	if request.Description != "" && len(request.Description) <= 512 {
+		c.item.CommandDescription = secrets.MaskText(request.Description)
+	}
 	v.commands[call] = c
 	return c
 }
@@ -95,7 +101,7 @@ func (v *view) show(c *command) { v.tell(model.CallChanged{Item: c.item}) }
 func (v *view) started(b harness.CommandStarted, at time.Time) {
 	c := v.commands[b.Call]
 	if c == nil {
-		c = v.command(b.Call, b.Command, at)
+		c = v.command(harness.Call{Call: b.Call, Command: b.Command}, at)
 	}
 	c.item.Status, c.item.Started = "in_progress", b.Started
 	v.show(c)

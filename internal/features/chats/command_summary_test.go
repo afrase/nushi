@@ -63,7 +63,7 @@ func TestCommandActivity(t *testing.T) {
 		`cat *.txt`:                                                                                      "cat",
 		"cat <<'END'\nrg example\nEND":                                                                   "cat",
 	} {
-		if got := commandSummary(parseShell(script)); got != want {
+		if got := commandSummary(parseShell(script), ""); got != want {
 			t.Errorf("%q: got %q, want %q", script, got, want)
 		}
 	}

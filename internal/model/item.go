@@ -127,6 +127,9 @@ type Item struct {
 	// 0081) when Input was cut, kept only for a subagent's command or one of
 	// the chat's own agent's that says worktree; "" otherwise. Not shown.
 	LongInput string `json:",omitempty"`
+	// CommandDescription is a short, masked hint from an in-process agent.
+	// Keep it out of Input: that is the command for copies and worktree matching.
+	CommandDescription string `json:",omitempty"`
 	// Title, ToolKind and Status describe a tool call, in the agent's words
 	// (ToolKind and Status use ACP's values, such as "execute" and "completed").
 	Title    string

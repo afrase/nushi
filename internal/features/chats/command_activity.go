@@ -12,17 +12,15 @@ import (
 // commandSummary describes the recorded syntax, not which branches ran.
 // Only condense a chain if every part is accounted for. The outline still
 // covers loops, unfamiliar tools and conditional commands.
-func commandSummary(file *syntax.File) string {
+func commandSummary(file *syntax.File, description string) string {
+	description = labelText(description, 64)
 	if file != nil {
-		var calls []activityCall
-		for _, stmt := range file.Stmts {
-			if !collectActivity(&calls, stmt, "; ") {
-				return outline(file)
-			}
-		}
-		if label := activityLabel(calls); label != "" {
+		if label := activityLabel(file, description); label != "" {
 			return label
 		}
+	}
+	if description != "" {
+		return scriptLabel + ": " + description
 	}
 	return outline(file)
 }
@@ -30,16 +28,20 @@ func commandSummary(file *syntax.File) string {
 type activityCall struct {
 	args []string
 	join string
+	body string // literal Python on standard input, if any
 }
 
 // Keep the left side of an output limit, but not of a pipe into an
 // arbitrary command. In particular `rg x | head file` also names a file.
 func collectActivity(calls *[]activityCall, stmt *syntax.Stmt, join string) bool {
-	if stmt.Background || stmt.Negated || len(stmt.Redirs) != 0 {
+	if stmt.Background || stmt.Negated {
 		return false
 	}
 	switch c := stmt.Cmd.(type) {
 	case *syntax.BinaryCmd:
+		if len(stmt.Redirs) != 0 {
+			return false
+		}
 		switch c.Op {
 		case syntax.AndStmt:
 			return collectActivity(calls, c.X, join) && collectActivity(calls, c.Y, " && ")
@@ -53,7 +55,14 @@ func collectActivity(calls *[]activityCall, stmt *syntax.Stmt, join string) bool
 		if len(c.Assigns) != 0 || len(args) == 0 || slices.Contains(args, "") {
 			return false
 		}
-		*calls = append(*calls, activityCall{args: args, join: join})
+		call := activityCall{args: args, join: join}
+		if len(stmt.Redirs) != 0 {
+			call.body = pythonInput(args, stmt.Redirs)
+			if call.body == "" {
+				return false
+			}
+		}
+		*calls = append(*calls, call)
 		return true
 	}
 	return false
@@ -68,17 +77,31 @@ func limitOutput(stmt *syntax.Stmt) bool {
 	return len(a) > 0 && (a[0] == "head" || a[0] == "tail") && len(afterLimit(a[1:])) == 0
 }
 
-func activityLabel(calls []activityCall) string {
+func activityLabel(file *syntax.File, description string) string {
+	var calls []activityCall
+	for _, stmt := range file.Stmts {
+		if !collectActivity(&calls, stmt, "; ") {
+			return ""
+		}
+	}
 	if len(calls) > 1 && calls[0].args[0] == "cd" && len(calls[0].args) == 2 {
 		calls = calls[1:]
 	}
+	// A description belongs to the whole script, not one step of a chain.
+	if len(calls) != 1 {
+		description = ""
+	}
+	return activityChain(calls, description)
+}
+
+func activityChain(calls []activityCall, description string) string {
 	var label strings.Builder
 	var reads exploration
 	for _, c := range calls {
 		if reads.add(c.args) {
 			continue
 		}
-		task := c.task()
+		task := c.task(description)
 		if task == "" {
 			return ""
 		}
@@ -103,8 +126,11 @@ func appendActivity(b *strings.Builder, join, part string) {
 	b.WriteString(part)
 }
 
-func (c activityCall) task() string {
+func (c activityCall) task(description string) string {
 	a := c.args
+	if isPython(a[0]) {
+		return pythonLabel(a[1:], c.body, description)
+	}
 	if len(a) >= 2 && a[0] == "rg" && a[1] == "--files" {
 		if len(a) == 3 && plainTarget(a[2]) {
 			return "List files in " + a[2]
