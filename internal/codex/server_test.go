@@ -2,6 +2,7 @@ package codex
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,5 +55,19 @@ func TestAServerThatEndsAtOnce(t *testing.T) {
 	}
 	if _, err := StartServer(t.Context(), appserver.Spec{Path: filepath.Join(dir, "none"), Dir: dir}, nil); err == nil || !strings.HasPrefix(err.Error(), "Codex didn't start: ") {
 		t.Errorf("no program: %v", err)
+	}
+}
+
+// All that a program said has come only once it has ended, which Kill waits
+// for: its output can end before that.
+func TestWhatAServerSaidLast(t *testing.T) {
+	said := ""
+	r, w := io.Pipe()
+	testcheck.NoErr(t, r.Close()) // it reads nothing more
+	_, err := StartServer(t.Context(), appserver.Spec{}, func(appserver.Spec) (appserver.Proc, error) {
+		return appserver.Proc{In: w, Out: strings.NewReader(""), Kill: func() { said = "bad key" }, Said: func() string { return said }}, nil
+	})
+	if e, ok := errors.AsType[*StartError](err); !ok || e.Said != "bad key" {
+		t.Errorf("err %v, said %+v", err, e)
 	}
 }

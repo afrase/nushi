@@ -53,11 +53,11 @@ func StartServer(ctx context.Context, spec appserver.Spec, spawn appserver.Spawn
 	err = s.Conn.Call(ctx, "initialize", appserver.InitializeParams{ClientInfo: appserver.ClientInfo{Name: "nushi", Title: "Nushi", Version: "1"},
 		Capabilities: &appserver.InitializeCapabilities{ExperimentalAPI: true}}, &hello)
 	if err != nil {
+		s.Close() // first: all it said has come only once it has ended
 		failed := &StartError{Err: err}
 		if proc.Said != nil {
 			failed.Said = proc.Said()
 		}
-		s.Close()
 		return nil, failed
 	}
 	s.Version = versionOf(hello.UserAgent)
