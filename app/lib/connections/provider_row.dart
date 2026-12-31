@@ -51,14 +51,24 @@ class ProviderFrame extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
-                children: [title, under, if (!beside) ?status],
+                children: [
+                  title,
+                  under,
+                  if (!beside && status != null) ...[
+                    const SizedBox(height: 4),
+                    status!,
+                  ],
+                ],
               ),
             ),
             if (beside && status != null) ...[
               const SizedBox(width: 12),
               status!,
             ],
-            if (end case final end?) ...[const SizedBox(width: 8), end],
+            if (end case final end?) ...[
+              SizedBox(width: beside && status != null ? 14 : 8),
+              end,
+            ],
           ],
         ),
       );
@@ -164,7 +174,7 @@ class ProviderRow extends StatelessWidget {
             ),
             end: Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: 4,
+              spacing: 6,
               children: [
                 if (!c.hasChatGpt())
                   Button(
@@ -173,11 +183,15 @@ class ProviderRow extends StatelessWidget {
                     label: 'Edit',
                     onPressed: onEdit,
                   ),
-                MenuIcon(
-                  Icons.more_horiz,
+                Menu(
                   key: ValueKey('provider-more-${c.name}'),
-                  tooltip: 'More',
                   entries: more,
+                  builder: (context, open) => Button(
+                    label: '',
+                    icon: Icons.more_horiz,
+                    tooltip: 'More',
+                    onPressed: open,
+                  ),
                 ),
               ],
             ),
@@ -215,42 +229,22 @@ class ProviderRow extends StatelessWidget {
   }
 }
 
-/// How a provider is: a dot and a word or two, both in the state's color;
-/// [state] is null while it is being asked, a quiet Checking with no dot's
-/// fill, still, as nobody pressed for it.
+/// Status is a label, not a third action. Null while checking.
 class _Status extends StatelessWidget {
   const new(this.state, {super.key});
 
   final ProviderState? state;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    final (dot, ink) = switch (state) {
-      .connected => (t.done, t.textSecondary),
-      .keyRefused || .cantConnect || .notWorking => (t.crashed, t.crashed),
-      .noKey || .signInNeeded || .noModels || .busy => (t.needs, t.needs),
-      .notChecked || null => (t.idle, t.textMuted),
-    };
-    final known = state != null && state != .notChecked;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: known ? dot : null,
-            border: known ? null : Border.all(color: dot, width: 1.5),
-          ),
-        ),
-        const SizedBox(width: 7),
-        Text(state?.words ?? 'Checking', style: theme.ui(ink, size: 12)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => NotePill(
+    state?.words ?? 'Checking',
+    tone: switch (state) {
+      .connected => .done,
+      .keyRefused || .cantConnect || .notWorking => .crashed,
+      .noKey || .signInNeeded || .noModels || .busy => .needs,
+      .notChecked || null => .muted,
+    },
+  );
 }
 
 /// A provider on its way, as the shape of its row.
