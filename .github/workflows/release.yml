@@ -179,19 +179,31 @@ jobs:
           ref: ${{ env.SHA }}
           fetch-depth: 0
           persist-credentials: false
-      # Go's and Flutter's caches on arm64 alone: Intel's would take 2 GB more of the repository's 10 for each tag.
+      # This job restores caches and saves none. One saved here would be the tag's: no other release can read it, and
+      # it takes room from main's in the repository's 10 GB. Go and pub fetch what they need (docs/development.md, CI
+      # caches).
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: ${{ runner.arch == 'ARM64' }}
+          cache: false
+      # The Flutter SDK as the nightly Mac CI saved it on main, under the key and path the action gives. Without it, as
+      # on Intel, which has none, the action downloads the SDK.
+      - id: flutter-info
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
+          dry-run: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.flutter-info.outputs.CACHE-PATH }}
+          key: ${{ steps.flutter-info.outputs.CACHE-KEY }}
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
-          cache: ${{ runner.arch == 'ARM64' }}
-      # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock, as CI's
-      # the Mac checks job keeps it.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # make mermaid's mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), as the Mac checks job keeps it.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/nushi/mermaid
           key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}

@@ -53,6 +53,7 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
 
 - **Runs:** `.github/workflows/mac.yml` calls CI’s Mac job nightly on `main` outside forks, or on a branch or tag selected by someone with write access. No pull request or push runs it.
 - **Writes:** Nightly runs can save dependency caches for `main`. Manual runs only restore them.
+  - A release's `app` and `intel` jobs can restore the Flutter SDK and `mermaid.min.js` from these caches. They save none. `tools/mermaid` checks its file against `mermaid.lock` again. Nothing checks the restored SDK.
   - Runs on `main` keep the ad hoc signed Mac app for seven days. They package it before lint and tests run. Other branches and tags keep none. A release can sign [the app kept from `main`](#signing-an-app-ci-built).
 - **Limits:** The job has read-only repository access. It tests signing with a disposable certificate. It cannot use the release signing secrets.
 - **See:** [ADR 0129](../adr/0129-ci-runs-goldens-alone-on-macos-and-skips-what-a-change-cant-touch.md), `.github/workflows/ci.yml`.
