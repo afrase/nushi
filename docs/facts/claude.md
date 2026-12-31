@@ -2,7 +2,7 @@
 
 ## Go agent
 
-Nushi switched to `nushid claude-acp` on 2026-11-04 ([ADR 0066](../adr/0066-claude-through-nushis-go-agent.md)). The repo pins `github.com/afrase/claude-acp-go` v0.9.5. The user supplies Claude Code through `CLAUDE_CODE_EXECUTABLE`. Check the startup log for the CLI version.
+Nushi switched to `nushid claude-acp` on 2026-11-04 ([ADR 0066](../adr/0066-claude-through-nushis-go-agent.md)). The repo pins `github.com/afrase/claude-acp-go` v0.10.0. The user supplies Claude Code through `CLAUDE_CODE_EXECUTABLE`. Check the startup log for the CLI version.
 
 The original compatibility tests replayed 33 runs of `claude-agent-acp` 0.94.0. The 2026-11-25 recordings cover 39 runs of the Go agent with Claude Code 2.1.331. These tests used the real CLI with a fake Messages API and temporary homes. See `internal/features/chats/testdata/claude-parity` and `internal/features/chats/testdata/claude-adapter-load`. Later observations name the CLI version where it matters.
 
