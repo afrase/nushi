@@ -28,15 +28,15 @@ func newListed(ready []string) tools.Tool {
 	}
 	return tools.Tool{Name: newTool, Annotations: hinted, Description: "Starts a new Nushi chat with a first message, its agent's first turn. " +
 		"Use it when the user asks for a new chat, or to split work off into one. " +
-		"project is a folder or project of an open chat from chats_list; by default this chat's own folder, its worktree included " +
-		"(required from the assistant's chat or a scratch chat). worktree true gives it a new worktree and branch from that folder's last commit. agent is an agent's name as chats_list shows it; by default this chat's own. " + now +
+		"For project, use a desktop sidebar project, a project from chats_list (including archived chats), or an open chat's folder. " +
+		"The assistant and scratch chats must specify project. Otherwise it defaults to this chat's folder, including its worktree. worktree true gives it a new worktree and branch from that folder's last commit. agent is an agent's name as chats_list shows it; by default this chat's own. " + now +
 		" model and effort are the new chat's alone; left out, that agent's remembered ones, and always its remembered mode. " +
 		"One the agent doesn't offer is refused with the list of those it does, and starts no chat. agents_list has the ids of the models each agent offers; the model chats_list shows can be another name. " +
 		"The other agent gets only the text, after a tag naming this chat, so write a complete request. " +
 		"notify works as chat_send's, with the same <nushi-chat-ended/> message. Returns the chat's id, model and effort.",
 		InputSchema: tools.Schema(fmt.Sprintf(`"text":{"type":"string","minLength":1,"maxLength":%d,"description":"The first message."},`+
 			`"title":{"type":"string","minLength":1,"maxLength":%d,"description":"The new chat's title: a few words, what sets this chat apart first, as the sidebar cuts a long one short. Chats started for parts of one job each name their part."},`+
-			`"project":{"type":"string","maxLength":%d,"description":"A folder or project from chats_list; this chat's folder when left out."},`+
+			`"project":{"type":"string","maxLength":%d,"description":"A sidebar project, a project from chats_list, or an open chat's folder; this chat's folder when left out."},`+
 			`"agent":{"type":"string","maxLength":%d,"description":"An agent's name as chats_list shows it; this chat's agent when left out."},`+
 			`"model":{"type":"string","maxLength":%d,"description":"A model that agent offers, by its exact id from agents_list. Only when the user or the task asks for one; the agent's remembered model when left out."},`+
 			`"effort":{"type":"string","maxLength":%d,"description":"A reasoning effort that model offers, such as low or high; the remembered one when left out."},`+
@@ -120,7 +120,7 @@ func (s *Set) newChat(ctx context.Context, g tools.Grant, raw []byte) (string, e
 		return "", errList
 	}
 	caller := records[i]
-	folder, project, err := placeOf(caller, records, args.Project)
+	folder, project, err := s.placeOf(caller, records, args.Project)
 	if err != nil {
 		return "", err
 	}
@@ -186,13 +186,9 @@ func startWhy(err error, title string) string {
 	return why
 }
 
-// placeOf is where a new chat of caller's starts: project, when it names
-// the folder or the project of an open chat that is neither a scratch
-// chat nor the assistant's (as the sidebar lists projects), else the
-// caller's own folder, its worktree included; and the project it shows
-// under. Neither the assistant's chat nor a scratch chat has a folder of
-// its own to give.
-func placeOf(caller model.ChatRecord, records []model.ChatRecord, project string) (string, string, error) {
+// placeOf defaults to the caller's folder. An archived chat identifies
+// its project but not a separate worktree, which may be gone or reused.
+func (s *Set) placeOf(caller model.ChatRecord, records []model.ChatRecord, project string) (string, string, error) {
 	if project == "" {
 		if caller.Assistant || caller.Scratch {
 			return "", "", errNameProject
@@ -204,15 +200,18 @@ func placeOf(caller model.ChatRecord, records []model.ChatRecord, project string
 		return "", "", errFolder
 	}
 	for _, r := range records {
-		if r.Archived || r.Scratch || r.Assistant {
+		if r.Scratch || r.Assistant || r.SideOf != nil {
 			continue
 		}
-		switch want {
-		case r.Folder:
+		switch {
+		case !r.Archived && want == r.Folder:
 			return want, r.ProjectFolder(), nil
-		case r.ProjectFolder():
+		case want == r.ProjectFolder():
 			return want, want, nil
 		}
+	}
+	if s.deps.SidebarProject != nil && s.deps.SidebarProject(want) {
+		return want, want, nil
 	}
 	return "", "", errFolder
 }

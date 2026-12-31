@@ -49,6 +49,20 @@ type Store struct {
 
 func New(dir string) *Store { return &Store{dir: dir} }
 
+// SidebarProject checks the desktop app's saved projects, including
+// folders added without a chat. Read on demand so removals take effect.
+// The app owns this file: never set it aside if a read fails.
+func (s *Store) SidebarProject(folder string) bool {
+	data, err := os.ReadFile(filepath.Join(s.dir, "app.json"))
+	if err != nil {
+		return false
+	}
+	var app struct {
+		Projects []string `json:"sidebarProjects"`
+	}
+	return json.Unmarshal(data, &app) == nil && slices.Contains(app.Projects, folder)
+}
+
 type agentPrefs struct {
 	Mode  string            `json:"mode,omitempty"`
 	Picks map[string]string `json:"picks,omitempty"` // the model, the effort, ... by option ID

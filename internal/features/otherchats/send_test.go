@@ -225,7 +225,7 @@ func TestAHiddenSessionCantMessageChats(t *testing.T) {
 }
 
 // chat_new starts a chat in the caller's own folder on its own agent by
-// default, or in a project an open chat has, on an agent named in any
+// default, or in a known project, on an agent named in any
 // case, then sends its first message; it remembers who started it.
 func TestChatNew(t *testing.T) {
 	s, f := sendSet()
@@ -253,6 +253,25 @@ func TestChatNew(t *testing.T) {
 	testcheck.NoErr(t, err)
 	if got := f.started[len(f.started)-1]; got != "claude in "+testcheck.Abs("/work/shop-wt/cart")+" by review" {
 		t.Errorf("from a worktree: %q", got)
+	}
+}
+
+func TestChatNewInArchivedProject(t *testing.T) {
+	s, f := sendSet()
+	checkout := testcheck.Abs("/work/labels-wt")
+	f.records = append(f.records,
+		model.ChatRecord{ID: "a2", Folder: testcheck.Abs("/work/archive-only"), Archived: true},
+		model.ChatRecord{ID: "a3", Folder: checkout, Archived: true,
+			Worktree: &model.Worktree{Path: checkout, Repo: testcheck.Abs("/work/labels")}})
+	for _, project := range []string{"/work/archive-only", "/work/labels"} {
+		_, err := callAs(t, s, caller, newTool, `{"text":"hi","project":`+jsonAbs(project)+`}`)
+		testcheck.NoErr(t, err)
+		if f.asked.Folder != testcheck.Abs(project) {
+			t.Errorf("started in %q, want %q", f.asked.Folder, project)
+		}
+	}
+	if _, err := callAs(t, s, caller, newTool, `{"text":"hi","project":`+jsonAbs("/work/labels-wt")+`}`); !errors.Is(err, errFolder) {
+		t.Errorf("archived worktree: %v", err)
 	}
 }
 
@@ -305,9 +324,9 @@ func TestChatNewRefuses(t *testing.T) {
 		{"a scratch chat with no project", `{"text":"hi"}`, tools.Grant{Chat: "scratch"}, nil, errNameProject.Error()},
 		{"a folder no chat has", `{"text":"hi","project":` + jsonAbs("/work/elsewhere") + `}`, caller, nil, errFolder.Error()},
 		{"a relative folder", `{"text":"hi","project":"work/shop"}`, caller, nil, errFolder.Error()},
-		{"an archived chat's folder alone", `{"text":"hi","project":` + jsonAbs("/work/archive-only") + `}`, caller,
+		{"an archived side chat alone", `{"text":"hi","project":` + jsonAbs("/work/side") + `}`, caller,
 			func(f *fakeChats) {
-				f.records = append(f.records, model.ChatRecord{ID: "a2", Folder: testcheck.Abs("/work/archive-only"), Archived: true})
+				f.records = append(f.records, model.ChatRecord{ID: "side", Folder: testcheck.Abs("/work/side"), Archived: true, SideOf: &model.SideOf{}})
 			}, errFolder.Error()},
 		{"the assistant's home", `{"text":"hi","project":` + jsonAbs("/data/assistant/home") + `}`, caller, nil, errFolder.Error()},
 		{"a scratch folder", `{"text":"hi","project":` + jsonAbs("/data/scratch/x") + `}`, caller, nil, errFolder.Error()},

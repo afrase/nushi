@@ -44,6 +44,8 @@ type Deps struct {
 	// MessageChats says chat_send and chat_new are offered: the setting
 	// chats.agentsMessageChats; nil: they are.
 	MessageChats func() bool
+	// SidebarProject reports whether the desktop sidebar keeps this folder.
+	SidebarProject func(folder string) bool
 	// Untrusted says folder brings code of its own for agent to run that
 	// nobody trusted (ADR 0023's check, trust.Service.Check).
 	Untrusted func(agent, folder string) bool
