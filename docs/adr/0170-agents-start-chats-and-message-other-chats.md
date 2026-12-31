@@ -106,3 +106,9 @@ A sender heard `end="done"` as the turn ended though a Monitor it had started st
 - Deshi answers a command that ended between its turns, or in a turn's last step, too, unless it was stopped, its last turn failed or it has gone on 20 times by itself. So its chat waits for that answer as Claude's does, but only for work another chat waits to hear of. So does Claude's for a workflow's end, in a chat a sender waits on. The other agents' background commands aren't seen, so a turn of theirs is told as it ends.
 
 Turned down: waiting for every command (a server would hold the first note for good), a note for each that ends (a chat that polls would wake its sender without end), a second note a while after the last end (the first try, 30 minutes: checks further apart lost the true end), guessing from the command's words which one is a server, and a hop or budget of its own for the note.
+
+## Amendment (2026-12-31): projects without open chats
+
+Archiving the last chat blocked `chat_new` even though the user could still start a chat from the project header. A project now qualifies through an open or archived chat, or through the desktop sidebar. This includes folders added with **Add project…** before their first chat. Removing a project from the sidebar does not erase its chat history, so an archived chat can still identify it.
+
+An archived chat supplies only its project, not a separate worktree path that may have been reused. Scratch, side and assistant chats supply neither. If no chat qualifies, the daemon checks the exact path against `sidebarProjects` in `app.json` at the time of the call. A missing or unreadable file grants nothing. The agent's trust check still applies.

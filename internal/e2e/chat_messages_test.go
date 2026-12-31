@@ -136,7 +136,7 @@ func TestAChatHearsOnceAWatchIsDone(t *testing.T) {
 // One chat's agent starts a chat with chat_new in its own folder, on its
 // own agent: the chat records who started it and runs the first message
 // as a turn of its own. A folder whose code for the agent nobody trusted
-// is refused, and so is one no open chat has.
+// is refused, and so is an unknown folder.
 func TestAChatStartsANewChat(t *testing.T) {
 	var trusted atomic.Bool
 	trusted.Store(true)
@@ -169,7 +169,7 @@ func TestAChatStartsANewChat(t *testing.T) {
 	}
 	trusted.Store(true)
 	text, failed = callTool(t, d, key, "chat_new", map[string]any{"text": "One more.", "project": t.TempDir()})
-	if !failed || !strings.Contains(text, "only in a project that has an open chat") {
+	if !failed || !strings.Contains(text, "only in a known project") {
 		t.Errorf("a folder no chat has: %q, failed %v", text, failed)
 	}
 	n := 0
@@ -180,6 +180,39 @@ func TestAChatStartsANewChat(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("%d chats started by the chat", n)
+	}
+}
+
+func TestChatNewInEmptySidebarProject(t *testing.T) {
+	dir := t.TempDir()
+	var trusted atomic.Bool
+	trusted.Store(true)
+	known := []knownagents.Agent{{Agent: agents.Agent{Name: "fake"}, Trust: trustOnFake{&trusted}}}
+	d := startDaemonKnowing(t, dir, &acptest.History{}, known)
+	a := open(t, d)
+	from := a.start(&nushiv1.StartChatRequest{Folder: t.TempDir()})
+	key := keyOf(d, from)
+	project, err := filepath.EvalSymlinks(t.TempDir())
+	testcheck.NoErr(t, err)
+	args := map[string]any{"text": "Design the labels.", "project": project}
+	path := filepath.Join(dir, "app.json")
+	data, err := json.Marshal(map[string][]string{"sidebarProjects": {project}})
+	testcheck.NoErr(t, err)
+	testcheck.Write(t, path, string(data))
+	trusted.Store(false)
+	if text, failed := callTool(t, d, key, "chat_new", args); !failed || !strings.Contains(text, "nobody trusted it") {
+		t.Fatalf("untrusted project: %q, failed %v", text, failed)
+	}
+	trusted.Store(true)
+	testcheck.Write(t, path, `{}`)
+	if text, failed := callTool(t, d, key, "chat_new", args); !failed || !strings.Contains(text, "only in a known project") {
+		t.Fatalf("removed project: %q, failed %v", text, failed)
+	}
+	testcheck.Write(t, path, string(data))
+	text, failed := callTool(t, d, key, "chat_new", args)
+	var made struct{ ID string }
+	if failed || json.Unmarshal([]byte(text), &made) != nil || made.ID == "" || a.get(made.ID).Chat.GetFolder() != project {
+		t.Fatalf("empty project: %q, failed %v", text, failed)
 	}
 }
 

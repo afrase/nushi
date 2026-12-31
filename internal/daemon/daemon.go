@@ -217,7 +217,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 			})
 		}
 	}
-	toolDeps := otherchats.Deps{Untrusted: untrusted(trustSvc), MessageChats: set.AgentsMessageChats}
+	toolDeps := otherchats.Deps{SidebarProject: st.SidebarProject, Untrusted: untrusted(trustSvc), MessageChats: set.AgentsMessageChats}
 	if asst != nil {
 		toolDeps.Zone, toolDeps.ActivityOn = al.Zone, asst.activityOn
 	}

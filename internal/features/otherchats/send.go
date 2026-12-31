@@ -45,15 +45,15 @@ const (
 // The tools' refusals, each fixed text.
 var (
 	errSendArgs    = errors.New("chat_send takes id, a chat's id from chats_list; text, the message, 1 to 20,000 characters; and optionally notify, true to be told when its turn ends")
-	errNewArgs     = errors.New("chat_new takes text, the first message, 1 to 20,000 characters; title, a few words that name the chat; and optionally project, a folder or project from chats_list; agent, an agent's name as chats_list shows it; model and effort, ones that agent offers; worktree, true for a new worktree; and notify, true to be told when its turn ends")
+	errNewArgs     = errors.New("chat_new takes text, the first message, 1 to 20,000 characters; title, a few words that name the chat; and optionally project, a sidebar project, a project from chats_list or an open chat's folder; agent, an agent's name as chats_list shows it; model and effort, ones that agent offers; worktree, true for a new worktree; and notify, true to be told when its turn ends")
 	errSendSelf    = errors.New("That is this chat. chat_send sends to other chats.")                                                                            //nolint:revive // shown as it is
 	errSendNoChat  = errors.New("No open chat has this id. chats_list lists them.")                                                                              //nolint:revive // shown as it is
 	errArchived    = errors.New("That chat is archived. Bring it back first with chats_archive, archived false.")                                                //nolint:revive // shown as it is
 	errStopped     = errors.New("The user stopped that chat, or a message of theirs waits there. It takes messages again after they write there.")               //nolint:revive // shown as it is
 	errAgentDown   = errors.New("That chat's agent can't start on this computer.")                                                                               //nolint:revive // shown as it is
 	errRestarting  = errors.New("Nushi is restarting. Try again in a minute.")                                                                                   //nolint:revive // shown as it is
-	errFolder      = errors.New("Nushi starts chats only in a project that has an open chat. Ask the user to start one there.")                                  //nolint:revive // shown as it is
-	errNameProject = errors.New("Name a project folder from chats_list.")                                                                                        //nolint:revive // shown as it is
+	errFolder      = errors.New("Nushi starts chats only in a known project. Ask the user to add the folder to the sidebar.")                                    //nolint:revive // shown as it is
+	errNameProject = errors.New("Name a project folder from the sidebar or chats_list.")                                                                         //nolint:revive // shown as it is
 	errTagText     = errors.New("The text can't start with a nushi- tag or [Nushi].")                                                                            //nolint:revive // shown as it is
 	errAgentTag    = errors.New("The text can't hold an agent's own tag, such as <system-reminder>.")                                                            //nolint:revive // shown as it is
 	errNotifySide  = errors.New("notify works from a chat's own session.")                                                                                       //nolint:revive // shown as it is

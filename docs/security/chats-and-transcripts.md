@@ -14,6 +14,7 @@
 
 This beta feature defaults to on. A message runs as instructions under the receiving agent's permissions. A sandboxed chat can send instructions to a chat in Bypass permissions, which can execute them without asking.
 
+- **Reads:** `chat_new` checks the requested path against chat records. If none qualifies, it reads `sidebarProjects` from the desktop app's `app.json` for an exact match. It does not return the sidebar list to the agent.
 - **Sends:** `chat_send` and `chat_new` deliver the original text to the receiving agent and provider after `<nushi-from-chat id="…" title="…"/>`. A leading `/` reaches the agent as text without invoking Nushi commands.
   - An agent that takes messages mid-turn receives it between tool calls of a running turn, including a turn you started. The tag goes with it, and the row shows the sender.
   - With `notify`, the sender receives only `<nushi-chat-ended id="…" title="…" end="done"/>`, in the same way, once the receiving turn ends. While commands that turn started still run, `background="2"` gives the number that run of all that sender's turns there, and at most one more notice follows, once that turn's have ended. Commands themselves are never named.
@@ -27,7 +28,7 @@ This beta feature defaults to on. A message runs as instructions under the recei
   - Hidden sessions, including memory consolidation and commit message forks, get neither tool.
   - A chat cannot message itself, a side chat or an archived chat. A chat whose turn the user stopped, or where a message of theirs waits after a stop or a failure, requires a user message first. A chat whose turn failed, or that an agent stopped, goes on by the message.
   - A schedule's turn never starts inside another. Deshi's open questions stay open, in a turn it began by itself too: a message from a chat waits until you answer. Turning off `chats.agentsMessageChats` removes both tools, queued messages from chats and pending completion notices.
-  - New chats require a ready agent and a folder or repository with an open chat. Scratch, archived and assistant chats cannot supply the project.
+  - New chats require a ready agent and a project saved in the desktop sidebar or known from an open or archived chat. Only an open chat can supply a separate worktree folder. Scratch, side and assistant chats cannot supply the project.
   - The agent's folder check (ADR 0023) rejects untrusted code until the user decides.
   - Assistant instructions exclude chat messages as consent to change schedules or setup.
 
