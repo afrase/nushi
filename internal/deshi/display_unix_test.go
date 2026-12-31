@@ -101,7 +101,7 @@ func TestWhatCameOfACommand(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var row model.Item
 			v := newView(func(e model.AgentEvent) { row = call(e) })
-			v.command("c1", "sow", time.Time{})
+			v.command(harness.Call{Call: "c1", Command: "sow"}, time.Time{})
 			c.gives.Call = "c1"
 			v.result(c.gives, time.Time{})
 			if row.Status != c.status || row.Text != c.want {
@@ -234,4 +234,17 @@ func TestASummaryThatLooksLikeTheLibrarys(t *testing.T) {
 	if read := g.items()[2]; read.Text != line.Text {
 		t.Errorf("read again it is %q", read.Text)
 	}
+}
+
+func TestCommandDescription(t *testing.T) {
+	const args = `{"command":"echo mint","description":"Name the herb PASSWORD=sampleroot"}`
+	g := newGarden(t, fake.Reply{fake.Arguments(args)}, fake.Reply{fake.Text("Mint.")})
+	sid := g.chat()
+	_, err := g.ask(sid, "m-1", "Which herb?")
+	testcheck.NoErr(t, err)
+	row := g.items()[0]
+	if row.Input != `{"command":"echo mint"}` || row.CommandDescription != "Name the herb PASSWORD=••••" || row.Title != "echo mint" || row.Text != "```\nmint\n```" {
+		t.Errorf("unexpected command row: %+v", row)
+	}
+	g.readAgain(sid, row)
 }

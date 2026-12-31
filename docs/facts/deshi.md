@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.4.2](https://github.com/afrase/deshi/tree/v0.4.2) (2026-12-31), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.4.3](https://github.com/afrase/deshi/tree/v0.4.3) (2026-12-31), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -119,6 +119,7 @@ Read at commit `611895c`.
 - `Harness.Complete` asks one model for one text with no chat: the instructions, the text and the connection's own settings go out, with no tools (seen). It asks for the lowest effort the model is known to take and at most 1,024 tokens. ChatGPT plans and servers that reject the token limit run without it. It leaves no session, tries no other model, and its error can repeat words of the text (read).
 
 ## Commands (read, seen)
+- New chats offer an optional `description` for complex `bash` calls. `Call.Description` is the model’s wording, separate from `Call.Command`, both live and in history. Existing chats retain their original tools.
 - Each runs in bash, in the chat's folder, in a process group of its own, for 120 s unless the model says another time (an hour at most). After that it goes on in the background, and its end comes as `CommandEnded`.
 - The handoff ends the result with a `<job>` block. A later block gives the outcome with end time and duration to milliseconds when known. The body names `$DESHI_CHAT/out/<call>.txt` under the session folder. Nushi shows the command output and the state from events instead (seen).
 - `CommandResult.Text` is the model's, and Nushi neither shows nor reads it. `Written` is what the command or tool wrote, in more than one part when some of a long output was left out. `Reason` says why a call was stopped, didn't run or lacks some of its output or images, so one that is done can have it too. A stopped one without it was stopped by the user. `Files` names what a tool gave that the model wasn't shown. They come from the log, so an older chat has them too (seen). In an older chat a line of the library's can stay in `Written` where it may be the command's own, and a closing tag in a summary reads `< /summary>` (read).

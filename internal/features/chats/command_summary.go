@@ -86,26 +86,18 @@ func (b *shellOutline) call(args []*syntax.Word) {
 		return
 	}
 	name := args[0].Lit()
+	// Keep task names even inside a loop or an unfamiliar chain.
+	words := make([]string, min(3, len(args)))
+	for i := range words {
+		words[i] = args[i].Lit()
+	}
+	if label := taskLabel(words); label != "" {
+		b.WriteString(label)
+		return
+	}
 	b.WriteString(name)
-	if len(args) < 2 {
-		return
-	}
 	// kill -0 checks for a process, it doesn't signal it.
-	if name == "kill" && args[1].Lit() == "-0" {
+	if name == "kill" && len(words) > 1 && words[1] == "-0" {
 		b.WriteString(" -0")
-		return
-	}
-	// Keep the task or subcommand so builds and tests are distinct.
-	switch name {
-	case "git", "go", "gh", "make", "flutter", "dart", "npm", "pnpm", "yarn", "cargo":
-	default:
-		return
-	}
-	if sub := args[1].Lit(); commandWord.MatchString(sub) {
-		b.WriteString(" " + sub)
-		script := (name == "npm" || name == "pnpm" || name == "yarn") && sub == "run"
-		if (name == "gh" || script) && len(args) > 2 && commandWord.MatchString(args[2].Lit()) {
-			b.WriteString(" " + args[2].Lit())
-		}
 	}
 }
