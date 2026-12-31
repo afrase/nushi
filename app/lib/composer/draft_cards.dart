@@ -6,13 +6,13 @@ import 'package:nushi/composer/file_cards.dart';
 import 'package:nushi/composer/output_card.dart';
 import 'package:nushi/composer/reply_cards.dart';
 import 'package:nushi/composer/run_text.dart' show RunOutput;
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ImageData;
 import 'package:nushi/images/images.dart';
-import 'package:nushi/motion/spinner.dart' show Spinner;
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/tool_parts.dart' show plainPath;
 
@@ -100,7 +100,7 @@ class DraftCards extends StatelessWidget {
         (
           cancel,
           DraftChip(
-            mark: const Spinner(),
+            mark: const BusySpinner(size: 16),
             label: 'Image',
             spoken: 'Loading image',
             onRemove: cancel,
