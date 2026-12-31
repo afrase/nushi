@@ -72,6 +72,8 @@ extension DaemonEvents on Daemon {
       }
     } else if (e.hasServersChanged()) {
       if (!remote) devServers.changed(e.serversChanged);
+    } else if (e.hasLimitsChanged()) {
+      accountLimits.changed();
     } else if (e.hasShow()) {
       // The phone offers Preview on the tool row; it opens nothing itself.
       if (!remote) chatOf(e.chatId)?.showAsked.value = ShowFile(e.show);
@@ -119,6 +121,7 @@ extension DaemonEvents on Daemon {
     final assistantAsked = fetchAssistant().then((_) {}, onError: (_) {});
     terminals.stale();
     devServers.reload(); // its events may have been missed too
+    accountLimits.changed();
     // What's kept for chats deleted while the app was away: the stores
     // keep the chats of the app's whole life.
     final kept = {
