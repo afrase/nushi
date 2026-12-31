@@ -116,8 +116,13 @@ On 2026-12-22, Claude Code 2.1.354 identified those messages by UUID in `compact
 
 Run on Claude Code 2.1.353 and 2.1.358 on 2026-12-31, with made-up credentials and a local stand-in for Claude's service. Nobody has compared the figures with a real account's `/usage` yet.
 
+- `get_usage` with `{"skip_behaviors": true, "detached": true}` returned the plan's windows with one GET and no model call. The transcript stayed empty. It answered before the first prompt and during a turn. The SDK marks the request experimental.
+- Without `detached`, a prompt waited for the service (4 s in the test). Nushi asks only a CLI whose `initialize` lists `get_usage_detached_v1`.
+- Claude processes on one login shared an answer for 60 s. When the service failed, Claude gave its own copy for up to about an hour without saying its age. That copy lacked the keys `limits` and `model_scoped`. claude-acp-go calls it `stale`, and Nushi takes it for a failed read.
+- `utilization` runs from 0 to 100 there, and from 0 to 1 in `rate_limit_event`.
 - `rate_limit_event` comes with a model's response, once the state changes. `unifiedWindows` holds each window's state, but the SDK's types mark it internal. An event can hold nothing but `"status": "allowed"`.
 - Only the account in `initialize` tells a signed-out Claude (`tokenSource: "none"`) from one on an API key. It names the login the process started with.
+- `/usage` as a prompt adds messages to the conversation. The status line gets `rate_limits` too, but only through the user's own `statusLine` setting. Nushi uses neither.
 
 ## Background work
 

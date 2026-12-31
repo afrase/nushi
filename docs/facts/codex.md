@@ -78,6 +78,19 @@ A fake provider omitted `total_tokens` from `response.completed` on 2026-12-24. 
 
 Through v0.4.3, the agent returned `end_turn` and showed the error as text. Since v0.4.4, a failed prompt carries `data.details`, `codexErrorInfo` and `data.usage`. Nushi counts those tokens through `failedUsage` and offers Try again or Continue. A spent limit has no usage. Autonomous goal turns have no prompt to fail, so the agent displays the error as text.
 
+## Account limits
+
+Read in the source of Codex 0.180.0. The CLI ran offline on 2026-12-31 with an empty home, signed out and with a made-up API key. Nobody has run this on a real login yet.
+
+- `account/rateLimits/read` needs no thread and calls no model. Codex asks its service with its own login. `rateLimitsByLimitId` has every limit, and `rateLimits` repeats the main one (`codex`) for older clients.
+- A limit has a `primary` and a `secondary` window with `usedPercent`, `windowDurationMins` and `resetsAt`. `individualLimit` is what the user may spend. Any of them can be null. Don't assume how long a window is.
+- Before 0.160 the call took no params. An older CLI answers -32601, or -32600 with "unknown variant".
+- Signed out, on an API key or with a provider that tells no usage, it answers -32600. When its service fails it answers -32603 and quotes the service's reply, which codex-acp-go cuts off.
+- `account/rateLimits/updated` follows a model's response. It names no thread and leaves out what didn't come, often a limit's name and always the spending limit. The protocol says that clears nothing. A thread can repeat its own older figure after another thread told a newer one, so codex-acp-go passes each reading on once.
+- Only a 429 sets `rateLimitReachedType`. It covers credits and a workspace's spending limit, which have no window.
+- `account/updated` also comes for the login Codex already had. A running app-server keeps its login after `codex login` runs elsewhere.
+- `account/usage/read` counts the account's tokens by day in every client, Nushi's turns included. Nushi doesn't use it.
+
 ## Skill discovery
 
 Tests used Codex 0.163.0 over stdio with temporary homes on 2026-10-27.

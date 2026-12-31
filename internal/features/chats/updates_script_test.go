@@ -54,6 +54,7 @@ func scriptKinds() map[string]*kind {
 //
 //	> {…}            an update on the chat's session, as ACP has it
 //	> on <sid> {…}   one on another session (a subagent's)
+//	> ext <m> {…}    a notification outside ACP, of method m
 //	> user <id> …    a message of the user's, as Nushi adds one
 //	> turn, > rest   a turn of Nushi's starts, or has ended
 //	> replay         what follows is a session/load's replay, until
@@ -243,6 +244,12 @@ func scriptLine(t *testing.T, c *chat, o *scriptOut, line string) {
 	case "on":
 		s, u, _ := strings.Cut(rest, " ")
 		sid, line = acp.SessionID(s), u
+	case "ext":
+		method, params, _ := strings.Cut(rest, " ")
+		if err := c.ExtNotification(t.Context(), method, json.RawMessage(params)); err != nil {
+			o.line("ignored", err.Error())
+		}
+		return
 	}
 	if strings.HasPrefix(line, "{") {
 		n := acp.SessionNotification{SessionID: sid}

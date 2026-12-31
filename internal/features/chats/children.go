@@ -185,9 +185,17 @@ func (c *chat) childOfLocked(ch *child, sid string) string {
 }
 
 // ExtNotification takes the agent's notifications outside ACP that its
-// harness reads as its subagents' sessions' (ChildSessions), as session
-// updates; any other is ignored.
+// harness reads: of its subagents' sessions (ChildSessions), as session
+// updates, and of its account's limits (LimitsTeller). Any other is ignored.
 func (c *chat) ExtNotification(ctx context.Context, method string, params json.RawMessage) error {
+	if l := c.kind.limitsTeller; l != nil {
+		if r, ok := l.LimitsUpdate(method, params); ok {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			c.applyLocked(model.LimitsTold{Report: r})
+			return nil
+		}
+	}
 	if cs := c.kind.childSessions; cs != nil {
 		if n, ok := cs.ChildUpdate(method, params); ok {
 			return c.SessionUpdate(ctx, n)

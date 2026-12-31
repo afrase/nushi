@@ -18,8 +18,8 @@ import (
 )
 
 // Server is a codex app-server that Nushi started outside a chat, for what
-// only Codex can say or change, such as its MCP servers
-// (internal/codexmcp).
+// only Codex can say or change: its MCP servers (internal/codexmcp) and its
+// account's limits (LimitsAlone).
 type Server struct {
 	Conn    *appserver.Conn
 	Version string // Codex's, from initialize, for words; "" when it doesn't say

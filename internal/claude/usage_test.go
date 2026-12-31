@@ -1,12 +1,17 @@
 package claude
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/afrase/claude-acp-go/claudeacp"
+
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 const week = 7 * 24 * time.Hour
@@ -56,5 +61,48 @@ func TestLimits(t *testing.T) {
 	}
 	if got := (Harness{}).UsageModel(map[string]any{"_claude/model": "claude-opus-5-5"}); got != "claude-opus-5-5" {
 		t.Errorf("model %q", got)
+	}
+}
+
+// The plan's usage is asked of the chat's own session, and each figure is
+// told as claude gave it: one it leaves out stays unknown.
+func TestAccountLimits(t *testing.T) {
+	ask := func(answer string, err error) (model.LimitsReport, error) {
+		return Harness{}.AccountLimits(t.Context(), func(_ context.Context, method string, params, result any) error {
+			if p, ok := params.(claudeacp.PlanUsageRequest); !ok || p.SessionID != "s1" || method != "_session/planUsage" {
+				t.Errorf("asked %s of %+v", method, params)
+			}
+			if err != nil {
+				return err
+			}
+			return json.Unmarshal([]byte(answer), result)
+		}, "s1")
+	}
+	r, err := ask(`{"status":"ok","account":"b4ker","windows":[{"kind":"five_hour","usedPercent":47,"resetsAt":1699999979},
+		{"kind":"seven_day","usedPercent":0},{"kind":"seven_day_opus"},{"kind":"model_scoped","name":"Rye 2","usedPercent":100,"resetsAt":1700000040}]}`, nil)
+	testcheck.NoErr(t, err)
+	want := model.LimitsReport{State: model.LimitsRead, Login: "b4ker", Whole: true, Age: time.Minute, Limits: []model.Limit{
+		{Kind: "five_hour", Window: 5 * time.Hour, Utilization: new(0.47), ResetsAt: time.Unix(1699999980, 0)}, // a full minute, as the events say it
+		{Kind: "seven_day", Window: week, Utilization: new(0.0)},
+		{Kind: "seven_day_opus", Name: "Opus", Window: week},
+		{Kind: "model_scoped", ID: "Rye 2", Name: "Rye 2", Window: week, Utilization: new(1.0), ResetsAt: time.Unix(1700000040, 0)}}}
+	if !reflect.DeepEqual(r, want) {
+		t.Errorf("read\n%+v, want\n%+v", r, want)
+	}
+	for status, want := range map[string]model.LimitsState{"signedOut": model.LimitsSignedOut, "none": model.LimitsNone, "unsupported": model.LimitsUnsupported} {
+		if r, err := ask(`{"status":"`+status+`","windows":[]}`, nil); err != nil || r.State != want || !r.Whole || len(r.Limits) != 0 {
+			t.Errorf("%s: %+v, %v", status, r, err)
+		}
+	}
+	// claude's old copy doesn't say how old it is; and a word this Nushi
+	// doesn't know is no reading.
+	for _, status := range []string{"stale", "half-baked"} {
+		if r, err := ask(`{"status":"`+status+`","windows":[{"kind":"five_hour","usedPercent":47}]}`, nil); err == nil {
+			t.Errorf("%s: %+v", status, r)
+		}
+	}
+	down := errors.New("the mill is closed")
+	if _, err := ask("", down); !errors.Is(err, down) {
+		t.Errorf("err %v", err)
 	}
 }

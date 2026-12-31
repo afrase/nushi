@@ -95,8 +95,8 @@ The desktop can show private project paths, instructions, messages and tool resu
 
 ### Account limits an agent reports
 
-- **Reads:** Agents can report account limits. Claude sends each window's status, utilization and reset time in `rate_limit_event` through `_meta._claude/rateLimit`, with a digest that tells one login from another.
-- **Writes:** The daemon keeps the last row per window of each limit in `nushi.db` under the usage database rules, with when it was seen. The digest stays in memory. Another login deletes the agent's rows.
+- **Reads:** What an agent tells with a turn (`_meta._claude/rateLimit`, `_account/limits/update`) and answers when asked (`_session/planUsage`, `_account/limits`): windows, use, reset times, limit names and a digest that tells one login from another.
+- **Writes:** The daemon keeps the last row per window of each limit in `nushi.db` under the usage database rules, with when it was seen. The digest stays in memory. A sign-out or another login deletes the agent's rows.
 - **Limits:** Nushi neither queries the service nor holds login credentials or tokens for this purpose. Only `GetUsage` returns these limits. The app compares reset times to its local clock. Expanding the report does not request new data.
 - **See:** [ADR 0183](../adr/0183-account-limits-are-asked-of-the-agents.md), [`internal/api/usage.go`](../../internal/api/usage.go).
 

@@ -40,6 +40,7 @@ var (
 	_ chats.GoneReader       = claude.Harness{}
 	_ chats.TitleMaker       = claude.Harness{}
 	_ chats.UsageReader      = claude.Harness{}
+	_ chats.LimitsAsker      = claude.Harness{}
 	_ chats.SentReader       = claude.Harness{}
 	_ chats.WorkReader       = claude.Harness{}
 	_ chats.NoAsk            = claude.Harness{}
@@ -52,15 +53,18 @@ var (
 	_ chats.SessionSearcher = claudehistory.Local{}
 	_ chats.WorkflowReader  = claudehistory.Local{}
 
-	_ chats.Forker     = codex.Harness{}
-	_ chats.ReadOnly   = codex.Harness{}
-	_ chats.ToolReader = codex.Harness{}
-	_ chats.TurnTeller = codex.Harness{}
-	_ chats.GoneReader = codex.Harness{}
+	_ chats.Forker       = codex.Harness{}
+	_ chats.ReadOnly     = codex.Harness{}
+	_ chats.ToolReader   = codex.Harness{}
+	_ chats.TurnTeller   = codex.Harness{}
+	_ chats.GoneReader   = codex.Harness{}
+	_ chats.LimitsTeller = codex.Harness{}
+	_ chats.LimitsAsker  = codex.Harness{}
 
 	_ chats.OpenFinder      = codex.Local{}
 	_ chats.ForkFinder      = codex.Local{}
 	_ chats.SessionSearcher = codex.Local{}
+	_ chats.LimitsLoner     = codex.Local{}
 
 	_ chats.Forker       = ante.Harness{}
 	_ chats.ToolReader   = ante.Harness{}

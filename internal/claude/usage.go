@@ -1,13 +1,17 @@
 package claude
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/afrase/claude-acp-go/claudeacp"
 
 	"github.com/afrase/nushi/internal/model"
 )
@@ -102,6 +106,46 @@ func planLimit(kind, name string) model.Limit {
 		l.Name = strings.ToUpper(of[:1]) + of[1:]
 	}
 	return l
+}
+
+// planCopy is how old the figures of an answer can be: claudes on one login
+// share the service's last answer for a minute (docs/facts/claude.md).
+const planCopy = time.Minute
+
+// AccountLimits asks how much of the plan's limits is used, through call:
+// claude-acp-go's _session/planUsage, which has claude ask its service with
+// its own login. No turn runs, no model is called and nothing is written to
+// the transcript. claude's own older copy, which it gives when its service
+// doesn't answer, is no answer: it doesn't say how old it is.
+func (Harness) AccountLimits(ctx context.Context, call func(ctx context.Context, method string, params, result any) error, sessionID string) (model.LimitsReport, error) {
+	var resp claudeacp.PlanUsageResponse
+	if err := call(ctx, claudeacp.PlanUsageMethod, claudeacp.PlanUsageRequest{SessionID: sessionID}, &resp); err != nil {
+		return model.LimitsReport{}, err
+	}
+	r := model.LimitsReport{Login: resp.Account, Whole: true, Age: planCopy}
+	switch resp.Status {
+	case claudeacp.PlanUsageOK:
+		r.State = model.LimitsRead
+	case claudeacp.PlanUsageSignedOut:
+		r.State = model.LimitsSignedOut
+	case claudeacp.PlanUsageNone:
+		r.State = model.LimitsNone
+	case claudeacp.PlanUsageUnsupported:
+		r.State = model.LimitsUnsupported
+	default:
+		return model.LimitsReport{}, fmt.Errorf("Claude's service didn't say how much of the plan is used (%s)", resp.Status)
+	}
+	for _, w := range resp.Windows {
+		l := planLimit(w.Kind, w.Name)
+		if w.UsedPercent != nil {
+			l.Utilization = new(*w.UsedPercent / 100)
+		}
+		if w.ResetsAt > 0 { // the service writes a moment before the full minute
+			l.ResetsAt = time.Unix(w.ResetsAt, 0).Round(time.Minute)
+		}
+		r.Limits = append(r.Limits, l)
+	}
+	return r, nil
 }
 
 // jsonNumber is raw read as a number, and whether it is one.

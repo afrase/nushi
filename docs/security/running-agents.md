@@ -291,6 +291,13 @@ Only `claudeacp` calls the `claudeagent` control protocol.
 - **Limits:** Closing stdin prompts exit. After 2 s the agent kills only the app-server.
 - **See:** [ADR 0142](../adr/0142-codex-through-nushis-go-agent.md).
 
+### Codex's account limits without a chat
+
+- **Runs:** `codex app-server` with the login environment, as a chat's, but in an empty temporary folder (0700), so no project's settings load. It is asked `account/read` and `account/rateLimits/read`, and opens no thread.
+- **Sends:** Codex asks its own service with its own login. Nushi passes no key and starts no sign-in.
+- **Limits:** Only while someone looks at the limits and no Codex chat is awake, one at a time, every 15 minutes at most and for 30 s at most. Its process group ends with the answer, and the folder goes.
+- **See:** [ADR 0183](../adr/0183-account-limits-are-asked-of-the-agents.md), [`internal/codex/limits.go`](../../internal/codex/limits.go).
+
 ### Codex sign-in through its Go agent
 
 - **Runs:** Since codex-acp-go v0.3.0, `authenticate` checks login through `account/read` as codex-acp does.
