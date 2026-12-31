@@ -28,8 +28,12 @@ final _shell = RegExp('^(?:/[^ ]*/)?(?:bash|zsh|sh|fish) -[a-z]*c ');
 bool pushesBranch(String what) => _push.hasMatch(what);
 
 /// Whether the daemon links the pull request in the result of this call.
-bool opensPull(String what) =>
-    what == 'create_pull_request' || _create.hasMatch(what);
+bool opensPull(String what) => pullCreateCount(what) > 0;
+
+/// One result per create command, up to the daemon's model.MaxPulls.
+int pullCreateCount(String what) => what == 'create_pull_request'
+    ? 1
+    : _create.allMatches(what).take(10).length;
 
 /// The merge command, with a pull request number in group 1 if supplied.
 RegExpMatch? mergeCommand(String what) => _merge.firstMatch(what);

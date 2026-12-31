@@ -12,7 +12,7 @@ import 'package:nushi/github/pulls/pull_cache.dart';
 import 'package:nushi/github/pulls/pull_lights.dart' show PullSection;
 import 'package:nushi/github/pulls/pull_link.dart';
 import 'package:nushi/github/pulls/pull_live_card.dart'
-    show LivePull, livePullOf;
+    show LivePull, livePullsOf;
 import 'package:nushi/github/pulls/pull_states.dart';
 import 'package:nushi/motion/motion.dart';
 import 'package:nushi/settings/settings.dart';
@@ -101,7 +101,7 @@ class ChatPull extends ChangeNotifier {
   /// The transcript's live cards (ADR 0117 section 4): the pull requests a
   /// tool call opened or merged while the chat showed, by the call's id;
   /// dropped once it no longer shows, never saved.
-  final Map<String, LivePull> live = {};
+  final Map<String, List<LivePull>> live = {};
   Future<void>? _underWay;
 
   /// The ask under way; the tab's line says it ([fresh]'s asking), unless
@@ -370,8 +370,9 @@ class ChatPull extends ChangeNotifier {
           _seenLive.add(it.id)) {
         if (_seen.add(it.id) && pushedOrOpened(it)) pushed = true;
         final knows = GitHubItems.of(daemon).knows;
-        if (livePullOf(it, chat, knows) case final p?) {
-          live[it.id] = p;
+        final pulls = livePullsOf(it, chat, knows);
+        if (pulls.isNotEmpty) {
+          live[it.id] = pulls;
           notifyListeners();
         }
       }
