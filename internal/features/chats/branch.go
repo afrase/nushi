@@ -42,7 +42,7 @@ func (c *chat) nameBranchLocked() {
 		c.waitedTitle = true // its title comes soon (or after the next turn, without it)
 		return
 	}
-	slug := model.Slug(cmp.Or(c.record.Name, c.record.Title), branchSlug)
+	slug := model.Slug(c.record.WrittenTitle(), branchSlug)
 	if slug == "" {
 		return // no title yet, or none of its words: Nushi's name stays until one comes
 	}

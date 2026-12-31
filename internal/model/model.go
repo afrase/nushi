@@ -2,6 +2,7 @@
 package model
 
 import (
+	"cmp"
 	"path/filepath"
 	"slices"
 	"time"
@@ -18,8 +19,17 @@ type ChatRecord struct {
 	Folder    string
 	Title     string // the agent's title, or else the first prompt's first line
 	Name      string // the title the user set, which wins over Title
-	Mode      string // the mode it was last in
-	Created   time.Time
+	// GeneratedTitle is a title a model of the user's choice made from the
+	// chat's first message (ADR 0182), shown in place of Title. It is for
+	// people alone: DisplayTitle has it, WrittenTitle doesn't.
+	GeneratedTitle string `json:",omitempty"`
+	// UserStarted says the user started the chat as a new one: it wasn't
+	// opened from an agent's session, forked or kept from a side chat, and
+	// is neither the assistant's nor another chat's. Only such a chat gets
+	// a generated title, so one kept from before the field never does.
+	UserStarted bool   `json:",omitempty"`
+	Mode        string // the mode it was last in
+	Created     time.Time
 	// Updated is when a message was last sent to the chat or a turn of it
 	// last ended: what a list sorts by "last updated". Zero for a chat
 	// with neither since the daemon kept it.
@@ -191,6 +201,15 @@ type LastTurn struct {
 	Usage  Usage         `json:",omitzero"`
 	Worked time.Duration `json:",omitempty"`
 }
+
+// DisplayTitle is the chat's title wherever people read it, and in the lists
+// of chats that agents read to find the one a person means: the user's name
+// for it, else the one generated, else the agent's or the first prompt's.
+func (s ChatRecord) DisplayTitle() string { return cmp.Or(s.Name, s.GeneratedTitle, s.Title) }
+
+// WrittenTitle is the title Nushi writes into Git and into what an agent is
+// told: DisplayTitle without a generated one (ADR 0182).
+func (s ChatRecord) WrittenTitle() string { return cmp.Or(s.Name, s.Title) }
 
 // ProjectFolder is the folder the chat stands for: in a worktree, the same
 // folder in its repository (the main checkout), as the app's sidebar

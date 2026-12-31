@@ -1,7 +1,6 @@
 package api
 
 import (
-	"cmp"
 	"time"
 
 	"github.com/afrase/nushi/internal/features/chats"
@@ -246,7 +245,7 @@ func fromChatProto(f *model.FromChat) *nushiv1.FromChat {
 }
 
 func chatProto(s model.ChatRecord) *nushiv1.Chat {
-	out := &nushiv1.Chat{Id: s.ID, Agent: s.Agent, Folder: s.Folder, Title: cmp.Or(s.Name, s.Title),
+	out := &nushiv1.Chat{Id: s.ID, Agent: s.Agent, Folder: s.Folder, Title: s.DisplayTitle(),
 		CreatedUnixMs: s.Created.UnixMilli(), Archived: s.Archived, SessionId: s.SessionID, Scratch: s.Scratch, Done: s.Done, Pin: int32(s.Pin), Color: s.Color, ArchivedUnixMs: unixMs(s.ArchivedAt), Assistant: s.Assistant, Todo: s.Todo,
 		StartedBy: s.StartedBy}
 	if !s.Updated.IsZero() {

@@ -375,5 +375,5 @@ func (s *Service) sideNotBack(p, side *chat, err error) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.noticeLocked(model.NoticeError, "The side chat couldn't come back ("+ErrorWords(err)+"); it's in Archived as “"+sideTitle(p.record)+"”.")
+	p.noticeLocked(model.NoticeError, "The side chat couldn't come back ("+ErrorWords(err)+"); it's in Archived as “"+sideTitle(p.record.DisplayTitle())+"”.")
 }

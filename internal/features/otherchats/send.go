@@ -204,7 +204,9 @@ func (s *Set) runFor(g tools.Grant, records []model.ChatRecord, notify bool) (mo
 	}
 	from := model.FromChat{ID: g.Chat}
 	if i := slices.IndexFunc(records, func(r model.ChatRecord) bool { return r.ID == g.Chat }); i >= 0 {
-		from.Title = title(records[i])
+		if from.Title = assistantTitle; !records[i].Assistant {
+			from.Title = records[i].WrittenTitle() // it goes into the other chat's prompt
+		}
 	}
 	return model.ChatRun{From: from, Hop: hop + 1, Budget: budget, Notify: notify}, nil
 }

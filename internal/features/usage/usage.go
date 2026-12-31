@@ -6,7 +6,6 @@
 package usage
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -144,7 +143,7 @@ func (s *Service) Report(ctx context.Context, from time.Time) (model.UsageReport
 		}
 		titles := map[string]string{}
 		for _, rec := range recs {
-			titles[rec.ID] = cmp.Or(rec.Name, rec.Title)
+			titles[rec.ID] = rec.DisplayTitle()
 		}
 		for i := range r.Chats {
 			r.Chats[i].Title = titles[r.Chats[i].ID]

@@ -103,6 +103,22 @@ func callAs(t *testing.T, s *Set, g tools.Grant, tool, args string) (string, err
 
 var caller = tools.Grant{Chat: "caller", Agent: "claude"}
 
+// A generated title is what the tools call a chat, as the user sees it, but it
+// goes into no other chat's prompt: a message is from the chat by its own.
+func TestAGeneratedTitleInTheTools(t *testing.T) {
+	s, f := sendSet()
+	for i, r := range f.records {
+		if r.ID == "caller" || r.ID == "old" {
+			f.records[i].GeneratedTitle = "Bakery " + r.ID
+		}
+	}
+	text, err := callAs(t, s, caller, sendTool, `{"id":"old","text":"Run the tests."}`)
+	testcheck.NoErr(t, err)
+	if text != `{"status":"sent","title":"Bakery old"}` || f.sent[0].run.From.Title != "Plan the release" {
+		t.Errorf("answered %s, from %q", text, f.sent[0].run.From.Title)
+	}
+}
+
 // chat_send sends the text to the chat, from the caller by its title, at
 // the hop after the caller's turn, on its budget; a busy chat queues it.
 func TestChatSend(t *testing.T) {
