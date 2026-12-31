@@ -215,6 +215,11 @@ func findText(it model.Item) []string {
 	switch it.Kind {
 	case model.ToolCall, model.Permission:
 		out := []string{it.Title, it.Text}
+		if it.Kind == model.ToolCall && isCommand(it) {
+			if script := recordedCommand(it.Input); script != "" {
+				out[0] = script
+			}
+		}
 		if it.Kind == model.ToolCall && showsInput(it) {
 			out = append(out, it.Input)
 		}

@@ -8,12 +8,12 @@ import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/fold_marks.dart';
 import 'package:nushi/transcript/folds.dart';
 
-/// A tool call's row (ADR 0111): a one-line header on a card's fill, no
+/// A tool call's row (ADR 0111): a header on a card's fill, no
 /// outline, that opens to show [body] ([Disclosure], its chevron turning
 /// with it). Open, the card holds the body in a block of code's surface
 /// ([sunk]; a run's rows sit straight on the card), its header where it
 /// was. [nested], it's a call in an open run: a row of the run's card with
-/// no fill of its own, and open, the sunk block around its header and body.
+/// a sunk block when open or a command, otherwise no fill of its own.
 /// Given [ids] (its call's, or its group's and its first call's), it opens
 /// as it was left, rebuilt or not. While closed, a find's matches in
 /// [folded] (what the body shows) mark the row.
@@ -25,6 +25,7 @@ class Collapsible extends StatefulWidget {
     this.ids = const [],
     this.folded = '',
     this.nested = false,
+    this.command = false,
     this.sunk = true,
   });
 
@@ -33,6 +34,7 @@ class Collapsible extends StatefulWidget {
   final List<String> ids;
   final String folded;
   final bool nested;
+  final bool command;
   final bool sunk;
 
   /// A row's height, and a [nested] one's; a phone's is its touch target.
@@ -85,14 +87,17 @@ class _CollapsibleState extends State<Collapsible> implements FoldControl {
     final nested = widget.nested;
     final open = _open && body != null;
     final side = Collapsible.side - (nested ? Collapsible.inset : 0);
+    final height = nested ? Collapsible.nestedHeight : Collapsible.height;
     final header = FoldedMarks(
       text: _open ? '' : widget.folded,
       builder: (context, found) => Tap(
         onTap: body == null ? null : _toggle,
         radius: 0, // the card's corners cut it
         padding: EdgeInsets.symmetric(horizontal: side),
-        child: SizedBox(
-          height: nested ? Collapsible.nestedHeight : Collapsible.height,
+        child: ConstrainedBox(
+          constraints: widget.command
+              ? BoxConstraints(minHeight: height)
+              : BoxConstraints.tightFor(height: height),
           child: Row(
             children: [
               SizedBox(
@@ -121,7 +126,9 @@ class _CollapsibleState extends State<Collapsible> implements FoldControl {
     final card = Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: nested ? (open ? t.codeBlock : null) : t.raised,
+        color: nested
+            ? (open || widget.command ? t.codeBlock : null)
+            : t.raised,
         borderRadius: nested
             ? block
             : BorderRadius.circular(

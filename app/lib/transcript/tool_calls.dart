@@ -17,6 +17,7 @@ import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/call_times.dart';
 import 'package:nushi/transcript/chat_tools.dart';
 import 'package:nushi/transcript/collapsible.dart';
+import 'package:nushi/transcript/command_parts.dart';
 import 'package:nushi/transcript/from_chat_label.dart' show chatIcon;
 import 'package:nushi/transcript/step_menu.dart';
 import 'package:nushi/transcript/tool_parts.dart';
@@ -168,7 +169,9 @@ final _foldedTexts = Expando<String>();
 String callTitle(Item it) {
   final (verb, path) = (_verbOf(it), _named(it));
   return isCommand(it)
-      ? '\$ ${it.title}'
+      ? it.commandSummary.isEmpty
+            ? '\$ ${it.title}'
+            : it.commandSummary
       : chatTool(it) != null
       ? chatToolLine(it)
       : _pathed(it, verb, path)
@@ -180,6 +183,7 @@ String callTitle(Item it) {
 /// new item, so what's kept is never stale. Not its diffs, which a find
 /// doesn't look in.
 String callFolded(Item it) => _foldedTexts[it] ??= [
+  if (isCommand(it)) commandTextOf(it),
   if (it.text.trim().isNotEmpty) it.text,
   if (showsInput(it)) shownInput(it),
   if (showsRawOutput(it)) it.rawOutput,
@@ -187,7 +191,7 @@ String callFolded(Item it) => _foldedTexts[it] ??= [
 
 /// What a run of calls shows, all folded away while it's closed.
 String runFolded(List<Item> calls) => [
-  for (final c in calls) ...[callTitle(c), callFolded(c)],
+  for (final c in calls) ...[if (!isCommand(c)) callTitle(c), callFolded(c)],
 ].join('\n');
 
 /// The verb before a call's file in its row, if it has one; Nushi's own
@@ -398,12 +402,13 @@ class ToolCallView extends StatelessWidget {
     final it = item;
     final code = theme.code(t.text, size: 12).copyWith(height: 1.2);
     final show = isShow(it);
-    final failed = it.status == 'failed';
+    final backgroundFailed = it.backgroundCommand.state == 'failed';
+    final failed = it.status == 'failed' || backgroundFailed;
     final path = _named(it);
     final verb = _verbOf(it);
     final pathed = _pathed(it, verb, path);
     final title = isCommand(it)
-        ? TextSpan(text: '\$ ${it.title}', style: code)
+        ? TextSpan(text: callTitle(it), style: code)
         : pathed
         ? TextSpan(
             children: [
@@ -445,6 +450,7 @@ class ToolCallView extends StatelessWidget {
               return Collapsible(
                 ids: [it.id],
                 nested: nested,
+                command: command,
                 folded: callFolded(it),
                 // What's beside the title has the row less the icon and the
                 // title's least: its words end in an ellipsis rather than run
@@ -483,6 +489,7 @@ class ToolCallView extends StatelessWidget {
                                     )
                                   : Typed(
                                       title,
+                                      wrap: it.commandSummary.isNotEmpty,
                                       keep: pathed ? verb!.length + 1 : 0,
                                       shine: working,
                                     ),
@@ -521,12 +528,17 @@ class ToolCallView extends StatelessWidget {
                                     maxLines: 1,
                                     softWrap: false,
                                     overflow: TextOverflow.ellipsis,
-                                    style: theme.ui(t.textSecondary, size: 12),
+                                    style: theme.ui(
+                                      backgroundFailed
+                                          ? t.crashed
+                                          : t.textSecondary,
+                                      size: 12,
+                                    ),
                                   ),
                                 ),
                               ),
                             ],
-                            if (failed) ...[
+                            if (failed && !backgroundFailed) ...[
                               const SizedBox(width: 8),
                               const Flexible(child: _Failed('failed')),
                             ],
@@ -559,9 +571,7 @@ class ToolCallView extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: PreviewButton(preview),
                             ),
-                          if (command)
-                            // The header cuts it to a line.
-                            FullTitle('\$ ${it.title}', bare: true),
+                          if (command) CommandParts(it),
                           for (final d in it.diffs) DiffBox(d),
                           if (input)
                             ToolSection('Input', RawText(shownInput(it))),
@@ -569,7 +579,7 @@ class ToolCallView extends StatelessWidget {
                             ToolSection('Output', AgentMarkdown(it.text))
                           else if (output && serverTool(it) != null)
                             RawText(serverOutput(it.text), folded: 12)
-                          else if (output)
+                          else if (output && !command)
                             AgentMarkdown(it.text)
                           else if (showsRawOutput(it))
                             ToolSection(
@@ -649,7 +659,11 @@ class RunView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final failed = calls.where((c) => c.status == 'failed').length;
+    final failed = calls
+        .where(
+          (c) => c.status == 'failed' || c.backgroundCommand.state == 'failed',
+        )
+        .length;
     // The last file it wrote that previews, so a folded run offers it too.
     final preview = calls.map(previewPath).nonNulls.lastOrNull;
     final edits = calls.any((c) => c.diffs.isNotEmpty);

@@ -236,7 +236,7 @@ Widget subagentShine(SubagentRun s, Widget child, {bool still = false}) =>
 String subagentFolded(SubagentRun s) => [
   for (final it in s.items)
     if (it.kind == ItemKind.ITEM_KIND_TOOL_CALL) ...[
-      callTitle(it),
+      if (!isCommand(it)) callTitle(it),
       callFolded(it),
     ] else
       it.text,
