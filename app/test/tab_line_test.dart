@@ -52,6 +52,7 @@ void main() {
 
     await pick(1);
     expect(_lines(tester).single, rest.single); // where it was
+    await tester.pump();
     await tester.pump(Motion.standard ~/ 3);
     final mid = _lines(tester).single;
     expect(mid.center.dx, inExclusiveRange(chat.center.dx, changes.center.dx));
@@ -61,6 +62,7 @@ void main() {
 
     // Picked again mid-slide: from where it is.
     await pick(2);
+    await tester.pump();
     await tester.pump(Motion.standard ~/ 3);
     final going = _lines(tester).single;
     await pick(0);

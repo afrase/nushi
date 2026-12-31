@@ -180,6 +180,9 @@ void main() {
     final start = face();
     final end = tester.getCenter(find.text('Pull request'));
     await show(2);
+    // Even if building the pane cost a whole animation, the next
+    // frame should still start at Chat rather than jump to the end.
+    await tester.pump(Motion.standard);
     expect(face(), start);
     await tester.pump(Motion.standard ~/ 4);
     final mid = face();
@@ -187,8 +190,15 @@ void main() {
     expect(mid.width, greaterThan(start.width));
     await render(tester, find.byType(Segmented<int>), 'tab-glide');
     expect(tester.getCenter(find.text('Pull request')), end);
-    await show(1);
+    await show(0);
     expect(face(), mid);
+    await tester.pump(Motion.standard);
+    expect(face(), mid);
+    await tester.pump(Motion.standard ~/ 4);
+    final returning = face();
+    expect(returning.left, inExclusiveRange(start.left, mid.left));
+    await show(1);
+    expect(face(), returning);
     await show(1, badge: true);
     final withBadge = face();
     expect(withBadge.contains(tester.getCenter(find.text('3'))), isTrue);
