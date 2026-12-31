@@ -1,3 +1,4 @@
+import 'package:nushi/connections/provider_help.dart';
 import 'package:nushi/daemon/app_install.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/daemon/restart_daemon.dart';
@@ -50,7 +51,7 @@ class ProviderSwitchRow extends StatelessWidget {
       valueListenable: daemon.settingsFile,
       builder: (context, file, _) => SettingsRow(
         info.row.split(' › ').last,
-        description: info.description,
+        labelEnd: ProviderHelp(info.description),
         setting: setting,
         control: SettingsSwitch(
           value: jsonOrNull(file?.values[setting] ?? info.defaultJson) == true,

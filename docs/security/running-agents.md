@@ -434,6 +434,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Nushi's own code, files, errors, logs and events never receive that connection key through this lookup.
   - **Context › Show example** uses invented text in the app. It reads no files and sends no request.
   - `PreviewDeshiPrompt` only accepts requests on the local socket. After a pause in typing, the app sends the draft there for syntax and field checks without executing it. **Preview** runs it with invented values. Neither operation saves the draft, logs it, opens a chat or calls a model.
+  - Settings estimates prompt tokens locally from the three instruction texts, including drafts. Counting does not expand templates, read project files or contact a server.
   - Templates have no access to the environment, credentials, file contents or commands. Project instructions and field values are not templates. Deshi disallows `range` and template calls and limits each result to 256 KiB.
   - Hidden sessions lack `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete`, `chats_update` and `ask`. Only open chats and side chats receive questions. The model supplies question text and previews. Only that chat gets the answer.
   - Live output shows the last 64 KiB. The library retains up to 1 GiB. Stop ends the turn and command. Background commands have separate Stop controls. Delete stops commands before removing the chat folder.
@@ -450,6 +451,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
 Settings › Model providers pairs each server address with a key. A wrong address can expose both the key and chats. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` require the local socket (macOnly). So do `SignInChatGPT` and `SignOutChatGPT`, for a provider that uses your ChatGPT plan in place of a key.
 
 - **Reads:** Through Deshi, `connections.json` and `models.json`. Opening the page refreshes login environment data older than a minute.
+  - The API key selector shows either a masked key field or a variable name. Save sends only the selected source to the daemon, never a pasted key hidden by choosing Variable.
   - Checks for providers with variables or headers reread it. Page checks can reuse a reading less than a minute old.
 - **Writes:** Both files and the public list cache `catalog-<hash>.json`. Pasted keys go under `deshi` in the Mac login keychain or Linux Secret Service. Deshi writes no key file.
   - The tokens of a ChatGPT sign-in go to the same place. `chatgpt.json` holds the account's email address and IDs and a random ID of this installation, but no token. Without a key store the sign-in stays in memory and ends with the daemon.

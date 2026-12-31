@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:connectrpc/connect.dart';
+import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/connections/provider_checks.dart';
 import 'package:nushi/connections/provider_row.dart';
@@ -56,7 +57,7 @@ void main() {
   });
 
   testWidgets('a screen reader has each provider as one thing, with its own '
-      'button', (tester) async {
+      'buttons', (tester) async {
     final semantics = tester.ensureSemantics();
     final c = FakeConnections(bakeryAndGarden())
       ..says['garden'] = failing('The oven is cold');
@@ -64,22 +65,26 @@ void main() {
     (String, String) heard(String provider) {
       final node = tester.getSemantics(find.text(provider));
       final inside = <String>[];
-      node.visitChildren((n) {
-        inside.add(n.tooltip);
+      bool collect(SemanticsNode n) {
+        if (n.label.isNotEmpty) inside.add(n.label);
+        if (n.tooltip.isNotEmpty) inside.add(n.tooltip);
+        n.visitChildren(collect);
         return true;
-      });
+      }
+
+      node.visitChildren(collect);
       return (node.label.replaceAll('\n', ' '), inside.join(' '));
     }
 
     expect(heard('bakery'), (
       'bakery models.bakery.example , 12 models Connected',
-      'More',
+      'Edit More',
     ));
     expect(heard('garden'), (
       "garden 10.0.0.4:4000 , 1 model Can't connect The oven is cold "
           'Check that the server runs and that its address is right, then '
           'choose Check again.',
-      'More',
+      'Edit More',
     ));
     d.dispose();
     semantics.dispose();
@@ -95,7 +100,7 @@ void main() {
     final (_, d) = await providersPage(tester, c);
     expect(saying('bakery', .keyRefused), findsOne);
     expect(find.textContaining('no such key'), findsOne);
-    expect(find.text('Choose Change… to paste another key.'), findsOne);
+    expect(find.text('Choose Edit to paste another key.'), findsOne);
     final before = _row(tester, 'bakery');
     c.says.clear();
     // Both controls are in view. pickMore's ensureVisible scrolls even a
@@ -161,7 +166,7 @@ void main() {
     final c = FakeConnections(bakeryAndGarden())..hold = true;
     final (_, d) = await providersPage(tester, c);
     Future<void> move(String address) async {
-      await pickMore(tester, 'bakery', 'Change…');
+      await editProvider(tester, 'bakery');
       await tester.enterText(
         fieldHinted('https://gateway.example.com'),
         address,
@@ -307,20 +312,20 @@ void main() {
     final refused = failing('Refused', failure: 'key_refused');
     final noKey = failing('No key', failure: 'no_key');
     check(stored, _works, .connected, '');
-    check(stored, refused, .keyRefused, 'Choose Change… to paste another key.');
+    check(stored, refused, .keyRefused, 'Choose Edit to paste another key.');
     check(
       variable,
       refused,
       .keyRefused,
-      'Check the key in GARDEN_KEY, or choose Change… to paste one.',
+      'Check the key in GARDEN_KEY, or choose Edit to paste one.',
     );
     // It was sent none.
-    check(none, refused, .noKey, 'Choose Change… to paste a key.');
+    check(none, refused, .noKey, 'Choose Edit to paste a key.');
     check(
       variable,
       noKey,
       .noKey,
-      'Set GARDEN_KEY for your login shell, or choose Change… to paste a key.',
+      'Set GARDEN_KEY for your login shell, or choose Edit to paste a key.',
     );
     check(
       stored,
@@ -353,7 +358,7 @@ void main() {
       stored,
       TestConnectionResponse(),
       .noModels,
-      'If its address is right, choose Change… and add the ids of its models.',
+      'If its address is right, choose Edit and add the ids of its models.',
     );
     check(
       variable,

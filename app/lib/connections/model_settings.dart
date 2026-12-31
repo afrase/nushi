@@ -202,16 +202,13 @@ class ModelSettings extends StatelessWidget {
               ),
             ],
           ),
+          help: api == null
+              ? 'Add an id the server doesn’t list.'
+              : 'Override the API or token limits for one model, or '
+                    'add an id the provider doesn’t list.',
         ),
-        FormNote(
-          api == null
-              ? 'The server lists them. Add the id of one it leaves out.'
-              : of == null
-              ? 'The provider lists its models once it is added. Add the id '
-                    'of one it leaves out.'
-              : 'Set the API or the sizes of single models, or add the id of '
-                    'one the provider doesn’t list.',
-        ),
+        if (of == null && api != null)
+          const FormNote('The provider lists its models once it is added.'),
         for (final m in models)
           FormRow(
             '',

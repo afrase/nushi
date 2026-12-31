@@ -1,5 +1,6 @@
 import 'package:nushi/completion/completion_float.dart';
 import 'package:nushi/connections/prompt_box.dart';
+import 'package:nushi/connections/prompt_tokens.dart';
 import 'package:nushi/connections/template_completions.dart';
 import 'package:nushi/connections/template_preview.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -60,9 +61,11 @@ class _DeshiInstructionsState extends State<DeshiInstructions> {
   @override
   Widget build(BuildContext context) => SettingsGroup(
     title: 'Instructions',
-    about:
-        'New Deshi chats read these in order. Existing chats keep their '
-        'original instructions.',
+    titleEnd: Text(
+      'New chats only',
+      style: NushiTheme.of(context)
+          .ui(NushiTheme.of(context).t.textMuted, size: 12),
+    ),
     actions: [
       if (_templates(widget.daemon))
         TextFieldTapRegion(
@@ -88,7 +91,6 @@ class _DeshiInstructionsState extends State<DeshiInstructions> {
         children: [
           SettingsRow(
             'Your instructions',
-            description: "Read after Nushi's, in every project.",
             setting: _own,
             control: widget._fields.isEmpty
                 ? null
@@ -104,6 +106,12 @@ class _DeshiInstructionsState extends State<DeshiInstructions> {
             preview: _preview,
             sample: _sample,
             lines: const (4, 14),
+            footer: (text) => PromptTokens(
+              widget.daemon,
+              standard: widget.deshis,
+              fixed: widget.nushis,
+              instructions: text,
+            ),
             hint: 'For example: Answer in British English.',
           ),
         ],
@@ -241,12 +249,12 @@ class _SystemPromptState extends State<_SystemPrompt> {
     final reset = own
         ? Button(label: 'Reset', kind: ButtonKind.quiet, onPressed: _reset)
         : null;
-    final fields = _templates(widget.daemon)
-        ? 'Use Go template fields such as {{.Folder}}.'
-        : '{folder}, {system} and {date} are filled in.';
     return SettingsRow(
       'System prompt',
-      description: '${own ? "Custom prompt." : "Default prompt."} $fields',
+      labelEnd: known && !own ? const NotePill('Default', small: true) : null,
+      description: _templates(widget.daemon)
+          ? null
+          : '{folder}, {system} and {date} are filled in.',
       setting: _prompt,
       stackBelow: narrow ? double.infinity : null,
       control: Wrap(
@@ -260,6 +268,7 @@ class _SystemPromptState extends State<_SystemPrompt> {
               toggle: () => setState(() => _preview = !_preview),
             ),
           Button(
+            key: const ValueKey('edit-system-prompt'),
             label: 'Edit',
             tooltip: !known
                 ? _notHere
@@ -345,7 +354,11 @@ class _NushisState extends State<_Nushis> {
       children: [
         SettingsRow(
           "Nushi's instructions",
-          description: 'Read only. Nushi updates them with the app.',
+          labelEnd: tooltip(
+            context,
+            'Read only. Nushi updates these instructions with the app.',
+            Icon(Icons.lock_outline, size: 14, color: t.textMuted),
+          ),
           control: _Fold(
             key: const ValueKey('deshi-instructions-fold'),
             open: _open,

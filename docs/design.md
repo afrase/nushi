@@ -373,9 +373,9 @@ Put labels on the left (13, `text`) and controls on the right. Use `SettingsRow.
 
 Use `AccountRow` (`account_rows.dart`) for GitHub and Jira. Show the icon, account name and `NotePill` status. Put token details and Remove in ⋯.
 
-Use `ProviderRow` for model providers. Show the mark, name, address and model count. Pair status words with a dot (`done` with `textSecondary`, `needs` or `crashed`). Use a ring while status is unknown. Keep the previous label and height during automatic checks. Below 460, place status under the name. Include the server error and recovery action.
+Use `ProviderRow` for model providers. Show the mark, name, address and model count. Use a `NotePill` for the status (`done`, `needs` or `crashed`). Use `muted` while checking or when not checked. Keep the row height during checks. Group Edit with the square ⋯ button and leave a wider gap before the pair. Below 460, place status under the name. Include the server error and recovery action.
 
-Start Add with `ProviderChoice` rows under the group title. Replace Add with Cancel. Ask only for required fields. Expand More options when an optional field has a value. Under Models, let the user pick a listed model and type only the id of an unlisted one. `ModelRow` (`model_settings.dart`) goes from one line to two and three as the room shrinks.
+Start Add with `ProviderChoice` rows under the group title. Replace Add with Cancel. Ask only for required fields. Keep optional fields under More options when adding a provider. Show them directly on Edit. Put Edit beside the status and keep Check again and Delete in ⋯. Put explanations behind info buttons, but keep credential and address warnings visible. Under Models, let the user pick a listed model and type only the id of an unlisted one. `ModelRow` (`model_settings.dart`) goes from one line to two and three as the room shrinks.
 
 The ChatGPT plan has a sign-in in place of a form (`chatgpt.dart`), so its button is in the choice's row. OpenAI sets its words: **Continue with ChatGPT**, **Using ChatGPT plan** at the models and **Manage usage**, which is the primary action when the limit is reached. Put a button that mends a provider under its words (`ProviderRow.help`).
 

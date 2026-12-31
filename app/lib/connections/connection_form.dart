@@ -13,11 +13,7 @@ import 'package:nushi/settings/account_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// The form that adds a model provider of [kind], or changes [from], whose
-/// name stays. It asks only for what the kind needs: a key, and a gateway's
-/// address. What few need is folded under More options, open from the start
-/// when some of it is set: a variable that has the key, a name, the API, and
-/// what single models need: an API of their own, sizes, or an id that the
-/// provider doesn't list.
+/// name stays. The key source decides which field is shown and sent.
 class ConnectionForm extends StatefulWidget {
   const new({
     required this.kind,
@@ -74,8 +70,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
   /// Which a refused save may have changed.
   Connection? get _from => widget.from;
   final _key = TextEditingController();
-  late final _variable = TextEditingController(text: _from?.keyEnv)
-    ..addListener(_typed);
+  late final _variable = TextEditingController(text: _from?.keyEnv);
   late final _address = TextEditingController(
     text: _gateway ? _from?.baseUrl : widget.kind.address,
   )..addListener(_typed);
@@ -84,9 +79,9 @@ class _ConnectionFormState extends State<ConnectionForm> {
   late final List<ModelFields> _models = [
     for (final m in _from?.typed ?? const <TypedModel>[]) ModelFields(m),
   ];
-  late bool _more =
-      _fromVariable || _models.isNotEmpty || widget.apis && _api.isNotEmpty;
+  late bool _fromVariable = _variable.text.trim().isNotEmpty;
   bool _busy = false;
+  bool _more = false;
   String? _error;
 
   /// What the list says anew of the provider while the form is open. A
@@ -108,8 +103,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
     }
   }
 
-  /// The address and the variable as last drawn: the name's hint, the key's
-  /// field and the warnings go by them.
+  /// The name hint and the warnings follow the address.
   void _typed() => setState(() {});
 
   @override
@@ -125,9 +119,6 @@ class _ConnectionFormState extends State<ConnectionForm> {
 
   bool get _gateway => widget.kind == .gateway;
 
-  /// Whether the key is a variable's, not one pasted here.
-  bool get _fromVariable => _variable.text.trim().isNotEmpty;
-
   /// Whether the stored key and the headers were for another server.
   bool get _moved => switch (_from) {
     final c? => originOf(serverOf(c)) != originOf(_address.text),
@@ -142,11 +133,14 @@ class _ConnectionFormState extends State<ConnectionForm> {
       return 'Type the server’s address first';
     }
     if (!_gateway && !_fromVariable && !_keepsKey && _key.text.trim().isEmpty) {
-      return 'Paste a key first';
+      return 'Paste a key or choose Variable first';
     }
-    final wrong = wrongWith(_models);
-    if (wrong != null) _more = true; // where they are
-    return wrong;
+    if (_fromVariable && _variable.text.trim().isEmpty) {
+      return 'Enter the variable name first';
+    }
+    final problem = wrongWith(_models);
+    if (problem != null) _more = true;
+    return problem;
   }
 
   Future<void> _save() async {
@@ -172,7 +166,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
             name: name,
             api: widget.apis ? _api : 'messages', // all an older one knows
             baseUrl: _address.text.trim(),
-            keyEnv: _variable.text.trim(),
+            keyEnv: _fromVariable ? _variable.text.trim() : '',
             typed: [for (final m in _models) ?m.model],
           ),
         ),
@@ -210,27 +204,41 @@ class _ConnectionFormState extends State<ConnectionForm> {
       onSubmitted: _save,
     );
 
-    final variable = _variable.text.trim();
     final key = [
       FormRow(
-        'Key',
-        _fromVariable
-            ? field(null, 'Read from $variable', label: 'Key')
-            : field(
-                _key,
-                _keepsKey
-                    ? 'Stored, paste another to replace it'
-                    : _gateway
-                    ? 'Paste your key, if it needs one'
-                    : 'Paste your key',
-                label: 'Key',
-                secret: true,
-                takesFocus: !_gateway || from != null,
-              ),
+        'API key',
+        KeySource(
+          variable: _fromVariable,
+          onPick: _busy
+              ? null
+              : (value) => setState(() {
+                  _fromVariable = value;
+                  _error = null;
+                }),
+          field: _fromVariable
+              ? field(
+                  _variable,
+                  widget.kind.variable,
+                  label: 'Variable',
+                  takesFocus: true,
+                )
+              : field(
+                  _key,
+                  _keepsKey
+                      ? 'Stored, paste another to replace it'
+                      : _gateway
+                      ? 'Paste your key, if it needs one'
+                      : 'Paste your key',
+                  label: 'Key',
+                  secret: true,
+                  takesFocus: !_gateway || from != null,
+                ),
+        ),
       ),
       FormNote(
         _fromVariable
-            ? 'To paste a key instead, clear the variable under More options.'
+            ? 'Deshi reads this variable from your login shell. '
+                  'Commands it runs can read it too.'
             : tokenKept,
       ),
       if (_moved && from!.hasKey && !_fromVariable)
@@ -250,7 +258,6 @@ class _ConnectionFormState extends State<ConnectionForm> {
           takesFocus: from == null,
         ),
       ),
-      const FormNote('The base URL the gateway gave you.'),
       if (Uri.tryParse(_address.text.trim())?.scheme == 'http')
         const FormNote(
           'HTTP sends your chats and any key to this server without '
@@ -264,20 +271,7 @@ class _ConnectionFormState extends State<ConnectionForm> {
           warns: true,
         ),
     ];
-    final more = [
-      FormRow(
-        'Variable',
-        field(
-          _variable,
-          widget.kind.variable,
-          label: 'Variable',
-          takesFocus: _from?.keyEnv.isNotEmpty ?? false,
-        ),
-      ),
-      const FormNote(
-        'Enter the variable name. Deshi reads the key from your login '
-        'shell’s environment. Commands Deshi runs can access it too.',
-      ),
+    final options = [
       if (from == null)
         FormRow(
           'Name',
@@ -293,10 +287,11 @@ class _ConnectionFormState extends State<ConnectionForm> {
               onPick: _busy ? null : (api) => setState(() => _api = api),
             ),
           ),
-        ),
-        const FormNote(
-          'Automatic finds the one that works. Choose one if replies lack '
-          'thinking or effort has no effect.',
+          help:
+              'Automatic uses the model list, past results and the public '
+              'catalog. With no hints, Deshi tries Responses first, then '
+              'Messages and Chat Completions if the server rejects the API. '
+              'Choose an API if replies lack thinking or effort has no effect.',
         ),
       ],
       ModelSettings(
@@ -318,48 +313,48 @@ class _ConnectionFormState extends State<ConnectionForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            from != null
-                ? 'Change ${from.name}'
-                : _gateway
-                ? 'Add a gateway or other server'
-                : 'Add ${widget.kind.title}',
-            style: theme.ui(t.text, weight: FontWeight.w600),
-          ),
-          Text(
-            _gateway
-                ? widget.kind.takes(apis: widget.apis)
-                : 'Your key goes to ${widget.kind.address}.',
-            style: muted,
-          ),
+          if (from == null)
+            Text(
+              _gateway
+                  ? 'Add a gateway or other server'
+                  : 'Add ${widget.kind.title}',
+              style: theme.ui(t.text, weight: FontWeight.w600),
+            ),
+          if (!_gateway)
+            Text('Your key goes to ${widget.kind.address}.', style: muted),
           if (_gateway) ...address,
           ...key,
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Semantics(
-              expanded: _more,
-              child: Tap(
-                onTap: () => setState(() => _more = !_more),
-                padding: const EdgeInsets.fromLTRB(0, 5, 8, 5),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
-                  children: [
-                    TurnChevron(open: _more, color: t.textSecondary),
-                    Text('More options', style: theme.ui(t.textSecondary)),
-                  ],
+          if (from == null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                expanded: _more,
+                child: Tap(
+                  onTap: () => setState(() => _more = !_more),
+                  padding: const EdgeInsets.fromLTRB(0, 5, 8, 5),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      TurnChevron(open: _more, color: t.textSecondary),
+                      Text('More options', style: theme.ui(t.textSecondary)),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Disclosure(
-            open: _more,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: more,
-            ),
-          ),
+          ],
+          if (from == null)
+            Disclosure(
+              open: _more,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: options,
+              ),
+            )
+          else
+            ...options,
           if (_error case final e?)
             Padding(
               padding: const EdgeInsets.only(top: 8),

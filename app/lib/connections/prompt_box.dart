@@ -18,7 +18,7 @@ import 'package:nushi/theme/theme.dart';
 
 /// What was typed and not saved, by daemon and setting: there again with the
 /// page.
-final _typed = Expando<Map<String, String>>('texts for Deshi');
+final _typed = Expando<Map<String, ValueNotifier<String?>>>('texts for Deshi');
 
 /// A long text of the settings file in a box, with Cancel and Save under it
 /// while it is [editing]. It is saved by a press and not as it is typed: a chat
@@ -37,6 +37,7 @@ class PromptBox extends StatefulWidget {
     this.standard = '',
     this.hint,
     this.advice = '',
+    this.footer,
     this.code = false,
     this.editing = true,
     this.onDone,
@@ -57,6 +58,7 @@ class PromptBox extends StatefulWidget {
 
   /// What to mind while editing, beside the buttons.
   final String advice;
+  final Widget Function(String text)? footer;
 
   /// In the code font.
   final bool code;
@@ -68,13 +70,17 @@ class PromptBox extends StatefulWidget {
   /// After Save or Cancel, for one that isn't always [editing].
   final VoidCallback? onDone;
 
+  /// Watch drafts even while a prompt is folded or its editor is gone.
+  static ValueNotifier<String?> draft(Daemon daemon, String setting) =>
+      (_typed[daemon] ??= {})[setting] ??= ValueNotifier(null);
+
   /// Whether something typed for [setting] waits to be saved.
   static bool unsaved(Daemon daemon, String setting) =>
-      _typed[daemon]?.containsKey(setting) ?? false;
+      draft(daemon, setting).value != null;
 
   /// Gives up what was typed for [setting].
   static void forget(Daemon daemon, String setting) =>
-      _typed[daemon]?.remove(setting);
+      draft(daemon, setting).value = null;
 
   @override
   State<PromptBox> createState() => _PromptBoxState();
@@ -83,11 +89,14 @@ class PromptBox extends StatefulWidget {
 class _PromptBoxState extends State<PromptBox> {
   late final int _most = settingInfo(widget.setting)!.maxLength!;
   late final SettingsFileLink _file = widget.daemon.settingsFile;
-  late final Map<String, String> _drafts = _typed[widget.daemon] ??= {};
+  late final ValueNotifier<String?> _typedHere = PromptBox.draft(
+    widget.daemon,
+    widget.setting,
+  );
   late String _kept = _inFile;
   late final _text = PromptText(system: widget.setting == 'deshi.prompt')
     ..fields = widget.fields
-    ..text = _drafts[widget.setting] ?? _kept;
+    ..text = _typedHere.value ?? _kept;
   final _focus = FocusNode();
   late final _suggestions = TemplateCompletions(_text, _focus);
 
@@ -172,11 +181,7 @@ class _PromptBoxState extends State<PromptBox> {
   }
 
   void _edited() {
-    if (_changed) {
-      _drafts[widget.setting] = _text.text;
-    } else {
-      _drafts.remove(widget.setting);
-    }
+    _typedHere.value = _changed ? _text.text : null;
     _checkDraft();
     setState(() => _saved = _saved && !_changed);
   }
@@ -347,8 +352,11 @@ class _PromptBoxState extends State<PromptBox> {
               children: [
                 Icon(Icons.check, size: 14, color: t.textMuted),
                 Text('Saved', style: theme.ui(t.textMuted, size: 12)),
+                if (widget.footer case final footer?)
+                  Flexible(child: footer(_text.text)),
               ],
             ),
+            false when widget.footer != null => widget.footer!(_text.text),
             false => Text(
               widget.fields.isEmpty
                   ? widget.advice

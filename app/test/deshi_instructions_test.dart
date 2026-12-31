@@ -66,6 +66,40 @@ bool _canSave(WidgetTester tester) =>
 void main() {
   setUpAll(loadFonts);
 
+  testWidgets('input token estimate follows both drafts, including a folded '
+      'prompt, without saving', (tester) async {
+    final (fake, d) = await _page(tester);
+    final fixture = FakeConnections();
+    final fixed = (fixture.prompt.length / 4).ceil();
+    final standard = (fixture.deshisPrompt.length / 4).ceil();
+    Finder total(int editable) =>
+        find.text('≈ ${editable + fixed} input tokens');
+    expect(total(standard), findsOne);
+    await tester.enterText(find.byKey(_own), '  Bake bread.  ');
+    await tester.pump();
+    expect(total(standard + 3), findsOne);
+    await tester.tap(find.byKey(const ValueKey('edit-system-prompt')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_prompt), 'Bake');
+    await tester.pump();
+    expect(total(4), findsOne);
+    await tester.tap(find.byKey(_promptFold));
+    await tester.pumpAndSettle();
+    await tester.tap(total(4));
+    await tester.pumpAndSettle();
+    expect(find.text('Estimated input tokens'), findsOne);
+    expect(find.text('1'), findsOne);
+    expect(find.text('3'), findsOne);
+    expect(find.text('$fixed'), findsOne);
+    await tester.tap(find.byKey(_promptFold));
+    await tester.pumpAndSettle();
+    await tester.tap(_inPrompt('Cancel'));
+    await tester.pumpAndSettle();
+    expect(total(standard + 3), findsOne);
+    expect(fake.settingsEdits, isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets(
     'the template reference gives a condition to copy into either box',
     (tester) async {
@@ -120,7 +154,7 @@ void main() {
         )
         .open;
     expect(open(), isFalse);
-    expect(find.textContaining('New Deshi chats'), findsOne);
+    expect(find.text('New chats only'), findsOne);
     final button = find.byKey(_fold);
     final at = tester.getRect(button);
     await tester.tap(button);
@@ -146,12 +180,18 @@ void main() {
         matching: find.byType(EditableText),
       ),
     );
-    final (at, edit) = (words(), tester.getRect(buttonLabeled('Edit')));
-    await tester.tap(buttonLabeled('Edit'));
+    final (at, edit) = (
+      words(),
+      tester.getRect(find.byKey(const ValueKey('edit-system-prompt'))),
+    );
+    await tester.tap(find.byKey(const ValueKey('edit-system-prompt')));
     await tester.pumpAndSettle();
     expect(box().readOnly, isFalse);
     expect(words(), at);
-    expect(tester.getRect(buttonLabeled('Edit')), edit);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('edit-system-prompt'))),
+      edit,
+    );
     expect(
       find.textContaining('Your text replaces the entire default prompt.'),
       findsOne,
@@ -172,7 +212,7 @@ void main() {
   testWidgets('a text in its place is marked, survives another prompt of '
       "Deshi's, and Reset asks and takes it away", (tester) async {
     final (fake, d) = await _page(tester);
-    await tester.tap(buttonLabeled('Edit'));
+    await tester.tap(find.byKey(const ValueKey('edit-system-prompt')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(_prompt), 'You bake in {{.Folder}}.');
     await tester.pump();
@@ -183,7 +223,7 @@ void main() {
     const mark = ValueKey('setting-changed $_promptId');
     expect(find.byKey(mark), findsOne);
     // Edited again, the advice is there and nothing is said to be saved.
-    await tester.tap(buttonLabeled('Edit'));
+    await tester.tap(find.byKey(const ValueKey('edit-system-prompt')));
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsNothing);
     expect(
@@ -192,7 +232,8 @@ void main() {
     );
     await tester.tap(_inPrompt('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Custom prompt.'), findsOne);
+    expect(find.text('Default'), findsNothing);
+    expect(find.byKey(mark), findsOne);
 
     await tester.tap(buttonLabeled('Reset'));
     await tester.pumpAndSettle();
@@ -216,7 +257,7 @@ void main() {
       fake.settingsValues[_promptId] = '"You bake."';
       fake.settingsChanged();
       await tester.pumpAndSettle();
-      await tester.tap(buttonLabeled('Edit'));
+      await tester.tap(find.byKey(const ValueKey('edit-system-prompt')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(_prompt), text);
       await tester.pump();
@@ -234,14 +275,14 @@ void main() {
   testWidgets('what was typed is there again after Hide, and after the page '
       'was left', (tester) async {
     final (_, d) = await _page(tester);
-    await tester.tap(buttonLabeled('Edit'));
+    await tester.tap(find.byKey(const ValueKey('edit-system-prompt')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(_prompt), 'You bake');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(_promptFold));
     await tester.pumpAndSettle();
     expect(find.byKey(_prompt), findsNothing);
-    await tester.tap(buttonLabeled('Edit'));
+    await tester.tap(find.byKey(const ValueKey('edit-system-prompt')));
     await tester.pumpAndSettle();
     expect(find.text('You bake'), findsOne);
     await pumpSettings(tester, d, SettingsSection.logs);
@@ -390,6 +431,8 @@ void main() {
         list.complete(c.answer(ListConnectionsRequest()));
         await tester.pumpAndSettle();
         await look('none');
+        await tapInSight(tester, find.textContaining('input tokens'));
+        await look('tokens');
         await tapInSight(tester, buttonLabeled('Show example'));
         await look('context');
         await tapInSight(tester, buttonLabeled('Done'));
@@ -414,7 +457,10 @@ void main() {
         await tapInSight(tester, find.byKey(_fold));
         await tapInSight(tester, find.byKey(_promptFold));
         await look('prompt_shown');
-        await tapInSight(tester, buttonLabeled('Edit'));
+        await tapInSight(
+          tester,
+          find.byKey(const ValueKey('edit-system-prompt')),
+        );
         await look('prompt_edited');
         const intro =
             'You are a coding agent working in {{.Folder}} on {{.System}}.\n'
@@ -478,7 +524,10 @@ void main() {
         await tester.pumpAndSettle();
         await tapInSight(tester, _inPrompt('Save'));
         await look('prompt_changed');
-        await tapInSight(tester, buttonLabeled('Edit'));
+        await tapInSight(
+          tester,
+          find.byKey(const ValueKey('edit-system-prompt')),
+        );
         await look('prompt_edited_again');
         await tapInSight(tester, _inPrompt('Cancel'));
         await tapInSight(tester, find.byKey(_promptFold));

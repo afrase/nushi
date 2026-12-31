@@ -95,6 +95,33 @@ Widget tooltip(
   );
 }
 
+/// Help that opens on hover or activation. For a [diagram], [message]
+/// describes the same information to a screen reader.
+Widget helpTooltip({
+  required String message,
+  required Widget Function(VoidCallback show) builder,
+  Widget? diagram,
+}) {
+  final trigger = Builder(
+    builder: (context) => builder(
+      () => context
+          .findAncestorStateOfType<TooltipState>()!
+          .ensureTooltipVisible(),
+    ),
+  );
+  return Tooltip(
+    message: diagram == null ? message : null,
+    richMessage: diagram == null ? null : WidgetSpan(child: diagram),
+    excludeFromSemantics: diagram != null,
+    constraints: const BoxConstraints(maxWidth: 300),
+    padding: const EdgeInsets.all(12),
+    preferBelow: false,
+    child: diagram == null
+        ? trigger
+        : Semantics(tooltip: message, child: trigger),
+  );
+}
+
 /// A tooltip's key's grey: its words' muted grey, a step further back.
 Color tooltipKey(Tokens t) => t.textMuted.withValues(alpha: 0.6);
 

@@ -51,14 +51,24 @@ class ProviderFrame extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
-                children: [title, under, if (!beside) ?status],
+                children: [
+                  title,
+                  under,
+                  if (!beside && status != null) ...[
+                    const SizedBox(height: 4),
+                    status!,
+                  ],
+                ],
               ),
             ),
             if (beside && status != null) ...[
               const SizedBox(width: 12),
               status!,
             ],
-            if (end case final end?) ...[const SizedBox(width: 8), end],
+            if (end case final end?) ...[
+              SizedBox(width: beside && status != null ? 14 : 8),
+              end,
+            ],
           ],
         ),
       );
@@ -104,6 +114,7 @@ class ProviderRow extends StatelessWidget {
     required this.found,
     required this.checking,
     required this.more,
+    required this.onEdit,
     super.key,
     this.help,
   });
@@ -112,6 +123,7 @@ class ProviderRow extends StatelessWidget {
   final Found? found;
   final bool checking;
   final List<MenuEntry> more;
+  final VoidCallback? onEdit;
 
   /// What helps, under the words that say what is wrong.
   final Widget? help;
@@ -126,7 +138,7 @@ class ProviderRow extends StatelessWidget {
     final models = found?.said?.models ?? c.models;
     final words = found?.words ?? '';
     final advice = found?.adviceFor(c) ?? '';
-    // One thing to a screen reader, with its button in it.
+    // One thing to a screen reader, with its buttons in it.
     return Semantics(
       container: true,
       child: Column(
@@ -160,11 +172,28 @@ class ProviderRow extends StatelessWidget {
               key: ValueKey('provider-state-${c.name}'),
               checking ? null : found?.stateOf(c) ?? .notChecked,
             ),
-            end: MenuIcon(
-              Icons.more_horiz,
-              key: ValueKey('provider-more-${c.name}'),
-              tooltip: 'More',
-              entries: more,
+            end: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                if (!c.hasChatGpt())
+                  Button(
+                    key: ValueKey('provider-edit-${c.name}'),
+                    icon: Icons.edit_outlined,
+                    label: 'Edit',
+                    onPressed: onEdit,
+                  ),
+                Menu(
+                  key: ValueKey('provider-more-${c.name}'),
+                  entries: more,
+                  builder: (context, open) => Button(
+                    label: '',
+                    icon: Icons.more_horiz,
+                    tooltip: 'More',
+                    onPressed: open,
+                  ),
+                ),
+              ],
             ),
           ),
           EaseSize(
@@ -200,42 +229,22 @@ class ProviderRow extends StatelessWidget {
   }
 }
 
-/// How a provider is: a dot and a word or two, both in the state's color;
-/// [state] is null while it is being asked, a quiet Checking with no dot's
-/// fill, still, as nobody pressed for it.
+/// Status is a label, not a third action. Null while checking.
 class _Status extends StatelessWidget {
   const new(this.state, {super.key});
 
   final ProviderState? state;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    final (dot, ink) = switch (state) {
-      .connected => (t.done, t.textSecondary),
-      .keyRefused || .cantConnect || .notWorking => (t.crashed, t.crashed),
-      .noKey || .signInNeeded || .noModels || .busy => (t.needs, t.needs),
-      .notChecked || null => (t.idle, t.textMuted),
-    };
-    final known = state != null && state != .notChecked;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: known ? dot : null,
-            border: known ? null : Border.all(color: dot, width: 1.5),
-          ),
-        ),
-        const SizedBox(width: 7),
-        Text(state?.words ?? 'Checking', style: theme.ui(ink, size: 12)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => NotePill(
+    state?.words ?? 'Checking',
+    tone: switch (state) {
+      .connected => .done,
+      .keyRefused || .cantConnect || .notWorking => .crashed,
+      .noKey || .signInNeeded || .noModels || .busy => .needs,
+      .notChecked || null => .muted,
+    },
+  );
 }
 
 /// A provider on its way, as the shape of its row.

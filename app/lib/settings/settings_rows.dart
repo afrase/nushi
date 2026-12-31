@@ -297,6 +297,7 @@ class SettingsGroup extends StatelessWidget {
     super.key,
     this.title,
     this.about,
+    this.titleEnd,
     this.footer,
     this.empty,
     this.busy = false,
@@ -312,6 +313,7 @@ class SettingsGroup extends StatelessWidget {
   final String? setting;
   final List<Widget> actions;
   final String? about;
+  final Widget? titleEnd;
   final Widget? footer;
   final String? empty;
   final bool busy;
@@ -400,13 +402,14 @@ extension on SettingsGroup {
         spacing: 8,
         children: [
           Expanded(
-            child: changed == null
+            child: changed == null && titleEnd == null
                 ? words
                 : Row(
                     spacing: 8,
                     children: [
                       Flexible(child: words),
-                      level(changed, NotePill.smallHeight),
+                      if (changed != null) level(changed, NotePill.smallHeight),
+                      ?titleEnd,
                     ],
                   ),
           ),
@@ -434,6 +437,7 @@ class SettingsRow extends StatelessWidget {
     this.label, {
     super.key,
     this.description,
+    this.labelEnd,
     this.control,
     this.descriptionColor,
     this.descriptionLines,
@@ -444,6 +448,7 @@ class SettingsRow extends StatelessWidget {
   });
 
   final String label;
+  final Widget? labelEnd;
 
   /// The settings file's id of the setting the row is (ADR 0166): it then
   /// shows Changed while the file sets it away from its default, and has
@@ -477,7 +482,17 @@ class SettingsRow extends StatelessWidget {
   Widget _row(BuildContext context, Widget? changed, Widget? more) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final name = Text(label, style: theme.ui(t.text));
+    final text = Text(label, style: theme.ui(t.text));
+    final name = labelEnd == null
+        ? text
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 5,
+            children: [
+              Flexible(child: text),
+              ?labelEnd,
+            ],
+          );
     final pill = changed ?? const _ChangedRoom();
     Widget words({bool pillBelow = false}) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
