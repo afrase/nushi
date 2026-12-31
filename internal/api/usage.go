@@ -35,7 +35,7 @@ func (s *server) GetUsage(ctx context.Context, req *connect.Request[nushiv1.GetU
 		}
 		r = withoutChats(r, hidden)
 	}
-	return connect.NewResponse(reportProto(r)), nil
+	return connect.NewResponse(reportProto(r, time.Now())), nil
 }
 
 // withoutChats is r without the rows of chats no list shows now (the
@@ -67,15 +67,11 @@ func msTime(ms int64) time.Time {
 	return time.UnixMilli(ms)
 }
 
-func reportProto(r model.UsageReport) *nushiv1.GetUsageResponse {
+func reportProto(r model.UsageReport, now time.Time) *nushiv1.GetUsageResponse {
 	out := &nushiv1.GetUsageResponse{Totals: totalsProto(r.Totals), Days: groupsProto(r.Days), Agents: groupsProto(r.Agents), Models: groupsProto(r.Models),
-		Folders: groupsProto(r.Folders), NoCost: r.NoCost, Earliest: unixMs(r.Earliest)}
+		Folders: groupsProto(r.Folders), NoCost: r.NoCost, Earliest: unixMs(r.Earliest), Limits: olderLimits(r.Limits, now)}
 	for _, c := range r.Chats {
 		out.Chats = append(out.Chats, &nushiv1.UsageChat{ChatId: c.ID, Title: c.Title, Agent: c.Agent, Totals: totalsProto(c.UsageTotals)})
-	}
-	for _, l := range r.Limits {
-		out.Limits = append(out.Limits, &nushiv1.UsageLimit{Agent: l.Agent, Kind: l.Kind, Status: l.Status, Utilization: l.Utilization,
-			ResetsAt: unixMs(l.ResetsAt), Seen: unixMs(l.Seen)})
 	}
 	return out
 }

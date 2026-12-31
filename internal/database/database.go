@@ -129,6 +129,25 @@ var compatible = []struct{ key, sql string }{
 	// Older daemons name every column they insert. Their turns and those
 	// already stored have no estimate, not a zero price.
 	{"turn_estimate_usd", `ALTER TABLE turns ADD COLUMN estimated_usd REAL`},
+	// An account can have several limits, each with windows of the same
+	// kinds, which the key of the limits table can't tell apart (ADR
+	// 0183). Older daemons go on with that table; its rows start this one,
+	// but for those of no window, which had nothing to show.
+	{"account_limits", `CREATE TABLE account_limits (
+		agent       TEXT NOT NULL,
+		id          TEXT NOT NULL,              -- the limit, as the agent names it
+		kind        TEXT NOT NULL,              -- its window, as the agent names it
+		name        TEXT NOT NULL,
+		minutes     INTEGER NOT NULL,           -- the window's length, 0 when not known
+		status      TEXT NOT NULL,
+		utilization REAL,
+		resets_at   INTEGER,                    -- ms since the epoch
+		seen        INTEGER NOT NULL,           -- when the agent reported it
+		PRIMARY KEY (agent, id, kind)
+	) STRICT;
+	INSERT INTO account_limits (agent, id, kind, name, minutes, status, utilization, resets_at, seen)
+		SELECT agent, '', kind, '', CASE WHEN kind = 'five_hour' THEN 300 WHEN kind LIKE 'seven_day%' THEN 10080 ELSE 0 END, status, utilization, resets_at, seen
+		FROM limits WHERE kind != ''`},
 }
 
 // repair runs each compatible change missing from this file in one

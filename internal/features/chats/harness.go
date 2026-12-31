@@ -100,7 +100,7 @@ type UsageReader interface {
 	// names none.
 	UsageModel(meta Meta) string
 	// Limits are the account limits a usage report's _meta carries, as the
-	// agent reported them (Agent and Seen left to the chat); none when it
+	// agent reported them (Agent and Seen left to the meter); none when it
 	// carries none.
 	Limits(meta Meta) []model.Limit
 }

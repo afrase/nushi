@@ -271,29 +271,6 @@ func TestLastTotal(t *testing.T) {
 	}
 }
 
-// Each agent's limit of each kind is its latest, kept across opens.
-func TestLimits(t *testing.T) {
-	d, path := open(t)
-	ctx := t.Context()
-	used := 0.9
-	seen := time.UnixMilli(time.Now().UnixMilli())
-	resets := time.UnixMilli(1_700_000_000_000)
-	testcheck.NoErr(t, d.SetLimits(ctx, []model.Limit{{Agent: "claude", Kind: "five_hour", Status: "allowed", Seen: seen}}))
-	testcheck.NoErr(t, d.SetLimits(ctx, []model.Limit{{Agent: "claude", Kind: "five_hour", Status: "allowed_warning", Utilization: &used, ResetsAt: resets, Seen: seen},
-		{Agent: "claude", Kind: "seven_day", Status: "allowed", Seen: seen}}))
-	testcheck.NoErr(t, d.Close())
-	d, err := Open(path)
-	testcheck.NoErr(t, err)
-	t.Cleanup(func() { _ = d.Close() })
-	r, err := d.Usage(ctx, time.Time{}, time.Time{}, time.UTC, 20)
-	testcheck.NoErr(t, err)
-	want := []model.Limit{{Agent: "claude", Kind: "five_hour", Status: "allowed_warning", Utilization: &used, ResetsAt: resets, Seen: seen},
-		{Agent: "claude", Kind: "seven_day", Status: "allowed", Seen: seen}}
-	if !reflect.DeepEqual(r.Limits, want) {
-		t.Errorf("limits %s", testcheck.JSON(t, r.Limits))
-	}
-}
-
 // Writers on two opens of the file at once all land: the busy timeout
 // waits out the other's lock.
 func TestConcurrentWriters(t *testing.T) {

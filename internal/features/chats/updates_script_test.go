@@ -148,7 +148,7 @@ func (o *scriptOut) DeleteSession(string) error            { return nil }
 
 func (o *scriptOut) Turn(u model.TurnUsage) { o.line("meter turn", u) }
 
-func (o *scriptOut) Limits(agent string, l []model.Limit) { o.line("meter limits "+agent, l) }
+func (o *scriptOut) Limits(r model.LimitsReport) { o.line("meter limits", r) }
 
 func (o *scriptOut) SetCommands(agent string, cmds []model.Command) error {
 	o.line("remembered "+agent, cmds)

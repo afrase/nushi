@@ -88,7 +88,7 @@ type UsageTold struct {
 	Currency     string
 	Before       *float64 // what the session had cost before the turn, when told (SpentBefore)
 	Model        string   // the model the figures are of; "" when not told
-	Limits       []Limit  // the account's, their Agent and Seen left to the chat
+	Limits       []Limit  // the account's, their Agent and Seen left to the meter
 }
 
 // Titled says the agent titled its session.

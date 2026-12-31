@@ -17,7 +17,7 @@ import (
 type fakeMeter struct {
 	mu     sync.Mutex
 	turns  []model.TurnUsage
-	limits []model.Limit
+	limits []model.LimitsReport
 }
 
 func (m *fakeMeter) Turn(t model.TurnUsage) {
@@ -26,13 +26,10 @@ func (m *fakeMeter) Turn(t model.TurnUsage) {
 	m.turns = append(m.turns, t)
 }
 
-func (m *fakeMeter) Limits(agent string, l []model.Limit) {
+func (m *fakeMeter) Limits(r model.LimitsReport) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for i := range l {
-		l[i].Agent = agent
-	}
-	m.limits = append(m.limits, l...)
+	m.limits = append(m.limits, r)
 }
 
 // told is the turns told, without their times (At, Began), which are now.
@@ -81,7 +78,8 @@ func TestATurnIsMetered(t *testing.T) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.limits) != 1 || m.limits[0].Agent != "claude" || m.limits[0].Kind != "five_hour" || m.limits[0].Status != "allowed_warning" || m.limits[0].Seen.IsZero() {
+	limits := []model.LimitsReport{{Agent: "claude", State: model.LimitsRead, Limits: []model.Limit{{Kind: "five_hour", Status: "allowed_warning"}}}}
+	if !reflect.DeepEqual(m.limits, limits) {
 		t.Errorf("limits %+v", m.limits)
 	}
 }

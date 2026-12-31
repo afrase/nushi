@@ -78,22 +78,6 @@ type UsageRow struct {
 	Estimate *float64 // estimated USD, including a known zero; nil if unavailable
 }
 
-// Limit is an account limit an agent reported of itself (Claude's rate
-// limits): Nushi never asks a service for it (ADR 0136).
-type Limit struct {
-	Agent string
-	// Kind is the limit's window as the agent names it ("five_hour",
-	// "seven_day"); "" when it doesn't say.
-	Kind string
-	// Status is the agent's word on it: "allowed", "allowed_warning",
-	// "rejected".
-	Status string
-	// Utilization is how much of it is used, 0 to 1; nil when not said.
-	Utilization *float64
-	ResetsAt    time.Time // zero when not said
-	Seen        time.Time // when the agent reported it
-}
-
 // UsageTotals sums turns: their cost by currency, their tokens, and how
 // many turns they were.
 type UsageTotals struct {

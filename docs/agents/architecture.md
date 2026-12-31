@@ -53,7 +53,7 @@ Declare native interfaces beside their callers, for example `speller.dart`, `ale
 | Integrations and chat tools | `jira`, `github`, `preview` (`show`, ADR 0068), `otherchats` (agents read, message and change other chats, ADRs 0158, 0170 and 0174) |
 | Local services | `terminals`, `memory`, `servers` (ADR 0098) |
 | Idle restart and releases | `restart` (ADR 0056), `updates` |
-| Turn cost and account limits | `usage` (ADR 0136) |
+| Turn cost and account limits | `usage` (ADR 0136, 0183) |
 
 ### Agents and libraries
 

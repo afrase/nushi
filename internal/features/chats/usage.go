@@ -11,12 +11,12 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// Meter takes what each turn used and the account limits agents report
-// (internal/features/usage, ADR 0136). Neither call may wait: they are made
-// under the chat's lock.
+// Meter takes what each turn used and what agents say of their account's
+// limits (internal/features/usage, ADR 0136 and 0183). Neither call may
+// wait: they are made under the chat's lock.
 type Meter interface {
 	Turn(model.TurnUsage)
-	Limits(agent string, limits []model.Limit)
+	Limits(model.LimitsReport)
 }
 
 // Prices shares the public model catalog across agents. RefreshPrices
@@ -78,11 +78,7 @@ func (c *chat) usageToldLocked(e model.UsageTold) {
 		c.usageModel = e.Model
 	}
 	if len(e.Limits) > 0 && c.svc.meter != nil {
-		now := time.Now()
-		for i := range e.Limits {
-			e.Limits[i].Seen = now
-		}
-		c.svc.meter.Limits(c.kind.Name, e.Limits)
+		c.svc.meter.Limits(model.LimitsReport{Agent: c.kind.Name, State: model.LimitsRead, Limits: e.Limits})
 	}
 	c.usageChangedLocked()
 }
