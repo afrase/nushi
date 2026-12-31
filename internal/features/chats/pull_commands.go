@@ -72,7 +72,7 @@ func InspectCall(it *model.Item) (string, PullActions) {
 	file := parseShell(script)
 	summary := ""
 	if show {
-		summary = outline(file)
+		summary = commandSummary(file)
 	}
 	if completed && file != nil {
 		actions.scan(file)

@@ -167,7 +167,7 @@ Any process running as you can read Nushi's transcript copies, just as it can re
   - Startup clears temporary files left by crashes. Logs include only counts, sizes and chat IDs. `TestNothingPrivateLogged` covers writing, merging and clearing.
 - **Reads:** A rewind fork can use an agent message ID from the copy.
 - **Sends:** Clients, including paired phones, receive transcripts without `LongInput`. Agents receive no copy except through another chat's `chat_read`.
-  - The daemon parses masked command input locally for the tool row label sent to clients. It does not run the script or expand shell variables.
+  - The daemon parses masked command input locally for the tool row label sent to clients. Collapsed labels can include filenames, search terms and test targets. Nushi does not open the named files, run the script or expand shell variables to produce a label. Permission prompts never use these labels.
 - **Limits:** Paths use checked chat IDs or image SHA-256 hashes. The folder's `os.Root` confines access even if someone plants a link.
   - `internal/secrets` applies the same input masking as the log and tool row. It masks known token formats anywhere, including key names.
   - Secret-like keys mask all nested values, including numbers and booleans. `secrets.NotSecret` exempts exact token count, tokenizer and key path names, ignoring case, `_` and `-`.
