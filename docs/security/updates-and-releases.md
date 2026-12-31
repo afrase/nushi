@@ -33,14 +33,14 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
 - **Limits:** Tag resolution, builds and `report` use read-only tokens. Only `draft`, `publish`, `undraft` and `withdraw` have `contents: write`. They run workflow steps and pinned actions without a repository checkout.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), [ADR 0108](../adr/0108-beta-versions.md), `.github/workflows/release.yml`.
 
-### Casks and the tap token (`casks`, `tap`)
+### Casks and the tap deploy key (`casks`, `tap`)
 
 - **Runs:** The first `casks` step uses a read-only token to check the latest release and newest beta. The current release must qualify at `draft` and remain current.
   - `casks` retrieves the tag and runs `tools/cask.sh` without a token in its environment. The script selects casks, generates their text from `packaging/homebrew/nushi.rb` and uploads an artifact.
   - `tap` accepts only regular files for `nushi` and `nushi@beta` and pushes them to the tap.
-- **Limits:** Only `tap` receives `HOMEBREW_TAP_TOKEN`, a fine-grained token scoped to that repository. It has no repository token, checkout or tagged build code.
+- **Limits:** Only `tap` uses the `homebrew` environment. It permits release tags (`v*`) and manual runs from `main`. The checkout action uses `HOMEBREW_TAP_SSH_KEY` to fetch and push the tap over SSH. The job has no Nushi checkout or repository token permissions.
   - Separate jobs prevent code on a runner with sudo from surviving into a later step and reading its environment.
-- **Not covered:** The tag still controls the cask text and the app.
+- **Not covered:** The tag still controls the cask text and the app. The SSH deploy key can write the whole tap, not just the two casks. Deshi’s release job shares the key. Revoking it stops both publishers.
 - **See:** [ADR 0055](../adr/0055-releases-and-the-homebrew-cask.md), `.github/workflows/release.yml`, `tools/cask.sh`, `packaging/homebrew/nushi.rb`.
 
 ### Linux golden images
