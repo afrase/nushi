@@ -319,7 +319,7 @@ func TestTheSystemPrompt(t *testing.T) {
 		return sent.System
 	}
 	first := g.chat()
-	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n"+nushis+"\n\nFrom the user, for every chat:\nWater at dusk in "+g.folder+".\nNever at noon.") || !strings.HasPrefix(got, defaultPrompt()) {
+	if got := system(first, "m-1"); !strings.HasSuffix(got, "\n"+nushis+"\n\nUser instructions:\nWater at dusk in "+g.folder+".\nNever at noon.") || !strings.HasPrefix(got, defaultPrompt()) {
 		t.Errorf("the system prompt is %q", got)
 	}
 	own = `{{if ne .Program "Nushi"}}Water.{{end}}`
@@ -357,7 +357,7 @@ func TestAReplacedPrompt(t *testing.T) {
 	g.pick(s.SessionID, modelOption, "shed/rose-1")
 	g.follow(s.SessionID)
 	_, nushis := g.host.Prompts()
-	want := "You garden in " + g.folder + ". {Mulch} stays.\n\n" + nushis + "\n\nFrom the user, for every chat:\nWater at dusk."
+	want := "You garden in " + g.folder + ". {Mulch} stays.\n\n" + nushis + "\n\nUser instructions:\nWater at dusk."
 	if got := system(s.SessionID, "m-2"); got != want {
 		t.Errorf("the system prompt is %q, not %q", got, want)
 	}

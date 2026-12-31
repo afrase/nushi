@@ -334,7 +334,7 @@ func TestDeshisSystemPrompt(t *testing.T) {
 		t.Errorf("the chat from before has %q", got)
 	}
 	testcheck.Write(t, filepath.Join(b.folder, ".git"), "")
-	want := "You bake in " + b.folder + ".\n\n" + told.Prompt + "\n\nFrom the user, for every chat:\nWeigh the flour in " + filepath.Base(b.folder) + ".\nTwice."
+	want := "You bake in " + b.folder + ".\n\n" + told.Prompt + "\n\nUser instructions:\nWeigh the flour in " + filepath.Base(b.folder) + ".\nTwice."
 	if got := system(deshiChat(b.app, b.folder)); got != want {
 		t.Errorf("a new one has %q", got)
 	}
