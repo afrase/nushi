@@ -15,30 +15,8 @@ import (
 // doesn't take it (asked 2026-11-16: "When opening a new chat it
 // shouldn't include any PRs"; ADR 0059's amendment).
 
-// opensPull says a tool call's text (callText) opens a pull request: it
-// ran gh pr create, or was a create_pull_request tool (GitHub's MCP
-// server's). The app's opensPull (pull_commands.dart) reads it the same
-// way; both sides' tests read testdata/pull_calls.json.
-func opensPull(what string) bool {
-	return pullCreateCount(what) > 0
-}
-
-func pullCreateCount(what string) int {
-	if what == "create_pull_request" {
-		return 1
-	}
-	return len(prCreateRE.FindAllStringIndex(what, model.MaxPulls))
-}
-
-// pushed says a completed tool call may have pushed the folder's branch:
-// it ran git push, or opened a pull request.
-func pushed(it model.Item) bool {
-	if it.Kind != model.ToolCall || it.Status != "completed" {
-		return false
-	}
-	what := callText(it)
-	return gitPushRE.MatchString(what) || opensPull(what)
-}
+// A create can push the branch even without a separate git push.
+func (a *PullActions) pushed() bool { return a.Push || a.Creates > 0 }
 
 // pushedLocked records the folder's branch as the chat's own once a tool
 // call of it pushed, and when (not as a reopen replays it, nor a side
@@ -46,8 +24,8 @@ func pushed(it model.Item) bool {
 // ask that follows the push sees it.
 //
 //nolint:contextcheck // as an agent's update is taken, after the request behind it is gone: the chat's own life bounds it
-func (c *chat) pushedLocked(it model.Item) {
-	if c.replaying || c.parent != nil || c.worktrees == nil || !pushed(it) {
+func (c *chat) pushedLocked(actions PullActions) {
+	if c.replaying || c.parent != nil || c.worktrees == nil || !actions.pushed() {
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.svc.ctx, 5*time.Second)

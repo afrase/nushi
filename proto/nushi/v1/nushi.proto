@@ -3321,6 +3321,8 @@ message Item {
   // Short shell outline for a command row, not a command to run. The
   // recorded command is in input. Empty for other calls. API 204.
   string command_summary = 57;
+  // Only for completed calls with a recognized action. API 205.
+  PullCallActions pull_actions = 58;
 }
 
 // The chat a message came from (ADR 0170). API 180.
@@ -6210,4 +6212,13 @@ message PreviewDeshiPromptRequest {
 message PreviewDeshiPromptResponse {
   string result = 1;
   string problem = 2;
+}
+
+// Syntax, not proof of which commands ran. The daemon uses these same
+// hints to record pushed branches and link pull requests. API 205.
+message PullCallActions {
+  bool push = 1; // git push, not an implied push from opening a PR
+  uint32 creates = 2; // maximum number of distinct URLs to link
+  bool merge = 3;
+  string merge_number = 4; // first merge's decimal target, if given
 }

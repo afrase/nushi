@@ -23,16 +23,16 @@ func TestCommandSummary(t *testing.T) {
 		`echo ok &`:                                                scriptLabel,
 		strings.Repeat("date; ", 30):                               scriptLabel,
 	} {
-		if got := outline(script); got != want {
+		if got := outline(parseShell(script)); got != want {
 			t.Errorf("outline(%q) = %q, want %q", script, got, want)
 		}
 	}
 	it := model.Item{Kind: model.ToolCall, ToolKind: "execute", Title: "cd project …", Input: `{"command":"cd project\ngit status"}`}
-	if got := CommandSummary(&it); got != "cd; git status" {
+	if got, _ := InspectCall(&it); got != "cd; git status" {
 		t.Errorf("summary = %q", got)
 	}
 	it.Kind = model.Permission
-	if CommandSummary(&it) != "" {
+	if got, _ := InspectCall(&it); got != "" {
 		t.Error("summarized a permission")
 	}
 }

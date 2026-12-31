@@ -220,11 +220,7 @@ var pullAddressRE = regexp.MustCompile(`https://([A-Za-z0-9.-]+(?::\d{1,5})?)/([
 
 // openedPulls takes one distinct known address per create command, in
 // output order. The same URL can appear in both text and raw output.
-func openedPulls(it model.Item, known func(host string) bool) []model.ChatGitHub {
-	if it.Kind != model.ToolCall || it.Status != "completed" {
-		return nil
-	}
-	limit := pullCreateCount(callText(it))
+func openedPulls(it model.Item, limit uint32, known func(host string) bool) []model.ChatGitHub {
 	if limit == 0 {
 		return nil
 	}
@@ -241,7 +237,7 @@ func openedPulls(it model.Item, known func(host string) bool) []model.ChatGitHub
 				continue
 			}
 			pulls = append(pulls, p)
-			if len(pulls) == limit {
+			if len(pulls) == int(limit) {
 				return pulls
 			}
 		}
@@ -250,11 +246,11 @@ func openedPulls(it model.Item, known func(host string) bool) []model.ChatGitHub
 }
 
 // Link the call's results on completion, never on replay.
-func (c *chat) openedPullLocked(it model.Item) {
+func (c *chat) openedPullLocked(it model.Item, limit uint32) {
 	if c.replaying || c.parent != nil || c.gitHubHost == nil {
 		return
 	}
-	for _, p := range openedPulls(it, c.gitHubHost) {
+	for _, p := range openedPulls(it, limit, c.gitHubHost) {
 		if err := c.addPullLocked(p, false); err != nil {
 			c.logLocked().Info("linking an opened pull request", "err", err)
 		}

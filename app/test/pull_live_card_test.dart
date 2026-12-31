@@ -14,7 +14,6 @@ import 'package:nushi/settings/settings.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
-import 'pull_calls_fixture.dart';
 
 const _repo = 'lumen-dev/lumen';
 
@@ -53,7 +52,18 @@ GitHubItem _item(
   ),
 );
 
-Item _call(String id, String command, String output) => Item(
+Item _call(
+  String id,
+  String command,
+  String output, {
+  int creates = 0,
+  String? merge,
+}) => Item(
+  pullActions: PullCallActions(
+    creates: creates,
+    merge: merge != null,
+    mergeNumber: merge,
+  ),
   id: id,
   kind: ItemKind.ITEM_KIND_TOOL_CALL,
   title: command,
@@ -157,6 +167,7 @@ void main() {
             't1',
             "gh pr create --fill && gh pr create --title 'x; gh pr create'",
             'https://github.com/$_repo/pull/221',
+            creates: 2,
           )
           ..rawOutput =
               'https://github.com/$_repo/pull/221\n'
@@ -169,12 +180,9 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  test("a tool call opens a pull request by the daemon's calls", () {
-    final c = ChatState('c', '/f');
-    for (final call in pullCalls()) {
-      final p = livePullOf(call.item, c, (h) => h == 'github.com');
-      expect(p != null && !p.merged, call.opens, reason: pullCallName(call));
-    }
+  test('a command title alone cannot create a card', () {
+    final it = _call('t', 'gh pr create', 'https://github.com/$_repo/pull/221');
+    expect(livePullOf(it, ChatState('c', '/f'), (_) => true), isNull);
   });
 
   test('what a tool call did to a pull request', () {
@@ -186,6 +194,7 @@ void main() {
         't',
         'gh pr create --fill',
         'https://evil.example/a/b/pull/1\nhttps://github.com/$_repo/pull/221',
+        creates: 1,
       ),
       c,
       known,
@@ -194,7 +203,7 @@ void main() {
     expect(opened?.merged, isFalse);
     expect(
       livePullOf(
-        _call('t', 'gh pr merge 215 --squash', 'Merged'),
+        _call('t', 'gh pr merge 215 --squash', 'Merged', merge: '215'),
         c,
         known,
       )?.address.number,
@@ -202,21 +211,25 @@ void main() {
     );
     expect(
       livePullOf(
-        _call('t', 'gh pr merge --squash', ''),
+        _call('t', 'gh pr merge --squash', '', merge: ''),
         c,
         known,
       )?.address.number,
       221,
     );
-    final multiline = _call('t', 'set -e …', 'Merged')
+    final multiline = _call('t', 'set -e …', 'Merged', merge: '215')
       ..input = r'{"command":"set -e\ngh pr merge 215 --squash"}';
     expect(livePullOf(multiline, c, known)?.address.number, 215);
     final search = _call('t', 'rg "gh pr merge|merge_pull_request"', '');
     expect(livePullOf(search, c, known), isNull);
-    final mcp = _call('t', 'GitHub', '')..mcpTool = 'merge_pull_request';
+    final mcp = _call('t', 'GitHub', '', merge: '')
+      ..mcpTool = 'merge_pull_request';
     expect(livePullOf(mcp, c, known)?.merged, isTrue);
     // Not the chat's: no card.
-    expect(livePullOf(_call('t', 'gh pr merge 9', ''), c, known), isNull);
+    expect(
+      livePullOf(_call('t', 'gh pr merge 9', '', merge: '9'), c, known),
+      isNull,
+    );
     expect(
       livePullOf(
         _call('t', 'gh pr view 221', 'https://github.com/$_repo/pull/221'),
@@ -227,7 +240,12 @@ void main() {
     );
     expect(
       livePullOf(
-        _call('t', 'gh pr create', 'https://evil.example/a/b/pull/1'),
+        _call(
+          't',
+          'gh pr create',
+          'https://evil.example/a/b/pull/1',
+          creates: 1,
+        ),
         c,
         known,
       ),
@@ -255,6 +273,7 @@ void main() {
             't1',
             'gh pr create --base main --fill',
             'https://github.com/$_repo/pull/221',
+            creates: 1,
           ),
           pulls: [_link(221)],
         );
@@ -311,6 +330,7 @@ void main() {
           't2',
           'gh pr merge 221 --squash',
           '✓ Squashed and merged pull request #221',
+          merge: '221',
         ),
       );
       expect(find.byType(LivePullCard), findsOneWidget);
@@ -320,7 +340,7 @@ void main() {
       await _completes(
         tester,
         fake,
-        _call('t3', 'gh pr merge 221 --squash', 'Merged'),
+        _call('t3', 'gh pr merge 221 --squash', 'Merged', merge: '221'),
       );
       expect(find.text('Merged'), findsWidgets);
       // The row's cue, alone at the card's foot, takes a capital.
@@ -350,7 +370,12 @@ void main() {
     await _completes(
       tester,
       fake,
-      _call('t1', 'gh pr create', 'https://github.com/$_repo/pull/221'),
+      _call(
+        't1',
+        'gh pr create',
+        'https://github.com/$_repo/pull/221',
+        creates: 1,
+      ),
       pulls: [_link(221)],
     );
     expect(find.text('2 checks failing'), findsOneWidget);

@@ -113,15 +113,19 @@ func toProto(e model.Event, refs bool) *nushiv1.EventsResponse {
 // itemProto is an item for the API; with refs, its larger images go as
 // references (imageProto).
 func itemProto(it *model.Item, refs bool) *nushiv1.Item {
+	summary, actions := chats.InspectCall(it)
 	out := &nushiv1.Item{Id: it.ID, Kind: itemKinds[it.Kind], Text: it.Text,
 		Title: it.Title, ToolKind: it.ToolKind, Status: it.Status, Answer: it.Answer, Parent: it.Parent, Agent: it.Agent, Tool: it.Tool,
 		Prompt: it.Prompt, Model: it.Model, Effort: it.Effort, RanModel: it.RanModel, AgentId: it.AgentID, ToSubagentName: it.ToSubagentName,
 		ToSubagent: it.ToSubagent, ToSubagentState: it.ToSubagentState, ToSubagentStop: it.ToSubagentStop,
 		Rewindable: it.Rewindable, Steered: it.Steered, Forkable: chats.Forkable(*it), Report: it.Report, Sent: unixMs(it.Sent), Started: unixMs(it.Started), Ended: unixMs(it.Ended),
-		CommandSummary: chats.CommandSummary(it),
+		CommandSummary: summary,
 		Input:          it.Input, RawOutput: it.RawOutput, Files: it.Files, ServerCommand: it.ServerCommand,
 		McpServer: it.MCPServer, McpTool: it.MCPTool, Scheduled: it.Scheduled, Quiet: it.Quiet, Compaction: it.Compaction, TooLong: it.TooLong, Unfinished: it.Unfinished, OfMessage: it.OfMessage,
 		FromChat: fromChatProto(it.FromChat), QuestionCall: it.QuestionCall, RetriedWhy: it.RetriedWhy}
+	if actions != (chats.PullActions{}) {
+		out.PullActions = &nushiv1.PullCallActions{Push: actions.Push, Creates: actions.Creates, Merge: actions.Merge, MergeNumber: actions.MergeNumber}
+	}
 	if sh := it.BackgroundCommand; sh != nil {
 		out.BackgroundCommand = &nushiv1.BackgroundCommand{Id: sh.ID, State: string(sh.State), Started: unixMs(sh.Started), Ended: unixMs(sh.Ended), Output: sh.Output, End: sh.End}
 	}

@@ -1,5 +1,5 @@
 {
-  "about": "Tool calls that push a branch or open a pull request, and some that don't, by the rules the daemon (pushed and openedPulls, internal/features/chats/pushed.go and pulls.go) and the app (pushedOrOpened and livePullsOf, app/lib/github/pulls/) both keep. Each call is a tool call, completed unless its status says otherwise, its output naming https://github.com/a/b/pull/7; opens says it links that pull request as one it opened, pushes that it may have pushed the chat's branch. Read by pushed_test.go and the app's pull_link_test.dart and pull_live_card_test.dart.",
+  "about": "Completed tool calls unless status says otherwise. Opens means the daemon links the known PR in the result. Pushes means the chat may have pushed its branch.",
   "calls": [
     {"title": "source /tmp/garden/env; cat > body \u2026", "tool": "bash", "input": "{\"command\": \"source /tmp/garden/env; cat > body <<'NOTE'\\nA change\\nNOTE\\ngh pr create --body-file body && git status\"}", "opens": true, "pushes": true},
     {"mcpTool": "create_pull_request", "toolKind": "other", "opens": true, "pushes": true},

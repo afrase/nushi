@@ -24,8 +24,7 @@ type branchWorktrees struct {
 
 func (w *branchWorktrees) Branch(context.Context, string) string { return w.branch }
 
-// pullCall is one of testdata/pull_calls.json's calls, which the app's
-// pull_link_test.dart and pull_live_card_test.dart read too: a tool call,
+// pullCall is one of testdata/pull_calls.json's calls: a tool call,
 // completed unless Status says otherwise, its output naming a pull
 // request; Opens says it links that pull request, Pushes that it pushed.
 type pullCall struct {
@@ -52,16 +51,21 @@ func pullCalls(t *testing.T) []pullCall {
 	return file.Calls
 }
 
+func actionsOf(it model.Item) PullActions {
+	_, a := InspectCall(&it)
+	return a
+}
+
 // TestPushed: a completed tool call that ran git push or gh pr create, or
-// a create_pull_request tool, pushed, by the calls the app reads too; one
+// a create_pull_request tool, pushed, by the fixture calls; one
 // that didn't, or didn't complete, didn't, nor did a message.
 func TestPushed(t *testing.T) {
 	for _, c := range pullCalls(t) {
-		if pushed(c.item()) != c.Pushes {
+		if a := actionsOf(c.item()); a.pushed() != c.Pushes {
 			t.Errorf("pushed %+v: %v", c, !c.Pushes)
 		}
 	}
-	if pushed(model.Item{Kind: model.AgentMessage, Status: "completed", Text: "Run git push next."}) {
+	if a := actionsOf(model.Item{Kind: model.AgentMessage, Status: "completed", Text: "Run git push next."}); a.pushed() {
 		t.Error("a message pushed")
 	}
 }
@@ -119,7 +123,7 @@ func TestFoundPullOnlyPushed(t *testing.T) {
 	}
 	c.mu.Lock()
 	c.replaying = true
-	c.pushedLocked(model.Item{Kind: model.ToolCall, Status: "completed", Title: "git push"})
+	c.pushedLocked(PullActions{Push: true})
 	c.replaying = false
 	c.mu.Unlock()
 	found(c.id, "sub", 7)
@@ -163,7 +167,7 @@ func TestFoundPullOthersStay(t *testing.T) {
 	c.gitHubHost = func(h string) bool { return h == "github.com" }
 	c.mu.Lock()
 	c.saveLocked(func(s *model.ChatRecord) { p := pullLink(3, ""); s.GitHub = &p })
-	c.openedPullLocked(model.Item{Kind: model.ToolCall, Status: "completed", Input: `{"command": "gh pr create"}`, Text: "https://github.com/a/b/pull/12"})
+	c.openedPullLocked(model.Item{Kind: model.ToolCall, Status: "completed", Input: `{"command": "gh pr create"}`, Text: "https://github.com/a/b/pull/12"}, 1)
 	c.mu.Unlock()
 	testcheck.NoErr(t, svc.AddPull(c.id, pullLink(8, "")))
 	testcheck.NoErr(t, svc.FoundPull(c.id, "main", nil, time.Time{}))
@@ -178,7 +182,7 @@ func TestFoundPullOthersStay(t *testing.T) {
 	c.worktrees = wts
 	for i := range model.MaxPushed + 1 {
 		wts.branch = fmt.Sprint("b", i)
-		c.pushedLocked(model.Item{Kind: model.ToolCall, Status: "completed", Title: "git push"})
+		c.pushedLocked(PullActions{Push: true})
 	}
 	c.mu.Unlock()
 	s, _ := svc.Session(c.id)
@@ -194,12 +198,13 @@ func TestFoundPullOthersStay(t *testing.T) {
 }
 
 // TestOpensPull: a completed tool call that opens a pull request, by the
-// calls the app reads too, links the address in its output; one that
+// fixture calls, links the address in its output; one that
 // doesn't, doesn't.
 func TestOpensPull(t *testing.T) {
 	known := func(h string) bool { return h == "github.com" }
 	for _, c := range pullCalls(t) {
-		if ok := len(openedPulls(c.item(), known)) > 0; ok != c.Opens {
+		it := c.item()
+		if ok := len(openedPulls(it, actionsOf(it).Creates, known)) > 0; ok != c.Opens {
 			t.Errorf("openedPull %+v: %v", c, ok)
 		}
 	}
