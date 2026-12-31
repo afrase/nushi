@@ -13,9 +13,11 @@ import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/native/window_drag_windows.dart';
 import 'package:nushi/settings/settings.dart';
+import 'package:nushi/web/web_find.dart';
 
 import 'assistant_fixture.dart';
 import 'fake_daemon.dart';
+import 'fake_page_finder.dart';
 import 'harness.dart';
 
 // Type to write (ADR 0121): a character typed with nothing that takes text
@@ -97,6 +99,34 @@ Future<void> _type(WidgetTester tester, LogicalKeyboardKey key) async {
 
 void main() {
   setUpAll(loadFonts);
+
+  testWidgets('typing reclaims the keyboard from a web preview even when '
+      'Flutter still has the box focused', (tester) async {
+    final d = await _open(tester);
+    await tester.showKeyboard(_box);
+    await tester.pumpAndSettle();
+    final page = FakePageFinder('Details')..hasKeys = true;
+    final preview = WebFind(page);
+    pageFinds.add(preview);
+    addTearDown(preview.dispose);
+    expect(_boxFocused(tester), isTrue);
+
+    // WebKit passes letters through but would keep Space. Ask the native
+    // text input to take the keys before the next character.
+    final input = tester.testTextInput;
+    input.log.clear();
+    input.enterText('hi');
+    await tester.pumpAndSettle();
+    expect(input.log.map((c) => c.method), contains('TextInput.show'));
+
+    page.hasKeys = false;
+    input.log.clear();
+    input.enterText('hi ');
+    await tester.pumpAndSettle();
+    expect(_boxText(tester), 'hi ');
+    expect(input.log.map((c) => c.method), isNot(contains('TextInput.show')));
+    await closeView(tester, d);
+  }, variant: onMac);
 
   testWidgets('a letter typed on the transcript lands at the box’s end, '
       'the focus with it; / opens the commands as if typed there', (
