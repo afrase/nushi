@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -10,8 +11,10 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/afrase/deshi"
 	"github.com/afrase/deshi/fake"
 
+	"github.com/afrase/nushi/internal/features/chats"
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 	"github.com/afrase/nushi/internal/testcheck"
 )
@@ -101,4 +104,47 @@ func TestDeshiPruneAgainInOneTurn(t *testing.T) {
 	if !strings.Contains(shown, flour) || !strings.Contains(shown, loaves) {
 		t.Error("the transcript should retain both results")
 	}
+}
+
+func TestDeshiInitialModelPrompt(t *testing.T) {
+	yes := fake.Reply{fake.Text("Yes.")}
+	b := newBakery(t, yes, yes, yes, yes, yes)
+	b.server.SetModels(
+		fake.Model{ID: "rye-1", Name: "Rye", Window: 200_000, Output: 8000},
+		fake.Model{ID: "oat-2", Name: "Oat", Window: 200_000, Output: 8000},
+		fake.Model{ID: "corn-3", Name: "Corn"},
+	)
+	if r := must(b.c.TestConnection(t.Context(), connect.NewRequest(&nushiv1.TestConnectionRequest{Name: "oven"}))); r.Models != 3 || r.Problem != "" {
+		t.Fatal(r.Problem)
+	}
+	saysOfOven(t, func(c *deshi.Connection) { c.Limits = map[string]deshi.Limits{"rye-1": {Window: 64_000}} })
+	testcheck.Write(t, filepath.Join(b.d.dataDir, "User", "settings.json"), `{
+		"deshi.prompt":"{{.ModelID}}/{{.ModelName}}/{{.ContextWindow}}/{{.PruneContext}}",
+		"deshi.instructions":"{{if and .PruneContext (gt .ContextWindow 0) (lt .ContextWindow 128000)}}Trim results.{{end}}",
+		"deshi.pruneContext":true
+	}`)
+	b.d.settings.Look()
+	check := func(id, want string, trim bool) {
+		t.Helper()
+		b.say(id, "Ready?")
+		var sent struct{ System string }
+		testcheck.NoErr(t, json.Unmarshal([]byte(b.model()), &sent))
+		if !strings.HasPrefix(sent.System, want+"\n") || strings.Contains(sent.System, "Trim results.") != trim {
+			t.Errorf("unexpected initial model or instructions: %q", sent.System)
+		}
+	}
+	start := func(name string) string {
+		t.Helper()
+		id, err := b.d.chats.StartOn(t.Context(), "deshi", b.folder, chats.StartOptions{Model: name})
+		testcheck.NoErr(t, err)
+		return id
+	}
+	id := start("") // remembered pick
+	check(id, "rye-1/Rye/64000/true", true)
+	check(start("Oat"), "oat-2/Oat/200000/true", false)
+	check(start("Corn"), "corn-3/Corn/0/true", false)
+	b.allowPruning(false)
+	b.pick(id, "model", "oven/oat-2")
+	check(id, "rye-1/Rye/64000/true", true)
+	check(start("oven/rye-1"), "rye-1/Rye/64000/false", false)
 }

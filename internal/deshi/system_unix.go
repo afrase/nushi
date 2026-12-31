@@ -58,6 +58,11 @@ func (h *Host) instructions(data templates.Data) (string, error) {
 	return fromUser + "\n" + own, nil
 }
 
+func (h *Host) pruneContext() bool {
+	read := h.wished().PruneContext
+	return read != nil && read()
+}
+
 // projectInstructions follows the setting whenever Deshi reloads a folder's files.
 func (h *Host) projectInstructions(folder string) bool {
 	read := h.wished().ProjectInstructions

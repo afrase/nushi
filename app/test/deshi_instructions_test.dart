@@ -107,6 +107,10 @@ void main() {
       await tester.tap(buttonLabeled('Template fields'));
       await tester.pumpAndSettle();
       expect(find.text('Go template fields'), findsOne);
+      expect(find.text('{{.ModelID}} {{.ModelName}}'), findsOne);
+      expect(find.text('{{.ContextWindow}}'), findsOne);
+      expect(find.text('{{.PruneContext}}'), findsOne);
+      expect(find.textContaining('{{if and .PruneContext'), findsOne);
       final example = tester
           .widget<EditableText>(find.textContaining('{{if .InGit}}'))
           .controller

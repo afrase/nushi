@@ -172,7 +172,14 @@ func (c *chat) newSession(ctx context.Context, agent Agent, folder string) (stri
 
 // newSessionWith is newSession with servers its MCP servers.
 func (c *chat) newSessionWith(ctx context.Context, agent Agent, folder string, servers []acp.MCPServer) (string, []model.ConfigOption, error) {
-	resp, err := agent.NewSession(ctx, &acp.NewSessionRequest{Cwd: folder, MCPServers: servers, Meta: c.sessionMeta(nil)})
+	req := &acp.NewSessionRequest{Cwd: folder, MCPServers: servers, Meta: c.sessionMeta(nil)}
+	var resp *acp.NewSessionResponse
+	var err error
+	if starter, ok := agent.(ModelStarter); ok {
+		resp, err = starter.NewSessionWithModel(ctx, req, c.initialModel)
+	} else {
+		resp, err = agent.NewSession(ctx, req)
+	}
 	if err != nil {
 		return "", nil, err
 	}

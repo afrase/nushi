@@ -229,7 +229,15 @@ To add a rule only in Git repositories, put this in **Your instructions**:
 {{if .InGit}}Check for changes in {{.ProjectRoot}} before editing.{{end}}
 ```
 
-Deshi fills in the fields once, when it creates the chat. A fork keeps the original text, even if you change folders.
+To ask for frequent trimming only on smaller models, try this in **Your instructions**. Choose your own cutoff. The macOS preview includes the instruction and the Linux preview leaves it out.
+
+```text
+{{if and .PruneContext (gt .ContextWindow 0) (lt .ContextWindow 128000)}}
+Save the facts you need, then use prune_context to drop large tool results you’ve finished with.
+{{end}}
+```
+
+Deshi fills in both templates once, when it creates the chat. Switching models or changing **Let Deshi trim old tool results** later doesn't rewrite the prompt. The current setting still controls whether the tool is available. A fork keeps the original text, even if you change folders.
 
 | Fields | Values |
 | --- | --- |
@@ -239,6 +247,10 @@ Deshi fills in the fields once, when it creates the chat. A fork keeps the origi
 | `.System`, `.OS`, `.Arch` | For example, `macOS (arm64)`, `darwin`, `arm64` or `Linux (amd64)`, `linux`, `amd64` |
 | `.Date`, `.Time`, `.Weekday`, `.TimeZone` | Local start date and time, for example `2026-12-25`, `10:30:00`, `Friday`, `UTC` |
 | `.Program` | `Nushi` |
+| `.ModelID` | Initial model ID without the connection name. Use this to match a model even if its label changes. |
+| `.ModelName` | Initial display name, or the ID if the model has no label. Both model fields are empty if no model was selected at creation. |
+| `.ContextWindow` | Initial capacity in tokens, including any configured override. This is not current usage. `0` if unknown. |
+| `.PruneContext` | True if **Let Deshi trim old tool results** was on at creation. |
 
 Use `if`, `with`, pipelines and Go's built-in functions. Deshi does not allow `range` or named templates. Write `{{"{{"}}` for a literal `{{`. Older `{folder}`, `{system}` and `{date}` placeholders still work in **System prompt** only.
 

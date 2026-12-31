@@ -43,7 +43,7 @@ func (s *session) serve(id acp.SessionID, ask Ask, entries []acp.MCPServer) {
 			s.show.Unlock()
 			s.chat.Serve(nushi{
 				name: e.Stdio.Name, key: key, tools: from, id: id, ask: ask, shown: s.asks,
-				prune: s.host.wished().PruneContext,
+				prune: s.host.pruneContext,
 			})
 			return
 		}

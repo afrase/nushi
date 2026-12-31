@@ -143,7 +143,8 @@ Future<void> _showFields(BuildContext context) => showDialog(
           children: [
             const Text(
               'Use these in System prompt or Your instructions. Deshi fills '
-              'them in once, when the chat starts.',
+              'them in once, when the chat starts. Switching models or '
+              'changing the trimming setting later won’t rewrite the prompt.',
             ),
             fields('Chat folder', '{{.Folder}} {{.FolderName}}'),
             fields(
@@ -157,6 +158,27 @@ Future<void> _showFields(BuildContext context) => showDialog(
             fields(
               'Local start time',
               '{{.Date}} {{.Time}} {{.Weekday}} {{.TimeZone}}',
+            ),
+            fields(
+              'Initial model ID and display name (empty if none selected)',
+              '{{.ModelID}} {{.ModelName}}',
+            ),
+            fields(
+              'Token limit including overrides (0 if unknown)',
+              '{{.ContextWindow}}',
+            ),
+            fields(
+              'True if trimming was on at chat start. The current setting '
+                  'controls whether Deshi can use the tool.',
+              '{{.PruneContext}}',
+            ),
+            fields(
+              'Example: trim more often below 128,000 tokens',
+              '{{if and .PruneContext (gt .ContextWindow 0) '
+                  '(lt .ContextWindow 128000)}}\n'
+                  'Save the facts you need, then use prune_context to drop '
+                  'large tool results you’ve finished with.\n'
+                  '{{end}}',
             ),
             fields(
               'Example: instructions for Git repositories only',

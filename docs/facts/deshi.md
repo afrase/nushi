@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.3.0](https://github.com/afrase/deshi/tree/v0.3.0) (`e318f2e`, 2026-12-30), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [94a61d3](https://github.com/afrase/deshi/tree/94a61d3b1bb0) (2026-12-31), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -70,6 +70,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - Pictures of a result go after it, in the same message. Each goes through `Config.Fit` first, which is Nushi's `imagefit`. The model gets eight of a call at most. One that is over that or can't be read is named in `Files`, and `Reason` says why. `Reason` also says when one couldn't be saved. A call that did more isn't failed for it, but `view_image` is (seen).
 - A tool with `Asks` waits for a person. A steered message ends it at once, and what the model called after it in the same reply isn't run (seen). A Stop ends every call.
 - `Config.Prompt` supplies the editable template. Nushi uses `DefaultPrompt()` plus two paragraphs on progress and user interaction, or the user's `deshi.prompt` instead. `DefaultPrompt()` already covers when a turn ends, `<context>` and verification, so Nushi repeats none of them. Deshi renders the Go template over `prompt.Data` at creation. It still fills in `{folder}`, `{system}` and `{date}` in literal text (seen).
+- Nushi passes the requested or remembered model to `Create` when offered. Both templates see its ID, display name and resolved window (including overrides), plus `Config.PruneContext` at creation. With no initial model the strings are empty and the limit is zero. Later picks and changes to the live tool list leave the saved prompt alone (seen).
 - `Config.System` is asked for a new chat's text of the program's, after the library's own. It stands in the chat's first line and stays, in a fork too. It is asked for a hidden session as for any other.
 - `Config.System` stays literal. `Config.Instructions` receives the same `prompt.Data` as the first part. Nushi uses `prompt.Render` there for `deshi.instructions` and `prompt.Check` on both settings before saving them (seen). The latter checks syntax and field names without executing the template.
 - A chat begun with an earlier version has no `mcp` tool, for good.

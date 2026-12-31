@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -53,10 +54,20 @@ func (a *Agent) Initialize(context.Context, *acp.InitializeRequest) (*acp.Initia
 }
 
 // NewSession makes a chat whose commands run in the request's folder.
+func (a *Agent) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
+	return a.NewSessionWithModel(ctx, req, nil)
+}
+
+// NewSessionWithModel picks from the local list before Deshi saves the prompt.
 //
 //nolint:contextcheck // its events are read until it is closed, past this request
-func (a *Agent) NewSession(ctx context.Context, req *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
-	chat, err := a.lib.Create(ctx, req.Cwd, harness.Options{})
+func (a *Agent) NewSessionWithModel(ctx context.Context, req *acp.NewSessionRequest, choose func([]model.ConfigValue) string) (*acp.NewSessionResponse, error) {
+	var pick harness.Options
+	if choose != nil {
+		values := options(a.lib, a.log, harness.Options{})[0].Values
+		pick.Connection, pick.Model, _ = strings.Cut(choose(values), "/")
+	}
+	chat, err := a.lib.Create(ctx, req.Cwd, pick)
 	if err != nil {
 		return nil, said(err)
 	}
