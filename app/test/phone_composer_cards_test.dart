@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/draft_cards.dart';
@@ -65,6 +68,25 @@ class _Photo extends Fake implements ImageData {
 
 void main() {
   setUpAll(loadFonts);
+
+  testWidgets('a loading picture has a removable phone chip', (tester) async {
+    final (phone, _) = await openFern(tester);
+    final images = fernState(phone).draft.images;
+    final read = Completer<Uint8List>();
+    final adding = images.load((show) {
+      show();
+      return read.future;
+    });
+    await settled(tester);
+    expect(find.text('Image'), findsOne);
+    await checkView(tester, find.byType(DraftCards), 'phone_loading_image');
+    await tester.tap(_x(find.byType(DraftChip)));
+    await settled(tester);
+    expect(images.cardCount, 0);
+    read.complete(Uint8List(0));
+    await adding;
+    await endPhone(tester, phone);
+  });
 
   for (final (name, size, scale) in const [
     ('390', Size(390, 844), 1.0),

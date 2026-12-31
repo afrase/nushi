@@ -12,15 +12,31 @@ enum Clipboard {
     return urls.compactMap { ($0 as? URL)?.path }
   }
 
-  /// The picture on [pasteboard] as PNG (a screenshot, Copy Image), or nil.
+  /// Identify a picture without asking its owner to render it. A later
+  /// read must not pick up a different copy while the card appears.
+  static func imageChange(_ pasteboard: NSPasteboard = .general) -> Int? {
+    guard pasteboard.availableType(from: [.string]) == nil,
+          pasteboard.canReadObject(forClasses: [NSImage.self], options: nil)
+    else { return nil }
+    return pasteboard.changeCount
+  }
+
+  /// The picture on [pasteboard] as TIFF (a screenshot, Copy Image), or nil.
   /// None when it holds text too: then what was copied is text, and the
   /// picture beside it is that text drawn (Numbers' and Excel's cells carry
   /// a PDF of themselves), which ⌘V pastes as text.
-  static func image(_ pasteboard: NSPasteboard = .general) -> Data? {
-    guard pasteboard.availableType(from: [.string]) == nil,
+  static func tiff(_ pasteboard: NSPasteboard = .general, change: Int? = nil) -> Data? {
+    guard change == nil || change == pasteboard.changeCount,
+          pasteboard.availableType(from: [.string]) == nil,
           let image = pasteboard.readObjects(forClasses: [NSImage.self])?.first as? NSImage,
           let tiff = image.tiffRepresentation
     else { return nil }
+    return tiff
+  }
+
+  /// Only the bytes cross threads. Compressing a screenshot on the main
+  /// thread would stall the composer's animation.
+  static func png(_ tiff: Data) -> Data? {
     return NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
   }
 }

@@ -94,17 +94,22 @@ Future<String> pasteFiles(ChatState chat) => chat.draft.images.track(() async {
   if (paths.isNotEmpty) {
     return await attachFiles(chat, [for (final p in paths) XFile(p)]);
   }
-  if (await native.clipboard.image() case final image?) {
+  var refused = '';
+  await chat.draft.images.load((show) async {
+    final image = await native.clipboard.image(
+      onLoading: chat.canImages ? show : null,
+    );
+    if (image == null) return null;
     if (!chat.canImages) {
-      return "the picture pasted: ${agentTitle(chat.agent)} doesn't "
+      refused =
+          "the picture pasted: ${agentTitle(chat.agent)} doesn't "
           'take images';
+    } else if (_sent(chat.draft) + maxImageBytes > maxUploadTotal) {
+      refused = 'the picture pasted: $_tooMuch';
     }
-    if (_sent(chat.draft) + maxImageBytes > maxUploadTotal) {
-      return 'the picture pasted: $_tooMuch';
-    }
-    await chat.draft.images.add(image);
-  }
-  return '';
+    return refused.isEmpty ? image : null;
+  });
+  return refused;
 });
 
 /// What a message sends of [files]: the paths (relative to [folder] for a
@@ -160,7 +165,10 @@ Future<String> attachFiles(ChatState chat, List<XFile> files) {
           continue;
         }
         try {
-          await draft.images.add(await f.readAsBytes());
+          await draft.images.load((show) {
+            show();
+            return f.readAsBytes();
+          });
           continue;
         } on Object {
           // not an image Flutter reads: a file card, as any other file

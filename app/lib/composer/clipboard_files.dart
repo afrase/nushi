@@ -9,5 +9,6 @@ abstract interface class ClipboardFiles {
 
   /// The clipboard's picture as PNG, if it holds one and no text (cells
   /// copied from Numbers carry a PDF of themselves).
-  Future<Uint8List?> image();
+  /// Calls [onLoading] if the format is known before conversion.
+  Future<Uint8List?> image({void Function()? onLoading});
 }

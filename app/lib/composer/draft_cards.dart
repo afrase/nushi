@@ -6,6 +6,7 @@ import 'package:nushi/composer/file_cards.dart';
 import 'package:nushi/composer/output_card.dart';
 import 'package:nushi/composer/reply_cards.dart';
 import 'package:nushi/composer/run_text.dart' show RunOutput;
+import 'package:nushi/controls/loading.dart';
 import 'package:nushi/controls/settled.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -59,7 +60,7 @@ class DraftCards extends StatelessWidget {
       draft.replies.value.length,
       draft.outputs.value.length,
       draft.files.value.length,
-      draft.images.value.length,
+      draft.images.cardCount,
     ),
     child: cards,
   );
@@ -68,17 +69,7 @@ class DraftCards extends StatelessWidget {
   Widget _strip(BuildContext context) {
     final replies = ReplyCards(draft.replies, onDone: onDone);
     final images = draft.images.value;
-    final alone =
-        [
-          draft.replies.value,
-          draft.outputs.value,
-          draft.files.value,
-          images,
-        ].fold(
-          draft.toSubagent.value == null ? 0 : 1,
-          (n, l) => n + l.length,
-        ) ==
-        1;
+    final alone = draft.cardCount == 1;
     return DraftStrip([
       if (draft.toSubagent.value case (_, final agent)?) ('to', _to(agent)),
       for (final (i, r) in draft.replies.value.indexed)
@@ -103,6 +94,16 @@ class DraftCards extends StatelessWidget {
             image,
             images.length == 1 ? 'Image' : 'Image ${i + 1}',
             i,
+          ),
+        ),
+      for (final cancel in draft.images.pending)
+        (
+          cancel,
+          DraftChip(
+            mark: const BusySpinner(size: 16),
+            label: 'Image',
+            spoken: 'Loading image',
+            onRemove: cancel,
           ),
         ),
     ]);
@@ -146,8 +147,12 @@ class DraftCards extends StatelessWidget {
       for (final o in draft.outputs.value) _output(o),
       for (final f in draft.files.value)
         FileCard(f, onRemove: () => _removeFile(f)),
-      if (draft.images.value.isNotEmpty)
-        Thumbnails(draft.images.value, onRemove: draft.images.removeAt),
+      if (draft.images.cardCount > 0)
+        Thumbnails(
+          draft.images.value,
+          pending: draft.images.pending,
+          onRemove: draft.images.removeAt,
+        ),
     ],
   );
 }

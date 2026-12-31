@@ -35,6 +35,14 @@ class Draft extends ChangeNotifier {
   final Replies replies = ValueNotifier(const []);
   final images = Attachments();
 
+  /// How many cards are on the draft.
+  int get cardCount =>
+      images.cardCount +
+      files.value.length +
+      replies.value.length +
+      outputs.value.length +
+      (toSubagent.value == null ? 0 : 1);
+
   /// The files attached as file cards (ADR 0091); [images] counts their
   /// reads too ([Attachments.track]).
   final files = ValueNotifier<List<AttachedFile>>(const []);

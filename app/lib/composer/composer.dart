@@ -222,14 +222,6 @@ class _ComposerState extends State<Composer> {
 
   bool get _locked => widget.chat.rewinding.value;
 
-  /// How many cards are on the draft.
-  int get _cards =>
-      _images.value.length +
-      _draft.files.value.length +
-      _draft.replies.value.length +
-      _draft.outputs.value.length +
-      (_draft.toSubagent.value == null ? 0 : 1);
-
   int _replyCount = 0;
 
   /// The draft changed: a card added takes the focus to the box.
@@ -579,7 +571,7 @@ class _ComposerState extends State<Composer> {
             // is short on its side, under its keyboard.
             final roomy = !touch && room.maxWidth >= Composer.pickersFrom;
             final choosing = _completions.choices.isNotEmpty && !_locked;
-            final cards = _cards > 0;
+            final cards = _draft.cardCount > 0;
             final ways = touch
                 ? PhoneWay.of(chat, written: written)
                 : const <PhoneWay>[];
@@ -817,7 +809,7 @@ class _ComposerState extends State<Composer> {
                               ? FoldedOver(
                                   plan: pinnedPlan(chat.items) != null,
                                   queued: chat.queue.length,
-                                  cards: _cards,
+                                  cards: _draft.cardCount,
                                   open: _unfolded,
                                   onPressed: () =>
                                       setState(() => _unfolded = !_unfolded),

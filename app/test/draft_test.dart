@@ -238,7 +238,8 @@ void main() {
   testWidgets('a send that fails puts every field back in the box', (
     tester,
   ) async {
-    viewport(tester, const Size(640, 300));
+    // Leave room for every card, including the full thumbnail while decoding.
+    viewport(tester, const Size(640, 360));
     final send = Completer<SendPromptResponse>();
     final sent = <SendPromptRequest>[];
     final fake = FakeDaemon([])

@@ -22,7 +22,18 @@ class AppDelegate: FlutterAppDelegate {
         .setMethodCallHandler { call, result in
           switch call.method {
           case "files": result(Clipboard.files())
-          case "image": result(Clipboard.image().map(FlutterStandardTypedData.init(bytes:)))
+          case "imageChange": result(Clipboard.imageChange())
+          case "image":
+            guard let change = call.arguments as? Int, let tiff = Clipboard.tiff(change: change) else {
+              result(nil)
+              return
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+              let png = Clipboard.png(tiff)
+              DispatchQueue.main.async {
+                result(png.map(FlutterStandardTypedData.init(bytes:)))
+              }
+            }
           default: result(FlutterMethodNotImplemented)
           }
         }

@@ -92,6 +92,23 @@ void main() {
     },
   );
 
+  test('a failed picture removes only its own loading card', () async {
+    final results = [Completer<ImageData>(), Completer<ImageData>()];
+    final images = Attachments(prepare: (bytes) => results[bytes.first].future);
+    final first = images.add(Uint8List.fromList([0]));
+    final second = images.add(Uint8List.fromList([1]));
+    await Future<void>.delayed(Duration.zero);
+    expect(images.cardCount, 2);
+    results.last.completeError(const FormatException());
+    await expectLater(second, throwsFormatException);
+    expect(images.cardCount, 1);
+    final picture = ImageData(mimeType: 'image/png');
+    results.first.complete(picture);
+    await first;
+    expect(images.pending, isEmpty);
+    expect(images.value, [picture]);
+  });
+
   // The review's proof (2026-11-04): Enter while a file was still being
   // read, or between two files of one drop, sent too few images. Each way
   // of attaching (attached_files.dart) reads inside track().

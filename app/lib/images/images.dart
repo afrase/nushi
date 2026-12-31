@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:nushi/controls/folder_button.dart' show tildePath;
+import 'package:nushi/controls/skeleton.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -117,11 +118,40 @@ class Attachments extends ValueNotifier<List<ImageData>> {
     }
   }
 
-  /// Adds an image once it is prepared, to the images there are then.
-  Future<void> add(Uint8List bytes) => track(() async {
-    final image = await prepare(bytes);
-    value = [...value, image];
-  });
+  /// Each loading card removes only its own read. Pending pictures never
+  /// enter the saved draft or the outgoing message.
+  final _pending = <VoidCallback>{};
+  Iterable<VoidCallback> get pending => _pending;
+  int get cardCount => value.length + _pending.length;
+
+  Future<void> add(Uint8List bytes) => load((_) async => bytes);
+
+  /// [read] can show the card as soon as it knows it has a picture, before
+  /// the bytes are available. A canceled file must not fall back to a link.
+  Future<void> load(Future<Uint8List?> Function(VoidCallback show) read) =>
+      track(() async {
+        var canceled = false;
+        void cancel() {
+          canceled = true;
+          if (_pending.remove(cancel)) notifyListeners();
+        }
+
+        void show() {
+          if (!canceled && _pending.add(cancel)) notifyListeners();
+        }
+
+        try {
+          final bytes = await read(show);
+          if (bytes == null || canceled) return;
+          show();
+          final image = await prepare(bytes);
+          if (_pending.remove(cancel)) value = [...value, image];
+        } on Object {
+          if (!canceled) rethrow;
+        } finally {
+          if (_pending.remove(cancel)) notifyListeners();
+        }
+      });
 
   /// Done once nothing is still being attached.
   Future<void> ready() =>
@@ -153,7 +183,16 @@ void showImagePreview(BuildContext context, ImageProvider image) =>
 /// each has a button that removes it. An image that came as a reference
 /// (ADR 0099) is fetched from [refs]'s chat as it shows ([ImageRef]).
 class Thumbnails extends StatelessWidget {
-  const new(this.images, {super.key, this.onRemove, this.size = 64, this.refs});
+  const new(
+    this.images, {
+    super.key,
+    this.onRemove,
+    this.size = 64,
+    this.refs,
+    this.pending = const [],
+  });
+
+  final Iterable<VoidCallback> pending;
 
   final List<ImageData> images;
   final void Function(int index)? onRemove;
@@ -172,13 +211,29 @@ class Thumbnails extends StatelessWidget {
             Removable(onRemove: () => remove(i), child: _shown(t, img))
           else
             _shown(t, img),
+        for (final cancel in pending)
+          Removable(onRemove: cancel, child: _loading()),
       ],
     );
   }
 
+  Widget _loading() => Shimmer(
+    later: false,
+    child: Skeleton.block(
+      width: size,
+      height: size,
+      radius: NushiTheme.control,
+    ),
+  );
+
   Widget _shown(Tokens t, ImageData img) => switch ((refs, isImageRef(img))) {
     (final refs?, true) => ImageRef(refs.images, refs.chatId, img, size: size),
-    _ => ClickableImage(image: attachedImage(img), size: size, fill: t.raised),
+    _ => ClickableImage(
+      image: attachedImage(img),
+      size: size,
+      fill: t.raised,
+      waiting: onRemove == null ? null : _loading(),
+    ),
   };
 }
 

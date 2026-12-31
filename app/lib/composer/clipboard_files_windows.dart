@@ -28,9 +28,10 @@ class WindowsClipboardFiles implements ClipboardFiles {
       await _off(_readFiles) ?? const <String>[];
 
   @override
-  Future<Uint8List?> image() async {
+  Future<Uint8List?> image({void Function()? onLoading}) async {
     final copied = await _off(_readImage);
     if (copied == null) return null;
+    onLoading?.call();
     try {
       return switch (copied) {
         (final png?, _, _) => png,
