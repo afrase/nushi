@@ -203,7 +203,7 @@ Gateways can identify the app by `X-Title: Deshi` and group requests by the chat
 
 #### System prompt
 
-**Settings › Model providers › Instructions** shows the three parts of the system prompt in order. Choose **Show** beside **System prompt** to read the first part. The default explains how Deshi works. It asks the model to share progress, prefer the Nushi MCP server for user interaction and verify its work.
+**Settings › Model providers › Instructions** shows the three parts of the system prompt in order. Choose **Show** beside **System prompt** to read the first part. The default tells the model it runs inside Nushi. It asks the model to briefly explain its plan before the first tool call of each turn and share progress when it changes direction or switches tasks. It also asks the model to prefer the Nushi MCP server for user interaction and verify its work.
 
 **Edit** replaces that entire part for new chats (`deshi.prompt`, up to 32,000 characters). **Reset** or saving an empty box restores the default. Existing chats keep their original prompt.
 
