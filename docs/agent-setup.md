@@ -217,7 +217,7 @@ Add up to 8,000 characters under **Settings › Model providers › Instructions
 
 #### Template fields
 
-Both **System prompt** and **Your instructions** accept plain text or [Go text templates](https://pkg.go.dev/text/template). Choose **Template fields** beside **Instructions** for the list. With the caret in either box, the same button offers fields to insert.
+Both **System prompt** and **Your instructions** accept plain text or [Go text templates](https://pkg.go.dev/text/template). Choose **Template fields** beside **Instructions** for the list. Click a field to copy it with its braces, or choose **Copy** beside an example. With the caret in either box, the same button offers fields to insert.
 
 Type `{{` for fields and snippets or `{{.` for fields only. Press Control+Space (also ⌘I on macOS) to open suggestions anywhere in prose. Use ↑ and ↓ to read the examples and descriptions. Tab or Enter accepts a suggestion. Esc dismisses the list. The editor adds missing braces and selects the part of a snippet you can change.
 

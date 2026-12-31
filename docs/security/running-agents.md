@@ -434,6 +434,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
 - **Limits:** The library reads the key itself and removes it from server errors before Nushi strips hidden characters and limits text to 500 bytes.
   - Nushi's own code, files, errors, logs and events never receive that connection key through this lookup.
   - **Context › Show example** uses invented text in the app. It reads no files and sends no request.
+  - In **Go template fields**, clicking a field or copying an example writes the template text to the system clipboard, not its expanded values. Other apps can read the clipboard.
   - `PreviewDeshiPrompt` only accepts requests on the local socket. After a pause in typing, the app sends the draft there for syntax and field checks without executing it. **Preview** runs it with invented values. Neither operation saves the draft, logs it, opens a chat or calls a model.
   - Settings estimates prompt tokens locally from the three instruction texts, including drafts. Counting does not expand templates, read project files or contact a server.
   - Templates have no access to the environment, credentials, file contents or commands. Project instructions and field values are not templates. Deshi disallows `range` and template calls and limits each result to 256 KiB.

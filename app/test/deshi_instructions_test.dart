@@ -107,15 +107,23 @@ void main() {
       await tester.tap(buttonLabeled('Template fields'));
       await tester.pumpAndSettle();
       expect(find.text('Go template fields'), findsOne);
-      expect(find.text('{{.ModelID}} {{.ModelName}}'), findsOne);
+      final copied = clipboardCopies(tester);
+      expect(find.text('{{.ModelID}}'), findsOne);
+      expect(find.text('{{.ModelName}}'), findsOne);
       expect(find.text('{{.ContextWindow}}'), findsOne);
       expect(find.text('{{.PruneContext}}'), findsOne);
       expect(find.textContaining('{{if and .PruneContext'), findsOne);
+      await tester.tap(find.text('{{.ContextWindow}}'));
+      await tester.pumpAndSettle();
+      expect(copied.single, '{{.ContextWindow}}');
+      await tester.tap(buttonLabeled('Copy').last);
+      await tester.pumpAndSettle();
       final example = tester
           .widget<EditableText>(find.textContaining('{{if .InGit}}'))
           .controller
           .text;
       expect(example, contains('{{.ProjectRoot}}'));
+      expect(copied.last, example);
       await tester.tap(buttonLabeled('Done'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(_own), example);

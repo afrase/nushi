@@ -281,6 +281,12 @@ List<DeshiTemplateField> sampleFields() => [
     ('Arch', 'Processor architecture.', 'arm64', 'amd64'),
     ('Date', 'Local date.', '2026-12-29', '2026-12-29'),
     ('Weekday', 'Day of the week.', 'Tuesday', 'Tuesday'),
+    ('Time', 'Local time.', '09:42:00', '17:42:00'),
+    ('TimeZone', 'Local time zone.', 'PST', 'UTC'),
+    ('ModelID', 'Initial model ID.', 'lark-1', 'finch-2'),
+    ('ModelName', 'Initial model display name.', 'Lark', 'Finch'),
+    ('ContextWindow', 'Token limit.', '64000', '200000'),
+    ('PruneContext', 'Trimming enabled.', 'true', 'false'),
     ('Program', 'The application that started the chat.', 'Nushi', 'Nushi'),
   ])
     DeshiTemplateField(name: name, description: about, git: git, plain: plain),
