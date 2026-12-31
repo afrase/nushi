@@ -21,7 +21,7 @@ What the agents have (`docs/facts/`):
 - **One call and one event**, `GetAccountLimits` and `limits_changed` (API 209), this computer's only. `GetUsage` still has the limits, in Claude's words, for the Usage page as it was before this and for an older app. It never causes an ask: the sidebar calls it at every turn's end.
 
 ### How a client shows them
-The comments on `AccountLimits` and `AccountLimit` in `nushi.proto` are the contract. `app/lib/usage/account_limits.dart` has it in Dart (`Daemon.accountLimits`, `AccountLimit.at`). Settings › Usage calls it so far only to have old limits asked for again, and reads `GetUsage` for the new ones.
+The comments on `AccountLimits` and `AccountLimit` in `nushi.proto` are the contract. `app/lib/usage/account_limits.dart` has it in Dart (`Daemon.accountLimits`, `AccountLimit.at`). Settings › Usage reads limits from `GetAccountLimits` independently of the date range and table sort. Only with a daemon before API 209 does it use the limits in `GetUsage`.
 
 1. Call as the limits show, each minute while they do, and on `limits_changed`. How often an agent is asked is the daemon's to say.
 2. From `resets_at` on, by the client's clock, a limit is out of date: no percentage, and no 0 in its place.

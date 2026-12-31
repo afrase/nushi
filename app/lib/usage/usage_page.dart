@@ -22,10 +22,9 @@ import 'package:nushi/usage/usage_rows.dart';
 
 /// Settings › Usage (ADR 0136): what the agents' turns used over a span
 /// of days ([usageRange]), as the daemon summed it: the totals, the
-/// account limits an agent reported (only when one did), a chart by day,
+/// account limits, a chart by day,
 /// the breakdowns by agent, model and project, and the costliest chats,
-/// which open on a click. Asked for when the page opens, when the span
-/// changes and when the account limits do; nothing else polls. The Mac's
+/// which open on a click. Only the limits refresh in the background. The Mac's
 /// only: the phone has no such page.
 class UsageSection extends StatefulWidget {
   const new({required this.daemon, super.key});
@@ -59,7 +58,8 @@ class _UsageSectionState extends State<UsageSection> {
     // are old, once it hears that someone looks (ADR 0183).
     daemon.accountLimits.addListener(_limitsChanged);
     minuteClock.addListener(daemon.accountLimits.refresh);
-    unawaited(_load().then((_) => daemon.accountLimits.refresh()));
+    unawaited(daemon.accountLimits.refresh());
+    unawaited(_load());
   }
 
   @override
@@ -101,9 +101,10 @@ class _UsageSectionState extends State<UsageSection> {
     unawaited(_load());
   }
 
-  /// The report has the account limits too: it is read again for them.
+  /// Listen here even when the limits are below the visible slivers.
+  /// Keep the same report so a refresh preserves the table sort.
   void _limitsChanged() {
-    if (mounted) unawaited(_load());
+    if (mounted) setState(() {});
   }
 
   @override
@@ -153,7 +154,11 @@ class _UsageSectionState extends State<UsageSection> {
           else
             const SizedBox()
         else
-          ..._report(context, got),
+          ..._report(got),
+        if (daemon.daemonApi >= accountLimitsApi)
+          UsageLimits(daemon.accountLimits.agents)
+        else if (got != null && got.limits.isNotEmpty)
+          UsageLimits.legacy(got.limits),
         if (!daemon.remote && daemon.daemonApi >= inspectionApi)
           ValueListenableBuilder(
             valueListenable: agentList,
@@ -166,14 +171,13 @@ class _UsageSectionState extends State<UsageSection> {
   }
 
   /// The page for [r]: nothing yet, nothing in the span, or its figures.
-  List<Widget> _report(BuildContext context, GetUsageResponse r) {
+  List<Widget> _report(GetUsageResponse r) {
     if (r.earliest == 0) {
-      return [
-        const UsageNote(
+      return const [
+        UsageNote(
           key: ValueKey('usage-none'),
           'Usage will appear here after the first turn.',
         ),
-        if (r.limits.isNotEmpty) UsageLimits(r.limits),
       ];
     }
     final range = usageRange.value;
@@ -208,7 +212,6 @@ class _UsageSectionState extends State<UsageSection> {
               : 'No usage recorded in the last ${range.label}',
         ),
       if (used) UsageBreakdown(daemon: daemon, report: r, measure: measure),
-      if (r.limits.isNotEmpty) UsageLimits(r.limits),
       if (!used) UsageFootnote(earliest, costs: false, estimates: false),
     ];
   }

@@ -27,13 +27,16 @@ void main() {
         renderTest('the page, $name, ${width.toInt()}, ${b.name}', (
           tester,
         ) async {
-          final report = usage();
-          if (name == 'cached') {
-            report.limits.addAll(busyUsage().limits);
-            report.limits.first.status = 'allowed';
-            report.limits.first.utilization = 0.35;
+          final fake = settingsFake()..usage = usage();
+          if (name != 'nocost') {
+            fake.accountLimits = claudeLimits();
+            if (name == 'cached') {
+              fake.accountLimits.agents.single.limits.first
+                ..level = AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_OK
+                ..utilization = 0.35;
+            }
+            fake.accountLimits.agents.add(codexLimits(0.42).agents.single);
           }
-          final fake = settingsFake()..usage = report;
           if (b == Brightness.dark) {
             fake.settingsValues['appearance.theme'] = '"tokyo-night"';
           }
