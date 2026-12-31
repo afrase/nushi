@@ -118,7 +118,8 @@ func itemProto(it *model.Item, refs bool) *nushiv1.Item {
 		Prompt: it.Prompt, Model: it.Model, Effort: it.Effort, RanModel: it.RanModel, AgentId: it.AgentID, ToSubagentName: it.ToSubagentName,
 		ToSubagent: it.ToSubagent, ToSubagentState: it.ToSubagentState, ToSubagentStop: it.ToSubagentStop,
 		Rewindable: it.Rewindable, Steered: it.Steered, Forkable: chats.Forkable(*it), Report: it.Report, Sent: unixMs(it.Sent), Started: unixMs(it.Started), Ended: unixMs(it.Ended),
-		Input: it.Input, RawOutput: it.RawOutput, Files: it.Files, ServerCommand: it.ServerCommand,
+		CommandSummary: chats.CommandSummary(it),
+		Input:          it.Input, RawOutput: it.RawOutput, Files: it.Files, ServerCommand: it.ServerCommand,
 		McpServer: it.MCPServer, McpTool: it.MCPTool, Scheduled: it.Scheduled, Quiet: it.Quiet, Compaction: it.Compaction, TooLong: it.TooLong, Unfinished: it.Unfinished, OfMessage: it.OfMessage,
 		FromChat: fromChatProto(it.FromChat), QuestionCall: it.QuestionCall, RetriedWhy: it.RetriedWhy}
 	if sh := it.BackgroundCommand; sh != nil {

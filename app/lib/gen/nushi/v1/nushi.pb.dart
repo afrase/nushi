@@ -19699,6 +19699,7 @@ class Item extends $pb.GeneratedMessage {
     $core.String? questionCall,
     $core.bool? ofMessage,
     $core.String? retriedWhy,
+    $core.String? commandSummary,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19754,6 +19755,7 @@ class Item extends $pb.GeneratedMessage {
     if (questionCall != null) result.questionCall = questionCall;
     if (ofMessage != null) result.ofMessage = ofMessage;
     if (retriedWhy != null) result.retriedWhy = retriedWhy;
+    if (commandSummary != null) result.commandSummary = commandSummary;
     return result;
   }
 
@@ -19835,6 +19837,7 @@ class Item extends $pb.GeneratedMessage {
     ..aOS(54, _omitFieldNames ? '' : 'questionCall')
     ..aOB(55, _omitFieldNames ? '' : 'ofMessage')
     ..aOS(56, _omitFieldNames ? '' : 'retriedWhy')
+    ..aOS(57, _omitFieldNames ? '' : 'commandSummary')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -20414,6 +20417,17 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasRetriedWhy() => $_has(52);
   @$pb.TagNumber(56)
   void clearRetriedWhy() => $_clearField(56);
+
+  /// Short shell outline for a command row, not a command to run. The
+  /// recorded command is in input. Empty for other calls. API 204.
+  @$pb.TagNumber(57)
+  $core.String get commandSummary => $_getSZ(53);
+  @$pb.TagNumber(57)
+  set commandSummary($core.String value) => $_setString(53, value);
+  @$pb.TagNumber(57)
+  $core.bool hasCommandSummary() => $_has(53);
+  @$pb.TagNumber(57)
+  void clearCommandSummary() => $_clearField(57);
 }
 
 /// The chat a message came from (ADR 0170). API 180.
