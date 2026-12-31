@@ -209,6 +209,8 @@ Gateways can identify the app by `X-Title: Deshi` and group requests by the chat
 
 **Nushi's instructions** always follow. They explain how to show images and why a message from another agent is never your approval. To add your own rules without replacing the default, use **Your instructions**.
 
+The input token estimate below **Your instructions** includes all three parts, even unsaved edits. Hover over it or select it for the breakdown. Nushi counts roughly one token per four characters before filling template fields. The actual count depends on the model, language and field values. The estimate excludes project files, tools and chat history.
+
 #### Your instructions
 
 Add up to 8,000 characters under **Settings › Model providers › Instructions**. New chats read them after Nushi's own instructions, which **Show** displays. Existing chats keep the text they started with. The [settings file](chats.md) stores them as `deshi.instructions`.

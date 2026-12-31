@@ -66,6 +66,40 @@ bool _canSave(WidgetTester tester) =>
 void main() {
   setUpAll(loadFonts);
 
+  testWidgets('input token estimate follows both drafts, including a folded '
+      'prompt, without saving', (tester) async {
+    final (fake, d) = await _page(tester);
+    final fixture = FakeConnections();
+    final fixed = (fixture.prompt.length / 4).ceil();
+    final standard = (fixture.deshisPrompt.length / 4).ceil();
+    Finder total(int editable) =>
+        find.text('≈ ${editable + fixed} input tokens');
+    expect(total(standard), findsOne);
+    await tester.enterText(find.byKey(_own), '  Bake bread.  ');
+    await tester.pump();
+    expect(total(standard + 3), findsOne);
+    await tester.tap(find.byKey(const ValueKey('edit-system-prompt')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_prompt), 'Bake');
+    await tester.pump();
+    expect(total(4), findsOne);
+    await tester.tap(find.byKey(_promptFold));
+    await tester.pumpAndSettle();
+    await tester.tap(total(4));
+    await tester.pumpAndSettle();
+    expect(find.text('Estimated input tokens'), findsOne);
+    expect(find.text('1'), findsOne);
+    expect(find.text('3'), findsOne);
+    expect(find.text('$fixed'), findsOne);
+    await tester.tap(find.byKey(_promptFold));
+    await tester.pumpAndSettle();
+    await tester.tap(_inPrompt('Cancel'));
+    await tester.pumpAndSettle();
+    expect(total(standard + 3), findsOne);
+    expect(fake.settingsEdits, isEmpty);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   testWidgets(
     'the template reference gives a condition to copy into either box',
     (tester) async {
@@ -120,7 +154,7 @@ void main() {
         )
         .open;
     expect(open(), isFalse);
-    expect(find.textContaining('New Deshi chats'), findsOne);
+    expect(find.text('New chats only'), findsOne);
     final button = find.byKey(_fold);
     final at = tester.getRect(button);
     await tester.tap(button);
@@ -198,7 +232,8 @@ void main() {
     );
     await tester.tap(_inPrompt('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Custom prompt.'), findsOne);
+    expect(find.text('Default'), findsNothing);
+    expect(find.byKey(mark), findsOne);
 
     await tester.tap(buttonLabeled('Reset'));
     await tester.pumpAndSettle();
@@ -396,6 +431,8 @@ void main() {
         list.complete(c.answer(ListConnectionsRequest()));
         await tester.pumpAndSettle();
         await look('none');
+        await tapInSight(tester, find.textContaining('input tokens'));
+        await look('tokens');
         await tapInSight(tester, buttonLabeled('Show example'));
         await look('context');
         await tapInSight(tester, buttonLabeled('Done'));
