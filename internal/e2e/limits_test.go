@@ -133,6 +133,8 @@ func TestCodexSignsOutWhileAsked(t *testing.T) {
 	a.limits("codex")
 	_, err := codex.Await(t.Context(), "account/rateLimits/read", 0)
 	testcheck.NoErr(t, err)
+	// From here on it is signed out, and refuses the read the last look asks for.
+	codex.On("account/rateLimits/read", appservertest.Fail(-32600, "codex account authentication required to read rate limits", nil))
 	codex.On("account/read", appservertest.Reply(map[string]any{"account": nil, "requiresOpenaiAuth": true}))
 	codex.Notify("account/updated", map[string]any{"authMode": nil, "planType": nil})
 	a.told("the sign-out")
