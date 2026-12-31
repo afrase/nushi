@@ -105,6 +105,12 @@ func TestReportsMerge(t *testing.T) {
 			read(false, limit("five_hour", "allowed", 40, h)), 0, "five_hour allowed 40% 0s, rye  rejected ? 1h0m0s"},
 		{"and a whole one", seen(h, limit("", "rejected", -1, 0)),
 			read(true, limit("primary", "", 40, h)), 0, "primary  40% 0s"},
+		{"a window told while the answer was on its way", seen(time.Second, limit("seven_day", "rejected", 100, h)),
+			read(true, limit("five_hour", "", 10, h)), 2 * time.Second, "five_hour  10% 0s, seven_day rejected 100% 1s"},
+		{"which the next answer ends", seen(3*time.Second, limit("seven_day", "rejected", 100, h)),
+			read(true, limit("five_hour", "", 10, h)), 2 * time.Second, "five_hour  10% 0s"},
+		{"a limit as a whole told meanwhile", seen(time.Second, limit("", "rejected", -1, 0)),
+			read(true, limit("primary", "allowed", 40, h)), 2 * time.Second, "rejected ? 1s, primary allowed 40% 0s"},
 		{"allowed, of no window, is no limit", nil, read(false, limit("", "allowed", -1, 0)), 0, ""},
 		{"windows of one kind", nil,
 			read(true, of("sourdough", limit("model_scoped", "", 2, h)), of("rye", limit("model_scoped", "", 1, h)), limit("seven_day", "", 3, h), limit("seven_day", "", 4, h)), 0,
@@ -117,7 +123,8 @@ func TestReportsMerge(t *testing.T) {
 	// An answer can come from the agent's own cache: Age is how old it can be.
 	cached := read(true, limit("five_hour", "", 97, h))
 	cached.Age = time.Minute
-	if got := told(merged(seen(30*time.Second, limit("five_hour", "rejected", 100, h)), cached, noon, noon)); got != "five_hour rejected 100% 30s" {
+	kept := append(seen(30*time.Second, limit("five_hour", "rejected", 100, h), limit("seven_day", "", 30, 50*h)), seen(2*time.Minute, limit("seven_day_opus", "", 20, 50*h))...)
+	if got := told(merged(kept, cached, noon, noon)); got != "five_hour rejected 100% 30s, seven_day  30% 30s" {
 		t.Errorf("a cached answer: %s", got)
 	}
 }

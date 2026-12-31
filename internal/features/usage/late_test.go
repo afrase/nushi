@@ -56,7 +56,9 @@ func TestAnAnswerFromTheLoginBefore(t *testing.T) {
 
 // What was on its way as the login changed, an answer or a failure, says
 // nothing of the one there is now: that is asked at the next look, once.
+// A window told meanwhile, by the same login, is kept beside the answer's.
 func TestWhatIsToldDuringAnAsk(t *testing.T) {
+	week := model.LimitsReport{State: model.LimitsRead, Login: "baker", Limits: []model.Limit{limit("secondary", "rejected", 100, 0)}}
 	miller := model.LimitsReport{State: model.LimitsRead, Login: "miller", Limits: []model.Limit{limit("primary", "", 3, 0)}}
 	for _, tc := range []struct {
 		name   string
@@ -71,6 +73,7 @@ func TestWhatIsToldDuringAnAsk(t *testing.T) {
 		{"another login", uses(15), miller, model.LimitsRead, "primary 3%", "chat"},
 		{"another login, the last one's fails", fails, miller, model.LimitsRead, "primary 3%", "chat"},
 		{"another login, whose answer it is", usesOf("miller", 4, time.Hour), miller, model.LimitsRead, "primary 4%", ""},
+		{"a window", uses(15), week, model.LimitsRead, "primary 15% secondary 100%", ""},
 	} {
 		synctest.Test(t, func(t *testing.T) {
 			store := &memStore{}

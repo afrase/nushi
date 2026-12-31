@@ -87,8 +87,9 @@ func (a *account) take(r model.LimitsReport, asked, now time.Time) bool {
 // more of the same window than r can be the newer of the two. It stays when
 // r may be from before it: an answer on its way as the agent told of a
 // limit reached, an answer from the agent's own cache, or an older figure
-// that another of the agent's processes tells again. A whole report after
-// it is believed, as a provider can give a used limit back.
+// that another of the agent's processes tells again. A row that such an
+// answer doesn't have at all stays too. A whole report after it is
+// believed, as a provider can give a used limit back, or drop a window.
 //
 // What a report that isn't whole leaves out isn't known, not gone
 // (completed). So a limit reached as a whole stays until the agent has
@@ -125,11 +126,13 @@ func merged(rows []model.Limit, r model.LimitsReport, asked, now time.Time) []mo
 		}
 		out = append(out, l)
 	}
-	if !r.Whole {
-		for _, k := range rows {
-			if !told[key{k.ID, k.Kind}] && (k.Kind != "" || !spoken[k.ID]) {
-				out = append(out, k)
-			}
+	for _, k := range rows {
+		gone := k.Kind == "" && spoken[k.ID]
+		if r.Whole {
+			gone = !k.Seen.After(before)
+		}
+		if !gone && !told[key{k.ID, k.Kind}] {
+			out = append(out, k)
 		}
 	}
 	// "Allowed", of no window, is no limit to show.
