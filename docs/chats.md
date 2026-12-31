@@ -79,7 +79,9 @@ Python rows name the script or module. For inline Python, the label shows a line
 
 Fold **Command** and **Output** separately or copy either one. Output starts folded unless the call failed. An exit code, when available, stays beside **Output** even when folded.
 
-The latest unfinished [plan](adr/0135-the-plan-pinned-over-the-composer.md) stays above the message box. Earlier plans remain in the transcript.
+The latest unfinished [plan](adr/0135-the-plan-pinned-over-the-composer.md) stays above the message box. Earlier plans remain in the transcript. A plan the agent drops reads **Plan cleared** there.
+
+Deshi keeps its plan with `update_plan`, one of [Nushi’s tools](mcp-and-skills.md#nushis-tools). There is nothing to turn on. A call that fails leaves the plan as it was and shows why.
 
 Nushi sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your shell sets it. Use `CLAUDE_CODE_ENABLE_TODO_TOOLS=0` to disable Claude's task list. In Claude, `/plan` switches to plan mode. `/plan <what to plan>` also sends the text, even in plan mode ([ADR 0088](adr/0088-claudes-plan-runs-in-the-daemon.md)). Use Nushi's controls for terminal-only commands such as `/rewind`, `/resume` and `/permissions`.
 

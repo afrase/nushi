@@ -44,8 +44,14 @@ type MessagePiece struct {
 	Rewindable bool
 }
 
-// PlanSet is the agent's whole plan, in place of its plan before.
-type PlanSet struct{ Entries []PlanEntry }
+// PlanSet is the agent's whole plan, in place of its plan before
+// (PlacePlan). None of Entries clears it. ID is for the item when the plan
+// gets a new one, from an agent whose history has it by that id
+// (HistoryTold); "" lets the chat name it.
+type PlanSet struct {
+	ID      string
+	Entries []PlanEntry
+}
 
 // CallChanged is a tool call, new or changed (a piece of its output, its
 // end), whole as the agent has it now. The chat keeps what only it knows

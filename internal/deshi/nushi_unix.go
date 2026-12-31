@@ -62,7 +62,7 @@ func (s *session) addIssue(p *harness.Prompt) {
 
 func (n nushi) Name() string { return n.name }
 
-// Tools also offers ask where a person can answer. Deshi checks this list
+// Tools also offers ask and update_plan where a person sees the chat. Deshi checks this list
 // before each message and call, so an open chat follows the pruning switch.
 func (n nushi) Tools(context.Context) (string, []harness.Tool, error) {
 	granted, grant, err := n.tools.Granted(n.key)
@@ -71,7 +71,7 @@ func (n nushi) Tools(context.Context) (string, []harness.Tool, error) {
 	}
 	var out []harness.Tool
 	if !grant.Hidden {
-		out = append(out, askTool)
+		out = append(out, askTool, planTool)
 	}
 	if n.prune != nil && n.prune() {
 		out = append(out, harness.PruneContextTool())
@@ -85,8 +85,12 @@ func (n nushi) Tools(context.Context) (string, []harness.Tool, error) {
 // Call runs a tool. Its error is the tool's own word, which the model reads.
 func (n nushi) Call(ctx context.Context, tool string, arguments json.RawMessage) (harness.ToolResult, error) {
 	call := n.tools.Call
-	if tool == askTool.Name && n.tools.Seen(n.key) {
+	switch {
+	case !n.tools.Seen(n.key):
+	case tool == askTool.Name:
 		call = n.question
+	case tool == planTool.Name:
+		call = updatePlan
 	}
 	text, err := call(ctx, n.key, tool, arguments)
 	switch {

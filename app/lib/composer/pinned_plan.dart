@@ -26,7 +26,8 @@ import 'package:nushi/transcript/plan_view.dart';
 ///
 /// It grows in as a plan is pinned and folds away once it's pinned no
 /// longer; a plan done to its last step keeps its place until that check
-/// has drawn, then folds. A new plan takes the old one's place at once.
+/// has drawn, then folds. A new plan takes the old one's place at once, and
+/// a cleared one folds at once.
 /// With Reduce Motion it comes, goes and opens at once.
 class PinnedPlan extends StatefulWidget {
   const new(this.chat, {super.key});
@@ -95,6 +96,7 @@ class _PinnedPlanState extends State<PinnedPlan> {
         _leaving = null;
       } else if (last != null &&
           last.id == _shown?.id &&
+          last.plan.isNotEmpty &&
           !reduceMotion(context)) {
         // Done to its last step: so until that check has drawn.
         shown = last;

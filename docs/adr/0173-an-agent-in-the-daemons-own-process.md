@@ -156,3 +156,14 @@ A greeting used to cost several kilobytes of tool descriptions. Now `<mcp_server
 ## Amended 2026-12-30: optional project instructions (API 203)
 
 Deshi’s trust card covers project servers. It isn’t a choice about project text. The separate **Include project instructions** switch preserves the default and lets the user skip automatic file reads on the first message, moves and compaction. It leaves skills and saved history alone. The assistant always needs its own `AGENTS.md` to carry instructions and memory across sessions ([0168](0168-the-assistant-one-endless-chat.md)).
+
+## Amended 2026-12-31: Deshi's plan
+
+Deshi has no plan of its own, and what a user sees is the host's to decide. Nushi offers `update_plan` through the `nushi` server, beside `ask`, where a person sees the chat. Each call gives the whole plan, and an empty one clears it.
+
+- **The log is the only record.** The tool checks the arguments and answers in a few words. The view reads the plan from the logged call once its result says that it succeeded, live and on replay, and tells it as a `PlanSet`, the event every agent's plan is. So a reopened chat, a fork and a rewind have the plan of their own history, and nothing is called again.
+- **One rule places it.** `model.PlacePlan` says which item a plan changes, for the chat live and for the history read from the log. The item's ID comes from the call that began it, so it is the same after a restart.
+- **A call that set the plan has no row**, as Claude's task tools have none. One that failed, was stopped or didn't run gets its row and leaves the plan alone.
+- **Only Nushi's own tool counts.** The name `nushi` is reserved in Nushi's turns (`Config.ServerNames`). A turn that another program ran could have had any server by that name, so its calls stay rows.
+
+Turned down: a plan in Nushi's own files, which a rewind or the CLI would leave behind; and reading checklists out of the model's text.

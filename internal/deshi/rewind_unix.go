@@ -92,6 +92,8 @@ func (s *session) gone(ctx context.Context, have []model.Item, last int64) ([]st
 			id = e.Item.ID
 		case model.NoticeTold:
 			id = e.Item.ID
+		case model.PlanSet: // also of one that only changed an item: that id is nobody's
+			id = e.ID
 		}
 		if id != "" && !stands[id] {
 			stands[id] = true // once

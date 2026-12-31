@@ -34,6 +34,14 @@ func (h *collector) take(e model.AgentEvent) {
 		h.set(e.Item)
 	case model.NoticeTold:
 		h.set(e.Item)
+	case model.PlanSet: // as the chat takes it live
+		switch at, ok := model.PlacePlan(h.items, e.Entries); {
+		case !ok:
+		case at < len(h.items):
+			h.items[at].Plan = e.Entries
+		default:
+			h.set(model.Item{ID: e.ID, Kind: model.Plan, Plan: e.Entries})
+		}
 	case model.RequestLost: // no summary came
 		h.items = slices.DeleteFunc(h.items, func(it model.Item) bool { return slices.Contains(e.Drop, it.ID) })
 	case model.UsageTold:

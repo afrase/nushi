@@ -43,6 +43,7 @@ func (v *view) toolCall(call harness.Call, at time.Time) *command {
 	default:
 		c.item.Title = firstLine(tool + " (" + server + ")")
 		c.item.MCPServer, c.item.MCPTool, c.item.Input = server, tool, string(arguments)
+		c.plan = v.program == program && server == ToolsServer && tool == planTool.Name
 	}
 	return c
 }
@@ -79,7 +80,7 @@ func (v *view) answered(c *command, b harness.CommandResult) {
 		return
 	}
 	how, out := outcome(b), written(b)
-	if b.How == "stopped" && c.item.MCPServer != "" {
+	if b.How == "stopped" && c.item.MCPServer != "" && !c.plan {
 		how = strings.TrimSuffix(how, ".") + ". " + maybeDone
 	}
 	if b.How != "ended" || b.Failed {

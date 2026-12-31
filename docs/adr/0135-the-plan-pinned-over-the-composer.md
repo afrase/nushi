@@ -18,3 +18,6 @@ A plan the agent abandoned stays pinned until a new plan comes; collapse it. The
 
 ## Amendment (2026-11-26): no dot between a line's parts
 A middle dot between parts reads as an AI tell (issue 119): the foot reads "Plan 1 of 3 done" ("Plan" in `text`, the count muted after it), and the transcript's line "Plan 1 of 3 done, shown over the box".
+
+## Amendment (2026-12-31): a cleared plan
+An agent can drop its plan by sending one with no steps, as Deshi's `update_plan` allows. It was a card with "Plan 0 of 0 done" and an empty bar. Now the pinned card folds at once and the transcript has the line "Plan cleared" where the turn's plan was, for every agent. A plan with no steps in a chat that has none shows nothing.

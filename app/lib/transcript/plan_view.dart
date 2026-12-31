@@ -20,7 +20,8 @@ import 'package:nushi/transcript/plan_relay.dart';
 ///
 /// In its chat's own transcript ([pinnable]), the plan pinned over the
 /// composer ([pinnedPlan], ADR 0135) is a line saying so in the card's
-/// place, and becomes the card once it's pinned no longer.
+/// place, and becomes the card once it's pinned no longer. A plan the agent
+/// cleared has no steps left to show, and is such a line too.
 class PlanView extends StatefulWidget {
   const new(this.item, this.chat, {super.key, this.pinnable = false});
 
@@ -87,7 +88,7 @@ class _PlanViewState extends State<PlanView> {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final plan = widget.item.plan;
-    if (_pinned) {
+    if (_pinned || plan.isEmpty) {
       // Where the plan was made, while it shows over the composer.
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -95,7 +96,11 @@ class _PlanViewState extends State<PlanView> {
           spacing: 10,
           children: [
             Icon(Icons.checklist, size: 15, color: t.textMuted),
-            Expanded(child: PlanTitle(plan, more: ', shown over the box')),
+            Expanded(
+              child: plan.isEmpty
+                  ? Text('Plan cleared', style: theme.ui(t.textMuted))
+                  : PlanTitle(plan, more: ', shown over the box'),
+            ),
           ],
         ),
       );
@@ -115,7 +120,7 @@ class _PlanViewState extends State<PlanView> {
               children: [
                 Icon(Icons.checklist, size: 15, color: t.textSecondary),
                 Expanded(child: PlanTitle(plan)),
-                if (plan.isNotEmpty) PlanProgress(plan),
+                PlanProgress(plan),
               ],
             ),
           ),
