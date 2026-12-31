@@ -20,8 +20,9 @@ type account struct {
 	// since the latest start of a process on it. It is "" for rows read
 	// back from the database, which doesn't keep it: the first login told
 	// is taken for theirs, until the first whole read replaces them.
-	login string
-	since time.Time
+	login   string
+	loginAt time.Time // when login was told
+	since   time.Time
 
 	asked  time.Time // when the last ask that was answered began
 	retry  time.Time // no ask before it: the last ones failed
@@ -39,17 +40,22 @@ const signedOut = "signed out"
 // take merges r into what is known, asked being when its agent was asked
 // (now, when it spoke by itself). It says whether it did: a process that
 // started before the login there is now speaks of an account that is gone.
+// So does an answer asked for before that login was told, whoever gives it:
+// the same process may have changed its login meanwhile, or lost it.
 func (a *account) take(r model.LimitsReport, asked, now time.Time) bool {
 	a.nobody = false
+	login := r.Login
+	if r.State == model.LimitsSignedOut {
+		login = signedOut
+	}
+	if login != a.login && asked.Before(a.loginAt) {
+		return false
+	}
 	if r.State == model.LimitsNone || r.State == model.LimitsUnsupported {
 		// One project's settings can give its chats an API key, and an
 		// older CLI still tells of a limit with a turn: the rows stay.
 		a.state = r.State
 		return true
-	}
-	login := r.Login
-	if r.State == model.LimitsSignedOut {
-		login = signedOut
 	}
 	if login != "" && login != a.login {
 		if r.Since.Before(a.since) {
@@ -58,7 +64,8 @@ func (a *account) take(r model.LimitsReport, asked, now time.Time) bool {
 		if a.login != "" {
 			a.rows, a.behind = nil, true
 		}
-		a.login, a.fails, a.retry = login, 0, time.Time{} // the last login's reads failed, not this one's
+		a.login, a.loginAt = login, now
+		a.fails, a.retry = 0, time.Time{} // the last login's reads failed, not this one's
 	}
 	if r.Since.After(a.since) {
 		a.since = r.Since
@@ -80,8 +87,9 @@ func (a *account) take(r model.LimitsReport, asked, now time.Time) bool {
 // more of the same window than r can be the newer of the two. It stays when
 // r may be from before it: an answer on its way as the agent told of a
 // limit reached, an answer from the agent's own cache, or an older figure
-// that another of the agent's processes tells again. A whole report after
-// it is believed, as a provider can give a used limit back.
+// that another of the agent's processes tells again. A row that such an
+// answer doesn't have at all stays too. A whole report after it is
+// believed, as a provider can give a used limit back, or drop a window.
 //
 // What a report that isn't whole leaves out isn't known, not gone
 // (completed). So a limit reached as a whole stays until the agent has
@@ -118,11 +126,13 @@ func merged(rows []model.Limit, r model.LimitsReport, asked, now time.Time) []mo
 		}
 		out = append(out, l)
 	}
-	if !r.Whole {
-		for _, k := range rows {
-			if !told[key{k.ID, k.Kind}] && (k.Kind != "" || !spoken[k.ID]) {
-				out = append(out, k)
-			}
+	for _, k := range rows {
+		gone := k.Kind == "" && spoken[k.ID]
+		if r.Whole {
+			gone = !k.Seen.After(before)
+		}
+		if !gone && !told[key{k.ID, k.Kind}] {
+			out = append(out, k)
 		}
 	}
 	// "Allowed", of no window, is no limit to show.
