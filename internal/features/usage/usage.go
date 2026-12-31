@@ -2,7 +2,7 @@
 // them for the Usage page (ADR 0136). The chats tell it of each turn as
 // it ends (Turn); it writes them on a goroutine of its own, so a
 // slow disk never holds a turn. It also keeps the agents' account limits
-// as they last reported them (ADR 0183).
+// as they last reported them, and asks for them again (ADR 0183).
 package usage
 
 import (
@@ -64,9 +64,15 @@ type Service struct {
 	failing bool
 
 	// limitsMu guards what is known of each agent's account limits
-	// (limits.go). It is taken under a chat's lock, and mu under it.
+	// (limits.go) and who is asked for them (refresh.go). It is taken under
+	// a chat's lock, and mu under it.
 	limitsMu sync.Mutex
 	accounts map[string]*account // by agent
+	asker    Asker
+	publish  func(model.Event)
+	asks     sync.WaitGroup
+	ctx      context.Context //nolint:containedctx // the asks' own, which Close ends
+	stop     context.CancelFunc
 }
 
 // job is one thing for the writer: a turn, an agent's limits, or a wait
@@ -87,12 +93,13 @@ type agentLimits struct {
 // opened) nothing is kept and Report answers ErrOff.
 func New(store Store, records Records) *Service {
 	s := &Service{store: store, records: records, jobs: make(chan job, queued), done: make(chan struct{}), totals: map[string]float64{}, accounts: map[string]*account{}}
+	s.ctx, s.stop = context.WithCancel(context.Background())
 	if store == nil {
 		s.closed = true
 		close(s.done)
 		return s
 	}
-	kept, err := store.Limits(context.Background())
+	kept, err := store.Limits(s.ctx)
 	if err != nil {
 		slog.Warn("reading the kept account limits", "err", err)
 	}
@@ -106,7 +113,10 @@ func New(store Store, records Records) *Service {
 
 // Turn records a turn's usage (chats.Meter). It never waits: when the
 // writer is that far behind, the turn is dropped, and said once.
-func (s *Service) Turn(t model.TurnUsage) { s.queue(job{turn: &t}) }
+func (s *Service) Turn(t model.TurnUsage) {
+	s.queue(job{turn: &t})
+	s.turnEnded(t.Agent)
+}
 
 func (s *Service) queue(j job) {
 	s.mu.Lock()
@@ -124,10 +134,14 @@ func (s *Service) queue(j job) {
 	}
 }
 
-// Close writes what is queued and stops the writer; what comes after is
-// dropped. The daemon closes it after the chats, whose last turns end as
-// they close.
+// Close ends the asks, writes what is queued and stops the writer; what
+// comes after is dropped. The daemon closes it after the chats, whose last
+// turns end as they close.
 func (s *Service) Close() {
+	s.limitsMu.Lock()
+	s.stop() // under the lock no ask begins after it
+	s.limitsMu.Unlock()
+	s.asks.Wait()
 	s.mu.Lock()
 	if !s.closed {
 		s.closed = true

@@ -3,6 +3,7 @@ package usage
 import (
 	"cmp"
 	"maps"
+	"math"
 	"slices"
 	"time"
 
@@ -10,8 +11,8 @@ import (
 )
 
 // account is what is known of one agent's account limits (ADR 0183): the
-// last row of each window and whose login they are. Service.limitsMu
-// guards it.
+// last row of each window, whose login they are, and when to ask again
+// (refresh.go). Service.limitsMu guards it.
 type account struct {
 	rows  []model.Limit
 	state model.LimitsState
@@ -19,9 +20,17 @@ type account struct {
 	// since the latest start of a process on it. It is "" for rows read
 	// back from the database, which doesn't keep it: the first login told
 	// is taken for theirs, until the first whole read replaces them.
-	login  string
-	since  time.Time
-	behind bool // the rows aren't all of the login's
+	login string
+	since time.Time
+
+	asked  time.Time // when the last ask that was answered began
+	retry  time.Time // no ask before it: the last ones failed
+	fails  int       // how many failed since one was answered
+	alone  time.Time // when a process of the agent's own last started for an ask
+	behind bool      // the rows aren't all of the login's
+	busy   bool      // an ask runs, or looks for whom to ask
+	asking bool      // an ask runs
+	nobody bool      // the last look found no chat awake, and nothing else to ask
 }
 
 // signedOut is account.login while the agent has none. No digest is this.
@@ -31,6 +40,7 @@ const signedOut = "signed out"
 // (now, when it spoke by itself). It says whether it did: a process that
 // started before the login there is now speaks of an account that is gone.
 func (a *account) take(r model.LimitsReport, asked, now time.Time) bool {
+	a.nobody = false
 	if r.State == model.LimitsNone || r.State == model.LimitsUnsupported {
 		// One project's settings can give its chats an API key, and an
 		// older CLI still tells of a limit with a turn: the rows stay.
@@ -48,7 +58,7 @@ func (a *account) take(r model.LimitsReport, asked, now time.Time) bool {
 		if a.login != "" {
 			a.rows, a.behind = nil, true
 		}
-		a.login = login
+		a.login, a.fails, a.retry = login, 0, time.Time{} // the last login's reads failed, not this one's
 	}
 	if r.Since.After(a.since) {
 		a.since = r.Since
@@ -202,9 +212,17 @@ func (s *Service) allLimits() []model.Limit {
 func (s *Service) Limits(r model.LimitsReport) {
 	now := time.Now()
 	s.limitsMu.Lock()
-	defer s.limitsMu.Unlock()
-	if a := s.accountLocked(r.Agent); a.take(r, now, now) {
+	a := s.accountLocked(r.Agent)
+	was, state := a.rows, a.shown()
+	taken := a.take(r, now, now)
+	if taken {
 		s.keepLocked(r.Agent, a)
+	}
+	changed := taken && (a.shown() != state || !sameOnScreen(was, a.rows))
+	publish := s.publish
+	s.limitsMu.Unlock()
+	if changed && publish != nil {
+		publish(model.Event{LimitsChanged: true})
 	}
 }
 
@@ -222,4 +240,15 @@ func (s *Service) accountLocked(agent string) *account {
 // queued under the lock, so the last of two changes is stored last.
 func (s *Service) keepLocked(agent string, a *account) {
 	s.queue(job{limits: &agentLimits{agent: agent, rows: a.rows}})
+}
+
+// sameOnScreen says two lists of rows look the same: a report that only
+// says a figure again, or moves it by less than a percent, is no change to
+// tell the app of.
+func sameOnScreen(a, b []model.Limit) bool {
+	percent := func(l model.Limit) float64 { return math.Round(100 * used(l)) }
+	return slices.EqualFunc(a, b, func(a, b model.Limit) bool {
+		return a.ID == b.ID && a.Kind == b.Kind && a.Name == b.Name && a.Window == b.Window && a.Level() == b.Level() &&
+			percent(a) == percent(b) && a.ResetsAt.Sub(b.ResetsAt).Abs() <= resetSlack
+	})
 }

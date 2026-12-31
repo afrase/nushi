@@ -95,10 +95,18 @@ The desktop can show private project paths, instructions, messages and tool resu
 
 ### Account limits an agent reports
 
+The daemon keeps how much of their limits Claude's and Codex's accounts have used. The figures show how much someone works, and must not say whose account they are.
+
 - **Reads:** What an agent tells with a turn (`_meta._claude/rateLimit`, `_account/limits/update`) and answers when asked (`_session/planUsage`, `_account/limits`): windows, use, reset times, limit names and a digest that tells one login from another.
-- **Writes:** The daemon keeps the last row per window of each limit in `nushi.db` under the usage database rules, with when it was seen. The digest stays in memory. A sign-out or another login deletes the agent's rows.
-- **Limits:** Nushi neither queries the service nor holds login credentials or tokens for this purpose. Only `GetUsage` returns these limits. The app compares reset times to its local clock. Expanding the report does not request new data.
-- **See:** [ADR 0183](../adr/0183-account-limits-are-asked-of-the-agents.md), [`internal/api/usage.go`](../../internal/api/usage.go).
+- **Writes:** `nushi.db` keeps the last row per window under the usage database rules, with when it was seen. The digest stays in memory. A sign-out or another login deletes the agent's rows.
+- **Runs:** With no Codex chat awake, one `codex app-server` in an empty private folder ([running agents](running-agents.md#codexs-account-limits-without-a-chat)).
+- **Sends:** Nothing of Nushi's own. The agent asks its service with its own login: every 5 minutes at most while the limits show, every 15 as turns end, and once more after a window resets or the login changes. Nushi never starts a sign-in for it.
+- **Limits:**
+  - Nushi reads no credential store and holds no token for this.
+  - Only `GetUsage` returns these limits, and only to the local app (macOnly).
+  - Logs name the agent and the error, at the first failure of a row. codex-acp-go cuts the service's own reply out of it.
+- **Not covered:** Anyone who can read the daemon's memory can test a guessed email against the digest.
+- **See:** [ADR 0183](../adr/0183-account-limits-are-asked-of-the-agents.md), [`internal/features/usage/refresh.go`](../../internal/features/usage/refresh.go).
 
 ### Remote access files that can't be read
 

@@ -3,6 +3,7 @@ package usage
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -213,5 +214,23 @@ func TestALoginWithoutLimits(t *testing.T) {
 	}
 	if len(a.rows) != 2 {
 		t.Errorf("kept %s", told(a.rows))
+	}
+}
+
+// Only what the app would show otherwise is a change.
+func TestWhatLooksTheSame(t *testing.T) {
+	a := []model.Limit{limit("five_hour", "allowed", 42, time.Hour)}
+	b := slices.Clone(a)
+	b[0].Status, b[0].Utilization, b[0].ResetsAt, b[0].Seen = "", new(0.4249), b[0].ResetsAt.Add(time.Second), noon
+	if !sameOnScreen(a, b) {
+		t.Error("42.49% isn't 42%")
+	}
+	for name, other := range map[string]model.Limit{
+		"a percent more": limit("five_hour", "allowed", 43, time.Hour), "a warning": limit("five_hour", "allowed_warning", 42, time.Hour),
+		"another reset": limit("five_hour", "allowed", 42, 2*time.Hour), "another window": limit("seven_day", "allowed", 42, time.Hour),
+	} {
+		if sameOnScreen(a, []model.Limit{other}) {
+			t.Error(name + " looks the same")
+		}
 	}
 }

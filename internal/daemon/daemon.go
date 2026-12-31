@@ -155,6 +155,7 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 		Scratch: filepath.Join(dir, "scratch"), Uploads: filepath.Join(dir, "uploads"), Publish: hub.Publish, Tools: l.Tools(toolSvc),
 		Viewers: remoteSvc, Processes: procs, Record: record, Copies: copies, CopiesOn: set.KeepTranscripts, CopyDays: set.TranscriptDays,
 		Sleep: set, Timing: l.Timing(), Meter: usageSvc, ChatMessages: set.AgentsMessageChats})
+	usageSvc.UseAgents(chatSvc, hub.Publish)
 	shows.UseChats(chatSvc)
 	chatTools.Use(chatSvc)
 	chatSvc.UseTitles(titles(known, set))
