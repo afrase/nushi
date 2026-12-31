@@ -14,6 +14,7 @@ import 'package:nushi/settings/daemon_choice.dart';
 import 'package:nushi/settings/daemon_settings.dart';
 import 'package:nushi/settings/settings.dart';
 import 'package:nushi/settings/settings_broken_notice.dart';
+import 'package:nushi/settings/settings_chat_titles.dart';
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/settings/settings_updates.dart';
 import 'package:nushi/spelling/speller.dart';
@@ -35,7 +36,7 @@ String _sleepLabel(int m) => _sleepAfter[m] ?? counted(m, 'minute');
 
 /// Settings › General: the chats' group (when idle chats sleep, whether
 /// the composer checks spelling, whether Enter starts a line or sends,
-/// where a chat's local links open), the
+/// where a chat's local links open), whether a model titles new chats, the
 /// notifications, then whether the daemon starts at login with the
 /// updates. Its daemon rows show once [settings] came.
 class GeneralSection extends StatelessWidget {
@@ -50,6 +51,7 @@ class GeneralSection extends StatelessWidget {
     children: [
       SettingsBrokenNotice(daemon),
       _ChatsGroup(settings),
+      ChatTitlesGroup(daemon),
       const NotificationsGroup(),
       // Start at login starts the usual data folder's daemon, not chats:
       // it heads the updates' group, which it joins once the system says
