@@ -489,35 +489,6 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('limits: a row per window, the one near it unmistakable', (
-    tester,
-  ) async {
-    final (_, d) = await _open(tester, busyUsage());
-    expect(find.byKey(const ValueKey('usage-limits')), findsOneWidget);
-    expect(find.text('Claude 5-hour'), findsOneWidget);
-    expect(find.text('Claude Weekly'), findsOneWidget);
-    expect(find.text('86%'), findsOneWidget);
-    expect(find.text('Near the limit'), findsOneWidget);
-    expect(find.text('Within the limit'), findsOneWidget);
-    // When it was seen, never shown as live.
-    expect(find.text('as of 12m ago'), findsNWidgets(2));
-    // When it was seen on a line of its own under the reset, apart from
-    // the commas of a date.
-    final resets = tester.getRect(find.text('Resets in 1h 05m'));
-    final seen = tester.getRect(find.text('as of 12m ago').first);
-    expect(seen.top, greaterThanOrEqualTo(resets.bottom));
-    expect(seen.left, resets.left);
-    expect(find.text('Resets Nov 2, 2026, 12:00 PM'), findsOneWidget);
-    d.dispose();
-  });
-
-  testWidgets('no limits reported: no Limits group at all', (tester) async {
-    final (_, d) = await _open(tester, busyUsage()..limits.clear());
-    expect(find.byKey(const ValueKey('usage-limits')), findsNothing);
-    expect(find.text('Limits'), findsNothing);
-    d.dispose();
-  });
-
   testWidgets('no cost reported at all: tokens lead and no spend shows', (
     tester,
   ) async {

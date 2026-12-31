@@ -97,7 +97,7 @@ The desktop can show private project paths, instructions, messages and tool resu
 
 - **Reads:** Agents can report account limits. Claude sends status, window, utilization and reset time in `rate_limit_event` through `_meta._claude/rateLimit`.
 - **Writes:** The daemon keeps the latest report per limit in `nushi.db` under the usage database rules.
-- **Limits:** Nushi neither queries the service nor holds login credentials or tokens for this purpose. Only `GetUsage` returns these limits.
+- **Limits:** Nushi neither queries the service nor holds login credentials or tokens for this purpose. Only `GetUsage` returns these limits. The app compares reset times to its local clock. Expanding the report does not request new data.
 - **See:** [ADR 0136](../adr/0136-usage-in-the-daemons-sqlite-database.md), [`internal/api/usage.go`](../../internal/api/usage.go).
 
 ### Remote access files that can't be read

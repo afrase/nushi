@@ -109,45 +109,6 @@ final class UsageMeasure {
   }
 }
 
-/// A thin bar on the meter's track, filled to [share] (0 to 1) in the
-/// accent; a share above none shows at least a dot.
-class ShareBar extends StatelessWidget {
-  const new(this.share, {super.key, this.color});
-
-  /// The track's height, reserved even when the amount is unavailable.
-  static const height = 6.0;
-
-  final double share;
-
-  /// The fill's color; the accent's unless given (a limit's state).
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = NushiTheme.of(context).t;
-    final round = BorderRadius.circular(NushiTheme.pill);
-    return Container(
-      height: height,
-      decoration: BoxDecoration(color: t.lifted, borderRadius: round),
-      alignment: Alignment.centerLeft,
-      child: share <= 0
-          ? null
-          : FractionallySizedBox(
-              widthFactor: share.clamp(0.0, 1.0),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 6),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: color ?? t.accent,
-                    borderRadius: round,
-                  ),
-                ),
-              ),
-            ),
-    );
-  }
-}
-
 /// One row of the selected breakdown. Titles and agent marks belong to
 /// the label column, including for chats that can no longer be opened.
 class UsageEntry {

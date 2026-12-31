@@ -14,26 +14,115 @@ import 'package:nushi/usage/usage_rows.dart';
 // Settings › Usage's account limits (ADR 0136): only what an agent
 // reported of itself, as last seen, never shown as live.
 
-/// The account limits agents reported, a row each, and that they're as
-/// last seen: an agent says them only while one of its chats runs.
-class UsageLimits extends StatelessWidget {
+/// A snapshot, independent of the chart's date range. A reset makes a
+/// report historical, not evidence that the limit is clear again.
+bool _expired(UsageLimit limit, DateTime now) =>
+    limit.resetsAt > 0 && limit.resetsAt.toInt() <= now.millisecondsSinceEpoch;
+
+UsageLimit? _warning(List<UsageLimit> limits, DateTime now) {
+  UsageLimit? warning;
+  for (final limit in limits) {
+    if (_expired(limit, now)) continue;
+    if (limit.status == 'rejected') return limit;
+    if (limit.status == 'allowed_warning') warning ??= limit;
+  }
+  return warning;
+}
+
+class UsageLimits extends StatefulWidget {
   const new(this.limits, {super.key});
 
   final List<UsageLimit> limits;
+  @override
+  State<UsageLimits> createState() => _UsageLimitsState();
+}
+
+class _UsageLimitsState extends State<UsageLimits> {
+  bool? _open;
 
   @override
-  Widget build(BuildContext context) {
-    final agents = {for (final l in limits) agentTitle(l.agent)};
-    return SettingsGroup(
-      key: const ValueKey('usage-limits'),
-      title: 'Limits',
-      footer: Text(
-        'Latest limits from ${andList(agents)}. Each agent reports limits '
-        'only while one of its chats runs.',
-      ),
-      children: [for (final l in limits) UsageLimitRow(l)],
-    );
+  void didUpdateWidget(UsageLimits old) {
+    super.didUpdateWidget(old);
+    final now = clock();
+    final alert = _warning(widget.limits, now);
+    if (alert != null && alert != _warning(old.limits, now)) _open = true;
   }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    // Only advance the ages and expire old snapshots. No network timer.
+    listenable: minuteClock,
+    builder: (context, _) {
+      final theme = NushiTheme.of(context);
+      final t = theme.t;
+      final now = clock();
+      final limits = widget.limits;
+      final agents = {for (final l in limits) l.agent};
+      final alert = _warning(limits, now);
+      final open = _open ?? alert != null;
+      final latest = limits.map((l) => l.seen.toInt()).reduce(max);
+      final summary = switch (alert?.status) {
+        'allowed_warning' => '${agentTitle(alert!.agent)} near limit',
+        'rejected' => '${agentTitle(alert!.agent)} limit reached',
+        _ when limits.every((l) => _expired(l, now)) => 'Out of date',
+        _ when latest > 0 => 'Last report ${agoAt(latest, now)}',
+        _ => 'Report time unknown',
+      };
+      final ink = switch (alert?.status) {
+        'allowed_warning' => t.needs,
+        'rejected' => t.crashed,
+        _ => t.textMuted,
+      };
+      return SettingsGroup(
+        key: const ValueKey('usage-limits'),
+        children: [
+          Semantics(
+            expanded: open,
+            child: Tap(
+              radius: 0,
+              onTap: () => setState(() => _open = !open),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Icon(Icons.speed_outlined, size: 18, color: t.textSecondary),
+                  Text(
+                    'Account limits',
+                    style: theme.ui(t.text, weight: FontWeight.w600),
+                  ),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      spacing: 6,
+                      children: [
+                        if (agents.length <= 3)
+                          for (final agent in agents)
+                            AgentMark(agent, size: 14),
+                        Flexible(
+                          child: Text(
+                            summary,
+                            textAlign: TextAlign.right,
+                            style: theme.ui(ink, size: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    open ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                    color: t.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (open)
+            for (final limit in limits) _LimitRow(limit, now),
+        ],
+      );
+    },
+  );
 }
 
 /// The name of a limit's window as the agent names it ("five_hour").
@@ -54,7 +143,7 @@ String resetWords(int ms, DateTime now) {
   if (ms == 0) return '';
   final at = DateTime.fromMillisecondsSinceEpoch(ms);
   final left = at.difference(now);
-  if (left.isNegative) return 'Reset ${fullTime(at)}';
+  if (left <= Duration.zero) return 'Reset ${fullTime(at)}';
   if (left.inHours < 24) {
     final m = left.inMinutes % 60;
     return left.inHours == 0
@@ -64,93 +153,93 @@ String resetWords(int ms, DateTime now) {
   return 'Resets ${fullTime(at)}';
 }
 
-/// An account limit as its agent last reported it ([limit]): the agent
-/// and the window, its state in a pill, how much is used on a meter (when
-/// the agent said), when it resets, and when it was seen: it changes only
-/// while a chat of that agent runs, so it's never shown as live.
-class UsageLimitRow extends StatelessWidget {
-  const new(this.limit, {super.key});
-
+/// Keep the status and its age together, even for reports that omit
+/// a percentage, a window name or a reset time.
+class _LimitRow extends StatelessWidget {
+  const new(this.limit, this.now);
   final UsageLimit limit;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final now = clock();
-    final (word, tone) = switch (limit.status) {
-      'allowed' => ('Within the limit', NoteTone.done),
-      'allowed_warning' => ('Near the limit', NoteTone.needs),
-      'rejected' => ('Limit reached', NoteTone.crashed),
-      '' => ('Not said', NoteTone.quiet),
-      final s => (capital(s.replaceAll('_', ' ')), NoteTone.quiet),
+    final expired = _expired(limit, now);
+    final (word, ink) = switch (limit.status) {
+      _ when expired => ('Out of date', t.textMuted),
+      'allowed' => ('Within limit', t.textSecondary),
+      'allowed_warning' => ('Near limit', t.needs),
+      'rejected' => ('Limit reached', t.crashed),
+      '' => ('Unknown', t.textMuted),
+      final s => (capital(s.replaceAll('_', ' ')), t.textMuted),
     };
-    final ink = switch (tone) {
-      NoteTone.needs => t.needs,
-      NoteTone.crashed => t.crashed,
-      _ => t.accent,
-    };
-    final used = limit.hasUtilization() ? limit.utilization : null;
+    final style = theme.ui(t.textMuted, size: 12);
     final seen = limit.seen.toInt();
-    final muted = theme.ui(t.textMuted, size: 12);
+    final name = '${agentTitle(limit.agent)} ${limitName(limit.kind)}';
+    final title = Row(
+      spacing: 8,
+      children: [
+        AgentMark(limit.agent, size: 15),
+        Expanded(child: Text(name, style: theme.ui(t.text, size: 13))),
+      ],
+    );
+    final reset = resetWords(limit.resetsAt.toInt(), now);
+    final age = seen == 0
+        ? Text('Report time unknown', style: style)
+        : tooltip(
+            context,
+            'Reported ${fullTime(DateTime.fromMillisecondsSinceEpoch(seen))}',
+            Text(agoAt(seen, now), style: style),
+          );
+    final status = Text(
+      word,
+      key: ValueKey('usage-limit-${limit.agent}-${limit.kind}'),
+      style: theme.ui(ink, size: 13),
+    );
+    final used = !expired && limit.hasUtilization()
+        ? Text(
+            '${(limit.utilization * 100).round()}% used',
+            textAlign: TextAlign.right,
+            style: tabular(theme.ui(t.text, size: 13, weight: FontWeight.w600)),
+          )
+        : null;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 7,
-        children: [
-          Row(
-            children: [
-              SizedBox(width: 16, child: Center(child: AgentMark(limit.agent))),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '${agentTitle(limit.agent)} ${limitName(limit.kind)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.ui(t.text),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          if (box.maxWidth < 640) {
+            return Column(
+              spacing: 6,
+              children: [
+                Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(child: title),
+                    status,
+                    ?used,
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              NotePill(
-                word,
-                key: ValueKey('usage-limit-${limit.agent}-${limit.kind}'),
-                tone: tone,
-              ),
-              if (used != null) ...[
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 40,
-                  child: Text(
-                    '${(used * 100).round()}%',
-                    textAlign: TextAlign.right,
-                    style: tabular(theme.ui(t.text, weight: FontWeight.w600)),
-                  ),
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(child: Text(reset, style: style)),
+                    age,
+                  ],
                 ),
               ],
-            ],
-          ),
-          if (used != null) ShareBar(used, color: ink),
-          // When it resets, then when it was seen on a line of its own:
-          // a date's own commas aren't run into.
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 2,
+            );
+          }
+          return Row(
+            spacing: 10,
             children: [
-              if (resetWords(limit.resetsAt.toInt(), now) case final r
-                  when r.isNotEmpty)
-                Text(r, style: muted),
-              if (seen == 0)
-                Text('when seen unknown', style: muted)
-              else
-                tooltip(
-                  context,
-                  fullTime(DateTime.fromMillisecondsSinceEpoch(seen)),
-                  Text('as of ${agoAt(seen, now)}', style: muted),
-                ),
+              Expanded(flex: 4, child: title),
+              Expanded(flex: 3, child: status),
+              Expanded(flex: 5, child: Text(reset, style: style)),
+              SizedBox(width: 78, child: age),
+              SizedBox(width: 76, child: used),
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }

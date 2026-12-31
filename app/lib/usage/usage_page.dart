@@ -195,8 +195,8 @@ class _UsageSectionState extends State<UsageSection> {
               ? 'No usage recorded'
               : 'No usage recorded in the last ${range.label}',
         ),
-      if (r.limits.isNotEmpty) UsageLimits(r.limits),
       if (used) UsageBreakdown(daemon: daemon, report: r, measure: measure),
+      if (r.limits.isNotEmpty) UsageLimits(r.limits),
       if (!used) UsageFootnote(earliest, costs: false, estimates: false),
     ];
   }

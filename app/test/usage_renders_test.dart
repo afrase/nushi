@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/usage/usage_breakdown.dart';
 import 'package:nushi/window/place.dart';
 
 import 'fake_daemon.dart' show loadFonts;
@@ -21,14 +22,24 @@ void main() {
     ('estimated', estimatedUsage),
     ('nocost', noCostUsage),
   ]) {
-    for (final (width, height) in const [(1700.0, 2300.0), (720.0, 2900.0)]) {
+    for (final (width, height) in const [(1700.0, 1100.0), (720.0, 1250.0)]) {
       for (final b in Brightness.values) {
         renderTest('the page, $name, ${width.toInt()}, ${b.name}', (
           tester,
         ) async {
+          final report = usage();
+          if (name == 'cached') {
+            report.limits.addAll(busyUsage().limits);
+            report.limits.first.status = 'allowed';
+            report.limits.first.utilization = 0.35;
+          }
+          final fake = settingsFake()..usage = report;
+          if (b == Brightness.dark) {
+            fake.settingsValues['appearance.theme'] = '"tokyo-night"';
+          }
           final d = await pumpSettingsApp(
             tester,
-            settingsFake()..usage = usage(),
+            fake,
             SettingsSection.usage,
             size: Size(width, height),
             brightness: b,
@@ -38,6 +49,22 @@ void main() {
             find.byType(NushiApp),
             'usage-$name-${width.toInt()}-${b.name}',
           );
+          if (name == 'estimated') {
+            await tester.tap(find.byKey(const ValueKey('usage-cached')));
+            await tester.pumpAndSettle();
+            await tester.tap(
+              find.descendant(
+                of: find.byType(UsageBreakdown),
+                matching: find.text('Chats'),
+              ),
+            );
+            await tester.pumpAndSettle();
+            await render(
+              tester,
+              find.byType(NushiApp),
+              'usage-chats-${width.toInt()}-${b.name}',
+            );
+          }
           await closeView(tester, d);
         }, variant: onMac);
       }
