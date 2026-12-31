@@ -95,11 +95,13 @@ func (c *chat) translateLocked(u acp.SessionUpdate, parent string) {
 		t := c.kind.transcript
 		ends := t == nil && !c.ownTold || t != nil && t.OwnTurnEnded(u.UsageUpdate)
 		c.applyLocked(c.kind.usageTold(u.UsageUpdate))
+		c.limitsInLocked(u.UsageUpdate.Meta)
 		if ends {
 			c.applyLocked(model.TurnEnded{})
 		}
 	case "session_info_update":
 		c.toldTurnLocked(u.SessionInfoUpdate.Meta)
+		c.limitsInLocked(u.SessionInfoUpdate.Meta) // before there is usage to report
 		if t := c.toldTitleLocked(u.SessionInfoUpdate); t != "" {
 			c.applyLocked(model.Titled{Title: t})
 		}

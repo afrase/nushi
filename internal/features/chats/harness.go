@@ -99,10 +99,10 @@ type UsageReader interface {
 	// UsageModel is the model a usage report's _meta names; "" when it
 	// names none.
 	UsageModel(meta Meta) string
-	// Limits are the account limits a usage report's _meta carries, as the
-	// agent reported them (Agent and Seen left to the meter); none when it
-	// carries none.
-	Limits(meta Meta) []model.Limit
+	// Limits reads what a usage report's _meta says of the account's
+	// limits, or a session_info_update's; ok is false when it says
+	// nothing.
+	Limits(meta Meta) (r model.LimitsReport, ok bool)
 }
 
 // Subagents tells of the agent's subagents.

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/afrase/claude-acp-go/claudeacp"
+
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -18,7 +20,7 @@ type meta = model.Meta
 const (
 	claudeCodeKey = "claudeCode"        // an update's claudeCode object (readClaudeCode)
 	usageModelKey = "_claude/model"     // a usage_update's model (usageModel)
-	rateLimitKey  = "_claude/rateLimit" // a usage_update's rate limit (rateLimit)
+	rateLimitKey  = "_claude/rateLimit" // the account's rate limit, a usage_update's or a session_info_update's (rateLimit)
 )
 
 // claudeCodeMeta is what Nushi reads of the _meta.claudeCode claude-acp-go
@@ -132,7 +134,13 @@ func usageModel(m meta) string {
 	return s
 }
 
-// rateLimit is a usage_update's _claude/rateLimit as JSON, and whether
+// account is the digest of the login a rate limit is of, "" for none.
+func account(m meta) string {
+	s, _ := m[claudeacp.AccountMeta].(string)
+	return s
+}
+
+// rateLimit is an update's _claude/rateLimit as JSON, and whether
 // it has one: a map off the wire, or json.RawMessage when the agent runs
 // in the same process.
 func rateLimit(m meta) ([]byte, bool) {

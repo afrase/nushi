@@ -112,6 +112,13 @@ A reload starts at the latest summary. Nushi shows Compacted here and supplies o
 
 On 2026-12-22, Claude Code 2.1.354 identified those messages by UUID in `compact_boundary` under `compactMetadata`. Version v0.9.5 follows `preservedMessages` and `preservedSegment` on load and remaps the IDs on fork.
 
+## Account limits
+
+Run on Claude Code 2.1.353 and 2.1.358 on 2026-12-31, with made-up credentials and a local stand-in for Claude's service. Nobody has compared the figures with a real account's `/usage` yet.
+
+- `rate_limit_event` comes with a model's response, once the state changes. `unifiedWindows` holds each window's state, but the SDK's types mark it internal. An event can hold nothing but `"status": "allowed"`.
+- Only the account in `initialize` tells a signed-out Claude (`tokenSource: "none"`) from one on an API key. It names the login the process started with.
+
 ## Background work
 
 A completed Bash or Workflow call can mean that the task just started. Follow `_meta.claudeCode.task` on the original call. A foreground command also produced task events after about 3 s on 2.1.331. Check `is_backgrounded` before showing a background row.

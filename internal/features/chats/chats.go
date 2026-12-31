@@ -283,6 +283,7 @@ type chat struct {
 	loaded     chan struct{}    // a kept side chat brought back (sideBackLocked): closed once its load has ended, back or not
 	restoring  bool             // a kept side chat brought back (sideBackLocked) whose load hasn't put its mode and picks back yet (loadSide)
 	active     time.Time        // its last event
+	agentBegan time.Time        // when its agent's process was started, a side chat's its chat's: of two, the later has the latest login (limits.go)
 	unsaved    map[string]bool  // items changed since the copy of the transcript last had them (copies.go)
 	tails      map[string]bool  // rows whose running command's output alone changed since: only a turn's or the agent's end writes them (copies.go)
 	titling    map[string]bool  // pins whose title the agent is making, by item (pin_titles.go)

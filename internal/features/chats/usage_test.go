@@ -64,23 +64,15 @@ func costUpdate(total float64) acp.SessionUpdate {
 }
 
 // A turn tells the meter its tokens, the session's cost so far and the
-// model the usage named; a rate limit in a usage report goes to it at once.
+// model the usage named.
 func TestATurnIsMetered(t *testing.T) {
 	svc, agent, c, m := meteredChat(t, testHarness{Name: "claude"}, `{"sessionId":"s1"}`)
-	limit := acp.SessionUpdate{SessionUpdate: "usage_update", UsageUpdate: &acp.UsageUpdate{Used: 1, Size: 2,
-		Meta: map[string]any{"_claude/rateLimit": map[string]any{"status": "allowed_warning", "rateLimitType": "five_hour", "unknown": true}}}}
-	agent.updates = []acp.SessionUpdate{chunk("m1", "hi"), limit, costUpdate(0.25)}
+	agent.updates = []acp.SessionUpdate{chunk("m1", "hi"), costUpdate(0.25)}
 	turn(t, svc, c, "hi")
 	want := []model.TurnUsage{{Chat: c.id, Meter: c.id, Agent: "claude", Model: "claude-opus-5-5", Folder: c.record.Folder, End: model.UsageTurn,
 		Input: 10, Output: 20, CacheRead: 30, CacheWrite: 40, Total: 0.25, Currency: "USD", Costed: true}}
 	if got := m.told(); !reflect.DeepEqual(got, want) {
 		t.Errorf("turns %s", testcheck.JSON(t, got))
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	limits := []model.LimitsReport{{Agent: "claude", State: model.LimitsRead, Limits: []model.Limit{{Kind: "five_hour", Status: "allowed_warning"}}}}
-	if !reflect.DeepEqual(m.limits, limits) {
-		t.Errorf("limits %+v", m.limits)
 	}
 }
 

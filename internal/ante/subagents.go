@@ -249,8 +249,8 @@ func subagentFailed(log []event) bool {
 // UsageModel is the model a usage_update names (usageUpdate).
 func (Harness) UsageModel(m meta) string { return readMeta[usageMeta](m).Model }
 
-// Limits are none: Ante reports no account limits.
-func (Harness) Limits(meta) []model.Limit { return nil }
+// Limits are none: Ante says nothing of an account's limits.
+func (Harness) Limits(meta) (model.LimitsReport, bool) { return model.LimitsReport{}, false }
 
 // Parent reads the Agent call a step comes from. There's no SubagentOutput:
 // an Agent call lasts as long as its subagent, its output is the report,

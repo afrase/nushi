@@ -200,13 +200,14 @@ func (s *Service) openSide(ctx context.Context, p *chat, from *sideSource) (stri
 	config = slices.DeleteFunc(config, func(o model.ConfigOption) bool { return o.ID == ultracodeID })
 	p.mu.Lock()
 	p.throwawayLocked([]string{id}, false)
+	began := p.agentBegan
 	p.mu.Unlock()
 	if ctx.Err() != nil { // the app went meanwhile: nobody will open it
 		s.throwAway(p, agent, id)
 		return "", ctx.Err()
 	}
 	side := s.newChat(p.kind)
-	side.id, side.agent, side.parent, side.base, side.lastItem = id, agent, p, base, lastItem
+	side.id, side.agent, side.agentBegan, side.parent, side.base, side.lastItem = id, agent, began, p, base, lastItem
 	side.sid, side.canImage, side.config = side.id, p.canImage, config
 	side.reapplying = true // until reapply: the fork's own options aren't picks
 	side.copies = nil      // nobody sees a side chat again, so Nushi keeps no copy of it

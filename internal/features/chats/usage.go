@@ -40,8 +40,7 @@ func (c *chat) beginUsageLocked() {
 }
 
 // usageTold is what a usage report says, and its _meta: what the session
-// had cost before the turn (a bridge of Nushi's), the model, and the
-// account's limits.
+// had cost before the turn (a bridge of Nushi's) and the model.
 func (k *kind) usageTold(u *acp.UsageUpdate) model.UsageTold {
 	e := model.UsageTold{Used: int64(u.Used), Size: int64(u.Size)} //nolint:gosec // token counts, far below the limits
 	if u.Cost != nil {
@@ -51,13 +50,12 @@ func (k *kind) usageTold(u *acp.UsageUpdate) model.UsageTold {
 		e.Before = &cost
 	}
 	if k.usageReader != nil && len(u.Meta) > 0 {
-		e.Model, e.Limits = k.usageReader.UsageModel(u.Meta), k.usageReader.Limits(u.Meta)
+		e.Model = k.usageReader.UsageModel(u.Meta)
 	}
 	return e
 }
 
-// usageToldLocked takes a usage report; the account's limits go to the
-// meter at once.
+// usageToldLocked takes a usage report.
 func (c *chat) usageToldLocked(e model.UsageTold) {
 	// Between turns the agent's items have settled. During one of
 	// Nushi's, which ends with the prompt's answer, a model call's.
@@ -76,9 +74,6 @@ func (c *chat) usageToldLocked(e model.UsageTold) {
 	}
 	if e.Model != "" {
 		c.usageModel = e.Model
-	}
-	if len(e.Limits) > 0 && c.svc.meter != nil {
-		c.svc.meter.Limits(model.LimitsReport{Agent: c.kind.Name, State: model.LimitsRead, Limits: e.Limits})
 	}
 	c.usageChangedLocked()
 }
