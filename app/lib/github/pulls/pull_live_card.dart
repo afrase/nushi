@@ -27,39 +27,39 @@ final _pullAddress = RegExp(
   caseSensitive: false,
 );
 
-/// What [it], a tool call just completed in [chat], did to a pull request:
-/// opened one (`gh pr create`, a `create_pull_request` tool: the first pull
-/// request address in its output on a host [knows] says), or merged one
-/// linked to the chat (`gh pr merge`, a `merge_pull_request` tool: the
-/// address it names, else the number, else the chat's primary); null for
-/// anything else.
-LivePull? livePullOf(
+/// One distinct known output address per create command, or the linked
+/// pull request a merge command names (defaulting to the chat's primary).
+List<LivePull> livePullsOf(
   Item it,
   ChatState chat,
   bool Function(String host) knows,
 ) {
   if (it.kind != ItemKind.ITEM_KIND_TOOL_CALL || it.status != 'completed') {
-    return null;
+    return const [];
   }
   final what = pullCallText(it);
-  final opened = opensPull(what);
+  final creates = pullCreateCount(what);
   final merge = mergeCommand(what);
   final merged = merge != null || what == 'merge_pull_request';
-  if (!opened && !merged) return null;
+  if (creates == 0 && !merged) return const [];
   final named = [
     for (final text in [
       it.text,
       it.rawOutput,
-      if (merged) '${it.title}\n${it.input}',
+      if (merged && creates == 0) '${it.title}\n${it.input}',
     ])
       for (final m in _pullAddress.allMatches(text))
         if (githubAddress(m[0]!) case final a? when knows(a.host)) (a, m[0]!),
   ];
-  if (opened) {
-    if (named.firstOrNull case (final a, final url)) {
-      return (address: a, merged: false, url: url);
+  if (creates > 0) {
+    final seen = <String>{};
+    final pulls = <LivePull>[];
+    for (final (a, url) in named) {
+      if (!seen.add(a.key)) continue;
+      pulls.add((address: a, merged: false, url: url));
+      if (pulls.length == creates) break;
     }
-    return null;
+    return pulls;
   }
   // Merged: only a pull request of the chat's.
   GitHubLink? linked(bool Function(GitHubLink) test) =>
@@ -70,13 +70,13 @@ LivePull? livePullOf(
     null when number != null => linked((l) => '${l.number}' == number),
     null => chat.pull,
   };
-  if (l == null) return null;
+  if (l == null) return const [];
   final a = addressOf(l);
-  return (address: a, merged: true, url: a.url);
+  return [(address: a, merged: true, url: a.url)];
 }
 
-/// The live cards under a transcript's entry: one for each of its tool
-/// [calls] that opened or merged a pull request, as [cp] finds them (ADR
+/// The live cards under a transcript's entry: one per pull request
+/// opened or merged by its tool [calls], as [cp] finds them (ADR
 /// 0117 section 4). They follow [cp] themselves, so the entry around them
 /// keeps its cached view.
 class LivePullCards extends StatelessWidget {
@@ -94,7 +94,7 @@ class LivePullCards extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final id in calls)
-            if (cp.live[id] case final p?)
+            for (final p in cp.live[id] ?? const <LivePull>[])
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: LivePullCard(cp, p, onShow: onPull),

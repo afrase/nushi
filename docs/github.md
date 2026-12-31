@@ -167,6 +167,8 @@ The chat header shows the primary request's icon, number and badges, then a coun
 
 Nushi checks commands on each line of a script and after shell separators such as `&&`. Searching for a command or printing an example doesn’t link the pull request in its output. Nushi doesn’t run the script to check it, so it can miss commands built from variables or hidden inside a wrapper.
 
+If one tool call runs several `gh pr create` commands, Nushi links the first distinct pull request URLs on known hosts in output order, up to one per command. Each gets its own card.
+
 While you view a chat, Nushi adds a card after the turn group when the agent does either of these things.
 
 - Opens a pull request with `gh pr create` or `create_pull_request`.

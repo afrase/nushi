@@ -147,6 +147,28 @@ Future<void> _completes(
 void main() {
   setUpAll(loadFonts);
 
+  LivePull? livePullOf(Item it, ChatState chat, bool Function(String) knows) =>
+      livePullsOf(it, chat, knows).singleOrNull;
+
+  testWidgets('two chained creates show two distinct cards', (tester) async {
+    final (d, fake) = await _app(tester, item: () => _item(221));
+    final call =
+        _call(
+            't1',
+            "gh pr create --fill && gh pr create --title 'x; gh pr create'",
+            'https://github.com/$_repo/pull/221',
+          )
+          ..rawOutput =
+              'https://github.com/$_repo/pull/221\n'
+              'https://other.example/a/b/pull/3\n'
+              'https://github.com/$_repo/pull/222\n'
+              'https://github.com/$_repo/pull/223';
+    await _completes(tester, fake, call, pulls: [_link(221), _link(222)]);
+    final cards = tester.widgetList<LivePullCard>(find.byType(LivePullCard));
+    expect(cards.map((card) => card.pull.address.number), [221, 222]);
+    await closeView(tester, d);
+  }, variant: onMac);
+
   test("a tool call opens a pull request by the daemon's calls", () {
     final c = ChatState('c', '/f');
     for (final call in pullCalls()) {

@@ -20,7 +20,14 @@ import (
 // server's). The app's opensPull (pull_commands.dart) reads it the same
 // way; both sides' tests read testdata/pull_calls.json.
 func opensPull(what string) bool {
-	return prCreateRE.MatchString(what) || what == "create_pull_request"
+	return pullCreateCount(what) > 0
+}
+
+func pullCreateCount(what string) int {
+	if what == "create_pull_request" {
+		return 1
+	}
+	return len(prCreateRE.FindAllStringIndex(what, model.MaxPulls))
 }
 
 // pushed says a completed tool call may have pushed the folder's branch:

@@ -218,17 +218,17 @@ func (s *Service) UnlinkPull(chatID string, pull model.ChatGitHub) error {
 // repository's owner/name and the number.
 var pullAddressRE = regexp.MustCompile(`https://([A-Za-z0-9.-]+(?::\d{1,5})?)/([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100})/pull/(\d{1,9})\b`)
 
-// openedPull is the pull request a completed tool call opened: one whose
-// text opensPull says opens one, in any case or spacing, and the first
-// pull request's address in its output on a host known says. A link
-// merely mentioned elsewhere is never taken.
-func openedPull(it model.Item, known func(host string) bool) (model.ChatGitHub, bool) {
+// openedPulls takes one distinct known address per create command, in
+// output order. The same URL can appear in both text and raw output.
+func openedPulls(it model.Item, known func(host string) bool) []model.ChatGitHub {
 	if it.Kind != model.ToolCall || it.Status != "completed" {
-		return model.ChatGitHub{}, false
+		return nil
 	}
-	if !opensPull(callText(it)) {
-		return model.ChatGitHub{}, false
+	limit := pullCreateCount(callText(it))
+	if limit == 0 {
+		return nil
 	}
+	var pulls []model.ChatGitHub
 	for _, out := range []string{it.Text, it.RawOutput} {
 		for _, m := range pullAddressRE.FindAllStringSubmatch(out, -1) {
 			n, err := strconv.Atoi(m[3])
@@ -236,24 +236,28 @@ func openedPull(it model.Item, known func(host string) bool) (model.ChatGitHub, 
 			if err != nil || n <= 0 || !known(host) {
 				continue
 			}
-			return model.ChatGitHub{Host: host, Repo: m[2], Number: n, Pull: true, Opened: true}, true
+			p := model.ChatGitHub{Host: host, Repo: m[2], Number: n, Pull: true, Opened: true}
+			if pullIndex(pulls, p) >= 0 {
+				continue
+			}
+			pulls = append(pulls, p)
+			if len(pulls) == limit {
+				return pulls
+			}
 		}
 	}
-	return model.ChatGitHub{}, false
+	return pulls
 }
 
-// openedPullLocked links the pull request a tool call of the chat opened
-// as it completes (not as a reopen replays it).
+// Link the call's results on completion, never on replay.
 func (c *chat) openedPullLocked(it model.Item) {
 	if c.replaying || c.parent != nil || c.gitHubHost == nil {
 		return
 	}
-	p, ok := openedPull(it, c.gitHubHost)
-	if !ok {
-		return
-	}
-	if err := c.addPullLocked(p, false); err != nil {
-		c.logLocked().Info("linking an opened pull request", "err", err)
+	for _, p := range openedPulls(it, c.gitHubHost) {
+		if err := c.addPullLocked(p, false); err != nil {
+			c.logLocked().Info("linking an opened pull request", "err", err)
+		}
 	}
 }
 

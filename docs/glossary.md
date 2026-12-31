@@ -172,7 +172,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **GitHub view** | The inbox and selected item in place of the chat (⌘G). | `github_view.dart` | 0046 |
 | **Inbox** | GitHub cards for Review requested, My pull requests and Assigned issues. | `ListGitHubInbox`, `github_inbox.dart` | 0046 |
 | **Item** (GitHub) | A pull request or an issue in the inbox. | `GitHubItem`, `GitHubRef` | |
-| **Pull request card** | A live transcript summary after a tool opens or merges a pull request. Leaving the chat removes it. | `LivePullCard`, `livePullOf`, `ChatPull.live` | 0117 |
+| **Pull request card** | A live transcript summary after a tool opens or merges a pull request. Leaving the chat removes it. | `LivePullCard`, `livePullsOf`, `ChatPull.live` | 0117 |
 | **Link chip** | An issue or pull request URL shown as state, `owner/repo#n` and title. A **hover card** adds details. | `GitHubLinkChip`, `GitHubCard`, `GetGitHubItems` | 0117 |
 | **Start work** | Create a worktree chat for an issue or pull request. A Jira link starts as an unsent draft. | `StartChatRequest`, `new_chat_issue.dart`, `putIssueLink` | |
 | **Pull request** (a chat's) | A chat can link up to 10 pull requests. The **primary** one started the chat or was the first you linked. | `FindChatPull`, `LinkChatPull`, `ChatRecord.Pulls` | 0059, 0117 |

@@ -199,7 +199,7 @@ func TestFoundPullOthersStay(t *testing.T) {
 func TestOpensPull(t *testing.T) {
 	known := func(h string) bool { return h == "github.com" }
 	for _, c := range pullCalls(t) {
-		if _, ok := openedPull(c.item(), known); ok != c.Opens {
+		if ok := len(openedPulls(c.item(), known)) > 0; ok != c.Opens {
 			t.Errorf("openedPull %+v: %v", c, ok)
 		}
 	}
