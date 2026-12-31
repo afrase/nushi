@@ -37,6 +37,11 @@ func (*Host) RefreshPrices(context.Context) {}
 
 func (*Host) Estimate(string, int64, int64, int64, int64) (float64, bool) { return 0, false }
 
+// Complete has no model to ask.
+func (h *Host) Complete(context.Context, string, string, string) (string, error) {
+	return "", h.Ready()
+}
+
 // SkillsChanged has no chat to tell.
 func (*Host) SkillsChanged() {}
 

@@ -116,6 +116,7 @@ Read at commit `611895c`.
 - A command that runs on when its call was rewound stays in the history, after the `Rewound`, with its end.
 - `Fork` copies the log line by line, so events keep their numbers and times, up to a step or to the last finished one. It may be asked while a turn runs. Commands in the background stay with the chat they are of.
 - `Ask` asks the model one question over the chat as it stands, beside a running turn too. It has no tools, and neither the question nor the answer is written to the chat.
+- `Harness.Complete` asks one model for one text with no chat: the instructions, the text and the connection's own settings go out, with no tools (seen). It uses the lowest effort the model is known to take and 1,024 tokens at most. It leaves no session, tries no other model, and its error can repeat words of the text (read).
 
 ## Commands (read, seen)
 - Each runs in bash, in the chat's folder, in a process group of its own, for 120 s unless the model says another time (an hour at most). After that it goes on in the background, and its end comes as `CommandEnded`.

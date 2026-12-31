@@ -8,7 +8,7 @@ require (
 	github.com/afrase/acp-go v0.6.0
 	github.com/afrase/claude-acp-go v0.9.5
 	github.com/afrase/codex-acp-go v0.7.0
-	github.com/afrase/deshi v0.3.1-0.20261231024856-94a61d3b1bb0
+	github.com/afrase/deshi v0.3.1-0.20261231044529-bfb4573e1d32
 	github.com/andybalholm/brotli v1.3.0
 	github.com/creack/pty v1.1.24
 	github.com/flynn/noise v1.1.0
