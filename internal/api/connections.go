@@ -27,6 +27,8 @@ type Connections interface {
 	// Prompts are the agent's own system prompt, with places to fill in, and
 	// what Nushi adds to it in every new chat.
 	Prompts() (deshis, nushis string)
+	// PreviewGlobals gives only the names and short skill list for the example.
+	PreviewGlobals() (servers []string, skills, problem string)
 }
 
 var errNoConnections = connect.NewError(connect.CodeUnimplemented, errors.New("this Nushi has no connections"))

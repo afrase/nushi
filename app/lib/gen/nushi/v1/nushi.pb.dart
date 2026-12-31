@@ -47520,12 +47520,14 @@ class PreviewDeshiPromptRequest extends $pb.GeneratedMessage {
     $core.bool? system,
     $core.bool? render,
     $core.bool? plain,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? overrides,
   }) {
     final result = PreviewDeshiPromptRequest._();
     if (text != null) result.text = text;
     if (system != null) result.system = system;
     if (render != null) result.render = render;
     if (plain != null) result.plain = plain;
+    if (overrides != null) result.overrides.addEntries(overrides);
     return result;
   }
 
@@ -47546,6 +47548,11 @@ class PreviewDeshiPromptRequest extends $pb.GeneratedMessage {
     ..aOB(2, _omitFieldNames ? '' : 'system')
     ..aOB(3, _omitFieldNames ? '' : 'render')
     ..aOB(4, _omitFieldNames ? '' : 'plain')
+    ..m<$core.String, $core.String>(5, _omitFieldNames ? '' : 'overrides',
+        entryClassName: 'PreviewDeshiPromptRequest.OverridesEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('nushi.v1'))
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -47612,6 +47619,12 @@ class PreviewDeshiPromptRequest extends $pb.GeneratedMessage {
   $core.bool hasPlain() => $_has(3);
   @$pb.TagNumber(4)
   void clearPlain() => $_clearField(4);
+
+  /// Replace individual sample values by DeshiTemplateField.name for this
+  /// render only. Boolean and integer fields use their decimal or true/false
+  /// spelling. An empty string overrides a string field. API 207.
+  @$pb.TagNumber(5)
+  $pb.PbMap<$core.String, $core.String> get overrides => $_getMap(4);
 }
 
 class PreviewDeshiPromptResponse extends $pb.GeneratedMessage {
@@ -47781,6 +47794,137 @@ class PullCallActions extends $pb.GeneratedMessage {
   $core.bool hasMergeNumber() => $_has(3);
   @$pb.TagNumber(4)
   void clearMergeNumber() => $_clearField(4);
+}
+
+/// No folder: the example can only ask for Deshi's user-wide entries.
+class PreviewDeshiGlobalsRequest extends $pb.GeneratedMessage {
+  factory PreviewDeshiGlobalsRequest() => PreviewDeshiGlobalsRequest._();
+
+  PreviewDeshiGlobalsRequest._();
+
+  factory PreviewDeshiGlobalsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewDeshiGlobalsRequest()..mergeFromBuffer(data, registry);
+  factory PreviewDeshiGlobalsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewDeshiGlobalsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PreviewDeshiGlobalsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: PreviewDeshiGlobalsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewDeshiGlobalsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewDeshiGlobalsRequest copyWith(
+          void Function(PreviewDeshiGlobalsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as PreviewDeshiGlobalsRequest))
+          as PreviewDeshiGlobalsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PreviewDeshiGlobalsRequest() / PreviewDeshiGlobalsRequest.new instead')
+  static PreviewDeshiGlobalsRequest create() => PreviewDeshiGlobalsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      PreviewDeshiGlobalsRequest._();
+  @$core.override
+  PreviewDeshiGlobalsRequest createEmptyInstance() =>
+      PreviewDeshiGlobalsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PreviewDeshiGlobalsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PreviewDeshiGlobalsRequest>(
+          PreviewDeshiGlobalsRequest.$_createMessage);
+  static PreviewDeshiGlobalsRequest? _defaultInstance;
+}
+
+class PreviewDeshiGlobalsResponse extends $pb.GeneratedMessage {
+  factory PreviewDeshiGlobalsResponse({
+    $core.Iterable<$core.String>? servers,
+    $core.String? skills,
+    $core.String? problem,
+  }) {
+    final result = PreviewDeshiGlobalsResponse._();
+    if (servers != null) result.servers.addAll(servers);
+    if (skills != null) result.skills = skills;
+    if (problem != null) result.problem = problem;
+    return result;
+  }
+
+  PreviewDeshiGlobalsResponse._();
+
+  factory PreviewDeshiGlobalsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewDeshiGlobalsResponse()..mergeFromBuffer(data, registry);
+  factory PreviewDeshiGlobalsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewDeshiGlobalsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PreviewDeshiGlobalsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: PreviewDeshiGlobalsResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'servers')
+    ..aOS(2, _omitFieldNames ? '' : 'skills')
+    ..aOS(3, _omitFieldNames ? '' : 'problem')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewDeshiGlobalsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewDeshiGlobalsResponse copyWith(
+          void Function(PreviewDeshiGlobalsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as PreviewDeshiGlobalsResponse))
+          as PreviewDeshiGlobalsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PreviewDeshiGlobalsResponse() / PreviewDeshiGlobalsResponse.new instead')
+  static PreviewDeshiGlobalsResponse create() =>
+      PreviewDeshiGlobalsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      PreviewDeshiGlobalsResponse._();
+  @$core.override
+  PreviewDeshiGlobalsResponse createEmptyInstance() =>
+      PreviewDeshiGlobalsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PreviewDeshiGlobalsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PreviewDeshiGlobalsResponse>(
+          PreviewDeshiGlobalsResponse.$_createMessage);
+  static PreviewDeshiGlobalsResponse? _defaultInstance;
+
+  /// Enabled names, including Nushi's. No server configuration or tools.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get servers => $_getList(0);
+
+  /// The skill directory and short model-facing list, not skill bodies.
+  @$pb.TagNumber(2)
+  $core.String get skills => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set skills($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSkills() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSkills() => $_clearField(2);
+
+  /// What couldn't be listed, if anything. No file contents.
+  @$pb.TagNumber(3)
+  $core.String get problem => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set problem($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasProblem() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearProblem() => $_clearField(3);
 }
 
 class NushiServiceApi {
@@ -49292,6 +49436,13 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, PreviewDeshiPromptRequest request) =>
       _client.invoke<PreviewDeshiPromptResponse>(ctx, 'NushiService',
           'PreviewDeshiPrompt', request, PreviewDeshiPromptResponse());
+
+  /// The global skills and MCP server names in the new chat example. Local
+  /// socket only. Never reads a project or starts a server. API 208.
+  $async.Future<PreviewDeshiGlobalsResponse> previewDeshiGlobals(
+          $pb.ClientContext? ctx, PreviewDeshiGlobalsRequest request) =>
+      _client.invoke<PreviewDeshiGlobalsResponse>(ctx, 'NushiService',
+          'PreviewDeshiGlobals', request, PreviewDeshiGlobalsResponse());
 
   /// Adds a connection, or changes the one of its name, and keeps its key in
   /// the system's key store. On another server than before, the stored key

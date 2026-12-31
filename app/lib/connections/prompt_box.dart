@@ -74,6 +74,13 @@ class PromptBox extends StatefulWidget {
   static ValueNotifier<String?> draft(Daemon daemon, String setting) =>
       (_typed[daemon] ??= {})[setting] ??= ValueNotifier(null);
 
+  /// The draft, saved template or default, even when the box is folded.
+  static String source(Daemon daemon, String setting, {String standard = ''}) {
+    final saved = daemon.settingsFile.value?.values[setting];
+    final text = draft(daemon, setting).value ?? jsonOrNull(saved ?? 'null');
+    return text is String && text.trim().isNotEmpty ? text : standard;
+  }
+
   /// Whether something typed for [setting] waits to be saved.
   static bool unsaved(Daemon daemon, String setting) =>
       draft(daemon, setting).value != null;
@@ -356,7 +363,11 @@ class _PromptBoxState extends State<PromptBox> {
                   Flexible(child: footer(_text.text)),
               ],
             ),
-            false when widget.footer != null => widget.footer!(_text.text),
+            // Anchor the tooltip to the count, not all the space before Save.
+            false when widget.footer != null => Align(
+              alignment: Alignment.centerLeft,
+              child: widget.footer!(_text.text),
+            ),
             false => Text(
               widget.fields.isEmpty
                   ? widget.advice

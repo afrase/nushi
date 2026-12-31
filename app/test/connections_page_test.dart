@@ -447,18 +447,27 @@ void main() {
     );
     Future<void> example({required bool instructions}) async {
       await tapInSight(tester, buttonLabeled('Show example'));
-      expect(find.text('Example context'), findsOne);
-      final text = tester
-          .widget<SelectableText>(find.byType(SelectableText))
-          .data!;
-      expect(text, startsWith('<context>\n<environment>\ncwd: /work/bakery'));
-      expect(text, isNot(contains('\n\n')));
+      expect(find.text('What Deshi sees in a new chat'), findsOne);
+      final fixture = FakeConnections();
+      final blocks = tester.widgetList<SelectableText>(
+        find.byType(SelectableText),
+      );
+      expect(
+        blocks.first.textSpan!.toPlainText(),
+        '${fixture.deshisPrompt}\n\n${fixture.prompt}',
+      );
+      final text = blocks.last.textSpan!.toPlainText();
+      expect(
+        text,
+        startsWith('<context>\n<environment>\ncwd: /work/atlas/web'),
+      );
+      expect(text, contains('system: macOS (arm64)\nstarted: 2026-12-29'));
       expect(text, contains('<mcp_servers>\n- gopls\n- nushi\n</mcp_servers>'));
       expect(text, contains('<skills>'));
       expect(text, contains('<jira>\nLOAF-21\n</jira>'));
       expect(text.contains('AGENTS.md'), instructions);
       final last = instructions ? '</instructions>' : '</jira>';
-      expect(text, endsWith('$last\n</context>'));
+      expect(text, contains('$last\n</context>\n\nHow do I know'));
       await tapInSight(tester, buttonLabeled('Done'));
     }
 

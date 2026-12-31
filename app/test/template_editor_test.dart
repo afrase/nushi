@@ -181,6 +181,148 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
+  testWidgets('Show example combines folded drafts with the selected sample', (
+    tester,
+  ) async {
+    final (fake, d) = await _open(tester);
+    const draft = 'Work in {folder}.';
+    const own = '{{if .InGit}}Check the branch.{{end}}';
+    fake.on(
+      (input) => switch (input) {
+        PreviewDeshiPromptRequest(render: false) => null,
+        PreviewDeshiPromptRequest(system: true, text: draft, :final plain) =>
+          PreviewDeshiPromptResponse(
+            result: plain ? 'Work in /work/notes.' : 'Work in /work/atlas/web.',
+          ),
+        PreviewDeshiPromptRequest(system: false, text: own, :final plain) =>
+          PreviewDeshiPromptResponse(result: plain ? '' : 'Check the branch.'),
+        _ => null,
+      },
+    );
+    await tester.enterText(_own, own);
+    await tapInSight(tester, find.byKey(const ValueKey('edit-system-prompt')));
+    await tester.enterText(_system, draft);
+    await tapInSight(tester, find.byKey(const ValueKey('deshi-prompt-fold')));
+    await tapInSight(tester, buttonLabeled('Show example'));
+    expect(find.text('Unsaved edits'), findsOne);
+    final blocks = find.byType(SelectableText);
+    String text(Finder block) =>
+        tester.widget<SelectableText>(block).textSpan!.toPlainText();
+    final fixed = FakeConnections().prompt;
+    expect(
+      text(blocks.first),
+      'Work in /work/atlas/web.\n\n$fixed\n\nFrom the user, for every chat:\nCheck the branch.',
+    );
+    expect(text(blocks.last), contains('file="/work/atlas/AGENTS.md"'));
+    await tapInSight(tester, buttonLabeled('macOS, Git repository'));
+    await tapInSight(tester, find.text('Linux, plain folder'));
+    expect(text(blocks.first), 'Work in /work/notes.\n\n$fixed');
+    expect(
+      text(blocks.last),
+      contains('cwd: /work/notes\nsystem: Linux (amd64)'),
+    );
+    expect(text(blocks.last), isNot(contains('/work/atlas')));
+    await tapInSight(tester, buttonLabeled('Done'));
+    expect(tester.widget<TextField>(_own).controller!.text, own);
+    await tapInSight(tester, buttonLabeled('Preview'));
+    expect(buttonLabeled('Linux, plain folder'), findsOne);
+    expect(fake.settingsEdits, isEmpty);
+    await closeView(tester, d);
+  }, variant: macAndLinux);
+
+  testWidgets(
+    'sample variables override both templates until removed or closed',
+    (tester) async {
+      final (fake, d) = await _open(tester);
+      fake.on(
+        (input) => switch (input) {
+          PreviewDeshiPromptRequest(
+            render: true,
+            system: false,
+            :final overrides,
+          ) =>
+            PreviewDeshiPromptResponse(
+              result: overrides['InGit'] == 'false' ? 'Plain.' : 'Git.',
+            ),
+          _ => null,
+        },
+      );
+      await tester.enterText(_own, '{{if .InGit}}Git.{{else}}Plain.{{end}}');
+      await tapInSight(tester, buttonLabeled('Show example'));
+      Future<void> add(String name) async {
+        await tapInSight(tester, buttonLabeled('Add variable'));
+        await tester.enterText(fieldHinted('Filter'), name);
+        await tester.pumpAndSettle();
+        await _key(tester, LogicalKeyboardKey.enter);
+      }
+
+      Finder field(String name, Type type) => find.descendant(
+        of: find.byKey(ValueKey('sample $name')),
+        matching: find.byType(type),
+      );
+      await add('InGit');
+      await tapInSight(tester, field('InGit', Toggle));
+      expect(find.textContaining('\nPlain.'), findsOne);
+      await add('ContextWindow');
+      await tester.enterText(field('ContextWindow', TextField), '98765');
+      await tester.pump(Waits.typing);
+      await add('Folder');
+      await tester.enterText(field('Folder', TextField), '/demo/pond');
+      await tester.pump(Waits.typing);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('cwd: /demo/pond'), findsOne);
+      final calls = fake.calls.whereType<PreviewDeshiPromptRequest>().where(
+        (r) => r.render,
+      );
+      for (final system in [true, false]) {
+        expect(calls.lastWhere((r) => r.system == system).overrides, {
+          'InGit': 'false',
+          'ContextWindow': '98765',
+          'Folder': '/demo/pond',
+        });
+      }
+      await tapInSight(tester, field('InGit', IconTap));
+      expect(find.textContaining('\nGit.'), findsOne);
+      expect(calls.last.overrides.containsKey('InGit'), isFalse);
+      expect(calls.last.overrides['Folder'], '/demo/pond');
+      await tapInSight(tester, buttonLabeled('Done'));
+      await tapInSight(tester, buttonLabeled('Show example'));
+      expect(calls.last.overrides, isEmpty);
+      expect(find.textContaining('cwd: /work/atlas/web'), findsOne);
+      await tapInSight(tester, buttonLabeled('Done'));
+      expect(fake.settingsEdits, isEmpty);
+      await closeView(tester, d);
+    },
+    variant: macAndLinux,
+  );
+
+  testWidgets(
+    'Show example identifies a template error without hiding context',
+    (tester) async {
+      final (fake, d) = await _open(tester);
+      fake.on(
+        (input) => switch (input) {
+          PreviewDeshiPromptRequest(render: true, system: false) =>
+            PreviewDeshiPromptResponse(
+              problem: 'Cannot evaluate the expression.',
+            ),
+          _ => null,
+        },
+      );
+      await tester.enterText(_own, '{{index .Folder 999}}');
+      await tapInSight(tester, buttonLabeled('Show example'));
+      expect(
+        find.text('Your instructions: Cannot evaluate the expression.'),
+        findsOne,
+      );
+      expect(find.textContaining('<environment>'), findsOne);
+      await tapInSight(tester, buttonLabeled('Done'));
+      expect(fake.settingsEdits, isEmpty);
+      await closeView(tester, d);
+    },
+    variant: onMac,
+  );
+
   testWidgets(
     'the daemon checks after a pause, a late error cannot block Save',
     (tester) async {

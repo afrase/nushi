@@ -53,6 +53,52 @@ func templateFields() []*nushiv1.DeshiTemplateField {
 	}
 }
 
+// sampleValues changes only this request's copy. Keep the types that Go
+// template conditions see in a real chat. Return a display message
+// without quoting invalid input.
+func sampleValues(data *prompt.Data, overrides map[string]string) string {
+	if len(overrides) == 0 {
+		return ""
+	}
+	text := map[string]*string{
+		"Folder": &data.Folder, "FolderName": &data.FolderName,
+		"ProjectRoot": &data.ProjectRoot, "ProjectName": &data.ProjectName,
+		"System": &data.System, "OS": &data.OS, "Arch": &data.Arch,
+		"Date": &data.Date, "Time": &data.Time, "Weekday": &data.Weekday,
+		"TimeZone": &data.TimeZone, "Program": &data.Program,
+		"ModelID": &data.ModelID, "ModelName": &data.ModelName,
+	}
+	for name, value := range overrides {
+		switch name {
+		case "InGit", "PruneContext":
+			if value != "true" && value != "false" {
+				return name + " must be true or false."
+			}
+			if name == "InGit" {
+				data.InGit = value == "true"
+			} else {
+				data.PruneContext = value == "true"
+			}
+		case "ContextWindow":
+			n, err := strconv.ParseInt(value, 10, 64)
+			if err != nil || n < 0 {
+				return "ContextWindow must be a whole number of tokens, 0 or more."
+			}
+			data.ContextWindow = n
+		default:
+			field := text[name]
+			if field == nil {
+				return "Unknown template field."
+			}
+			if utf8.RuneCountInString(value) > 1024 {
+				return "Use at most 1024 characters for " + name + "."
+			}
+			*field = value
+		}
+	}
+	return ""
+}
+
 // PreviewDeshiPrompt checks a draft as the user types. Only an explicit
 // preview runs it, with the same renderer and limits as a new chat.
 func (s *server) PreviewDeshiPrompt(_ context.Context, req *connect.Request[nushiv1.PreviewDeshiPromptRequest]) (*connect.Response[nushiv1.PreviewDeshiPromptResponse], error) {
@@ -78,6 +124,9 @@ func (s *server) PreviewDeshiPrompt(_ context.Context, req *connect.Request[nush
 		if in.Plain {
 			data = plainExample
 		}
+		if out.Problem = sampleValues(&data, in.Overrides); out.Problem != "" {
+			return connect.NewResponse(out), nil
+		}
 		out.Result, err = render(strings.TrimSpace(in.Text), data)
 		if !in.System {
 			// Host.instructions drops surrounding blanks after expansion.
@@ -91,4 +140,14 @@ func (s *server) PreviewDeshiPrompt(_ context.Context, req *connect.Request[nush
 		out.Result = ""
 	}
 	return connect.NewResponse(out), nil
+}
+
+// PreviewDeshiGlobals is separate from template rendering. The dialog asks
+// once when the user opts in, not on edits or when it changes samples.
+func (s *server) PreviewDeshiGlobals(context.Context, *connect.Request[nushiv1.PreviewDeshiGlobalsRequest]) (*connect.Response[nushiv1.PreviewDeshiGlobalsResponse], error) {
+	if s.Connections == nil {
+		return nil, errNoConnections
+	}
+	servers, skills, problem := s.Connections.PreviewGlobals()
+	return connect.NewResponse(&nushiv1.PreviewDeshiGlobalsResponse{Servers: servers, Skills: skills, Problem: problem}), nil
 }

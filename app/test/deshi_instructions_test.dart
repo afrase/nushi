@@ -87,7 +87,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(total(4));
     await tester.pumpAndSettle();
-    expect(find.text('Estimated input tokens'), findsOne);
+    final heading = find.text('Estimated input tokens');
+    expect(heading, findsOne);
+    final diagram = find
+        .ancestor(of: heading, matching: find.byType(Column))
+        .first;
+    expect(
+      tester.getCenter(diagram).dx,
+      closeTo(tester.getCenter(total(4)).dx, 2),
+    );
     expect(find.text('1'), findsOne);
     expect(find.text('3'), findsOne);
     expect(find.text('$fixed'), findsOne);
@@ -445,8 +453,17 @@ void main() {
         await look('none');
         await tapInSight(tester, find.textContaining('input tokens'));
         await look('tokens');
+        await tester.enterText(find.byKey(_own), 'Use metric units.');
         await tapInSight(tester, buttonLabeled('Show example'));
         await look('context');
+        await tapInSight(tester, buttonLabeled('Add variable'));
+        await look('variables');
+        await tapInSight(tester, find.textContaining('.InGit '));
+        await tapInSight(tester, find.byKey(const ValueKey('preview-globals')));
+        await look('globals');
+        await tapInSight(tester, buttonLabeled('Add variable'));
+        await tapInSight(tester, find.textContaining('.ContextWindow '));
+        await look('overrides');
         await tapInSight(tester, buttonLabeled('Done'));
         await tapInSight(tester, buttonLabeled('Template fields'));
         await look('fields');

@@ -67,3 +67,6 @@ func (h *Host) SignOutChatGPT(context.Context, string) error { return h.Ready() 
 func (h *Host) TestConnection(context.Context, string) (model.ConnectionTest, error) {
 	return model.ConnectionTest{}, h.Ready()
 }
+
+// PreviewGlobals has no Deshi library to read from.
+func (h *Host) PreviewGlobals() ([]string, string, string) { return nil, "", h.Ready().Error() }

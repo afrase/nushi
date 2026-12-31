@@ -750,6 +750,9 @@ service NushiService {
   // Checks a draft or expands it with sample values. Local socket only.
   // Never saves it or opens a chat. API 199.
   rpc PreviewDeshiPrompt(PreviewDeshiPromptRequest) returns (PreviewDeshiPromptResponse);
+  // The global skills and MCP server names in the new chat example. Local
+  // socket only. Never reads a project or starts a server. API 208.
+  rpc PreviewDeshiGlobals(PreviewDeshiGlobalsRequest) returns (PreviewDeshiGlobalsResponse);
   // Adds a connection, or changes the one of its name, and keeps its key in
   // the system's key store. On another server than before, the stored key
   // and the headers are dropped first. API 187.
@@ -6207,6 +6210,10 @@ message PreviewDeshiPromptRequest {
   bool render = 3;
   // Linux outside Git instead of macOS in a Git repository.
   bool plain = 4;
+  // Replace individual sample values by DeshiTemplateField.name for this
+  // render only. Boolean and integer fields use their decimal or true/false
+  // spelling. An empty string overrides a string field. API 207.
+  map<string, string> overrides = 5;
 }
 
 message PreviewDeshiPromptResponse {
@@ -6221,4 +6228,16 @@ message PullCallActions {
   uint32 creates = 2; // maximum number of distinct URLs to link
   bool merge = 3;
   string merge_number = 4; // first merge's decimal target, if given
+}
+
+// No folder: the example can only ask for Deshi's user-wide entries.
+message PreviewDeshiGlobalsRequest {}
+
+message PreviewDeshiGlobalsResponse {
+  // Enabled names, including Nushi's. No server configuration or tools.
+  repeated string servers = 1;
+  // The skill directory and short model-facing list, not skill bodies.
+  string skills = 2;
+  // What couldn't be listed, if anything. No file contents.
+  string problem = 3;
 }

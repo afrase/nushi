@@ -2,7 +2,6 @@ import 'package:nushi/connections/prompt_box.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
-import 'package:nushi/settings/setting_info.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// An estimate of the three templates shown here, not the whole request.
@@ -39,9 +38,8 @@ class PromptTokens extends StatelessWidget {
             fixed.isEmpty) {
           return const SizedBox.shrink();
         }
-        final text = draft.value ?? jsonOrNull(file.values[id] ?? 'null');
         final system = _tokens(
-          text is String && text.trim().isNotEmpty ? text : fallback,
+          PromptBox.source(daemon, id, standard: fallback),
         );
         final nushi = _tokens(fixed);
         final user = _tokens(instructions);

@@ -29,6 +29,7 @@ class FakeConnections {
   String deshisPrompt =
       'You are running inside Nushi.\n\n'
       'You are a coding agent. Respond in the user’s language.\n\n'
+      'Look in <context> for project instructions.\n\n'
       'Verify your work where possible and say what you couldn’t verify.\n\n'
       'Before your first tool call of each turn, briefly tell the user '
       'what you plan to do.\n\n'
@@ -69,7 +70,13 @@ class FakeConnections {
         deshisPrompt: deshisPrompt,
         templateFields: sampleFields(),
       ),
+      PreviewDeshiPromptRequest(render: true, :final text) =>
+        PreviewDeshiPromptResponse(result: text),
       PreviewDeshiPromptRequest() => PreviewDeshiPromptResponse(),
+      PreviewDeshiGlobalsRequest() => PreviewDeshiGlobalsResponse(
+        servers: ['garden', 'nushi'],
+        skills: '"/home/demo/.agents/skills"/NAME/SKILL.md:\n- bloom: Check flowering times.',
+      ),
       final SaveConnectionRequest r => SaveConnectionResponse(
         connection: _save(r),
       ),

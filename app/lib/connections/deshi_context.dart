@@ -1,25 +1,34 @@
+import 'package:nushi/connections/first_message_example.dart';
 import 'package:nushi/connections/page_parts.dart';
+import 'package:nushi/connections/provider_checks.dart';
 import 'package:nushi/connections/provider_help.dart';
+import 'package:nushi/connections/template_preview.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/settings/setting_info.dart';
 import 'package:nushi/settings/settings_file.dart';
 import 'package:nushi/settings/settings_rows.dart';
-import 'package:nushi/theme/theme.dart';
 
 const _project = 'deshi.projectInstructions';
 
 /// Context travels with the messages, separately from the system prompt.
 class DeshiContext extends StatelessWidget {
-  const new(this.daemon, {super.key});
+  const new(this.daemon, {required this.sample, super.key});
 
   final Daemon daemon;
+  final TemplateSample sample;
 
   @override
   Widget build(BuildContext context) {
     final api = daemon.daemonApi;
     final current = api >= deshiProjectInstructionsApi;
+    final prompts = ProviderChecks.of(daemon);
+    final ready =
+        daemon.canPreviewDeshi &&
+        prompts.deshisPrompt.isNotEmpty &&
+        prompts.prompt.isNotEmpty &&
+        prompts.templateFields.isNotEmpty;
     return SettingsGroup(
       title: 'Context',
       titleEnd: current
@@ -31,10 +40,16 @@ class DeshiContext extends StatelessWidget {
           : null,
       actions: [
         if (current)
-          Button(
-            label: 'Show example',
-            kind: ButtonKind.quiet,
-            onPressed: () => _example(context),
+          ValueListenableBuilder(
+            valueListenable: daemon.settingsFile,
+            builder: (context, file, _) => Button(
+              label: 'Show example',
+              kind: ButtonKind.quiet,
+              tooltip: ready && file != null
+                  ? 'See the system prompt and first user message.'
+                  : "Nushi's daemon hasn't sent the prompts yet.",
+              onPressed: ready && file != null ? () => _example(context) : null,
+            ),
           ),
       ],
       children: [
@@ -50,62 +65,11 @@ class DeshiContext extends StatelessWidget {
     );
   }
 
-  /// Show invented data, never a project file or an actual chat.
+  /// Follow the switch without reading a project file or a chat.
   Future<void> _example(BuildContext context) {
     final setting = daemon.settingsFile.value?.values[_project];
     final include =
         jsonOrNull(setting ?? settingInfo(_project)!.defaultJson) == true;
-    return showDialog(
-      context: context,
-      builder: (context) {
-        final theme = NushiTheme.of(context);
-        return nushiDialog(
-          'Example context',
-          SingleChildScrollView(
-            child: SelectableText(
-              [
-                '<context>',
-                _blocks,
-                if (include) _instructions,
-                '</context>',
-              ].join('\n'),
-              style: theme.code(theme.t.text, size: 12),
-            ),
-          ),
-          [
-            Button(
-              label: 'Done',
-              kind: ButtonKind.primary,
-              autofocus: true,
-              onPressed: () => Navigator.pop(context),
-            ),
-          ],
-        );
-      },
-    );
+    return showFirstMessageExample(context, daemon, sample, include: include);
   }
 }
-
-const _blocks = '''
-<environment>
-cwd: /work/bakery
-system: Linux (amd64)
-started: 2026-06-12
-</environment>
-<mcp_servers>
-- gopls
-- nushi
-</mcp_servers>
-<skills>
-Read SKILL.md when useful. Paths are relative to its folder.
-"/work/bakery/.agents/skills"/NAME/SKILL.md:
-- proof: Check the dough.
-</skills>
-<jira>
-LOAF-21
-</jira>''';
-
-const _instructions = '''
-<instructions file="/work/bakery/AGENTS.md">
-Weigh the flour twice.
-</instructions>''';

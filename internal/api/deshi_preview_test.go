@@ -81,3 +81,58 @@ func TestDeshiPreview(t *testing.T) {
 		t.Error("draft or preview logged")
 	}
 }
+
+func TestDeshiPreviewOverrides(t *testing.T) {
+	c := client(t, New(Services{Connections: &fakeConnections{}}))
+	preview := func(text string, values map[string]string) *nushiv1.PreviewDeshiPromptResponse {
+		t.Helper()
+		in := &nushiv1.PreviewDeshiPromptRequest{Text: text, System: true, Render: true, Overrides: values}
+		out, err := c.PreviewDeshiPrompt(t.Context(), connect.NewRequest(in))
+		testcheck.NoErr(t, err)
+		return out.Msg
+	}
+	for _, field := range templateFields() {
+		out := preview("{{."+field.Name+"}}", map[string]string{field.Name: field.Plain})
+		if out.Problem != "" || out.Result != field.Plain {
+			t.Errorf("override %s: %v", field.Name, out)
+		}
+	}
+	const condition = `{{if and (not .InGit) (not .PruneContext) (gt .ContextWindow 128000) (not .ModelName)}}{folder}: {{.OS}}{{else}}original{{end}}`
+	out := preview(condition, map[string]string{
+		"InGit": "false", "PruneContext": "false", "ContextWindow": "200001",
+		"Folder": "{{.Time}}", "ModelName": "",
+	})
+	if out.Result != "{{.Time}}: darwin" || out.Problem != "" {
+		t.Errorf("expected typed conditions and literal values, got %v", out)
+	}
+	if got := preview(condition, nil); got.Result != "original" {
+		t.Error("changed the preset for a later preview")
+	}
+	for _, values := range []map[string]string{
+		{"InGit": "maybe"}, {"PruneContext": ""}, {"ContextWindow": "-1"}, {"ContextWindow": "1.1"},
+		{"ContextWindow": "9223372036854775808"}, {"unknown": "private"}, {"Time": strings.Repeat("🍞", 1025)},
+	} {
+		got := preview(condition, values)
+		if got.Problem == "" || got.Result != "" || strings.Contains(got.Problem, "private") {
+			t.Errorf("expected a problem without the value, got %v", got)
+		}
+	}
+}
+
+func (*fakeConnections) PreviewGlobals() ([]string, string, string) {
+	return []string{"nushi"}, "- mill: Grind flour.", ""
+}
+
+func TestDeshiPreviewGlobalsLocalOnly(t *testing.T) {
+	sv := Services{Connections: &fakeConnections{}}
+	in := connect.NewRequest(&nushiv1.PreviewDeshiGlobalsRequest{})
+	got, err := client(t, New(sv)).PreviewDeshiGlobals(t.Context(), in)
+	testcheck.NoErr(t, err)
+	if len(got.Msg.Servers) != 1 || got.Msg.Servers[0] != "nushi" || got.Msg.Skills != "- mill: Grind flour." {
+		t.Errorf("unexpected global preview: %v", got.Msg)
+	}
+	_, err = client(t, serve(sv, "remote")).PreviewDeshiGlobals(t.Context(), in)
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("remote globals: %v", err)
+	}
+}
