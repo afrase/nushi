@@ -31,6 +31,86 @@ Item _call(String id, String summary, String script, {bool failed = false}) =>
 
 void main() {
   setUpAll(loadFonts);
+  test('running commands use the same targets as their rows', () {
+    for (final e in {
+      'Read seeds.dart': 'Reading seeds.dart',
+      'Search for mint in lib/': 'Searching for mint in lib/',
+      'List files in lib/': 'Listing files in lib/',
+      'Python: Check seedlings, 5 lines':
+          'Running Python: Check seedlings, 5 lines',
+      'git status': 'Running git status',
+      '': 'Running cd project …',
+    }.entries) {
+      expect(doingOf(_call('plot', e.key, _script)), e.value);
+    }
+  });
+  for (final width in [348.0, 720.0]) {
+    testWidgets('shell activity at $width preserves the plain label', (
+      tester,
+    ) async {
+      final calls = [
+        _call(
+          'read',
+          'Read palette.dart and colors.dart, 3 searches',
+          'cat palette.dart colors.dart && rg blue && rg green && rg red',
+        ),
+        _call(
+          'search',
+          'Search for resetColor in lib/panels/',
+          'rg -n resetColor lib/panels/',
+          failed: true,
+        ),
+        _call(
+          'script',
+          'Python mentions data/colors.json, 2 lines',
+          "python3 - <<'PY'\nimport json\n"
+              "print(json.load(open('data/colors.json')))\nPY",
+        ),
+        _call(
+          'purpose',
+          'Python: Check for duplicate colors, 4 lines',
+          "python3 - <<'PY'\ncolors = ['red', 'blue', 'red']\n"
+              'unique = set(colors)\n'
+              'extra = len(colors) - len(unique)\nprint(extra)\nPY',
+        ),
+        _call(
+          'test',
+          'flutter test test/color_picker_test.dart',
+          'flutter test test/color_picker_test.dart',
+        ),
+      ];
+      const key = ValueKey('shell-activity');
+      await tester.pumpWidget(
+        themed(
+          RepaintBoundary(
+            key: key,
+            child: SizedBox(
+              width: width,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 14,
+                  children: [for (final call in calls) ToolCallView(call)],
+                ),
+              ),
+            ),
+          ),
+          banner: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final call in calls) {
+        final label = call.commandSummary
+            .replaceAll(' searches', '\u00a0searches')
+            .replaceAll(' lines', '\u00a0lines');
+        expect(find.text(label), findsOne);
+        expect(callTitle(call), call.commandSummary);
+      }
+      expect(find.text('failed'), findsOne);
+      await render(tester, find.byKey(key), 'shell-activity-${width.toInt()}');
+    });
+  }
   test('use the script, not a description, and fall back on a cut input', () {
     for (final key in ['command', 'cmd', 'CommandLine']) {
       expect(commandTextOf(Item(input: jsonEncode({key: _script}))), _script);

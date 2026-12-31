@@ -17,6 +17,7 @@ import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/call_times.dart';
 import 'package:nushi/transcript/chat_tools.dart';
 import 'package:nushi/transcript/collapsible.dart';
+import 'package:nushi/transcript/command_label.dart';
 import 'package:nushi/transcript/command_parts.dart';
 import 'package:nushi/transcript/from_chat_label.dart' show chatIcon;
 import 'package:nushi/transcript/step_menu.dart';
@@ -120,7 +121,7 @@ String doingOf(Item it) {
   final path = _named(it);
   final verb = kindOf(it).doing;
   return switch ((verb, path)) {
-    _ when isCommand(it) => 'Running ${it.title}',
+    _ when isCommand(it) => commandDoing(it.commandSummary, it.title),
     _ when serverTool(it) != null => callTitle(it),
     _ when chatTool(it) != null => chatToolLine(it),
     (final v?, final p?) => '$v $p',
@@ -408,7 +409,7 @@ class ToolCallView extends StatelessWidget {
     final verb = _verbOf(it);
     final pathed = _pathed(it, verb, path);
     final title = isCommand(it)
-        ? TextSpan(text: callTitle(it), style: code)
+        ? commandLabel(callTitle(it), theme, code)
         : pathed
         ? TextSpan(
             children: [
