@@ -35,7 +35,7 @@ func TestFindTextCountsWhatShows(t *testing.T) {
 		{ID: "hidden", Kind: model.ToolCall, ToolKind: "read", Title: "run", Text: "ok", Input: "widget"}, // its input doesn't show
 		{ID: "diff", Kind: model.ToolCall, Title: "Edit", Diffs: []model.FileChange{{Path: "a", New: "widget"}}},
 		{ID: "plan", Kind: model.Plan, Plan: []model.PlanEntry{{Content: "widget"}}},
-		// A command shows neither its input nor its raw output, its text blank or not.
+		// A command shows its script but not its JSON wrapper or raw output.
 		{ID: "cmd", Kind: model.ToolCall, ToolKind: "execute", Title: "ls", Input: `{"command":"ls widget"}`, RawOutput: "widget"},
 		// An MCP tool's input shows beside its text, its content only its result.
 		{ID: "mcp", Kind: model.ToolCall, ToolKind: "other", Title: "lookup", Text: "found", Input: `{"q":"widget"}`},
@@ -43,7 +43,7 @@ func TestFindTextCountsWhatShows(t *testing.T) {
 	})
 	got, more, err := svc.FindText(t.Context(), c.id, "WIDGET", "")
 	testcheck.NoErr(t, err)
-	want := []TextMatch{{"u", 2}, {"t", 2}, {"raw", 2}, {"mcp", 1}, {"a", 2}}
+	want := []TextMatch{{"u", 2}, {"t", 2}, {"raw", 2}, {"cmd", 1}, {"mcp", 1}, {"a", 2}}
 	if more || !slices.Equal(got, want) {
 		t.Errorf("found %v (more %v), want %v", got, more, want)
 	}

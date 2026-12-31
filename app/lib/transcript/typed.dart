@@ -31,10 +31,17 @@ class TypingHold extends InheritedNotifier<ValueListenable<bool>> {
 /// of it again, quicker. With Reduce Motion, or while the transcript's
 /// Vim keys' mode is on ([TypingHold]), it's there whole.
 class Typed extends StatefulWidget {
-  const new(this.span, {super.key, this.keep = 0, this.shine = false});
+  const new(
+    this.span, {
+    super.key,
+    this.keep = 0,
+    this.shine = false,
+    this.wrap = false,
+  });
 
   final TextSpan span;
   final int keep;
+  final bool wrap;
   final bool shine;
 
   /// Characters a second: quick, but each word can be read.
@@ -90,8 +97,12 @@ class _TypedState extends State<Typed>
 
   @override
   Widget build(BuildContext context) {
-    Widget text(InlineSpan span) =>
-        Text.rich(span, maxLines: 1, overflow: TextOverflow.ellipsis);
+    Widget text(InlineSpan span) => widget.wrap
+        ? Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Text.rich(span),
+          )
+        : Text.rich(span, maxLines: 1, overflow: TextOverflow.ellipsis);
     if (!running || TypingHold.of(context)) {
       return Shine(on: widget.shine, child: text(widget.span));
     }

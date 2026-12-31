@@ -15519,9 +15519,12 @@ type Item struct {
 	// notice waits (again), text says why it waits, and this is still the
 	// reason of the retry before, if any. Empty when the agent doesn't say.
 	// API 195.
-	RetriedWhy    string `protobuf:"bytes,56,opt,name=retried_why,json=retriedWhy,proto3" json:"retried_why,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RetriedWhy string `protobuf:"bytes,56,opt,name=retried_why,json=retriedWhy,proto3" json:"retried_why,omitempty"`
+	// Short shell outline for a command row, not a command to run. The
+	// recorded command is in input. Empty for other calls. API 204.
+	CommandSummary string `protobuf:"bytes,57,opt,name=command_summary,json=commandSummary,proto3" json:"command_summary,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Item) Reset() {
@@ -15921,6 +15924,13 @@ func (x *Item) GetOfMessage() bool {
 func (x *Item) GetRetriedWhy() string {
 	if x != nil {
 		return x.RetriedWhy
+	}
+	return ""
+}
+
+func (x *Item) GetCommandSummary() string {
+	if x != nil {
+		return x.CommandSummary
 	}
 	return ""
 }
@@ -37581,7 +37591,7 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x14\n" +
 	"\x05group\x18\x04 \x01(\tR\x05group\x12\x1d\n" +
 	"\n" +
-	"is_default\x18\x05 \x01(\bR\tisDefault\"\xd5\r\n" +
+	"is_default\x18\x05 \x01(\bR\tisDefault\"\xfe\r\n" +
 	"\x04Item\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x12.nushi.v1.ItemKindR\x04kind\x12\x12\n" +
@@ -37647,7 +37657,8 @@ const file_nushi_v1_nushi_proto_rawDesc = "" +
 	"\n" +
 	"of_message\x187 \x01(\bR\tofMessage\x12\x1f\n" +
 	"\vretried_why\x188 \x01(\tR\n" +
-	"retriedWhyJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"F\n" +
+	"retriedWhy\x12'\n" +
+	"\x0fcommand_summary\x189 \x01(\tR\x0ecommandSummaryJ\x04\b\x11\x10\x12J\x04\b\x1e\x10\x1fJ\x04\b1\x102R\afork_atR\fpassed_on_byR\x04todo\"F\n" +
 	"\bFromChat\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +

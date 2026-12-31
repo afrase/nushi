@@ -73,6 +73,10 @@ Reopen a question to inspect answers without resending them.
 
 ### Plans, tools and timing
 
+Open a run to see its calls in order. A command row shows a short outline such as `git diff | head`. It omits arguments and does not say which branches ran. Open the row to read the recorded command. If the input is unavailable or cut short, Nushi falls back to the agent's title, which can be incomplete.
+
+Fold **Command** and **Output** separately or copy either one. Output starts folded unless the call failed. An exit code, when available, stays beside **Output** even when folded.
+
 The latest unfinished [plan](adr/0135-the-plan-pinned-over-the-composer.md) stays above the message box. Earlier plans remain in the transcript.
 
 Nushi sets `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless your shell sets it. Use `CLAUDE_CODE_ENABLE_TODO_TOOLS=0` to disable Claude's task list. In Claude, `/plan` switches to plan mode. `/plan <what to plan>` also sends the text, even in plan mode ([ADR 0088](adr/0088-claudes-plan-runs-in-the-daemon.md)). Use Nushi's controls for terminal-only commands such as `/rewind`, `/resume` and `/permissions`.
@@ -101,7 +105,9 @@ In an open Deshi chat on the desktop, choose **Context › Usage of this chat**.
 
 Claude's **Auto-compact at** sends `/autocompact` and saves the choice per model. Choose **Auto**, 1M, 500k, 400k or 300k. Environment overrides, disabled compaction or a smaller context window can prevent changes. A project override may keep a different size. Freehand usage comes from session files and depends on known model limits and prices.
 
-**Background tasks** highlights the task open in a side pane and retains finished results. A [Claude workflow](adr/0127-claudes-workflows-show-in-the-chat.md) reports tokens but no cost. The desktop [Workflow pane](adr/0139-the-workflow-card-says-each-thing-once-and-opens-in-place.md) refreshes steps every 3 seconds and keeps the last successful result. An hour without file activity marks a workflow stalled. On the phone, stop it from the chat menu.
+**Background tasks** highlights the task open in a side pane and retains finished results. Command summaries skip a leading `cd` before `;` or `&&` so you can tell jobs in the same folder apart. Open a command to see the recorded script and live output. You can copy or fold either one without stopping the process.
+
+A [Claude workflow](adr/0127-claudes-workflows-show-in-the-chat.md) reports tokens but no cost. The desktop [Workflow pane](adr/0139-the-workflow-card-says-each-thing-once-and-opens-in-place.md) refreshes steps every 3 seconds and keeps the last successful result. An hour without file activity marks a workflow stalled. On the phone, stop it from the chat menu.
 
 ## Themes
 

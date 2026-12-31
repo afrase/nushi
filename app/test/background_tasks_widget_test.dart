@@ -22,6 +22,7 @@ Item _subagent(String id, String state) => Item(
 );
 
 void main() {
+  setUpAll(loadFonts);
   Future<void> show(WidgetTester tester, ChatState chat, Daemon d) async {
     final widget = backgroundTasksWidget(chat, d)!;
     await tester.pumpWidget(
@@ -31,9 +32,52 @@ void main() {
             children: [for (final r in widget.rows) r.$2 as Widget],
           ),
         ),
+        banner: false,
       ),
     );
   }
+
+  testWidgets('tasks in the same folder lead with what each does', (
+    tester,
+  ) async {
+    viewport(tester, const Size(260, 250));
+    final d = Daemon(transport: FakeDaemon([]));
+    final chat = ChatState('c', '/work');
+    for (final summary in [
+      'cd; flutter test',
+      'cd && dart analyze',
+      'cd; git diff | head',
+      'cd; make preview',
+      'cd; gh pr checks',
+      'cd; git status && git log && git diff',
+    ]) {
+      chat.items.add(
+        Item(
+          id: summary,
+          title: 'cd client …',
+          commandSummary: summary,
+          backgroundCommand: BackgroundCommand(
+            state: summary.endsWith('checks') ? 'failed' : 'done',
+            started: msAgo(Duration(seconds: 4 + chat.items.length * 3)),
+            ended: msAgo(const Duration(seconds: 2)),
+          ),
+        ),
+      );
+    }
+    await show(tester, chat, d);
+    await tester.tap(find.text('6 finished'));
+    await tester.pumpAndSettle();
+    expect(find.text('cd client …'), findsNothing);
+    expect(find.text('failed'), findsOne);
+    expect(find.text('git status && git log && git diff'), findsOne);
+    expect(find.text('git diff | head'), findsOne);
+    expect(find.text('dart analyze'), findsOne);
+    await tester.tap(find.text('flutter test'));
+    await tester.pump();
+    expect(chat.pane.value, 'cd; flutter test');
+    await render(tester, find.byType(MaterialApp), 'background_summaries');
+    await closeView(tester, d);
+  });
 
   testWidgets('a finished subagent stays, folded under "1 finished", and '
       'opens again', (tester) async {

@@ -104,9 +104,10 @@ class ReadMark extends StatelessWidget {
 
 /// Copy, for [text] as the message has it.
 class CopyAction extends StatefulWidget {
-  const new(this.text, {super.key});
+  const new(this.text, {super.key, this.tooltip = 'Copy message'});
 
   final String text;
+  final String tooltip;
 
   @override
   State<CopyAction> createState() => _CopyActionState();
@@ -179,7 +180,7 @@ class _CopyActionState extends State<CopyAction>
       ),
       size: 15,
       color: t.textMuted,
-      tooltip: 'Copy message',
+      tooltip: widget.tooltip,
       onTap: _copy,
     );
   }

@@ -38,6 +38,8 @@ Use fill to distinguish adjacent surfaces (ADR [0111](adr/0111-surfaces-and-floa
 | `quote` | quoted text |
 | `needsWash` | the phone's Needs you card, and a card that waits in its transcript: `base` half way to `needsSoft`, so a `needsSoft` count still shows on it |
 
+Inside a run, command rows keep the `codeBlock` fill when folded. Command and Output share that fill, separated by `line`. A failure changes the terminal icon and status to `crashed`, not the fill.
+
 Use `line` for internal dividers and the composer edge. Use `floatLine` for floating elements. Fields use `fieldBorder`, `fieldBorderHover`, `focus` with a caret and `crashed` for errors.
 
 Draw focus rings inside the composer in command mode and inside the transcript in Vim mode. The composer uses `codeBlock` and `focus` at 3:1 or better (`command_mode.dart`, ADR [0148](adr/0148-a-message-starting-with-bang-runs-a-command.md)). On a user edit that enters command mode, trace both edges toward Run over `Motion.enter`. Keep the full ring visible from the start. The Vim ring is 2 points wide.

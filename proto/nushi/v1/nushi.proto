@@ -3318,6 +3318,9 @@ message Item {
   // reason of the retry before, if any. Empty when the agent doesn't say.
   // API 195.
   string retried_why = 56;
+  // Short shell outline for a command row, not a command to run. The
+  // recorded command is in input. Empty for other calls. API 204.
+  string command_summary = 57;
 }
 
 // The chat a message came from (ADR 0170). API 180.
