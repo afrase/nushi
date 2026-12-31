@@ -4,6 +4,7 @@ import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/controls/folder_button.dart';
 import 'package:nushi/controls/loading.dart';
+import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -38,6 +39,7 @@ class UsageSection extends StatefulWidget {
 }
 
 class _UsageSectionState extends State<UsageSection> {
+  UsageMetric? _metric;
   GetUsageResponse? _got; // the last answer, kept while another is asked
   String? _error; // why the last ask failed, until one doesn't
   // An ask under way for a moment: it says so.
@@ -107,11 +109,17 @@ class _UsageSectionState extends State<UsageSection> {
         // still beside it. With neither, Reading… is in the page's body.
         if (_slow.slow && (got != null || _error != null))
           const BusyWords('Reading…'),
-        Segmented(
+        MenuField(
           key: const ValueKey('usage-range'),
-          value: usageRange.value,
-          segments: [for (final r in UsageRange.values) (r, r.label)],
-          onChanged: (r) => usageRange.value = r,
+          label: Text(usageRange.value.menuLabel),
+          entries: [
+            for (final range in UsageRange.values)
+              MenuEntry(
+                range.menuLabel,
+                checked: range == usageRange.value,
+                onPick: () => usageRange.value = range,
+              ),
+          ],
         ),
       ],
       children: [
@@ -160,15 +168,29 @@ class _UsageSectionState extends State<UsageSection> {
       ];
     }
     final range = usageRange.value;
-    final measure = UsageMeasure.mostSpent(r.totals);
+    final measure = UsageMeasure.mostSpent(r.totals, selected: _metric);
     final used =
-        r.totals.turns > 0 || tokensOf(r.totals) > 0 || measure.showCosts;
+        r.totals.turns > 0 ||
+        tokensOf(r.totals) > 0 ||
+        measure.showCosts ||
+        measure.cached;
     final now = clock();
     final today = DateTime(now.year, now.month, now.day);
     final earliest = DateTime.fromMillisecondsSinceEpoch(r.earliest.toInt());
     return [
       if (used)
-        UsageTotalsCard(r, measure)
+        UsageTotalsCard(
+          r,
+          measure,
+          earliest: earliest,
+          onSelect: (metric) => setState(() => _metric = metric),
+          chart: UsageDayChart(
+            days: r.days,
+            first: range.from(now) ?? _first(earliest, today),
+            today: today,
+            measure: measure,
+          ),
+        )
       else
         UsageNote(
           key: const ValueKey('usage-quiet'),
@@ -178,22 +200,6 @@ class _UsageSectionState extends State<UsageSection> {
         ),
       if (r.limits.isNotEmpty) UsageLimits(r.limits),
       if (used) ...[
-        SettingsGroup(
-          title: measure.costs
-              ? '${measure.costLabel} by day'
-              : 'Tokens by day',
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 14, 18, 8),
-              child: UsageDayChart(
-                days: r.days,
-                first: range.from(now) ?? _first(earliest, today),
-                today: today,
-                measure: measure,
-              ),
-            ),
-          ],
-        ),
         _breakdown(
           'By agent',
           r.agents,
@@ -211,13 +217,7 @@ class _UsageSectionState extends State<UsageSection> {
         _projects(r.folders, measure),
         _chats(r.chats, measure),
       ],
-      UsageFootnote(
-        earliest,
-        costs: measure.showCosts,
-        estimates: measure.estimates,
-        cached:
-            used && r.totals.cacheReadTokens + r.totals.cacheWriteTokens > 0,
-      ),
+      if (!used) UsageFootnote(earliest, costs: false, estimates: false),
     ];
   }
 

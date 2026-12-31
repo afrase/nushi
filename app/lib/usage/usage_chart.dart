@@ -20,9 +20,8 @@ String _short(DateTime d) => '${months[d.month - 1].substring(0, 3)} ${d.day}';
 /// day key; a day without a turn has none), on one scale from 0 with a
 /// few round lines across. Under the bars, each day's name, or, when
 /// they're too many to name, every so many days' date, today's always;
-/// the highest bar has its value over it. Under the pointer, the day's
-/// column is lit and a card of its figures follows the pointer
-/// ([UsageDayCard]), in place of the highest bar's value. Drawn from the
+/// today and the day under the pointer are brighter. A card of the day's
+/// figures follows the pointer ([UsageDayCard]). Drawn from the
 /// theme's tokens: no chart package.
 class UsageDayChart extends StatefulWidget {
   const new({
@@ -41,7 +40,7 @@ class UsageDayChart extends StatefulWidget {
   /// The plot's height, bars and lines.
   static const plotHeight = 132.0;
 
-  /// The room over the plot for the highest bar's value.
+  /// The room above the top grid line.
   static const headroom = 20.0;
 
   /// The room under it for the days' names.
@@ -85,7 +84,6 @@ class _UsageDayChartState extends State<UsageDayChart> {
             .fold(0.0, max)
             .ceilToDouble() +
         12;
-    final highest = top > 0 ? values.indexOf(top) : -1;
     final named = all.length <= 7;
     return SizedBox(
       height: headroom + plotHeight + footRoom,
@@ -152,36 +150,12 @@ class _UsageDayChartState extends State<UsageDayChart> {
                       height: max(2, values[i] / scale * plotHeight),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: t.accent,
+                          color: i == all.length - 1 || i == at
+                              ? t.accent
+                              : Color.lerp(t.raised, t.accent, 0.70),
                           borderRadius: BorderRadius.vertical(
                             top: Radius.circular(min(NushiTheme.tag, bar / 2)),
                           ),
-                        ),
-                      ),
-                    ),
-                  if (i == highest && at == null)
-                    Positioned(
-                      // Over its bar; near either end of the plot, from
-                      // the bar's edge inward, so it stays inside.
-                      left: _valueLeft(
-                        axis + slot * i,
-                        slot,
-                        axis,
-                        box.maxWidth,
-                      ),
-                      width: 100,
-                      top: y(values[i]) - 18,
-                      child: Text(
-                        measure.write(values[i], totals: byKey[dayKey(d)]),
-                        textAlign: _valueAlign(
-                          axis + slot * i,
-                          slot,
-                          axis,
-                          box.maxWidth,
-                        ),
-                        maxLines: 1,
-                        style: tabular(
-                          theme.ui(t.text, size: 12, weight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -230,9 +204,7 @@ class _UsageDayChartState extends State<UsageDayChart> {
 /// A day's figures on the card that follows the pointer over
 /// [UsageDayChart]: the day ("Tue, Oct 27"), then its spend (when any
 /// is known), tokens, what was read from the cache (when any) and
-/// turns, a line each, or that nothing was used. Cached is on the card
-/// only, never stacked on the bars: it's often many times the tokens and
-/// would flatten them.
+/// turns, a line each, or that nothing was used.
 class UsageDayCard extends StatelessWidget {
   const new({required this.day, required this.totals, super.key});
 
@@ -247,7 +219,13 @@ class UsageDayCard extends StatelessWidget {
     final t = theme.t;
     final u = totals;
     final spent = u == null ? '' : spendOf(u);
-    final none = u == null || u.turns == 0 && tokensOf(u) == 0 && spent.isEmpty;
+    final none =
+        u == null ||
+        u.turns == 0 &&
+            tokensOf(u) == 0 &&
+            spent.isEmpty &&
+            u.cacheReadTokens == 0 &&
+            u.cacheWriteTokens == 0;
     final label = theme.ui(t.textSecondary, size: 12);
     final value = tabular(theme.ui(t.text, size: 12, weight: FontWeight.w600));
     Widget line(String name, String figure) => Padding(
@@ -278,10 +256,9 @@ class UsageDayCard extends StatelessWidget {
               child: Text('No usage recorded', style: label),
             )
           else ...[
-            if (spent.isNotEmpty)
-              line(u.hasEstimatedUsd() ? 'Cost' : 'Spend', spent),
+            if (spent.isNotEmpty) line('Cost', spent),
             line('Tokens', tokens(tokensOf(u))),
-            if (u.cacheReadTokens > 0)
+            if (u.cacheReadTokens > 0 || u.cacheWriteTokens > 0)
               line('Cached', tokens(u.cacheReadTokens.toInt())),
             line('Turns', '${u.turns.toInt()}'),
           ],
@@ -319,24 +296,6 @@ class _BesidePointer extends SingleChildLayoutDelegate {
   bool shouldRelayout(_BesidePointer old) => old.at != at;
 }
 
-/// Where a bar's value label (100 wide) starts, for the bar in the slot
-/// at [at], [slot] wide, in a plot from [from] to [to]: centred over it,
-/// or from its slot's edge where centring would leave the plot.
-double _valueLeft(double at, double slot, double from, double to) =>
-    switch (at + slot / 2 - 50) {
-      final l when l < from => at,
-      final l when l + 100 > to => at + slot - 100,
-      final l => l,
-    };
-
-/// How a bar's value label lines up in its box ([_valueLeft]'s cases).
-TextAlign _valueAlign(double at, double slot, double from, double to) =>
-    switch (at + slot / 2 - 50) {
-      final l when l < from => TextAlign.left,
-      final l when l + 100 > to => TextAlign.right,
-      _ => TextAlign.center,
-    };
-
 /// Round lines up the scale for [top]: 0, then steps of 1, 2, 2.5 or 5
 /// times a power of ten, about three of them, the last at or past [top]
 /// so the highest bar stays under it. Keep the step at least a cent
@@ -345,6 +304,8 @@ List<double> _ticks(double top, {required double minimum}) {
   if (top <= minimum) return [0, minimum];
   final raw = max(top / 3, minimum);
   final p = pow(10, (log(raw) / ln10).floor()).toDouble();
-  final step = [1, 2, 2.5, 5, 10].map((m) => m * p).firstWhere((s) => s >= raw);
+  final step = [1, 2, 2.5, 5, 10]
+      .map((m) => m * p)
+      .firstWhere((s) => s >= raw && (minimum < 1 || s == s.roundToDouble()));
   return [for (var v = 0.0; v < top + step - 1e-9; v += step) v];
 }

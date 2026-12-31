@@ -32,65 +32,86 @@ String cachedShare(UsageTotals t) {
   };
 }
 
-/// Rank and chart by the leading currency, or tokens if no cost is positive.
+/// One scale for each selectable total. Cache writes are not reads.
+enum UsageMetric {
+  cost('Cost', 'spend'),
+  tokens('Tokens', 'tokens'),
+  cached('Cached', 'cached'),
+  turns('Turns', 'turns');
+
+  new(this.label, this.id);
+  final String label;
+  final String id;
+}
+
+/// The headline uses the existing compact units.
+String usageFigure(UsageMetric metric, UsageTotals t) => switch (metric) {
+  UsageMetric.cost => spendOf(t),
+  UsageMetric.tokens => tokens(tokensOf(t)),
+  UsageMetric.cached => tokens(t.cacheReadTokens.toInt()),
+  UsageMetric.turns => '${t.turns}',
+};
+
+/// The currency for this report, independent of which figure is selected.
+/// With only zeroes show the costs but start the chart on tokens.
 final class UsageMeasure {
   const new(
     this.currency, {
+    this.metric = UsageMetric.cost,
     this.cached = false,
-    this.estimates = false,
-    this.zeroOnly = false,
   });
 
-  /// Include a Cached column when any input came from the cache.
-  factory mostSpent(UsageTotals t) {
+  factory mostSpent(UsageTotals t, {UsageMetric? selected}) {
     final leading = t.leadingCost;
+    final cached = t.cacheReadTokens > 0 || t.cacheWriteTokens > 0;
+    final fallback = leading != null && leading.value > 0
+        ? UsageMetric.cost
+        : UsageMetric.tokens;
     return UsageMeasure(
-      leading != null && leading.value > 0 ? leading.key : null,
-      cached: t.cacheReadTokens > 0,
-      estimates: t.hasEstimatedUsd(),
-      zeroOnly: leading?.value == 0,
+      leading?.key,
+      cached: cached,
+      metric: switch (selected) {
+        UsageMetric.cost when leading == null => fallback,
+        UsageMetric.cached when !cached => fallback,
+        null => fallback,
+        final m => m,
+      },
     );
   }
 
-  /// A zero-only range still shows its amounts, but ranks by tokens.
-  final bool zeroOnly;
-  final bool estimates;
-  String get costLabel => estimates ? 'Cost' : 'Spend';
-  bool get showCosts => costs || zeroOnly;
-
-  /// The currency spend is measured in; null: tokens instead.
+  final UsageMetric metric;
   final String? currency;
-
-  /// Whether the rows show what each read from the cache.
   final bool cached;
+  bool get showCosts => currency != null;
+  bool get costs => metric == UsageMetric.cost;
+  List<UsageMetric> get columns => [
+    if (showCosts) UsageMetric.cost,
+    UsageMetric.tokens,
+    if (cached) UsageMetric.cached,
+    UsageMetric.turns,
+  ];
 
-  /// The same, with a Cached column only where one of [rows] read from
-  /// the cache: a group whose rows read nothing has no blank column.
+  String get costLabel => 'Cost';
   UsageMeasure forRows(Iterable<UsageTotals> rows) => UsageMeasure(
     currency,
-    estimates: estimates,
-    zeroOnly: zeroOnly,
+    metric: metric,
     cached: cached && rows.any((t) => t.cacheReadTokens > 0),
   );
 
-  /// Whether the range has positive spend in a known currency.
-  bool get costs => currency != null;
-
-  /// A missing amount has no bar. A known zero has an empty one.
-  double? amount(UsageTotals t) => switch (currency) {
-    final c? => t.amounts[c],
-    null => tokensOf(t).toDouble(),
+  /// No amount is not a reported zero.
+  double? amount(UsageTotals t) => switch (metric) {
+    UsageMetric.cost => t.amounts[currency],
+    UsageMetric.tokens => tokensOf(t).toDouble(),
+    UsageMetric.cached => t.cacheReadTokens.toDouble(),
+    UsageMetric.turns => t.turns.toDouble(),
   };
-
-  /// For sorting and scaling, missing spend ranks with zero.
   double of(UsageTotals t) => amount(t) ?? 0;
-
-  /// [v] as written: money or a token count.
-  String write(double v, {UsageTotals? totals}) => switch (currency) {
-    final c? when totals != null => totals.formatCost(c, v),
-    final c? => v == 0 ? '0' : money(v, c),
-    null => tokens(v.round()),
-  };
+  String write(double v, {UsageTotals? totals}) {
+    final c = currency;
+    if (!costs || c == null) return tokens(v.round());
+    if (totals != null) return totals.formatCost(c, v);
+    return v == 0 ? '0' : money(v, c);
+  }
 }
 
 /// A row's columns at its end: spend ([measure]'s money, if any), tokens

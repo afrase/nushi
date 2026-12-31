@@ -1,6 +1,5 @@
-import 'dart:math';
-
 import 'package:nushi/agents/agents.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/settings/settings_rows.dart';
@@ -33,189 +32,256 @@ class UsageNote extends StatelessWidget {
   }
 }
 
-/// The range's costs by currency, tokens, cache use and turns. With
-/// no costs the tokens lead. Name the agents with no prices below.
-/// Too narrow for them side by side, the figures go two to a row.
-class UsageTotalsCard extends StatelessWidget {
-  const new(this.r, this.measure, {super.key});
+/// One card for the selected metric, its daily chart and its explanation.
+class UsageTotalsCard extends StatefulWidget {
+  const new(
+    this.r,
+    this.measure, {
+    required this.earliest,
+    required this.chart,
+    required this.onSelect,
+    super.key,
+  });
 
   final GetUsageResponse r;
   final UsageMeasure measure;
-
-  /// The least a figure takes beside the others, whatever its small line.
-  static const figureRoom = 100.0;
-
-  /// Between figures, across and down.
-  static const _gap = 16.0;
+  final Widget chart;
+  final DateTime earliest;
+  final ValueChanged<UsageMetric> onSelect;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = NushiTheme.of(context);
-    final scaler = MediaQuery.textScalerOf(context);
-    final u = r.totals;
-    final none = r.noCost.isEmpty
-        ? null
-        : 'Cost unknown for ${andList(r.noCost.map(agentTitle))}';
-    final note = theme.ui(theme.t.textMuted, size: 12);
-    final read = u.cacheReadTokens.toInt();
-    final written = u.cacheWriteTokens.toInt();
-    final figures = [
-      if (measure.showCosts)
-        _Figure(
-          u.cost.isEmpty ? estimatedApiCost : measure.costLabel,
-          spendOf(u),
-          key: const ValueKey('usage-spend'),
-        ),
-      _Figure(
-        'Tokens',
-        tokens(tokensOf(u)),
-        key: const ValueKey('usage-tokens'),
-        sub:
-            '${tokens(u.inputTokens.toInt())} in, '
-            '${tokens(u.outputTokens.toInt())} out',
-      ),
-      if (read > 0 || written > 0)
-        _Figure(
-          'Cached',
-          tokens(read),
-          key: const ValueKey('usage-cached'),
-          sub: [
-            '${cachedShare(u)} of all input',
-            if (written > 0) '${tokens(written)} written',
-          ].join(', '),
-        ),
-      _Figure(
-        'Turns',
-        '${u.turns.toInt()}',
-        key: const ValueKey('usage-turns'),
-      ),
-    ];
-    return SettingsGroup(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final n = figures.length;
-              final room = [
-                figureRoom,
-                for (final f in figures)
-                  if (f.sub case final s?)
-                    _twoLines(s, _Figure.subStyle(theme), scaler),
-              ].reduce(max);
-              final fits = (box.maxWidth - _gap * (n - 1)) / n >= room;
-              final across = fits ? n : 2;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
-                children: [
-                  for (var i = 0; i < n; i += across)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: _gap,
-                      children: [
-                        for (var j = i; j < i + across; j++)
-                          Expanded(
-                            child: j < n ? figures[j] : const SizedBox(),
-                          ),
-                      ],
-                    ),
-                  if (u.breakdown case final split?)
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        if (u.cost.isNotEmpty) Text('$split.', style: note),
-                        Text(
-                          '≈ marks amounts that include estimates.',
-                          style: note,
-                        ),
-                      ],
-                    ),
-                  if (none != null)
-                    Text(
-                      none,
-                      key: const ValueKey('usage-no-cost-note'),
-                      style: note,
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
+  State<UsageTotalsCard> createState() => _UsageTotalsCardState();
 }
 
-/// The least width that holds [words] in [style] on two lines: a figure's
-/// small line is never cut while its figures can go two to a row.
-double _twoLines(String words, TextStyle style, TextScaler scaler) {
-  final p = TextPainter(
-    text: TextSpan(text: words, style: style),
-    textDirection: TextDirection.ltr,
-    textScaler: scaler,
-    maxLines: 2,
-  )..layout();
-  var (fit, short) = (p.width, 0.0);
-  while (fit - short > 1) {
-    final mid = (fit + short) / 2;
-    p.layout(maxWidth: mid);
-    if (p.didExceedMaxLines) {
-      short = mid;
-    } else {
-      fit = mid;
-    }
-  }
-  p.dispose();
-  return fit.ceilToDouble();
-}
-
-/// A headline figure: its label, the value large, a muted line under it.
-class _Figure extends StatelessWidget {
-  const new(this.label, this.value, {super.key, this.sub});
-
-  final String label;
-  final String value;
-  final String? sub;
+class _UsageTotalsCardState extends State<UsageTotalsCard> {
+  bool _details = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    final r = widget.r;
+    final u = r.totals;
+    final measure = widget.measure;
+    final metric = measure.metric;
+    final estimates = u.hasEstimatedUsd();
+    final none = r.noCost.isEmpty
+        ? null
+        : 'Cost unknown for ${andList(r.noCost.map(agentTitle))}';
+    final message = switch (metric) {
+      UsageMetric.cost => [
+        if (u.amounts.length > 1) 'Chart in ${measure.currency}',
+        if (estimates)
+          'Includes ${money(u.estimatedUsd, 'USD')} in estimates'
+        else if (none == null)
+          'Cost reported by agents',
+      ].join('. '),
+      UsageMetric.tokens =>
+        '${tokens(u.inputTokens.toInt())} in, '
+            '${tokens(u.outputTokens.toInt())} out',
+      UsageMetric.cached => [
+        '${cachedShare(u)} of all input',
+        if (u.cacheWriteTokens > 0)
+          '${tokens(u.cacheWriteTokens.toInt())} written',
+      ].join(', '),
+      UsageMetric.turns =>
+        '${r.days.length} active ${r.days.length == 1 ? 'day' : 'days'}',
+    };
+    final note = theme.ui(t.textMuted, size: 12);
+    final detail = switch (metric) {
+      UsageMetric.cost =>
+        u.breakdown == null
+            ? null
+            : '${u.breakdown}. ≈ marks amounts that include estimates.',
+      UsageMetric.tokens =>
+        '${u.inputTokens} input tokens, ${u.outputTokens} output tokens.',
+      UsageMetric.cached =>
+        '${u.cacheReadTokens} tokens read, ${u.cacheWriteTokens} written.',
+      UsageMetric.turns => null,
+    };
+    return SettingsGroup(
       children: [
-        Text(
-          label,
-          style: theme.ui(t.textSecondary, size: 12, weight: FontWeight.w600),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, box) {
+                final metrics = measure.columns;
+                final across =
+                    box.maxWidth / metrics.length <
+                        MediaQuery.textScalerOf(context).scale(118)
+                    ? 2
+                    : metrics.length;
+                return Column(
+                  spacing: 1,
+                  children: [
+                    for (var i = 0; i < metrics.length; i += across)
+                      Row(
+                        children: [
+                          for (final m in metrics.skip(i).take(across))
+                            Expanded(
+                              child: _Figure(
+                                m,
+                                usageFigure(m, u),
+                                active: m == metric,
+                                onTap: () => widget.onSelect(m),
+                              ),
+                            ),
+                          if (metrics.length - i == 1) const Spacer(),
+                        ],
+                      ),
+                  ],
+                );
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 22, 12),
+              child: widget.chart,
+            ),
+          ],
         ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            maxLines: 1,
-            style: tabular(theme.ui(t.text, size: 20, weight: FontWeight.w600)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            spacing: 8,
+            children: [
+              Icon(Icons.info_outline, size: 15, color: t.textMuted),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  children: [
+                    if (message.isNotEmpty) Text(message, style: note),
+                    if (none != null && (measure.costs || !measure.showCosts))
+                      Text(
+                        none,
+                        key: const ValueKey('usage-no-cost-note'),
+                        style: note,
+                      ),
+                  ],
+                ),
+              ),
+              Semantics(
+                expanded: _details,
+                child: Tap(
+                  key: const ValueKey('usage-details'),
+                  onTap: () => setState(() => _details = !_details),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 4,
+                    horizontal: 3,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        switch (metric) {
+                          UsageMetric.tokens => 'Token details',
+                          UsageMetric.cached => 'Cache details',
+                          UsageMetric.turns => 'Turn details',
+                          UsageMetric.cost => 'Cost details',
+                        },
+                        style: theme.ui(
+                          t.link,
+                          size: 12,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                      Icon(
+                        _details ? Icons.expand_less : Icons.expand_more,
+                        color: t.link,
+                        size: 16,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        if (sub case final s?)
-          // Two lines always fit (UsageTotalsCard makes the room); the
-          // ellipsis is the last resort, never a silent cut.
-          Text(
-            s,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: subStyle(theme),
+        if (_details)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 5,
+              children: [
+                if (detail != null) Text(detail, style: note),
+                if (none != null && !measure.costs && measure.showCosts)
+                  Text(none, style: note),
+                UsageFootnote(
+                  widget.earliest,
+                  costs: measure.showCosts,
+                  estimates: estimates,
+                  cached: measure.cached,
+                ),
+              ],
+            ),
           ),
       ],
     );
   }
+}
 
-  /// The small line's style, which the card measures its room by.
-  static TextStyle subStyle(NushiTheme theme) =>
-      theme.ui(theme.t.textMuted, size: 12);
+/// The full total is the target, not just the label.
+class _Figure extends StatelessWidget {
+  const new(
+    this.metric,
+    this.value, {
+    required this.active,
+    required this.onTap,
+  });
+  final UsageMetric metric;
+  final String value;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    return Tap(
+      key: ValueKey('usage-${metric.id}'),
+      radius: 0,
+      selected: active,
+      fill: t.raised,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 15, 10, 14),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(width: 2, color: active ? t.accent : t.line),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 4,
+          children: [
+            Text(
+              metric.label,
+              style: theme.ui(
+                active ? t.accentInk : t.textMuted,
+                size: 13,
+                weight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(
+              height: 30,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: tabular(
+                    theme.ui(t.text, size: 20, weight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// What the figures are and aren't, in small print under them.

@@ -51,6 +51,18 @@ List<GetUsageRequest> _asked(FakeDaemon fake) =>
 /// [d]'s midnight as GetUsage is asked from it.
 int _ms(DateTime d) => d.millisecondsSinceEpoch;
 
+Future<void> _pickRange(WidgetTester tester, String label) async {
+  await tester.tap(find.byKey(const ValueKey('usage-range')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _sample(WidgetTester tester, String key) async {
+  await tester.tap(find.byKey(ValueKey('usage-$key')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(loadFonts);
 
@@ -64,13 +76,15 @@ void main() {
     expect(find.text('Cost unknown for Ante and Codex'), findsOneWidget);
     // The cache read back is a figure of its own, its share of the input
     // under it; the old line apart from the tokens is gone.
+    await _sample(tester, 'tokens');
     expect(find.text('4.1M in, 1.6M out'), findsOneWidget);
     Finder inCached(String text) => find.descendant(
       of: find.byKey(const ValueKey('usage-cached')),
       matching: find.text(text),
     );
     expect(inCached('18.3M'), findsOneWidget);
-    expect(inCached('75% of all input, 2.1M written'), findsOneWidget);
+    await _sample(tester, 'cached');
+    expect(find.text('75% of all input, 2.1M written'), findsOneWidget);
     expect(find.textContaining('Cache: '), findsNothing);
     // Spend, tokens, cached, turns: in that order, side by side.
     final order = [
@@ -86,7 +100,8 @@ void main() {
       expect(b.left, greaterThanOrEqualTo(a.right));
       expect(b.top, a.top);
     }
-    expect(find.text('Spend by day'), findsOneWidget);
+    await _sample(tester, 'spend');
+    expect(find.byType(UsageDayChart), findsOne);
     expect(find.text('Costliest chats'), findsOneWidget);
     expect(find.text('Unknown'), findsWidgets);
     expect(find.text(r'$0.00'), findsNothing);
@@ -94,6 +109,8 @@ void main() {
     expect(find.text('lumen-docs'), findsOneWidget);
     expect(find.text('/Users/me/src/lumen-docs'), findsNothing);
     expect(find.text('Deleted chat'), findsOneWidget);
+    expect(find.byKey(const ValueKey('usage-footnote')), findsNothing);
+    await _sample(tester, 'details');
     expect(find.byKey(const ValueKey('usage-footnote')), findsOneWidget);
     expect(
       find.textContaining(
@@ -107,6 +124,26 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('changing the daily measure uses the existing report', (
+    tester,
+  ) async {
+    final (fake, d) = await _open(tester, busyUsage());
+    for (final (metric, value) in [
+      (UsageMetric.tokens, 610000),
+      (UsageMetric.turns, 43),
+      (UsageMetric.cached, 1830000),
+      (UsageMetric.cost, 18.2),
+    ]) {
+      await _sample(tester, metric.id);
+      final chart = tester.widget<UsageDayChart>(find.byType(UsageDayChart));
+      expect(chart.measure.metric, metric);
+      expect(chart.measure.of(chart.days.first.totals), value);
+    }
+    expect(_asked(fake), hasLength(1));
+    expect(fake.settingsEdits, isEmpty);
+    await closeView(tester, d);
+  }, variant: macAndLinux);
+
   testWidgets('estimates count in the total, ranking, bars and days', (
     tester,
   ) async {
@@ -116,6 +153,7 @@ void main() {
       size: const Size(640, 2400),
     );
     expect(find.text(r'≈$266.30'), findsOne);
+    await _sample(tester, 'details');
     expect(
       find.textContaining(
         r'Reported cost: $145.80. Estimated API cost: $120.50',
@@ -124,7 +162,10 @@ void main() {
     );
     expect(find.textContaining('≈ marks'), findsOne);
     expect(find.text('Cost unknown for Ante'), findsOne);
-    expect(find.text('Cost by day'), findsOne);
+    expect(
+      tester.widget<UsageDayChart>(find.byType(UsageDayChart)).measure.costs,
+      isTrue,
+    );
     expect(find.textContaining('Spend'), findsNothing);
     expect(find.text(r'$112.60'), findsOne);
     expect(find.text(r'≈$120.50'), findsNWidgets(3)); // agent, model, chat
@@ -148,7 +189,7 @@ void main() {
     final chart = find.byType(UsageDayChart);
     expect(
       find.descendant(of: chart, matching: find.text(r'≈$132.90')),
-      findsOne,
+      findsNothing,
     );
     final box = tester.getRect(chart);
     final mouse = await addMouse(tester);
@@ -171,10 +212,16 @@ void main() {
     r.totals.estimatedUsd = 0;
     r.agents.last.totals.estimatedUsd = 0;
     final (_, d) = await _open(tester, r);
-    expect(find.text('Estimated API cost'), findsOne);
+    await _sample(tester, 'spend');
+    await _sample(tester, 'details');
+    expect(find.textContaining('Estimated API cost'), findsOne);
+    await _sample(tester, 'tokens');
     expect(find.text(r'≈$0.00'), findsNWidgets(2));
     expect(find.text('Unknown'), findsWidgets);
-    expect(find.text('Tokens by day'), findsOne);
+    expect(
+      tester.widget<UsageDayChart>(find.byType(UsageDayChart)).measure.metric,
+      UsageMetric.tokens,
+    );
     d.dispose();
   });
 
@@ -209,7 +256,7 @@ void main() {
       // Right of and under the pointer, never over it.
       expect(tester.getRect(card).left, greaterThan(tuesday.dx));
       expect(tester.getRect(card).top, greaterThan(tuesday.dy));
-      // The highest bar's own value gives way to the card.
+      // The chart only labels the value under the pointer.
       expect(
         find.descendant(of: chart, matching: find.text(r'$42.10')),
         findsOneWidget,
@@ -279,13 +326,9 @@ void main() {
     final some = busyUsage();
     some.totals.cacheReadTokens = Int64.ZERO;
     final (_, d) = await _open(tester, some);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('usage-cached')),
-        matching: find.text('0% of all input, 2.1M written'),
-      ),
-      findsOneWidget,
-    );
+    await _sample(tester, 'cached');
+    expect(find.text('0% of all input, 2.1M written'), findsOne);
+    await _sample(tester, 'details');
     // And the small print says what Cached is.
     expect(find.textContaining('Cached is what the agent'), findsOneWidget);
     d.dispose();
@@ -455,7 +498,10 @@ void main() {
     expect(find.byKey(const ValueKey('usage-spend')), findsNothing);
     expect(find.textContaining(r'$'), findsNothing);
     expect(find.text('Cost unknown for Ante and Codex'), findsOneWidget);
-    expect(find.text('Tokens by day'), findsOneWidget);
+    expect(
+      tester.widget<UsageDayChart>(find.byType(UsageDayChart)).measure.metric,
+      UsageMetric.tokens,
+    );
     expect(find.text('Chats that used the most'), findsOneWidget);
     expect(find.text('11.4M'), findsOneWidget);
     d.dispose();
@@ -507,8 +553,7 @@ void main() {
       ('All', UsageRange.all, Int64.ZERO),
       ('7 days', UsageRange.week, _int(DateTime(2026, 10, 23))),
     ]) {
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
+      await _pickRange(tester, range.menuLabel);
       expect(_asked(fake).last, GetUsageRequest(from: from), reason: label);
       expect(usageRange.value, range);
       expect(tester.takeException(), isNull, reason: label);
@@ -531,7 +576,7 @@ void main() {
       GetUsageRequest(from: Int64.ZERO),
     ]);
     expect(fake.settingsEdits, isEmpty, reason: 'no echo is written back');
-    await tester.tap(find.text('30 days'));
+    await _pickRange(tester, 'Last 30 days');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(fake.settingsValues['usage.range'], '"month"');
@@ -623,8 +668,7 @@ void main() {
         if (kept) {
           // A span that fails, after one that was read.
           fail = true;
-          await tester.tap(find.text('All'));
-          await tester.pumpAndSettle();
+          await _pickRange(tester, 'All time');
         }
         expect(find.text("Couldn't read usage"), findsOneWidget);
         fail = false;
@@ -722,7 +766,7 @@ void main() {
   }
 
   testWidgets('a 720 window: a long Cached line is never cut, the figures '
-      'two to a row', (tester) async {
+      'stay in one row', (tester) async {
     final long = noCostUsage();
     long.totals
       ..inputTokens = Int64(900000000)
@@ -734,20 +778,18 @@ void main() {
       SettingsSection.usage,
       size: const Size(720, 900),
     );
-    final line = find.descendant(
-      of: find.byKey(const ValueKey('usage-cached')),
-      matching: find.text('under 1% of all input, 123M written'),
-    );
+    await _sample(tester, 'cached');
+    final line = find.text('under 1% of all input, 123M written');
     expect(line, findsOneWidget);
     final paragraph = tester.renderObject<RenderParagraph>(line);
     expect(paragraph.didExceedMaxLines, isFalse);
-    // Three figures too narrow for a row of three go two to a row.
+    // The summary is separate now, so all three totals still fit.
     final tokens = tester.getRect(find.byKey(const ValueKey('usage-tokens')));
     final cached = tester.getRect(find.byKey(const ValueKey('usage-cached')));
     final turns = tester.getRect(find.byKey(const ValueKey('usage-turns')));
     expect(cached.top, tokens.top);
-    expect(turns.top, greaterThan(tokens.bottom));
-    expect(turns.left, tokens.left);
+    expect(turns.top, tokens.top);
+    expect(turns.left, greaterThanOrEqualTo(cached.right));
     await closeView(tester, d);
   }, variant: onMac);
 

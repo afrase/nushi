@@ -13,8 +13,10 @@ enum UsageRange {
 
   new(this.label, this.days);
 
-  /// Its segment's label.
+  /// In a sentence, as in “the last 7 days”.
   final String label;
+
+  String get menuLabel => days == 0 ? 'All time' : 'Last $label';
 
   /// How many days it holds, today the last; 0 for every day kept.
   final int days;

@@ -161,7 +161,7 @@ void main() {
     );
     expect(find.text('0'), findsOne);
     expect(find.text(r'$0.01'), findsOne);
-    expect(find.text(r'<$0.01'), findsOne);
+    expect(UsageMeasure.mostSpent(tiny).write(.003, totals: tiny), r'<$0.01');
     expect(find.text(r'$0.00'), findsNothing);
   });
 
