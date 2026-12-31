@@ -1,4 +1,8 @@
+import 'package:nushi/connections/provider_help.dart';
+import 'package:nushi/controls/menu.dart';
+import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/native/conventions.dart';
 import 'package:nushi/theme/theme.dart';
 
 /// A field of a provider's form, in code type: off when [enabled] isn't, or
@@ -72,7 +76,9 @@ const _labels = 80.0;
 
 /// A line of a provider's form: its [label], and what it sets.
 class FormRow extends StatelessWidget {
-  const new(this.label, this.child, {super.key});
+  const new(this.label, this.child, {super.key, this.help});
+
+  final String? help;
 
   final String label;
   final Widget child;
@@ -86,7 +92,14 @@ class FormRow extends StatelessWidget {
         children: [
           SizedBox(
             width: _labels,
-            child: Text(label, style: theme.ui(theme.t.textSecondary)),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(label, style: theme.ui(theme.t.textSecondary)),
+                ),
+                if (help case final words?) ProviderHelp(words),
+              ],
+            ),
           ),
           Expanded(child: child),
         ],
@@ -112,6 +125,61 @@ class FormNote extends StatelessWidget {
         words,
         style: theme.ui(warns ? t.needs : t.textMuted, size: 12),
       ),
+    );
+  }
+}
+
+/// Choose a key source beside its input, or above it in a narrow form.
+class KeySource extends StatelessWidget {
+  const new({
+    required this.variable,
+    required this.onPick,
+    required this.field,
+    super.key,
+  });
+
+  final bool variable;
+  final ValueChanged<bool>? onPick;
+  final Widget field;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = conventions.keyring;
+    final sources = {
+      false: store[0].toUpperCase() + store.substring(1),
+      true: 'Variable',
+    };
+    return LayoutBuilder(
+      builder: (context, room) {
+        final source = MenuField(
+          tooltip: 'Key source',
+          label: Text(sources[variable]!),
+          entries: [
+            if (onPick != null)
+              for (final e in sources.entries)
+                MenuEntry(
+                  e.value,
+                  checked: variable == e.key,
+                  onPick: () => onPick!(e.key),
+                ),
+          ],
+        );
+        // Never reuse the secret field’s editing state for the plain name.
+        final input = KeyedSubtree(key: ValueKey(variable), child: field);
+        return room.maxWidth < 380
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [source, input],
+              )
+            : Row(
+                spacing: 8,
+                children: [
+                  source,
+                  Expanded(child: input),
+                ],
+              );
+      },
     );
   }
 }

@@ -104,7 +104,7 @@ void main() {
     'snippet selects a condition; strings and composition stay quiet',
     (tester) async {
       final (_, d) = await _open(tester);
-      await tester.tap(buttonLabeled('Edit'));
+      await tester.tap(find.byKey(const ValueKey('edit-system-prompt')));
       await tester.pumpAndSettle();
       await tester.enterText(_system, '{{if');
       await tester.pumpAndSettle();
@@ -164,7 +164,7 @@ void main() {
     await tester.tap(buttonLabeled('Back to template'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(_own).controller!.text, draft);
-    await tester.tap(buttonLabeled('Edit'));
+    await tester.tap(find.byKey(const ValueKey('edit-system-prompt')));
     await tester.pumpAndSettle();
     await tester.enterText(_system, '{{.Proj');
     await tester.pumpAndSettle();

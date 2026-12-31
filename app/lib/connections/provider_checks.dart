@@ -68,15 +68,15 @@ class Found {
           'Check again.',
     .signInNeeded => '',
     .keyRefused when c.keyEnv.isNotEmpty =>
-      'Check the key in ${c.keyEnv}, or choose Change… to paste one.',
+      'Check the key in ${c.keyEnv}, or choose Edit to paste one.',
     .keyRefused when !c.hasKey => 'Check its headers in connections.json.',
-    .keyRefused => 'Choose Change… to paste another key.',
+    .keyRefused => 'Choose Edit to paste another key.',
     .noKey when c.keyEnv.isNotEmpty =>
-      'Set ${c.keyEnv} for your login shell, or choose Change… to paste a '
+      'Set ${c.keyEnv} for your login shell, or choose Edit to paste a '
           'key.',
     .noKey when c.hasKey =>
       'Unlock your ${conventions.keyring}, then choose Check again.',
-    .noKey => 'Choose Change… to paste a key.',
+    .noKey => 'Choose Edit to paste a key.',
     .busy => 'Wait a little, then choose Check again.',
     // Used-up credit, or a request the server doesn't take: its words say.
     .notWorking =>
@@ -92,7 +92,7 @@ class Found {
     .noModels when c.typed.isNotEmpty =>
       'You can still pick the models you added.',
     .noModels =>
-      'If its address is right, choose Change… and add the ids of its '
+      'If its address is right, choose Edit and add the ids of its '
           'models.',
     .notChecked => 'Choose Check again.',
   };

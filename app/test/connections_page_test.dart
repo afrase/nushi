@@ -19,6 +19,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
+import 'package:nushi/native/conventions.dart';
 import 'package:nushi/settings/settings_file.dart'
     show deshiApisApi, deshiProjectInstructionsApi, deshiPruningApi;
 import 'package:nushi/settings/settings_rows.dart';
@@ -46,7 +47,7 @@ void main() {
     expect(find.text('Cancel'), findsNothing);
     await tapInSight(tester, find.text('Anthropic'));
     expect(find.text('Your key goes to https://api.anthropic.com.'), findsOne);
-    // Only what it takes: the key.
+    // Just the key is required.
     expect(inForm(find.byType(TextField)), findsOne);
     expect(find.text('Cancel'), findsNothing);
     await tester.enterText(fieldHinted('Paste your key'), ' $_key\n');
@@ -82,7 +83,7 @@ void main() {
     final (_, d) = await providersPage(tester, c);
     await tapInSight(tester, buttonLabeled('Add'));
     await tapInSight(tester, find.text('Gateway or other server'));
-    // Its address and a key; the name is one of the options.
+    // Address and key.
     expect(inForm(find.byType(TextField)), findsNWidgets(2));
     await tapInSight(tester, buttonLabeled('Add'));
     expect(find.text('Type the server’s address first'), findsOne);
@@ -107,7 +108,7 @@ void main() {
     final c = FakeConnections(bakeryAndGarden());
     final (_, d) = await providersPage(tester, c);
     final add = tester.getRect(buttonLabeled('Add'));
-    final title = tester.getTopLeft(find.text('Provider and gateway'));
+    final title = tester.getTopLeft(find.text('Providers for Deshi'));
     await tapInSight(tester, buttonLabeled('Add'));
     expect(tester.getRect(buttonLabeled('Cancel')).topRight, add.topRight);
     expect(find.byType(ProviderChoice), findsNWidgets(3));
@@ -119,9 +120,9 @@ void main() {
     await tapInSight(tester, buttonLabeled('Cancel'));
     expect(find.byType(ProviderChoice), findsNothing);
     expect(tester.getRect(buttonLabeled('Add')), add);
-    expect(tester.getTopLeft(find.text('Provider and gateway')), title);
+    expect(tester.getTopLeft(find.text('Providers for Deshi')), title);
     // One thing stands open at a time.
-    await pickMore(tester, 'bakery', 'Change…');
+    await editProvider(tester, 'bakery');
     expect(find.byType(ConnectionForm), findsOne);
     await tapInSight(tester, buttonLabeled('Add'));
     expect(find.byType(ConnectionForm), findsNothing);
@@ -160,20 +161,20 @@ void main() {
     final (_, d) = await providersPage(tester, c);
     await tapInSight(tester, find.text('Anthropic'));
     await tapInSight(tester, buttonLabeled('Add'));
-    expect(find.text('Paste a key first'), findsOne);
-    await tapInSight(tester, find.text('More options'));
+    expect(find.text('Paste a key or choose Variable first'), findsOne);
+    await tester.enterText(fieldHinted('Paste your key'), _key);
+    await tapInSight(tester, find.byTooltip('Key source'));
+    await tapInSight(tester, find.text('Variable'));
+    await tapInSight(tester, buttonLabeled('Add'));
+    expect(find.text('Enter the variable name first'), findsOne);
     await tester.enterText(fieldHinted('ANTHROPIC_API_KEY'), 'BAKERY_KEY');
     await tester.pump();
-    // The key's field is off, and says why.
-    expect(
-      tester.widget<TextField>(fieldHinted('Read from BAKERY_KEY')).enabled,
-      isFalse,
-    );
-    expect(find.textContaining('clear the variable'), findsOne);
+    expect(fieldHinted('Paste your key'), findsNothing);
+    expect(find.textContaining('Commands it runs'), findsOne);
+    await tapInSight(tester, find.text('More options'));
     await tapInSight(tester, buttonLabeled('Add an id'));
     await tester.enterText(fieldHinted('Model id'), 'rye-large');
     await tester.enterText(fieldHinted('Window'), 'big');
-    // Folded, they open again for what is wrong in them.
     await tapInSight(tester, find.text('More options'));
     expect(fieldHinted('Window'), findsNothing);
     await tapInSight(tester, buttonLabeled('Add'));
@@ -227,7 +228,7 @@ void main() {
       'The server refused the key',
       failure: 'key_refused',
     );
-    await pickMore(tester, 'bakery', 'Change…');
+    await editProvider(tester, 'bakery');
     // As the daemon does: another server, so the old key is gone.
     fake.answer = (input) {
       if (input is! SaveConnectionRequest) return c.answer(input);
@@ -262,8 +263,8 @@ void main() {
       'another', (tester) async {
     final c = FakeConnections(bakeryAndGarden()..first.headers = true);
     final (_, d) = await providersPage(tester, c);
-    await pickMore(tester, 'bakery', 'Change…');
-    expect(find.text('Change bakery'), findsOne);
+    await editProvider(tester, 'bakery');
+    expect(find.byType(ConnectionForm), findsOne);
     expect(fieldHinted('Stored, paste another to replace it'), findsOne);
     // The same server's other path: the key stays.
     await tester.enterText(_address, 'https://models.bakery.example/api');
@@ -282,23 +283,27 @@ void main() {
     d.dispose();
   });
 
-  testWidgets('More options stand open where one of them is set', (
+  testWidgets('Edit shows the current key source and model overrides', (
     tester,
   ) async {
     final c = FakeConnections(bakeryAndGarden());
     final (_, d) = await providersPage(tester, c);
-    await pickMore(tester, 'bakery', 'Change…');
+    await editProvider(tester, 'bakery');
     expect(fieldHinted('GATEWAY_API_KEY'), findsNothing);
-    await pickMore(tester, 'garden', 'Change…');
-    expect(find.text('Change garden'), findsOne);
+    await editProvider(tester, 'garden');
+    expect(find.text('Variable'), findsOne);
     expect(find.text('GARDEN_KEY'), findsOne);
     expect(find.text('tomato-large'), findsOne);
-    expect(fieldHinted('Read from GARDEN_KEY'), findsOne);
+    expect(fieldHinted('Paste your key, if it needs one'), findsNothing);
     // The name can't change.
     expect(find.text('Name'), findsNothing);
     // Without the variable a key can be pasted.
-    await tester.enterText(fieldHinted('GATEWAY_API_KEY'), '');
-    await tester.pump();
+    await tapInSight(tester, find.byTooltip('Key source'));
+    final store = conventions.keyring;
+    await tapInSight(
+      tester,
+      find.text(store[0].toUpperCase() + store.substring(1)),
+    );
     await tester.enterText(
       fieldHinted('Paste your key, if it needs one'),
       _key,
@@ -389,7 +394,7 @@ void main() {
     expect(find.textContaining('OpenAI’s'), findsNothing);
     await tapInSight(tester, find.text('Gateway or other server'));
     expect(find.textContaining('OpenAI’s'), findsNothing);
-    await pickMore(tester, 'bakery', 'Change…');
+    await editProvider(tester, 'bakery');
     // Nobody chose it, so nothing of it is shown.
     expect(find.byType(ApiField), findsNothing);
     await tapInSight(tester, inForm(buttonLabeled('Save')));
@@ -415,7 +420,9 @@ void main() {
     expect(on('deshi.modelsDev'), isTrue);
     expect(on(id), isFalse);
     expect(find.text('Let Deshi trim old tool results'), findsOne);
-    expect(find.textContaining('cache miss'), findsOne);
+    expect(find.textContaining('cache miss'), findsNothing);
+    await tapInSight(tester, find.byTooltip(RegExp('cache miss')));
+    expect(find.textContaining('cache miss', findRichText: true), findsOne);
     await tapInSight(tester, toggle(id));
     expect(fake.settingsValues[id], 'true');
     expect(on(id), isTrue);
@@ -514,8 +521,7 @@ void main() {
       ..api = deshiApisApi - 1;
     final d = await fake.connect(tester);
     await pumpSettings(tester, d, SettingsSection.connections);
-    await pickMore(tester, 'bakery', 'Change…');
-    await tapInSight(tester, find.text('More options'));
+    await editProvider(tester, 'bakery');
     await tester.enterText(
       fieldHinted('Stored, paste another to replace it'),
       _key,
@@ -539,7 +545,12 @@ void main() {
     list.complete(c.answer(ListConnectionsRequest()));
     await tester.pumpAndSettle();
     expect(find.byType(ApiField), findsNWidgets(2));
-    expect(tester.widget<Button>(buttonLabeled('Edit')).onPressed, isNotNull);
+    expect(
+      tester
+          .widget<Button>(find.byKey(const ValueKey('edit-system-prompt')))
+          .onPressed,
+      isNotNull,
+    );
     await tapInSight(tester, inForm(buttonLabeled('Save')));
     final saved = c.asked.whereType<SaveConnectionRequest>().single;
     expect(saved.choosesApis, isTrue);
@@ -570,8 +581,7 @@ void main() {
       themed(SingleChildScrollView(child: ConnectionsPage(d))),
     );
     await tester.pump(const Duration(seconds: 1));
-    await pickMore(tester, 'bakery', 'Change…');
-    await tapInSight(tester, find.text('More options'));
+    await editProvider(tester, 'bakery');
     expect(find.byType(ApiField), findsNothing);
     list.complete(c.answer(ListConnectionsRequest()));
     await tester.pumpAndSettle();
@@ -645,7 +655,7 @@ void main() {
         expectTextInside(tester, size.width);
         await look('add_gateway_more');
         await tapInSight(tester, buttonLabeled('Cancel'));
-        await pickMore(tester, 'garden', 'Change…');
+        await editProvider(tester, 'garden');
         await tester.ensureVisible(inForm(buttonLabeled('Save')));
         await tester.pumpAndSettle();
         await look('change');

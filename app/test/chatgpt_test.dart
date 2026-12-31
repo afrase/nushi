@@ -226,7 +226,7 @@ void main() {
       tester,
       find.byKey(const ValueKey('provider-more-chatgpt')),
     );
-    expect(find.text('Change…'), findsNothing);
+    expect(find.byKey(const ValueKey('provider-edit-chatgpt')), findsNothing);
     await tapInSight(tester, find.text('Sign out'));
     expect(c.signedOut, ['chatgpt']);
     expect(saying('chatgpt', .signInNeeded), findsOne);

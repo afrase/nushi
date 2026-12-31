@@ -104,6 +104,7 @@ class ProviderRow extends StatelessWidget {
     required this.found,
     required this.checking,
     required this.more,
+    required this.onEdit,
     super.key,
     this.help,
   });
@@ -112,6 +113,7 @@ class ProviderRow extends StatelessWidget {
   final Found? found;
   final bool checking;
   final List<MenuEntry> more;
+  final VoidCallback? onEdit;
 
   /// What helps, under the words that say what is wrong.
   final Widget? help;
@@ -126,7 +128,7 @@ class ProviderRow extends StatelessWidget {
     final models = found?.said?.models ?? c.models;
     final words = found?.words ?? '';
     final advice = found?.adviceFor(c) ?? '';
-    // One thing to a screen reader, with its button in it.
+    // One thing to a screen reader, with its buttons in it.
     return Semantics(
       container: true,
       child: Column(
@@ -160,11 +162,24 @@ class ProviderRow extends StatelessWidget {
               key: ValueKey('provider-state-${c.name}'),
               checking ? null : found?.stateOf(c) ?? .notChecked,
             ),
-            end: MenuIcon(
-              Icons.more_horiz,
-              key: ValueKey('provider-more-${c.name}'),
-              tooltip: 'More',
-              entries: more,
+            end: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                if (!c.hasChatGpt())
+                  Button(
+                    key: ValueKey('provider-edit-${c.name}'),
+                    icon: Icons.edit_outlined,
+                    label: 'Edit',
+                    onPressed: onEdit,
+                  ),
+                MenuIcon(
+                  Icons.more_horiz,
+                  key: ValueKey('provider-more-${c.name}'),
+                  tooltip: 'More',
+                  entries: more,
+                ),
+              ],
             ),
           ),
           EaseSize(

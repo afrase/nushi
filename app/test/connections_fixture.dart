@@ -234,6 +234,9 @@ Future<void> tapInSight(WidgetTester tester, Finder f) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> editProvider(WidgetTester tester, String provider) =>
+    tapInSight(tester, find.byKey(ValueKey('provider-edit-$provider')));
+
 /// Picks [label] in the ⋯ of [provider]'s row.
 Future<void> pickMore(
   WidgetTester tester,

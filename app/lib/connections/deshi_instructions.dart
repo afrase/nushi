@@ -260,6 +260,7 @@ class _SystemPromptState extends State<_SystemPrompt> {
               toggle: () => setState(() => _preview = !_preview),
             ),
           Button(
+            key: const ValueKey('edit-system-prompt'),
             label: 'Edit',
             tooltip: !known
                 ? _notHere

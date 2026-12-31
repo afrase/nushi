@@ -1,4 +1,4 @@
-// Settings › Model providers, a provider's More options: the API it is asked
+// Settings › Model providers, a provider's form: the API it is asked
 // over, and what is set for single models: chosen from those it lists, or an
 // id typed by hand.
 
@@ -58,8 +58,7 @@ void main() {
   ) async {
     final c = FakeConnections(bakeryAndGarden());
     final (_, d) = await providersPage(tester, c);
-    await pickMore(tester, 'bakery', 'Change…');
-    await tapInSight(tester, find.text('More options'));
+    await editProvider(tester, 'bakery');
     expect(_api(tester, 0), 'Automatic');
     final field = tester.getSize(find.byType(ApiField));
     await _pickApi(tester, 0, 'Messages');
@@ -68,7 +67,7 @@ void main() {
     expect(_saved(c).connection.api, 'messages');
     expect(_saved(c).choosesApis, isTrue);
     // Set, it stands in sight.
-    await pickMore(tester, 'bakery', 'Change…');
+    await editProvider(tester, 'bakery');
     expect(_api(tester, 0), 'Messages');
     await _pickApi(tester, 0, 'Automatic');
     await _save(tester);
@@ -80,8 +79,7 @@ void main() {
       'and gets an API of its own', (tester) async {
     final c = FakeConnections(bakeryAndGarden());
     final (_, d) = await providersPage(tester, c);
-    await pickMore(tester, 'bakery', 'Change…');
-    await tapInSight(tester, find.text('More options'));
+    await editProvider(tester, 'bakery');
     await tapInSight(tester, buttonLabeled('Choose a model'));
     final box = find.byType(PickBox<ListedModel>);
     Finder row(String s) => find.descendant(of: box, matching: find.text(s));
@@ -122,7 +120,7 @@ void main() {
       'says so once one is chosen there', (tester) async {
     final c = FakeConnections(bakeryAndGarden());
     final (_, d) = await providersPage(tester, c);
-    await pickMore(tester, 'garden', 'Change…');
+    await editProvider(tester, 'garden');
     expect(_api(tester, 1), 'Automatic');
     await _pickApi(tester, 0, 'Responses');
     expect(_api(tester, 1), 'As the provider');
@@ -136,7 +134,7 @@ void main() {
       'offered in the form that is open', (tester) async {
     final c = FakeConnections(bakeryAndGarden())..slow.add('garden');
     final (_, d) = await providersPage(tester, c);
-    await pickMore(tester, 'garden', 'Change…');
+    await editProvider(tester, 'garden');
     Button choose() => tester.widget(buttonLabeled('Choose a model'));
     expect(choose().onPressed, isNull);
     expect(choose().tooltip, contains('being asked'));
@@ -193,14 +191,14 @@ void main() {
         failure: 'key_refused',
       );
     final (_, d) = await providersPage(tester, c);
-    await pickMore(tester, 'garden', 'Change…');
+    await editProvider(tester, 'garden');
     String why() =>
         tester.widget<Button>(buttonLabeled('Choose a model')).tooltip;
     expect(why(), contains('couldn’t be listed'));
     await tapInSight(tester, inForm(buttonLabeled('Cancel')));
     c.says['garden'] = failing('Not found', failure: 'failed')..noList = true;
     await pickMore(tester, 'garden', 'Check again');
-    await pickMore(tester, 'garden', 'Change…');
+    await editProvider(tester, 'garden');
     expect(why(), 'The provider lists no models.');
     d.dispose();
   });
@@ -210,8 +208,7 @@ void main() {
   ) async {
     final c = FakeConnections(bakeryAndGarden());
     final (_, d) = await providersPage(tester, c);
-    await pickMore(tester, 'bakery', 'Change…');
-    await tapInSight(tester, find.text('More options'));
+    await editProvider(tester, 'bakery');
     await tapInSight(tester, buttonLabeled('Add an id'));
     for (final (set, unset) in [
       (
@@ -238,8 +235,7 @@ void main() {
       'it there, so a second save keeps it', (tester) async {
     final c = FakeConnections(bakeryAndGarden());
     final (fake, d) = await providersPage(tester, c);
-    await pickMore(tester, 'bakery', 'Change…');
-    await tapInSight(tester, find.text('More options'));
+    await editProvider(tester, 'bakery');
     await tapInSight(tester, buttonLabeled('Add an id'));
     await tester.enterText(fieldHinted('Model id'), 'oat');
     // As the daemon does: another server, whose list isn't here yet, so a
@@ -282,7 +278,7 @@ void main() {
         ]),
     ]);
     final (_, d) = await providersPage(tester, c);
-    await pickMore(tester, 'bakery', 'Change…');
+    await editProvider(tester, 'bakery');
     String label(Finder f) => tester
         .getSemantics(
           find.descendant(of: f, matching: find.byType(EditableText)),
@@ -340,7 +336,7 @@ void main() {
           'providers_${state}_${sizeName}_${b.name}',
         );
         await look('two');
-        await pickMore(tester, 'bakery', 'Change…');
+        await editProvider(tester, 'bakery');
         await tester.ensureVisible(find.byType(ConnectionForm));
         await tester.pumpAndSettle();
         expectTextInside(tester, size.width);

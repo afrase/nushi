@@ -150,15 +150,15 @@ New Deshi chats can inspect screenshots and other local images with `view_image`
 
 1. Open **Settings › Model providers**.
 2. Choose **OpenAI**, **Anthropic** or **Gateway or other server**. A gateway or other server, local ones included, must support Responses, Messages or Chat Completions. Enter its base URL in **Address**. A trailing `/v1` works. **An `http` address sends your key and chats without encryption.**
-3. Paste your key for storage in the system key store. Alternatively, enter a login shell variable name under **More options › Variable**.
+3. Paste your key for storage in the system key store. To use a login shell variable instead, choose **Variable** beside **API key** and enter its name.
 4. Click **Add**. Nushi requests the model list and shows **Connected** or the server error.
 5. Pick a model before sending the first message. The [model menu](chats.md#pick-a-model) lets you browse by connection.
 
-Opening the page checks each provider once at no charge. Use **⋯** to check again, edit or delete a connection. Changing the scheme, host or port clears the stored key. To replace an OpenAI or Anthropic entry with a gateway, add the gateway first, then delete the old entry.
+Opening the page checks each provider once at no charge. Use **Edit** to change a connection. **Check again** and **Delete** are in **⋯**. Changing the scheme, host or port clears the stored key. To replace an OpenAI or Anthropic entry with a gateway, add the gateway first, then delete the old entry.
 
-Nushi finds the API of each model with your first message. The chat says so when a model moves to another API. If replies lack thinking or effort has no effect, choose one under **More options › API**.
+Nushi finds the API of each model with your first message. The chat says so when a model moves to another API. If replies lack thinking or effort has no effect, choose one under **Edit › API**. When adding a provider, expand **More options** to see **API** and **Models**.
 
-Under **More options › Models**, **Choose a model** sets the API, context and reply limits of a listed model. The choice appears once the provider has listed its models. Use **Add an id** for an unlisted model. The limits are in tokens and optional. Nushi checks LiteLLM proxy metadata for missing context sizes. Without a size, the chat has no context meter.
+Under **Edit › Models**, **Choose a model** sets the API, context and reply limits of a listed model. The choice appears once the provider has listed its models. Use **Add an id** for an unlisted model. The limits are in tokens and optional. Nushi checks LiteLLM proxy metadata for missing context sizes. Without a size, the chat has no context meter.
 
 **Look up models on models.dev** fills in effort levels and sizes that a provider doesn't list. Nushi also uses the list to estimate API costs for any agent, including Codex on a subscription. It downloads the whole list without sending model names or usage. Turn it off under **Settings › Model providers** to stop downloads and lookups in the cached list.
 

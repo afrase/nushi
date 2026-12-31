@@ -1,4 +1,5 @@
 import 'package:nushi/connections/page_parts.dart';
+import 'package:nushi/connections/provider_help.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -21,10 +22,12 @@ class DeshiContext extends StatelessWidget {
     final current = api >= deshiProjectInstructionsApi;
     return SettingsGroup(
       title: 'Context',
-      about: current
-          ? 'With the first message, Deshi sends the folder, system, start '
-                'date, MCP server names and available skills. Linked chats '
-                'also include the Jira issue key.'
+      titleEnd: current
+          ? const ProviderHelp(
+              'With the first message, Deshi sends the folder, system, start '
+              'date, MCP server names and available skills. Linked chats '
+              'also include the Jira issue key.',
+            )
           : null,
       actions: [
         if (current)

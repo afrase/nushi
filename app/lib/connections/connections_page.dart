@@ -8,6 +8,7 @@ import 'package:nushi/connections/deshi_instructions.dart';
 import 'package:nushi/connections/page_parts.dart';
 import 'package:nushi/connections/provider_checks.dart';
 import 'package:nushi/connections/provider_choices.dart';
+import 'package:nushi/connections/provider_help.dart';
 import 'package:nushi/connections/provider_kind.dart';
 import 'package:nushi/connections/provider_row.dart';
 import 'package:nushi/controls/menu.dart';
@@ -21,16 +22,16 @@ import 'package:nushi/settings/settings_file.dart'
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
-const _title = 'Provider and gateway';
+const _title = 'Providers for Deshi';
 
 /// In the title's line in place of Add: the line keeps its height, so nothing
 /// under it moves as Add comes and goes.
 const Widget _room = SizedBox.shrink();
 
-/// The page's line under its title.
-const providersAbout =
-    'Deshi, the agent built into Nushi, gets its models here. The other '
-    'agents use their own.';
+const _about = ProviderHelp(
+  'Deshi, the agent built into Nushi, gets its models here. The other '
+  'agents use their own.',
+);
 
 /// Settings › Model providers: the servers that Deshi, the agent built into
 /// Nushi, gets its models from, and how each is. Every one is asked for its
@@ -53,6 +54,7 @@ class ConnectionsPage extends StatelessWidget {
         daemon.daemonApi > 0 && daemon.daemonApi < connectionsApi
         ? SettingsGroup(
             title: _title,
+            titleEnd: _about,
             children: [OlderDaemonRow(daemon, to: 'set up model providers')],
           )
         : _Providers(daemon),
@@ -323,7 +325,7 @@ class _ProvidersState extends State<_Providers> {
         SettingsRow(
           'Some providers can’t be used',
           description:
-              '$_broken\nAdd one again under its name, in More options, to '
+              '$_broken\nAdd one again under its name to '
               'mend it.',
           descriptionColor: t.needs,
         ),
@@ -364,6 +366,7 @@ class _ProvidersState extends State<_Providers> {
         if (adding != null || choosing)
           SettingsGroup(
             title: _title,
+            titleEnd: _about,
             about: choosing ? 'What do you want to add?' : null,
             actions: actions,
             children: [
@@ -392,6 +395,7 @@ class _ProvidersState extends State<_Providers> {
           ),
         SettingsGroup(
           title: adding != null || choosing ? null : _title,
+          titleEnd: _about,
           actions: actions,
           children: rows,
         ),
@@ -452,6 +456,13 @@ class _ProvidersState extends State<_Providers> {
       state: _checks.found(c)?.stateOf(c),
       onContinue: () => unawaited(_signIn(c.name)),
     ),
+    onEdit: c.hasChatGpt() || _changing == c.name
+        ? null
+        : () {
+            _open(changing: c.name);
+            // design: the form shows at once, its models with the answer
+            unawaited(_load());
+          },
     more: [
       MenuEntry(
         'Check again',
@@ -460,17 +471,7 @@ class _ProvidersState extends State<_Providers> {
         onPick: () => unawaited(_check(c, pressed: true)),
       ),
       if (c.hasChatGpt())
-        ...chatGptMenu(context, c, onSignOut: () => _signOut(c))
-      else
-        MenuEntry(
-          'Change…',
-          icon: Icons.edit_outlined,
-          onPick: () {
-            _open(changing: c.name);
-            // design: the form shows at once, its models with the answer
-            unawaited(_load());
-          },
-        ),
+        ...chatGptMenu(context, c, onSignOut: () => _signOut(c)),
       MenuEntry(
         'Delete…',
         icon: Icons.delete_outline,

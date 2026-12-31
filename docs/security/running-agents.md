@@ -450,6 +450,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
 Settings › Model providers pairs each server address with a key. A wrong address can expose both the key and chats. `ListConnections`, `SaveConnection`, `DeleteConnection` and `TestConnection` require the local socket (macOnly). So do `SignInChatGPT` and `SignOutChatGPT`, for a provider that uses your ChatGPT plan in place of a key.
 
 - **Reads:** Through Deshi, `connections.json` and `models.json`. Opening the page refreshes login environment data older than a minute.
+  - The API key selector shows either a masked key field or a variable name. Save sends only the selected source to the daemon, never a pasted key hidden by choosing Variable.
   - Checks for providers with variables or headers reread it. Page checks can reuse a reading less than a minute old.
 - **Writes:** Both files and the public list cache `catalog-<hash>.json`. Pasted keys go under `deshi` in the Mac login keychain or Linux Secret Service. Deshi writes no key file.
   - The tokens of a ChatGPT sign-in go to the same place. `chatgpt.json` holds the account's email address and IDs and a random ID of this installation, but no token. Without a key store the sign-in stays in memory and ends with the daemon.
