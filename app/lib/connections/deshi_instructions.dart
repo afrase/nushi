@@ -2,6 +2,7 @@ import 'package:nushi/completion/completion_float.dart';
 import 'package:nushi/connections/prompt_box.dart';
 import 'package:nushi/connections/prompt_tokens.dart';
 import 'package:nushi/connections/template_completions.dart';
+import 'package:nushi/connections/template_fields.dart';
 import 'package:nushi/connections/template_preview.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -77,7 +78,7 @@ class _DeshiInstructionsState extends State<DeshiInstructions> {
                   ?.findAncestorWidgetOfExactType<CompletionFloat>();
               final menu = field?.completions;
               if (menu is TemplateCompletions && menu.openFields()) return;
-              await _showFields(context);
+              await showTemplateFields(context, widget._fields);
             },
           ),
         ),
@@ -119,65 +120,6 @@ class _DeshiInstructionsState extends State<DeshiInstructions> {
     ],
   );
 }
-
-/// Examples are selectable so they can go straight into either box.
-Future<void> _showFields(BuildContext context) => showDialog(
-  context: context,
-  builder: (context) {
-    final theme = NushiTheme.of(context);
-    final t = theme.t;
-    Widget fields(String label, String text) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        Text(label, style: theme.ui(t.textMuted, size: 12)),
-        SelectableText(text, style: theme.code(t.text, size: 12)),
-      ],
-    );
-    return nushiDialog(
-      'Go template fields',
-      SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14,
-          children: [
-            const Text(
-              'Use these in System prompt or Your instructions. Deshi fills '
-              'them in once, when the chat starts.',
-            ),
-            fields('Chat folder', '{{.Folder}} {{.FolderName}}'),
-            fields(
-              'Project (the Git root, or the chat folder outside Git)',
-              '{{.ProjectRoot}} {{.ProjectName}} {{.InGit}}',
-            ),
-            fields(
-              'System and app',
-              '{{.System}} {{.OS}} {{.Arch}} {{.Program}}',
-            ),
-            fields(
-              'Local start time',
-              '{{.Date}} {{.Time}} {{.Weekday}} {{.TimeZone}}',
-            ),
-            fields(
-              'Example: instructions for Git repositories only',
-              '{{if .InGit}}\n'
-                  'Check for changes in {{.ProjectRoot}} before editing.\n'
-                  '{{end}}',
-            ),
-          ],
-        ),
-      ),
-      [
-        Button(
-          label: 'Done',
-          kind: ButtonKind.primary,
-          autofocus: true,
-          onPressed: () => Navigator.pop(context),
-        ),
-      ],
-    );
-  },
-);
 
 /// Show or Hide, for what a row folds; off, and saying why, until it is here.
 class _Fold extends StatelessWidget {

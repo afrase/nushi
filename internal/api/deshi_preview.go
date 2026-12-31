@@ -17,12 +17,14 @@ import (
 // Use the same invented snapshots for suggestions and previews. Never look
 // up the user's project, shell, time or model connections for a draft.
 var gitExample = prompt.Data{
+	ModelID: "lark-1", ModelName: "Lark", ContextWindow: 64_000, PruneContext: true,
 	Folder: "/work/atlas/web", FolderName: "web", ProjectRoot: "/work/atlas", ProjectName: "atlas", InGit: true,
 	System: "macOS (arm64)", OS: "darwin", Arch: "arm64", Program: "Nushi",
 	Date: "2026-12-29", Time: "09:42:00", Weekday: "Tuesday", TimeZone: "PST",
 }
 
 var plainExample = prompt.Data{
+	ModelID: "finch-2", ModelName: "Finch", ContextWindow: 200_000,
 	Folder: "/work/notes", FolderName: "notes", ProjectRoot: "/work/notes", ProjectName: "notes",
 	System: "Linux (amd64)", OS: "linux", Arch: "amd64", Program: "Nushi",
 	Date: "2026-12-29", Time: "17:42:00", Weekday: "Tuesday", TimeZone: "UTC",
@@ -43,6 +45,10 @@ func templateFields() []*nushiv1.DeshiTemplateField {
 		{Name: "Time", Description: "Local time when the chat starts, in 24-hour format.", Git: g.Time, Plain: p.Time},
 		{Name: "Weekday", Description: "Day of the week when the chat starts.", Git: g.Weekday, Plain: p.Weekday},
 		{Name: "TimeZone", Description: "Local time zone abbreviation when the chat starts.", Git: g.TimeZone, Plain: p.TimeZone},
+		{Name: "ModelID", Description: "Initial model ID without the connection name.", Git: g.ModelID, Plain: p.ModelID},
+		{Name: "ModelName", Description: "Initial model display name, or its ID if unnamed.", Git: g.ModelName, Plain: p.ModelName},
+		{Name: "ContextWindow", Description: "Initial token limit including overrides, or 0 if unknown.", Git: strconv.FormatInt(g.ContextWindow, 10), Plain: strconv.FormatInt(p.ContextWindow, 10)},
+		{Name: "PruneContext", Description: "True if trimming old tool results was on at chat start.", Git: strconv.FormatBool(g.PruneContext), Plain: strconv.FormatBool(p.PruneContext)},
 		{Name: "Program", Description: "The application that started the chat.", Git: g.Program, Plain: p.Program},
 	}
 }

@@ -31,6 +31,12 @@ type Open func(tell func(session string, e model.AgentEvent), ask Ask, log *slog
 // reaches the agent next.
 type Ask = func(context.Context, *acp.CreateElicitationRequest) (*acp.CreateElicitationResponse, error)
 
+// ModelStarter can offer models before creating a session, so its prompt
+// can describe the initial selection. choose returns an offered value or "".
+type ModelStarter interface {
+	NewSessionWithModel(context.Context, *acp.NewSessionRequest, func([]model.ConfigValue) string) (*acp.NewSessionResponse, error)
+}
+
 // Continuer is an Agent that goes on after a turn that failed or was cut
 // off, with no new message: Continue starts a turn as StartPrompt does.
 type Continuer interface {

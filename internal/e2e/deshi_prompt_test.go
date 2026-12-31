@@ -52,12 +52,12 @@ func opening(t *testing.T, request fake.Request, folder, servers, message string
 
 func TestDeshiOpeningNote(t *testing.T) {
 	b := newBakery(t, fake.Reply{fake.Text("Hello.")})
-	description := strings.Repeat("Check the dough. ", 5)
+	description := strings.Repeat("Check the dough. ", 10)
 	b.skill(b.folder, "proof", proof(description, proofSteps))
 	b.say(b.id, "Hello")
 	got := opening(t, modelRequests(b.server)[0], b.folder, "- nushi", "Hello")
-	if !strings.Contains(got, "- proof: "+description[:77]+"...\n</skills>") || strings.Contains(got, proofSteps) {
-		t.Error("expected an 80-character skill description without the instructions")
+	if !strings.Contains(got, "- proof: "+description[:157]+"...\n</skills>") || strings.Contains(got, proofSteps) {
+		t.Error("expected a 160-character skill description without the instructions")
 	}
 	if strings.Contains(got, "<jira>") {
 		t.Errorf("unexpected issue in %s", got)

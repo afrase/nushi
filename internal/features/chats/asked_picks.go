@@ -82,6 +82,22 @@ func named(values []model.ConfigValue, name string) []model.ConfigValue {
 	return byName
 }
 
+// initialModel mirrors pickAsked and applyPicks. Leave ambiguous names and
+// stale picks unset so the usual validation can reject or drop them.
+func (c *chat) initialModel(values []model.ConfigValue) string {
+	c.mu.Lock()
+	asked, saved := c.askedModel, c.record.Picks[modelPick]
+	c.mu.Unlock()
+	if asked != "" {
+		if found := named(values, asked); len(found) == 1 {
+			return found[0].Value
+		}
+	} else if slices.ContainsFunc(values, func(v model.ConfigValue) bool { return v.Value == saved }) {
+		return saved
+	}
+	return ""
+}
+
 // pickAsked puts session o, just opened, on the model and then the effort
 // opts asks for, and returns picks, the remembered ones, with those in
 // their place, for reapply. With an effort alone the remembered model goes

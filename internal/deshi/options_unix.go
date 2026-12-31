@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"unicode"
@@ -30,14 +31,17 @@ const (
 // known of the picked one. If it takes none or nobody knows any, there is no such
 // option. No server is asked.
 func (s *session) options() []model.ConfigOption {
-	now := s.chat.Options()
+	return options(s.lib, s.log, s.chat.Options())
+}
+
+func options(lib *harness.Harness, log *slog.Logger, now harness.Options) []model.ConfigOption {
 	models := model.ConfigOption{ID: modelOption, Name: "Model", Category: "model", Type: "select"}
 	if now.Model != "" {
 		models.Current = now.Connection + "/" + now.Model
 	}
-	connections, err := s.lib.Connections()
+	connections, err := lib.Connections()
 	if err != nil {
-		s.log.Warn("deshi's connections can't all be read", "err", err)
+		log.Warn("deshi's connections can't all be read", "err", err)
 	}
 	var efforts []string
 	var from harness.Source
@@ -45,9 +49,9 @@ func (s *session) options() []model.ConfigOption {
 		if c.Name == now.Connection {
 			models.Note = planNote(c)
 		}
-		listed, err := s.lib.Models(c.Name)
+		listed, err := lib.Models(c.Name)
 		if err != nil {
-			s.log.Warn("deshi's models can't be read", "connection", c.Name, "err", err)
+			log.Warn("deshi's models can't be read", "connection", c.Name, "err", err)
 		}
 		for _, m := range listed {
 			v := model.ConfigValue{Value: c.Name + "/" + m.ID, Name: cmp.Or(m.Name, m.ID), Group: c.Name}

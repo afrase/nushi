@@ -85,12 +85,16 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 		}
 		s.dropWorktree(wt)
 	}
+	// A ModelStarter needs the same selection before it renders the prompt.
+	picks := s.remembered.Picks(k.Name)
+	c.record.Picks, c.askedModel = picks, opts.Model
 	o, err := c.openSession(ctx, "", folder, byLoad, forkCut{})
 	if err != nil {
 		drop()
 		return "", fmt.Errorf("%w %s: %w", ErrStart, k.Title, err)
 	}
 	c.mu.Lock()
+	c.askedModel = ""
 	c.record = model.ChatRecord{ID: c.id, SessionID: o.sid, Agent: k.Name, Folder: folder, Created: time.Now(), Worktree: wt, Scratch: scratch, Issue: opts.Issue, GitHub: opts.GitHub, Assistant: opts.Assistant,
 		StartedBy: opts.StartedBy, Name: strings.TrimSpace(opts.Title)}
 	if opts.Assistant {
@@ -101,7 +105,6 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	s.useLocked(c, o)
 	c.beginOpLocked(opStart) // until reapply: no prompt before its picks are on it
 	c.mu.Unlock()
-	picks := s.remembered.Picks(k.Name)
 	if !asked {
 		s.register(c)
 	} else if picks, err = c.pickAsked(ctx, o, opts, picks); err != nil {
