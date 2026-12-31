@@ -274,6 +274,12 @@ const Set<String> settingsOfDeshiProjectInstructionsApi = {
   'deshi.projectInstructions',
 };
 
+/// The settings the daemon knows only from `chatTitlesApi` on.
+const Set<String> settingsOfChatTitlesApi = {
+  'chats.generateTitles',
+  'chats.titleModel',
+};
+
 /// [text]'s comma-separated words as a list, blanks around each and empty
 /// ones left out: a list setting kept in `app.json` as one line.
 List<String> commaList(String text) => [
@@ -298,6 +304,8 @@ typedef DaemonFileSetting = ({String id, Object? Function(Settings s)? value});
 final List<DaemonFileSetting> daemonFileSettings = [
   (id: 'chats.sleepAfterMinutes', value: (s) => s.sleepAfterMinutes),
   (id: 'chats.agentsMessageChats', value: (s) => s.agentsMessageChats),
+  (id: 'chats.generateTitles', value: null),
+  (id: 'chats.titleModel', value: null),
   (id: 'updates.checkForUpdates', value: (s) => s.checkUpdates),
   (id: 'history.keepTranscripts', value: (s) => s.keepTranscripts),
   (id: 'history.deleteCopiesAfterDays', value: (s) => s.transcriptDays),

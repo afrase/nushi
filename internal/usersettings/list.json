@@ -292,6 +292,25 @@
     "old": "agentsMessageChats"
   },
   {
+    "id": "chats.generateTitles",
+    "type": "boolean",
+    "default": false,
+    "description": "Send the first message you type in a new chat to the title model, which can be another provider’s. Agents that title their own chats are left out.",
+    "row": "General › Chat titles › Generate titles for new chats",
+    "program": "daemon"
+  },
+  {
+    "id": "chats.titleModel",
+    "type": "string",
+    "default": null,
+    "nullable": true,
+    "oneLine": true,
+    "maxLength": 400,
+    "description": "The agent, provider and model that receive the first message, such as deshi/openai/model-id. Only Deshi works so far. No titles are generated without one.",
+    "row": "General › Chat titles › Title model",
+    "program": "daemon"
+  },
+  {
     "id": "chats.checkSpelling",
     "type": "boolean",
     "default": true,

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/afrase/nushi/internal/model"
@@ -44,6 +45,13 @@ const (
 	DeshisModelsDev           = "deshi.modelsDev"
 	DeshisPruneContext        = "deshi.pruneContext"
 	DeshisProjectInstructions = "deshi.projectInstructions"
+)
+
+// The settings for chats' generated titles (ADR 0182), newer than the old file
+// too.
+const (
+	GenerateTitles = "chats.generateTitles"
+	TitleModel     = "chats.titleModel"
 )
 
 // Old is the daemon's old settings file (internal/store's settings.json),
@@ -197,6 +205,18 @@ func (f *File) DeshiPruneContext() bool { return boolOf(f.values(), DeshisPruneC
 
 // DeshiProjectInstructions says whether to include project files automatically.
 func (f *File) DeshiProjectInstructions() bool { return boolOf(f.values(), DeshisProjectInstructions) }
+
+// TitleMaker is the agent that makes new chats' titles, and the model as that
+// agent names it (Deshi's has its connection in front); "" while titles are off
+// or no model is picked.
+func (f *File) TitleMaker() (agent, model string) {
+	values := f.values()
+	if !boolOf(values, GenerateTitles) {
+		return "", ""
+	}
+	agent, model, _ = strings.Cut(Str(values, TitleModel), "/")
+	return agent, model
+}
 
 // ChangeSettings makes an older app's SetSettings in the file: each
 // field given, in one edit.

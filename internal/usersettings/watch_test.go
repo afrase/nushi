@@ -167,6 +167,28 @@ func TestDeshisSettings(t *testing.T) {
 	}
 }
 
+// No model makes titles until the user turns them on and picks one, whose
+// name keeps its own slashes.
+func TestTitleMaker(t *testing.T) {
+	path := userFile(t)
+	f := Open(path, newOld())
+	for _, tc := range []struct{ text, agent, model string }{
+		{`{}`, "", ""},
+		{`{"chats.titleModel": "deshi/oven/rye-1"}`, "", ""},
+		{`{"chats.generateTitles": true}`, "", ""},
+		{`{"chats.generateTitles": true, "chats.titleModel": null}`, "", ""},
+		{`{"chats.generateTitles": true, "chats.titleModel": "deshi"}`, "deshi", ""},
+		{`{"chats.generateTitles": true, "chats.titleModel": "deshi/oven/bakers/rye-1"}`, "deshi", "oven/bakers/rye-1"},
+		{`{"chats.generateTitles": false, "chats.titleModel": "deshi/oven/rye-1"}`, "", ""},
+	} {
+		testcheck.Write(t, path, tc.text)
+		f.Look()
+		if agent, model := f.TitleMaker(); agent != tc.agent || model != tc.model {
+			t.Errorf("%s: %q of %q", tc.text, model, agent)
+		}
+	}
+}
+
 // A syntax error keeps every last good value; a value of the wrong type
 // falls back to the default for that key alone.
 func TestBrokenKeepsTheLastGood(t *testing.T) {
