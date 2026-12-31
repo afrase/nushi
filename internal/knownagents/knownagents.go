@@ -87,6 +87,9 @@ type Agent struct {
 	// Connections are the model servers it works with, which Settings shows
 	// and changes; nil for every agent that signs in by itself.
 	Connections *deshi.Host
+	// Completer answers a request with no session, which makes chats' titles
+	// (ADR 0182); nil: it can't.
+	Completer chats.Completer
 	// MCP is its MCP servers' config, which Settings shows and changes;
 	// nil: none. run is how a chat would start it, for a check that runs
 	// the agent.
@@ -171,7 +174,7 @@ func All(projects string) []Agent {
 		{
 			// deshi is a library: its chats run in the daemon, all on one
 			// harness of the library's (ADR 0173).
-			Harness: deshi.Harness{}, Local: deshi.Harness{}, Open: openDeshi(host), Connections: host,
+			Harness: deshi.Harness{}, Local: deshi.Harness{}, Open: openDeshi(host), Connections: host, Completer: host,
 			Agent:  agents.Agent{BuiltIn: host.Ready},
 			Skills: deshiskills.Deshi{Host: host}, Trust: deshi.Trust{Host: host},
 			// Its skills and MCP servers are read, changed, checked and

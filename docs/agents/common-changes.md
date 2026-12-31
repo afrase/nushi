@@ -75,7 +75,7 @@ Keep `Main` and `os.Args` handling in `main`. Use protocol structs instead of `m
 
 ### Register the agent
 
-1. Register `Harness`, `Local`, `agents.Agent`, skills, trust and MCP in `internal/knownagents`. Update `capabilities.go` and its test.
+1. Register `Harness`, `Local`, `agents.Agent`, skills, trust and MCP in `internal/knownagents`. Update `capabilities.go` and its test. Set `HarnessInfo.OwnTitles` if a model of the agent's titles its sessions over ACP.
 2. Check `features-name-no-agent` in `.golangci.yml`. Add the package prefix if necessary. `internal/ante` does not cover `internal/antigravity`.
 3. Implement `internal/<agent>trust` and `internal/<agent>skills`. Derive `model.Skills.About` from `places()`, including `roots()` and any linked project folder the agent reads. Check the names with `testcheck.NamesRoots`.
 4. Add the mark to `app/lib/agents/agent_mark.dart` and labels to `app/lib/agents/agent_words.dart`. Explain switch scope in `skills_list.dart`.

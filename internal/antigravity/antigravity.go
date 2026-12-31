@@ -40,7 +40,7 @@ type Harness struct{}
 func (Harness) Info() model.HarnessInfo {
 	return model.HarnessInfo{
 		Name: "antigravity", Title: "Antigravity", Resume: "agy --resume",
-		NamesSessions: true, ListsFromAny: true,
+		NamesSessions: true, OwnTitles: true, ListsFromAny: true,
 		OtherSuffix: "_other",
 		OtherNotes:  model.NotesOnAll,
 	}

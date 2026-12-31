@@ -96,7 +96,7 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	c.mu.Lock()
 	c.askedModel = ""
 	c.record = model.ChatRecord{ID: c.id, SessionID: o.sid, Agent: k.Name, Folder: folder, Created: time.Now(), Worktree: wt, Scratch: scratch, Issue: opts.Issue, GitHub: opts.GitHub, Assistant: opts.Assistant,
-		StartedBy: opts.StartedBy, Name: strings.TrimSpace(opts.Title)}
+		StartedBy: opts.StartedBy, Name: strings.TrimSpace(opts.Title), UserStarted: !opts.Assistant && opts.StartedBy == ""}
 	if opts.Assistant {
 		// Named, never renamed: "Assistant" in chats_list and in its side
 		// chats' titles, not its first message's words, whichever agent.

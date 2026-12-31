@@ -162,7 +162,8 @@ type Options struct {
 func New(ctx context.Context, agents []Kind, o Options) *Service {
 	s := &Service{remembered: o.Remembered, sessions: o.Sessions, worktrees: o.Worktrees,
 		scratch: o.Scratch, uploads: o.Uploads, publish: o.Publish, viewers: o.Viewers, procs: o.Processes, record: o.Record, prefs: o.Sleep, copies: o.Copies, copiesOn: o.CopiesOn,
-		timing: o.Timing, meter: o.Meter, copyDays: o.CopyDays, chatMessages: o.ChatMessages, begun: time.Now(), chats: map[string]*chat{}, live: map[Agent]bool{}, opening: map[string]bool{}}
+		timing: o.Timing, meter: o.Meter, copyDays: o.CopyDays, chatMessages: o.ChatMessages, begun: time.Now(), chats: map[string]*chat{}, live: map[Agent]bool{}, opening: map[string]bool{},
+		titleRoom: make(chan struct{}, chatTitlesAtOnce)}
 	s.ctx, s.cancel = context.WithCancel(ctx)
 	if s.publish == nil {
 		s.publish = func(model.Event) {}

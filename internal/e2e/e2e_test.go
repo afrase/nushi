@@ -277,7 +277,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 		if a.Open != nil { // deshi, on a fake model server (deshi_test.go)
 			kinds = append(kinds, chats.Kind{Harness: a.Harness, Open: a.Open(deshiEnv), Ready: a.Agent.BuiltIn, MCP: a.MCP != nil})
 			models = a.Connections
-			served = append(served, knownagents.Agent{Agent: a.Agent, Skills: a.Skills, Trust: a.Trust, Connections: a.Connections, MCP: a.MCP})
+			served = append(served, knownagents.Agent{Agent: a.Agent, Skills: a.Skills, Trust: a.Trust, Connections: a.Connections, Completer: a.Completer, MCP: a.MCP})
 			continue
 		}
 		l := launches[a.Agent.Name]

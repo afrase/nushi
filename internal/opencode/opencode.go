@@ -64,6 +64,7 @@ func (Harness) Info() model.HarnessInfo {
 		OtherNotes:   model.ReplacesOnOne, // its text drops a one-choice question's pick (docs/facts/opencode.md)
 		OwnTurnQuiet: OwnTurnQuiet,
 		LateModels:   true,
+		OwnTitles:    true, // its session_info_update during the first turn (docs/facts/opencode.md)
 	}
 }
 

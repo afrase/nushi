@@ -336,3 +336,21 @@ func TestPiGReadsItsOwnVersion(t *testing.T) {
 		t.Errorf("PiG's version = %q", got)
 	}
 }
+
+// Nushi makes no title for the chats of an agent that makes its own, and
+// Deshi alone can be asked for one (ADR 0182).
+func TestWhoMakesTitles(t *testing.T) {
+	var own, can []string
+	for _, a := range All(t.TempDir()) {
+		if a.Harness.Info().OwnTitles {
+			own = append(own, a.Agent.Name)
+		}
+		if a.Completer != nil {
+			can = append(can, a.Agent.Name)
+		}
+	}
+	slices.Sort(own)
+	if !slices.Equal(own, []string{"antigravity", "claude", "freehand", "opencode"}) || !slices.Equal(can, []string{"deshi"}) {
+		t.Errorf("titles of their own: %q; can be asked: %q", own, can)
+	}
+}

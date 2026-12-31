@@ -277,8 +277,9 @@ func (c *chat) sendLocked(m model.Message) {
 		c.compactLocked(hint, false)
 		return
 	}
-	c.addLocked(c.userItem(&m))
 	t := c.promptTitleLocked(m.Text)
+	ask := c.titleAskLocked(&m, t)
+	c.addLocked(c.userItem(&m))
 	c.saveLocked(func(s *model.ChatRecord) {
 		s.HasMessages = true
 		s.Updated = time.Now()
@@ -286,6 +287,7 @@ func (c *chat) sendLocked(m model.Message) {
 			s.Title = t
 		}
 	})
+	c.generateTitleLocked(ask)
 	c.startLocked(c.blocks(m))
 }
 

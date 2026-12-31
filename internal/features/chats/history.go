@@ -206,14 +206,17 @@ func newRewind(told, have []model.Item) int {
 func (c *chat) historyRewoundLocked(have []model.Item, e model.HistoryTold, items []model.Item) {
 	taken := takenOut(c.record.TakenOut, have, e, items)
 	related := c.rewoundLocked(items)
-	title := c.record.Title
+	title, generated := c.record.Title, c.record.GeneratedTitle
 	switch i := slices.IndexFunc(items, func(it model.Item) bool { return it.Kind == model.UserMessage }); {
 	case i < 0:
-		title = ""
+		title, generated = "", ""
+		c.dropTitleLocked()
 	case title == "":
 		title = c.promptTitleLocked(items[i].Text)
 	}
-	c.saveLocked(func(r *model.ChatRecord) { r.RelatedWorktrees, r.Title, r.TakenOut = related, title, taken })
+	c.saveLocked(func(r *model.ChatRecord) {
+		r.RelatedWorktrees, r.Title, r.GeneratedTitle, r.TakenOut = related, title, generated, taken
+	})
 }
 
 // endsTurn says it is a notice of how a turn ended.
