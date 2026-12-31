@@ -71,6 +71,10 @@ class FakeConnections {
       PreviewDeshiPromptRequest(render: true, :final text) =>
         PreviewDeshiPromptResponse(result: text),
       PreviewDeshiPromptRequest() => PreviewDeshiPromptResponse(),
+      PreviewDeshiGlobalsRequest() => PreviewDeshiGlobalsResponse(
+        servers: ['garden', 'nushi'],
+        skills: '"/home/demo/.agents/skills"/NAME/SKILL.md:\n- bloom: Check flowering times.',
+      ),
       final SaveConnectionRequest r => SaveConnectionResponse(
         connection: _save(r),
       ),

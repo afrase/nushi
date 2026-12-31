@@ -7,6 +7,8 @@ import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/editor/syntax.dart' show codeCaptures;
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart'
+    show PreviewDeshiGlobalsResponse;
 import 'package:nushi/settings/setting_info.dart';
 import 'package:nushi/theme/theme.dart';
 
@@ -105,11 +107,7 @@ Future<void> showFirstMessageExample(
                     return _block(theme, snapshot.requireData);
                   },
                 ),
-                Text(
-                  'First user message',
-                  style: theme.ui(t.text, weight: FontWeight.w600),
-                ),
-                _block(theme, _message(values, include: include)),
+                _FirstUserMessage(daemon, values, include: include),
               ],
             ),
           ),
@@ -166,9 +164,117 @@ Future<String> _system(
   ].join('\n\n');
 }
 
+/// Keep the opt-in and its one read local to the message. Editing a sample
+/// must not read globals again, or feed any global text to the templates.
+class _FirstUserMessage extends StatefulWidget {
+  const new(this.daemon, this.values, {required this.include});
+
+  final Daemon daemon;
+  final Map<String, String> values;
+  final bool include;
+
+  @override
+  State<_FirstUserMessage> createState() => _FirstUserMessageState();
+}
+
+class _FirstUserMessageState extends State<_FirstUserMessage> {
+  Future<PreviewDeshiGlobalsResponse>? _globals;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    final daemon = widget.daemon;
+    const label = 'Use my global skills and MCP servers';
+    Widget message([PreviewDeshiGlobalsResponse? data]) => _block(
+      theme,
+      _message(widget.values, include: widget.include, globals: data),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              Text(
+                'First user message',
+                style: theme.ui(t.text, weight: FontWeight.w600),
+              ),
+              if (!daemon.remote && daemon.daemonApi >= deshiGlobalsApi)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: theme.ui(t.textSecondary, size: 12),
+                      ),
+                    ),
+                    Semantics(
+                      label: label,
+                      child: Toggle(
+                        key: const ValueKey('preview-globals'),
+                        value: _globals != null,
+                        onChanged: (on) => setState(() {
+                          _globals = on ? daemon.deshiGlobals() : null;
+                        }),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        if (_globals == null)
+          message()
+        else
+          FutureBuilder(
+            future: _globals,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Text(
+                  "Couldn't load global skills and MCP servers.",
+                  style: theme.ui(t.crashed),
+                );
+              }
+              final data = snapshot.data;
+              if (data == null) {
+                return const Text('Loading global skills and MCP servers…');
+              }
+              if (data.problem.isEmpty) return message(data);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
+                children: [
+                  Text(data.problem, style: theme.ui(t.crashed)),
+                  message(data),
+                ],
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
 /// Deshi sends the context and the user's words as consecutive text parts.
-String _message(Map<String, String> values, {required bool include}) {
+String _message(
+  Map<String, String> values, {
+  required bool include,
+  PreviewDeshiGlobalsResponse? globals,
+}) {
   final root = values['ProjectRoot'];
+  final servers = globals?.servers ?? const ['gopls', 'nushi'];
+  final skills =
+      globals?.skills ??
+      '"$root/.agents/skills"/NAME/SKILL.md:\n- proof: Check the dough.';
   return [
     '''
 <context>
@@ -176,16 +282,19 @@ String _message(Map<String, String> values, {required bool include}) {
 cwd: ${values['Folder']}
 system: ${values['System']}
 started: ${values['Date']}
-</environment>
-<mcp_servers>
-- gopls
-- nushi
-</mcp_servers>
-<skills>
-Read SKILL.md when useful. Paths are relative to its folder.
-"$root/.agents/skills"/NAME/SKILL.md:
-- proof: Check the dough.
-</skills>
+</environment>''',
+    if (servers.isNotEmpty) ...[
+      '<mcp_servers>',
+      for (final name in servers) '- $name',
+      '</mcp_servers>',
+    ],
+    if (skills.isNotEmpty) ...[
+      '<skills>',
+      'Read SKILL.md when useful. Paths are relative to its folder.',
+      skills,
+      '</skills>',
+    ],
+    '''
 <jira>
 LOAF-21
 </jira>''',

@@ -115,7 +115,7 @@ Deshi owns template rendering because it knows the folder and start time before 
 
 The settings file uses Deshi's `prompt.Check` without running the template. The app shows **Template fields** only for a daemon that renders them. Older single-brace fields keep their meaning in the first part only.
 
-In API 199 the local daemon supplies the editor with field descriptions and examples. `PreviewDeshiPrompt` checks a draft without executing it while the user types. Only **Preview** and **Context › Show example** run templates on sample data. From API 207 the example can override individual values, keeping the types Deshi uses for conditions. The app colours incomplete actions and suggests edits, but leaves parsing and evaluation to Deshi so the preview and chat agree.
+In API 199 the local daemon supplies the editor with field descriptions and examples. `PreviewDeshiPrompt` checks a draft without executing it while the user types. Only **Preview** and **Context › Show example** run templates on sample data. From API 207 the example can override individual values, keeping the types Deshi uses for conditions. From API 208, `PreviewDeshiGlobals` can supply global skill summaries and MCP server names for the first message on request. It takes no folder, so sample values never select a project to read. The app colours incomplete actions and suggests edits, but leaves parsing and evaluation to Deshi so the preview and chat agree.
 
 ## Amended 2026-12-29: sleep and memory in a shared process
 

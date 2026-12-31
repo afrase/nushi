@@ -41,7 +41,7 @@ class TemplateSampleBar extends StatelessWidget {
         ),
         ?extra,
         Text(
-          'Sample values only. Nothing is sent to a model.',
+          'Sample values. Nothing is sent to a model.',
           style: theme.ui(t.textMuted, size: 12),
         ),
       ],

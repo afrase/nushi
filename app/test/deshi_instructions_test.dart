@@ -459,6 +459,8 @@ void main() {
         await tapInSight(tester, buttonLabeled('Add variable'));
         await look('variables');
         await tapInSight(tester, find.textContaining('.InGit '));
+        await tapInSight(tester, find.byKey(const ValueKey('preview-globals')));
+        await look('globals');
         await tapInSight(tester, buttonLabeled('Add variable'));
         await tapInSight(tester, find.textContaining('.ContextWindow '));
         await look('overrides');

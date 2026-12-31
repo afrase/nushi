@@ -573,6 +573,9 @@ const (
 	// NushiServicePreviewDeshiPromptProcedure is the fully-qualified name of the NushiService's
 	// PreviewDeshiPrompt RPC.
 	NushiServicePreviewDeshiPromptProcedure = "/nushi.v1.NushiService/PreviewDeshiPrompt"
+	// NushiServicePreviewDeshiGlobalsProcedure is the fully-qualified name of the NushiService's
+	// PreviewDeshiGlobals RPC.
+	NushiServicePreviewDeshiGlobalsProcedure = "/nushi.v1.NushiService/PreviewDeshiGlobals"
 	// NushiServiceSaveConnectionProcedure is the fully-qualified name of the NushiService's
 	// SaveConnection RPC.
 	NushiServiceSaveConnectionProcedure = "/nushi.v1.NushiService/SaveConnection"
@@ -1337,6 +1340,9 @@ type NushiServiceClient interface {
 	// Checks a draft or expands it with sample values. Local socket only.
 	// Never saves it or opens a chat. API 199.
 	PreviewDeshiPrompt(context.Context, *connect.Request[v1.PreviewDeshiPromptRequest]) (*connect.Response[v1.PreviewDeshiPromptResponse], error)
+	// The global skills and MCP server names in the new chat example. Local
+	// socket only. Never reads a project or starts a server. API 208.
+	PreviewDeshiGlobals(context.Context, *connect.Request[v1.PreviewDeshiGlobalsRequest]) (*connect.Response[v1.PreviewDeshiGlobalsResponse], error)
 	// Adds a connection, or changes the one of its name, and keeps its key in
 	// the system's key store. On another server than before, the stored key
 	// and the headers are dropped first. API 187.
@@ -2545,6 +2551,12 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("PreviewDeshiPrompt")),
 			connect.WithClientOptions(opts...),
 		),
+		previewDeshiGlobals: connect.NewClient[v1.PreviewDeshiGlobalsRequest, v1.PreviewDeshiGlobalsResponse](
+			httpClient,
+			baseURL+NushiServicePreviewDeshiGlobalsProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("PreviewDeshiGlobals")),
+			connect.WithClientOptions(opts...),
+		),
 		saveConnection: connect.NewClient[v1.SaveConnectionRequest, v1.SaveConnectionResponse](
 			httpClient,
 			baseURL+NushiServiceSaveConnectionProcedure,
@@ -2782,6 +2794,7 @@ type nushiServiceClient struct {
 	openTodoFocus           *connect.Client[v1.OpenTodoFocusRequest, v1.OpenTodoFocusResponse]
 	listConnections         *connect.Client[v1.ListConnectionsRequest, v1.ListConnectionsResponse]
 	previewDeshiPrompt      *connect.Client[v1.PreviewDeshiPromptRequest, v1.PreviewDeshiPromptResponse]
+	previewDeshiGlobals     *connect.Client[v1.PreviewDeshiGlobalsRequest, v1.PreviewDeshiGlobalsResponse]
 	saveConnection          *connect.Client[v1.SaveConnectionRequest, v1.SaveConnectionResponse]
 	deleteConnection        *connect.Client[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse]
 	testConnection          *connect.Client[v1.TestConnectionRequest, v1.TestConnectionResponse]
@@ -3770,6 +3783,11 @@ func (c *nushiServiceClient) PreviewDeshiPrompt(ctx context.Context, req *connec
 	return c.previewDeshiPrompt.CallUnary(ctx, req)
 }
 
+// PreviewDeshiGlobals calls nushi.v1.NushiService.PreviewDeshiGlobals.
+func (c *nushiServiceClient) PreviewDeshiGlobals(ctx context.Context, req *connect.Request[v1.PreviewDeshiGlobalsRequest]) (*connect.Response[v1.PreviewDeshiGlobalsResponse], error) {
+	return c.previewDeshiGlobals.CallUnary(ctx, req)
+}
+
 // SaveConnection calls nushi.v1.NushiService.SaveConnection.
 func (c *nushiServiceClient) SaveConnection(ctx context.Context, req *connect.Request[v1.SaveConnectionRequest]) (*connect.Response[v1.SaveConnectionResponse], error) {
 	return c.saveConnection.CallUnary(ctx, req)
@@ -4545,6 +4563,9 @@ type NushiServiceHandler interface {
 	// Checks a draft or expands it with sample values. Local socket only.
 	// Never saves it or opens a chat. API 199.
 	PreviewDeshiPrompt(context.Context, *connect.Request[v1.PreviewDeshiPromptRequest]) (*connect.Response[v1.PreviewDeshiPromptResponse], error)
+	// The global skills and MCP server names in the new chat example. Local
+	// socket only. Never reads a project or starts a server. API 208.
+	PreviewDeshiGlobals(context.Context, *connect.Request[v1.PreviewDeshiGlobalsRequest]) (*connect.Response[v1.PreviewDeshiGlobalsResponse], error)
 	// Adds a connection, or changes the one of its name, and keeps its key in
 	// the system's key store. On another server than before, the stored key
 	// and the headers are dropped first. API 187.
@@ -5749,6 +5770,12 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("PreviewDeshiPrompt")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServicePreviewDeshiGlobalsHandler := connect.NewUnaryHandler(
+		NushiServicePreviewDeshiGlobalsProcedure,
+		svc.PreviewDeshiGlobals,
+		connect.WithSchema(nushiServiceMethods.ByName("PreviewDeshiGlobals")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceSaveConnectionHandler := connect.NewUnaryHandler(
 		NushiServiceSaveConnectionProcedure,
 		svc.SaveConnection,
@@ -6179,6 +6206,8 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceListConnectionsHandler.ServeHTTP(w, r)
 		case NushiServicePreviewDeshiPromptProcedure:
 			nushiServicePreviewDeshiPromptHandler.ServeHTTP(w, r)
+		case NushiServicePreviewDeshiGlobalsProcedure:
+			nushiServicePreviewDeshiGlobalsHandler.ServeHTTP(w, r)
 		case NushiServiceSaveConnectionProcedure:
 			nushiServiceSaveConnectionHandler.ServeHTTP(w, r)
 		case NushiServiceDeleteConnectionProcedure:
@@ -6982,6 +7011,10 @@ func (UnimplementedNushiServiceHandler) ListConnections(context.Context, *connec
 
 func (UnimplementedNushiServiceHandler) PreviewDeshiPrompt(context.Context, *connect.Request[v1.PreviewDeshiPromptRequest]) (*connect.Response[v1.PreviewDeshiPromptResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.PreviewDeshiPrompt is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) PreviewDeshiGlobals(context.Context, *connect.Request[v1.PreviewDeshiGlobalsRequest]) (*connect.Response[v1.PreviewDeshiGlobalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.PreviewDeshiGlobals is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) SaveConnection(context.Context, *connect.Request[v1.SaveConnectionRequest]) (*connect.Response[v1.SaveConnectionResponse], error) {

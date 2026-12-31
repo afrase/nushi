@@ -118,3 +118,21 @@ func TestDeshiPreviewOverrides(t *testing.T) {
 		}
 	}
 }
+
+func (*fakeConnections) PreviewGlobals() ([]string, string, string) {
+	return []string{"nushi"}, "- mill: Grind flour.", ""
+}
+
+func TestDeshiPreviewGlobalsLocalOnly(t *testing.T) {
+	sv := Services{Connections: &fakeConnections{}}
+	in := connect.NewRequest(&nushiv1.PreviewDeshiGlobalsRequest{})
+	got, err := client(t, New(sv)).PreviewDeshiGlobals(t.Context(), in)
+	testcheck.NoErr(t, err)
+	if len(got.Msg.Servers) != 1 || got.Msg.Servers[0] != "nushi" || got.Msg.Skills != "- mill: Grind flour." {
+		t.Errorf("unexpected global preview: %v", got.Msg)
+	}
+	_, err = client(t, serve(sv, "remote")).PreviewDeshiGlobals(t.Context(), in)
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("remote globals: %v", err)
+	}
+}

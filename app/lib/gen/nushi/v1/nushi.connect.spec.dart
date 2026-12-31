@@ -1930,6 +1930,15 @@ abstract final class NushiService {
     nushiv1nushi.PreviewDeshiPromptResponse.new,
   );
 
+  /// The global skills and MCP server names in the new chat example. Local
+  /// socket only. Never reads a project or starts a server. API 208.
+  static const previewDeshiGlobals = connect.Spec(
+    '/$name/PreviewDeshiGlobals',
+    connect.StreamType.unary,
+    nushiv1nushi.PreviewDeshiGlobalsRequest.new,
+    nushiv1nushi.PreviewDeshiGlobalsResponse.new,
+  );
+
   /// Adds a connection, or changes the one of its name, and keeps its key in
   /// the system's key store. On another server than before, the stored key
   /// and the headers are dropped first. API 187.

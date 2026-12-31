@@ -3888,6 +3888,25 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// The global skills and MCP server names in the new chat example. Local
+  /// socket only. Never reads a project or starts a server. API 208.
+  Future<nushiv1nushi.PreviewDeshiGlobalsResponse> previewDeshiGlobals(
+    nushiv1nushi.PreviewDeshiGlobalsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.previewDeshiGlobals,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Adds a connection, or changes the one of its name, and keeps its key in
   /// the system's key store. On another server than before, the stored key
   /// and the headers are dropped first. API 187.

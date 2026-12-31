@@ -140,3 +140,13 @@ func (s *server) PreviewDeshiPrompt(_ context.Context, req *connect.Request[nush
 	}
 	return connect.NewResponse(out), nil
 }
+
+// PreviewDeshiGlobals is separate from template rendering. The dialog asks
+// once when the user opts in, not on edits or when it changes samples.
+func (s *server) PreviewDeshiGlobals(context.Context, *connect.Request[nushiv1.PreviewDeshiGlobalsRequest]) (*connect.Response[nushiv1.PreviewDeshiGlobalsResponse], error) {
+	if s.Connections == nil {
+		return nil, errNoConnections
+	}
+	servers, skills, problem := s.Connections.PreviewGlobals()
+	return connect.NewResponse(&nushiv1.PreviewDeshiGlobalsResponse{Servers: servers, Skills: skills, Problem: problem}), nil
+}
