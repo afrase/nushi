@@ -75,7 +75,7 @@
 - **Writes:** Each turn adds one row to `nushi.db` through `modernc.org/sqlite`.
   - The daemon creates the file with mode 0600 in the 0700 data folder before SQLite opens it. The `-wal` and `-shm` files inherit its permissions.
   - Rows contain end time, chat ID, agent, model, project folder, four token counts, reported cost and currency, and a separate USD estimate when available. Worktrees use the repository folder.
-- **Sends:** `GetUsage` serves only the local app through the socket (macOnly). Paired phones cannot request this report. Ordinary chat updates include that chat's running estimate, even when the rates give zero.
+- **Sends:** `GetUsage` serves only the local app through the socket (macOnly). Paired phones cannot request this report. Changing the date range requests a new report. Changing the daily metric, grouping or sort order uses the same response and saves no preference. Ordinary chat updates include that chat's running estimate, even when the rates give zero.
 - **Limits:** Nushi never prunes rows. Removing a chat leaves its usage without a title. Changing prices or disabling the public list leaves previous estimates intact.
   - If opening or writing fails, the daemon logs the error without row data. Chats continue without usage tracking.
 - **See:** [ADR 0136](../adr/0136-usage-in-the-daemons-sqlite-database.md), [`internal/database`](../../internal/database/).
@@ -97,7 +97,7 @@ The desktop can show private project paths, instructions, messages and tool resu
 
 - **Reads:** Agents can report account limits. Claude sends status, window, utilization and reset time in `rate_limit_event` through `_meta._claude/rateLimit`.
 - **Writes:** The daemon keeps the latest report per limit in `nushi.db` under the usage database rules.
-- **Limits:** Nushi neither queries the service nor holds login credentials or tokens for this purpose. Only `GetUsage` returns these limits.
+- **Limits:** Nushi neither queries the service nor holds login credentials or tokens for this purpose. Only `GetUsage` returns these limits. The app compares reset times to its local clock. Expanding the report does not request new data.
 - **See:** [ADR 0136](../adr/0136-usage-in-the-daemons-sqlite-database.md), [`internal/api/usage.go`](../../internal/api/usage.go).
 
 ### Remote access files that can't be read
