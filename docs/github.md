@@ -165,7 +165,7 @@ The chat header shows the primary request's icon, number and badges, then a coun
 
 #### Tool calls and refreshes
 
-Nushi checks commands on each line of a script and after shell separators such as `&&`. Searching for a command or printing an example doesn’t link the pull request in its output. Nushi doesn’t run the script to check it, so it can miss commands built from variables or hidden inside a wrapper.
+The daemon checks command positions in Bash syntax, including pipelines and command substitutions. The app uses those results for pull request cards. If the script cannot be parsed, Nushi skips automatic detection. Searching for a command or printing an example doesn’t link the pull request in its output. Nushi doesn’t run the script to check it, so it can miss commands built from variables or hidden inside a wrapper.
 
 If one tool call runs several `gh pr create` commands, Nushi links the first distinct pull request URLs on known hosts in output order, up to one per command. Each gets its own card.
 

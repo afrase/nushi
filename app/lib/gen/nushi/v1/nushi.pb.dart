@@ -19700,6 +19700,7 @@ class Item extends $pb.GeneratedMessage {
     $core.bool? ofMessage,
     $core.String? retriedWhy,
     $core.String? commandSummary,
+    PullCallActions? pullActions,
   }) {
     final result = Item._();
     if (id != null) result.id = id;
@@ -19756,6 +19757,7 @@ class Item extends $pb.GeneratedMessage {
     if (ofMessage != null) result.ofMessage = ofMessage;
     if (retriedWhy != null) result.retriedWhy = retriedWhy;
     if (commandSummary != null) result.commandSummary = commandSummary;
+    if (pullActions != null) result.pullActions = pullActions;
     return result;
   }
 
@@ -19838,6 +19840,8 @@ class Item extends $pb.GeneratedMessage {
     ..aOB(55, _omitFieldNames ? '' : 'ofMessage')
     ..aOS(56, _omitFieldNames ? '' : 'retriedWhy')
     ..aOS(57, _omitFieldNames ? '' : 'commandSummary')
+    ..aOM<PullCallActions>(58, _omitFieldNames ? '' : 'pullActions',
+        subBuilder: PullCallActions.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -20428,6 +20432,18 @@ class Item extends $pb.GeneratedMessage {
   $core.bool hasCommandSummary() => $_has(53);
   @$pb.TagNumber(57)
   void clearCommandSummary() => $_clearField(57);
+
+  /// Only for completed calls with a recognized action. API 205.
+  @$pb.TagNumber(58)
+  PullCallActions get pullActions => $_getN(54);
+  @$pb.TagNumber(58)
+  set pullActions(PullCallActions value) => $_setField(58, value);
+  @$pb.TagNumber(58)
+  $core.bool hasPullActions() => $_has(54);
+  @$pb.TagNumber(58)
+  void clearPullActions() => $_clearField(58);
+  @$pb.TagNumber(58)
+  PullCallActions ensurePullActions() => $_ensure(54);
 }
 
 /// The chat a message came from (ADR 0170). API 180.
@@ -47670,6 +47686,101 @@ class PreviewDeshiPromptResponse extends $pb.GeneratedMessage {
   $core.bool hasProblem() => $_has(1);
   @$pb.TagNumber(2)
   void clearProblem() => $_clearField(2);
+}
+
+/// Syntax, not proof of which commands ran. The daemon uses these same
+/// hints to record pushed branches and link pull requests. API 205.
+class PullCallActions extends $pb.GeneratedMessage {
+  factory PullCallActions({
+    $core.bool? push,
+    $core.int? creates,
+    $core.bool? merge,
+    $core.String? mergeNumber,
+  }) {
+    final result = PullCallActions._();
+    if (push != null) result.push = push;
+    if (creates != null) result.creates = creates;
+    if (merge != null) result.merge = merge;
+    if (mergeNumber != null) result.mergeNumber = mergeNumber;
+    return result;
+  }
+
+  PullCallActions._();
+
+  factory PullCallActions.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PullCallActions()..mergeFromBuffer(data, registry);
+  factory PullCallActions.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PullCallActions()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PullCallActions',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: PullCallActions.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'push')
+    ..aI(2, _omitFieldNames ? '' : 'creates', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(3, _omitFieldNames ? '' : 'merge')
+    ..aOS(4, _omitFieldNames ? '' : 'mergeNumber')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PullCallActions clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PullCallActions copyWith(void Function(PullCallActions) updates) =>
+      super.copyWith((message) => updates(message as PullCallActions))
+          as PullCallActions;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PullCallActions() / PullCallActions.new instead')
+  static PullCallActions create() => PullCallActions._();
+  static $pb.GeneratedMessage $_createMessage() => PullCallActions._();
+  @$core.override
+  PullCallActions createEmptyInstance() => PullCallActions._();
+  @$core.pragma('dart2js:noInline')
+  static PullCallActions getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PullCallActions>(
+          PullCallActions.$_createMessage);
+  static PullCallActions? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get push => $_getBF(0);
+  @$pb.TagNumber(1)
+  set push($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPush() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPush() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get creates => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set creates($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCreates() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCreates() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get merge => $_getBF(2);
+  @$pb.TagNumber(3)
+  set merge($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMerge() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMerge() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get mergeNumber => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set mergeNumber($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMergeNumber() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMergeNumber() => $_clearField(4);
 }
 
 class NushiServiceApi {

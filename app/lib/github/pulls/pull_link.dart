@@ -1,18 +1,16 @@
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/github/github_items.dart';
-import 'package:nushi/github/pulls/pull_commands.dart';
 
 export 'package:nushi/github/pulls/chat_pull.dart';
 export 'package:nushi/github/pulls/pull_polls.dart';
 
 /// Whether a tool call may have pushed the chat's branch or opened its
-/// pull request ([pushesBranch], [opensPull]), once it completed.
+/// pull request, as recognized by the daemon.
 bool pushedOrOpened(Item it) {
   if (it.kind != ItemKind.ITEM_KIND_TOOL_CALL || it.status != 'completed') {
     return false;
   }
-  final what = pullCallText(it);
-  return pushesBranch(what) || opensPull(what);
+  return it.pullActions.push || it.pullActions.creates > 0;
 }
 
 /// [l] as the item store keys it.

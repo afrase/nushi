@@ -1,59 +1,23 @@
 package chats
 
 import (
-	"encoding/json"
 	"regexp"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
-
-	"github.com/afrase/nushi/internal/model"
 )
 
 // recordedCommand reads only the masked input the client receives, never
 // LongInput. Like commandTextOf in the app, leave argv and cut JSON alone:
 // joining words would lose the quoting of the original command.
 func recordedCommand(input string) string {
-	var args map[string]json.RawMessage
-	if json.Unmarshal([]byte(input), &args) == nil {
-		for _, key := range []string{"command", "cmd", "CommandLine"} {
-			if s := jsonString(args[key]); s != "" {
-				return s
-			}
-		}
-	}
-	return ""
-}
-
-// CommandSummary outlines the syntax, not which branches ran. Only tool
-// rows get this shorthand, never a permission prompt or a copy action.
-func CommandSummary(it *model.Item) string {
-	if it.Kind != model.ToolCall || !isCommand(*it) {
-		return ""
-	}
-	script := recordedCommand(it.Input)
-	if script == "" {
-		return ""
-	}
-	return outline(script)
+	return jsonString(commandField(commandFields(input)))
 }
 
 const scriptLabel = "Shell script"
 
-func outline(script string) string {
-	if len(script) > rawCap {
-		return scriptLabel
-	}
-	// Codex can wrap the script in /bin/zsh -lc '...'. Look through one
-	// literal argument only. Keep the wrapper for display and copying.
-	if prefix := shellPrefix.FindString(script); prefix != "" {
-		arg := strings.TrimSpace(script[len(prefix):])
-		if strings.HasPrefix(arg, "'") && strings.HasSuffix(arg, "'") && strings.Count(arg, "'") == 2 {
-			script = arg[1 : len(arg)-1]
-		}
-	}
-	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(script), "")
-	if err != nil {
+func outline(file *syntax.File) string {
+	if file == nil {
 		return scriptLabel
 	}
 	var b shellOutline

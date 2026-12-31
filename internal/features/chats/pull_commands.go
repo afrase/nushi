@@ -3,135 +3,239 @@ package chats
 import (
 	"cmp"
 	"encoding/json"
+	"path"
 	"regexp"
 	"strings"
+
+	"mvdan.cc/sh/v3/syntax"
 
 	"github.com/afrase/nushi/internal/model"
 )
 
-// Look only at command positions, not at words in arguments. In particular,
-// searching the tree for how a PR is opened can print example PR addresses.
-// Keep these rules in step with pull_commands.dart (testdata/pull_calls.json).
-const commandStart = `(?m)^[ \t]*(?:(?:env|command|[a-z_][a-z0-9_]*=\S*)[ \t]+)*(?:/[^ \t\n]*/)?`
+// PullActions describes syntax in a completed tool call, not which
+// branches of the script ran. MergeNumber belongs to the first merge.
+type PullActions struct {
+	Push        bool
+	Creates     uint32
+	Merge       bool
+	MergeNumber string
+}
 
 var (
-	gitPushRE   = regexp.MustCompile(commandStart + `git(?:[ \t]+(?:-c[ \t]+[^-\s]\S*|-\S+))*[ \t]+push(?:\s|$)`)
-	prCreateRE  = regexp.MustCompile(commandStart + `gh[ \t]+pr[ \t]+create(?:\s|$)`)
-	pullTool    = regexp.MustCompile(`^(?:[a-z0-9_.-]+(?:_|\.))?(create_pull_request|merge_pull_request)$`)
-	shellPrefix = regexp.MustCompile(`^(?:/[^ ]*/)?(?:bash|zsh|sh|fish) -[a-z]*c `)
+	pullTool   = regexp.MustCompile(`^(?:[a-z0-9_.-]+(?:_|\.))?(create_pull_request|merge_pull_request)$`)
+	shellFlag  = regexp.MustCompile(`^-[a-z]*c$`)
+	pullNumber = regexp.MustCompile(`^#?(\d+)$`)
+	assignment = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*=`)
 )
 
-// callText takes a named MCP tool or the actual script, never a search
-// pattern, description or MCP argument. A command's title may be just its
-// first line (Deshi); the input is JSON, so a newline there looks like a
-// letter n immediately before the next command until decoded.
-func callText(it model.Item) string {
+// InspectCall shares the parsed command between the short label and PR
+// detection. Never infer actions from a lossy label or permission prompt.
+func InspectCall(it *model.Item) (string, PullActions) {
+	if it.Kind != model.ToolCall {
+		return "", PullActions{}
+	}
+	completed := it.Status == "completed"
 	if it.MCPTool != "" {
-		return strings.ToLower(it.MCPTool)
+		return "", namedPullTool(strings.ToLower(it.MCPTool), completed)
 	}
 	if it.ToolKind != "" && it.ToolKind != "execute" && it.ToolKind != "other" {
-		return ""
+		return "", PullActions{}
 	}
-	var input map[string]json.RawMessage
-	_ = json.Unmarshal([]byte(it.Input), &input)
+	input := commandFields(it.Input)
 	for _, tool := range []string{it.Tool, it.Title, jsonString(input["tool"]), jsonString(input["name"])} {
 		if m := pullTool.FindStringSubmatch(strings.ToLower(tool)); m != nil {
-			return m[1]
+			return "", namedPullTool(m[1], completed)
 		}
 	}
+	raw := commandField(input)
+	script := jsonString(raw)
+	show := script != "" && isCommand(*it)
+	if !show && !completed {
+		return "", PullActions{}
+	}
+	if raw == nil && it.ToolKind != "other" {
+		script = strings.TrimPrefix(cmp.Or(it.Title, it.Tool), "$ ")
+	}
+	var actions PullActions
+	if script == "" {
+		// An argv is already split. Never turn a search pattern into a script.
+		var args []string
+		if len(raw) == 0 || json.Unmarshal(raw, &args) != nil {
+			return "", actions
+		}
+		if !shellCall(args) {
+			actions.command(args)
+			return "", actions
+		}
+		script = args[2]
+	}
+	file := parseShell(script)
+	summary := ""
+	if show {
+		summary = outline(file)
+	}
+	if completed && file != nil {
+		actions.scan(file)
+	}
+	return summary, actions
+}
+
+func namedPullTool(name string, completed bool) PullActions {
+	if completed {
+		switch name {
+		case "create_pull_request":
+			return PullActions{Creates: 1}
+		case "merge_pull_request":
+			return PullActions{Merge: true}
+		}
+	}
+	return PullActions{}
+}
+
+func commandFields(input string) map[string]json.RawMessage {
+	var args map[string]json.RawMessage
+	if input != "" && json.Unmarshal([]byte(input), &args) != nil {
+		return nil
+	}
+	return args
+}
+
+func commandField(input map[string]json.RawMessage) json.RawMessage {
 	for _, key := range []string{"command", "cmd", "CommandLine"} {
 		if raw := input[key]; raw != nil {
-			return commandLines(commandInput(raw))
+			return raw
 		}
 	}
-	if it.ToolKind != "" && it.ToolKind != "execute" {
-		return ""
-	}
-	return commandLines(strings.TrimPrefix(cmp.Or(it.Title, it.Tool), "$ "))
+	return nil
 }
 
 func jsonString(raw json.RawMessage) string {
+	if len(raw) == 0 || raw[0] != '"' {
+		return ""
+	}
 	var s string
 	_ = json.Unmarshal(raw, &s)
 	return s
 }
 
-// commandInput accepts a script or argv. In argv only a shell's -c
-// argument is a script: a single argument to rg containing spaces or a
-// newline must not become several words or commands.
-func commandInput(raw json.RawMessage) string {
-	if script := jsonString(raw); script != "" {
-		if prefix := shellPrefix.FindString(script); prefix != "" {
-			body := strings.TrimPrefix(script, prefix)
-			if len(body) >= 2 && (body[0] == '\'' || body[0] == '"') && body[len(body)-1] == body[0] {
-				return body[1 : len(body)-1]
-			}
-		}
-		return script
+func shellCall(args []string) bool {
+	if len(args) < 3 || !shellFlag.MatchString(args[1]) {
+		return false
 	}
-	var args []string
-	if json.Unmarshal(raw, &args) != nil {
-		return ""
+	switch path.Base(args[0]) {
+	case "bash", "zsh", "sh", "fish":
+		return true
 	}
-	if len(args) >= 3 && shellPrefix.MatchString(args[0]+" "+args[1]+" ") {
-		return args[2]
-	}
-	for i, arg := range args {
-		if strings.ContainsAny(arg, " \t\n;|&()") {
-			args[i] = "_"
-		}
-	}
-	return strings.Join(args, " ")
+	return false
 }
 
-// Mask quoted arguments before splitting at command separators. Consume
-// here-documents up to their delimiter lines, not the command after them.
-// Group 1 keeps the #number in a merge command. Group 2 is a delimiter.
-var shellPart = regexp.MustCompile(`(?s)'[^']*(?:'|$)|"(?:[^"\\]|\\.)*(?:"|$)|\\.|` +
-	`(#[0-9]*)[^\n]*|<<<|<<-?[ \t]*['"]?([\w.-]+)['"]?|[;|&()\n]`)
+func parseShell(script string) *syntax.File {
+	if len(script) > rawCap {
+		return nil
+	}
+	parser := syntax.NewParser(syntax.Variant(syntax.LangBash))
+	file, err := parser.Parse(strings.NewReader(script), "")
+	if err != nil {
+		return nil
+	}
+	// Look through one literal shell wrapper (for example, Codex's zsh -lc).
+	// The recorded command itself stays unchanged for display and copying.
+	if len(file.Stmts) != 1 {
+		return file
+	}
+	call, ok := file.Stmts[0].Cmd.(*syntax.CallExpr)
+	if !ok || len(call.Args) < 3 {
+		return file
+	}
+	args := literalArgs(call.Args[:3])
+	if !shellCall(args) || args[2] == "" {
+		return file
+	}
+	inner, err := parser.Parse(strings.NewReader(args[2]), "")
+	if err != nil {
+		return nil
+	}
+	return inner
+}
 
-func commandLines(script string) string {
-	var lines strings.Builder
-	var bodies []string
-	for {
-		m := shellPart.FindStringSubmatchIndex(script)
-		if m == nil {
-			lines.WriteString(script)
-			return strings.ToLower(lines.String())
+// Keep nonliteral words in place as unknowns. In particular git -C "$dir"
+// push still has a directory argument, but git "$verb" push isn't a push.
+func literalArgs(words []*syntax.Word) []string {
+	args := make([]string, len(words))
+	for i, w := range words {
+		args[i] = w.Lit()
+		if len(w.Parts) != 1 {
+			continue
 		}
-		lines.WriteString(script[:m[0]])
-		part := script[m[0]:m[1]]
-		if m[4] >= 0 {
-			bodies = append(bodies, script[m[4]:m[5]])
-		}
-		replacement := "_"
-		if m[2] >= 0 {
-			replacement = script[m[2]:m[3]]
-		}
-		script = script[m[1]:]
-		switch part {
-		case "\n":
-			for _, end := range bodies {
-				script = afterBody(script, end)
+		switch q := w.Parts[0].(type) {
+		case *syntax.SglQuoted:
+			if !q.Dollar {
+				args[i] = q.Value
 			}
-			bodies = nil
-			lines.WriteByte('\n')
-		case ";", "|", "&", "(", ")":
-			lines.WriteByte('\n')
-		case "\\\n": // line continuation
-		default:
-			lines.WriteString(replacement)
+		case *syntax.DblQuoted:
+			if !q.Dollar && len(q.Parts) == 1 {
+				if l, ok := q.Parts[0].(*syntax.Lit); ok {
+					args[i] = l.Value
+				}
+			}
+		}
+	}
+	return args
+}
+
+func (a *PullActions) scan(file *syntax.File) {
+	syntax.Walk(file, func(node syntax.Node) bool {
+		switch n := node.(type) {
+		case *syntax.FuncDecl, *syntax.Redirect:
+			return false // definitions and here-documents are not command sites
+		case *syntax.CallExpr:
+			a.command(literalArgs(n.Args))
+		}
+		return true // include command substitutions such as url=$(gh pr create)
+	})
+}
+
+func (a *PullActions) command(args []string) {
+	for len(args) > 0 && (args[0] == "env" || args[0] == "command" || assignment.MatchString(args[0])) {
+		args = args[1:]
+	}
+	if len(args) < 2 {
+		return
+	}
+	switch strings.ToLower(path.Base(args[0])) {
+	case "git":
+		a.Push = a.Push || gitPush(args[1:])
+	case "gh":
+		if len(args) < 3 || !strings.EqualFold(args[1], "pr") {
+			return
+		}
+		switch strings.ToLower(args[2]) {
+		case "create":
+			a.Creates = min(model.MaxPulls, a.Creates+1)
+		case "merge":
+			if !a.Merge && len(args) > 3 {
+				if m := pullNumber.FindStringSubmatch(args[3]); m != nil {
+					a.MergeNumber = m[1]
+				}
+			}
+			a.Merge = true
 		}
 	}
 }
 
-func afterBody(script, end string) string {
-	for script != "" {
-		var line string
-		line, script, _ = strings.Cut(script, "\n")
-		if strings.TrimLeft(line, "\t") == end {
-			break
+func gitPush(args []string) bool {
+	for len(args) > 0 {
+		arg := args[0]
+		args = args[1:]
+		switch {
+		case arg == "-C" || arg == "-c":
+			if len(args) == 0 {
+				return false
+			}
+			args = args[1:]
+		case !strings.HasPrefix(arg, "-"):
+			return strings.EqualFold(arg, "push")
 		}
 	}
-	return script
+	return false
 }

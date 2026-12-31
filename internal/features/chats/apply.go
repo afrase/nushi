@@ -126,8 +126,9 @@ func (c *chat) callChangedLocked(it *model.Item, was string, add bool) {
 	if !callEnded(it.Status) || callEnded(was) {
 		return
 	}
-	c.openedPullLocked(*it)
-	c.pushedLocked(*it)
+	_, actions := InspectCall(it)
+	c.openedPullLocked(*it, actions.Creates)
+	c.pushedLocked(actions)
 	c.stoppedLocked(*it)
 	c.copyLocked(false)
 	if it.Parent != "" || ownWorktreeCommand(it) {

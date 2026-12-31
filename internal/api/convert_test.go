@@ -234,3 +234,24 @@ func TestDreamProto(t *testing.T) {
 		t.Errorf("a dream in place with no files: %v", in)
 	}
 }
+
+func TestItemProtoPullActions(t *testing.T) {
+	it := model.Item{Kind: model.ToolCall, ToolKind: "execute", Title: "Run", Input: `{"command":"git push && gh pr create && gh pr merge 42"}`}
+	for _, status := range []string{"failed", "in_progress", "completed"} {
+		it.Status = status
+		got := itemProto(&it, false)
+		if got.CommandSummary != "git push && gh pr create && gh pr merge" {
+			t.Errorf("summary %q", got.CommandSummary)
+		}
+		a := got.PullActions
+		if status != "completed" {
+			if a != nil {
+				t.Errorf("%s: unexpected actions %v", status, a)
+			}
+			continue
+		}
+		if a == nil || !a.Push || a.Creates != 1 || !a.Merge || a.MergeNumber != "42" {
+			t.Errorf("actions %v", a)
+		}
+	}
+}

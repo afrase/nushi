@@ -86,3 +86,7 @@ A middle dot between parts reads as an AI tell (issue 119). The chip's address a
 
 ## Amendment (2026-12-06): no pull requests on the phone
 The phone is for sending prompts and reading what comes back, not the Mac's views again. Its chat bar has no pull request chip and no sheet of the rows, and it asks the daemon for no chat's pull requests. A message's link chips stay, as the Mac draws them; a tap opens the address in the browser as any link does, in place of the card as a sheet.
+
+## Amendment (2026-12-31): recognize tool actions in the daemon
+
+The daemon and app used separate shell matchers. When they disagreed, a live card could appear for a pull request the daemon never linked. The daemon now uses the same Bash syntax tree for the command outline and pull request detection. API 205 sends the push and merge flags, create count and first merge's explicit number on completed calls. The app still matches known hosts and linked pull requests for live cards. Neither side treats the shortened display label as a command.

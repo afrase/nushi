@@ -198,13 +198,13 @@ func TestOpenedPull(t *testing.T) {
 	known := func(h string) bool { return h == "github.com" }
 	bash := model.Item{ID: "t1", Kind: model.ToolCall, Status: "completed", Input: `{"command": "gh pr create --fill"}`,
 		Text: "See https://evil.example/a/b/pull/1 and https://github.com/a/b/pull/12\nhttps://github.com/a/b/pull/13"}
-	ps := openedPulls(bash, known)
+	ps := openedPulls(bash, actionsOf(bash).Creates, known)
 	if len(ps) != 1 || ps[0].Number != 12 || ps[0].Repo != "a/b" || ps[0].Host != "github.com" || !ps[0].Opened {
 		t.Fatalf("%+v", ps)
 	}
 	mcp := model.Item{ID: "t2", Kind: model.ToolCall, Status: "completed", Tool: "mcp__github__create_pull_request",
 		RawOutput: `{"html_url": "https://github.com/a/b/pull/5"}`}
-	if ps := openedPulls(mcp, known); len(ps) != 1 || ps[0].Number != 5 {
+	if ps := openedPulls(mcp, actionsOf(mcp).Creates, known); len(ps) != 1 || ps[0].Number != 5 {
 		t.Fatalf("%+v", ps)
 	}
 	for _, it := range []model.Item{
@@ -213,7 +213,7 @@ func TestOpenedPull(t *testing.T) {
 		{Kind: model.AgentMessage, Status: "completed", Text: "gh pr create made https://github.com/a/b/pull/3"},
 		{Kind: model.ToolCall, Status: "completed", Input: `{"command": "gh pr create"}`, Text: "https://evil.example/a/b/pull/3"},
 	} {
-		if p := openedPulls(it, known); len(p) != 0 {
+		if p := openedPulls(it, actionsOf(it).Creates, known); len(p) != 0 {
 			t.Fatalf("linked %+v from %+v", p, it)
 		}
 	}
@@ -221,7 +221,7 @@ func TestOpenedPull(t *testing.T) {
 	svc, _, c := newChat(t, `{"sessionId":"s1"}`, &memModes{})
 	c.gitHubHost = known
 	c.mu.Lock()
-	c.openedPullLocked(bash)
+	c.openedPullLocked(bash, actionsOf(bash).Creates)
 	c.mu.Unlock()
 	s, _ := svc.Session(c.id)
 	if all := s.AllPulls(); len(all) != 1 || !all[0].Opened || all[0].ID != "" {
@@ -236,7 +236,7 @@ func TestOpenedPull(t *testing.T) {
 	}
 	testcheck.NoErr(t, svc.UnlinkPull(c.id, s.AllPulls()[0]))
 	c.mu.Lock()
-	c.openedPullLocked(bash)
+	c.openedPullLocked(bash, actionsOf(bash).Creates)
 	c.mu.Unlock()
 	if s, _ := svc.Session(c.id); len(s.AllPulls()) != 0 {
 		t.Fatalf("opened again once unlinked: %+v", s.AllPulls())
@@ -251,7 +251,7 @@ func TestOpenedPullsChained(t *testing.T) {
 		RawOutput: "https://github.com/A/B/pull/12\nhttps://other.example/a/b/pull/3\nhttps://github.com/a/b/pull/13\nhttps://github.com/a/b/pull/14"}
 	c.mu.Lock()
 	c.gitHubHost = func(h string) bool { return h == "github.com" }
-	c.openedPullLocked(it)
+	c.openedPullLocked(it, actionsOf(it).Creates)
 	c.mu.Unlock()
 	s, err := svc.Session(c.id)
 	testcheck.NoErr(t, err)

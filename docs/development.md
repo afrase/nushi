@@ -368,7 +368,7 @@ List direct dependencies here with their purpose and licence. `TestDependenciesA
 | `github.com/flynn/noise`, `github.com/gorilla/websocket`, `golang.org/x/crypto` | Noise, WebSocket and autocert. The WebSocket pin includes the GO-2026-6278 mask-key fix after v1.5.3. Move to the next fixed tag when available. |
 | `go.yaml.in/yaml/v3` | Skill metadata and gh’s `hosts.yml`. MIT and Apache-2.0. Replaces archived `gopkg.in/yaml.v3`. |
 | `github.com/BurntSushi/toml` | Codex configuration |
-| `mvdan.cc/sh/v3/syntax` | Parse Bash for compact command rows without running it. BSD-3-Clause. |
+| `mvdan.cc/sh/v3/syntax` | Parse Bash for compact command rows and pull request detection without running it. BSD-3-Clause. |
 | `github.com/yuin/goldmark` | Markdown for ADF and GitHub. MIT, no dependencies. |
 | `golang.org/x/net` | `html` and `http/httpproxy`. Read proxy settings afresh, including Linux ALL_PROXY. |
 | `github.com/tailscale/hujson` | Launch files and OpenCode config for trust checks and skill changes (BSD-3, ADR 0095). |

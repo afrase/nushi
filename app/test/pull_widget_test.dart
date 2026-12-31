@@ -207,7 +207,8 @@ void main() {
           item: Item(
             id: 't1',
             kind: ItemKind.ITEM_KIND_TOOL_CALL,
-            title: 'cd /Users/me/nushi && git push -u origin HEAD',
+            title: 'git push -u origin HEAD',
+            pullActions: PullCallActions(push: true),
             status: 'completed',
           ),
         ),
