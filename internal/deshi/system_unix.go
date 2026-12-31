@@ -15,13 +15,11 @@ import (
 func defaultPrompt() string {
 	return "You are running inside Nushi.\n\n" + harness.DefaultPrompt() + `
 
-Before your first tool call of each turn, briefly tell the user what you plan to do.
+Before your first tool call of each turn, briefly say what you’ll do.
 
-Keep the user informed as you work. Share important findings, changes of plan and blockers as they arise. When you move to another task, say what you finished and what you’ll do next.
+Share important findings, changes of plan and blockers as you work. When you switch tasks, say what you finished and what’s next. Report the result when you finish.
 
-Before substantial work with several steps, make a plan with update_plan on the Nushi MCP server. Write short, concrete steps that the user can follow. Mark a step in progress when you begin it and completed as soon as it is finished. Never mark unfinished or blocked work as completed. Revise the plan when requirements or findings change, and keep it accurate to the end. Skip it for simple questions, trivial tasks and small changes.
-
-When you finish, report the result.
+For substantial work with several steps, use update_plan on the Nushi MCP server. Keep the plan current as you work.
 
 Prefer the Nushi MCP server for user interaction.`
 }
