@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:nushi/agents/agent_mark.dart';
 import 'package:nushi/agents/agents.dart';
 import 'package:nushi/controls/widgets.dart';
@@ -9,30 +10,78 @@ import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/text/clock.dart';
 import 'package:nushi/text/plain_text.dart';
 import 'package:nushi/theme/theme.dart';
+import 'package:nushi/usage/account_limits.dart';
 import 'package:nushi/usage/usage_rows.dart';
 
-// Settings › Usage's account limits (ADR 0136): only what an agent
-// reported of itself, as last seen, never shown as live.
+/// A warning's identity excludes the report time and percentage: a refresh
+/// of the same warning shouldn't reopen a group the user closed.
+typedef _Alert = ({
+  String agent,
+  String id,
+  String window,
+  LimitStanding standing,
+});
 
-/// A snapshot, independent of the chart's date range. A reset makes a
-/// report historical, not evidence that the limit is clear again.
-bool _expired(UsageLimit limit, DateTime now) =>
-    limit.resetsAt > 0 && limit.resetsAt.toInt() <= now.millisecondsSinceEpoch;
-
-UsageLimit? _warning(List<UsageLimit> limits, DateTime now) {
-  UsageLimit? warning;
-  for (final limit in limits) {
-    if (_expired(limit, now)) continue;
-    if (limit.status == 'rejected') return limit;
-    if (limit.status == 'allowed_warning') warning ??= limit;
+_Alert? _warning(List<AccountLimits> agents, DateTime now) {
+  _Alert? warning;
+  for (final agent in agents) {
+    for (final l in agent.limits) {
+      final standing = l.at(now);
+      final alert = (
+        agent: agent.agent,
+        id: l.id,
+        window: l.window,
+        standing: standing,
+      );
+      if (standing == LimitStanding.reached) return alert;
+      if (standing == LimitStanding.near) warning ??= alert;
+    }
   }
   return warning;
 }
 
-class UsageLimits extends StatefulWidget {
-  const new(this.limits, {super.key});
+/// Why there isn't a newer report. A login without a plan has no row.
+String? _note(AccountLimits agent) {
+  if (agent.refreshing) return agent.limits.isEmpty ? 'Checking…' : null;
+  return switch (agent.state) {
+    AccountLimitsState.ACCOUNT_LIMITS_STATE_SIGNED_OUT => 'Signed out',
+    AccountLimitsState.ACCOUNT_LIMITS_STATE_NO_CHAT => 'No chat awake',
+    AccountLimitsState.ACCOUNT_LIMITS_STATE_UNSUPPORTED =>
+      'CLI doesn’t support limit checks',
+    AccountLimitsState.ACCOUNT_LIMITS_STATE_FAILED => "Couldn't check limits",
+    _ => null,
+  };
+}
 
-  final List<UsageLimit> limits;
+/// The latest reports, independent of the selected date range (ADR 0183).
+class UsageLimits extends StatefulWidget {
+  const new(this.agents, {super.key});
+
+  /// Before API 209 the usage report carried only a status and reset time.
+  factory legacy(List<UsageLimit> limits) => UsageLimits([
+    for (final agent in {for (final l in limits) l.agent})
+      AccountLimits(
+        agent: agent,
+        limits: [
+          for (final l in limits.where((l) => l.agent == agent))
+            AccountLimit(
+              window: l.kind,
+              seen: l.seen,
+              staleAt: Int64.MAX_VALUE,
+              resetsAt: l.resetsAt,
+              utilization: l.hasUtilization() ? l.utilization : null,
+              level: switch (l.status) {
+                'allowed' => AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_OK,
+                'allowed_warning' => AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_NEAR,
+                'rejected' => AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_REACHED,
+                _ => AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_UNSPECIFIED,
+              },
+            ),
+        ],
+      ),
+  ]);
+
+  final List<AccountLimits> agents;
   @override
   State<UsageLimits> createState() => _UsageLimitsState();
 }
@@ -44,33 +93,37 @@ class _UsageLimitsState extends State<UsageLimits> {
   void didUpdateWidget(UsageLimits old) {
     super.didUpdateWidget(old);
     final now = clock();
-    final alert = _warning(widget.limits, now);
-    if (alert != null && alert != _warning(old.limits, now)) _open = true;
+    final alert = _warning(widget.agents, now);
+    if (alert != null && alert != _warning(old.agents, now)) _open = true;
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    // Only advance the ages and expire old snapshots. No network timer.
     listenable: minuteClock,
     builder: (context, _) {
       final theme = NushiTheme.of(context);
       final t = theme.t;
       final now = clock();
-      final limits = widget.limits;
-      final agents = {for (final l in limits) l.agent};
-      final alert = _warning(limits, now);
+      final agents = widget.agents
+          .where((a) => a.limits.isNotEmpty || _note(a) != null)
+          .toList();
+      if (agents.isEmpty) return const SizedBox.shrink();
+      final limits = agents.expand((a) => a.limits);
+      final alert = _warning(agents, now);
       final open = _open ?? alert != null;
-      final latest = limits.map((l) => l.seen.toInt()).reduce(max);
-      final summary = switch (alert?.status) {
-        'allowed_warning' => '${agentTitle(alert!.agent)} near limit',
-        'rejected' => '${agentTitle(alert!.agent)} limit reached',
-        _ when limits.every((l) => _expired(l, now)) => 'Out of date',
+      final latest = limits.map((l) => l.seen.toInt()).fold(0, max);
+      final summary = switch (alert?.standing) {
+        LimitStanding.near => '${agentTitle(alert!.agent)} near limit',
+        LimitStanding.reached => '${agentTitle(alert!.agent)} limit reached',
+        _ when limits.isEmpty =>
+          agents.length == 1 ? _note(agents.single)! : 'No reports',
+        _ when limits.every((l) => _outdated(l.at(now))) => 'Out of date',
         _ when latest > 0 => 'Last report ${agoAt(latest, now)}',
         _ => 'Report time unknown',
       };
-      final ink = switch (alert?.status) {
-        'allowed_warning' => t.needs,
-        'rejected' => t.crashed,
+      final ink = switch (alert?.standing) {
+        LimitStanding.near => t.needs,
+        LimitStanding.reached => t.crashed,
         _ => t.textMuted,
       };
       return SettingsGroup(
@@ -97,7 +150,7 @@ class _UsageLimitsState extends State<UsageLimits> {
                       children: [
                         if (agents.length <= 3)
                           for (final agent in agents)
-                            AgentMark(agent, size: 14),
+                            AgentMark(agent.agent, size: 14),
                         Flexible(
                           child: Text(
                             summary,
@@ -118,11 +171,55 @@ class _UsageLimitsState extends State<UsageLimits> {
             ),
           ),
           if (open)
-            for (final limit in limits) _LimitRow(limit, now),
+            for (final agent in agents) ...[
+              for (final limit in agent.limits)
+                _LimitRow(agent.agent, limit, now),
+              if (_note(agent) case final note?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      AgentMark(agent.agent, size: 15),
+                      Text(
+                        agentTitle(agent.agent),
+                        style: theme.ui(t.text, size: 13),
+                      ),
+                      Expanded(
+                        child: Text(
+                          note,
+                          textAlign: TextAlign.right,
+                          style: theme.ui(t.textMuted, size: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
         ],
       );
     },
   );
+}
+
+bool _outdated(LimitStanding standing) =>
+    standing == LimitStanding.stale || standing == LimitStanding.over;
+
+/// Prefer the actual duration over vendor labels like "primary".
+String _label(AccountLimit limit) {
+  final window = switch (limit.windowMinutes.toInt()) {
+    10080 => 'Weekly',
+    final m when m > 0 && m % 1440 == 0 => '${m ~/ 1440}-day',
+    final m when m > 0 && m % 60 == 0 => '${m ~/ 60}-hour',
+    final m when m > 0 => '$m-minute',
+    _ => limitName(limit.window),
+  };
+  if (limit.name.isEmpty || window.endsWith(', ${limit.name}')) return window;
+  if (limit.window.isEmpty && limit.windowMinutes == 0) return limit.name;
+  return '$window, ${limit.name}';
 }
 
 /// The name of a limit's window as the agent names it ("five_hour").
@@ -131,6 +228,7 @@ String limitName(String kind) => switch (kind) {
   'seven_day' => 'Weekly',
   'seven_day_opus' => 'Weekly, Opus',
   'seven_day_sonnet' => 'Weekly, Sonnet',
+  'individual' => 'Spending limit',
   'overage' => 'Extra usage',
   '' => 'Limit',
   _ => capital(kind.replaceAll('_', ' ')),
@@ -156,30 +254,30 @@ String resetWords(int ms, DateTime now) {
 /// Keep the status and its age together, even for reports that omit
 /// a percentage, a window name or a reset time.
 class _LimitRow extends StatelessWidget {
-  const new(this.limit, this.now);
-  final UsageLimit limit;
+  const new(this.agent, this.limit, this.now);
+  final String agent;
+  final AccountLimit limit;
   final DateTime now;
 
   @override
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    final expired = _expired(limit, now);
-    final (word, ink) = switch (limit.status) {
-      _ when expired => ('Out of date', t.textMuted),
-      'allowed' => ('Within limit', t.textSecondary),
-      'allowed_warning' => ('Near limit', t.needs),
-      'rejected' => ('Limit reached', t.crashed),
-      '' => ('Unknown', t.textMuted),
-      final s => (capital(s.replaceAll('_', ' ')), t.textMuted),
+    final standing = limit.at(now);
+    final (word, ink) = switch (standing) {
+      LimitStanding.stale || LimitStanding.over => ('Out of date', t.textMuted),
+      LimitStanding.ok => ('Within limit', t.textSecondary),
+      LimitStanding.near => ('Near limit', t.needs),
+      LimitStanding.reached => ('Limit reached', t.crashed),
+      LimitStanding.unknown => ('Unknown', t.textMuted),
     };
     final style = theme.ui(t.textMuted, size: 12);
     final seen = limit.seen.toInt();
-    final name = '${agentTitle(limit.agent)} ${limitName(limit.kind)}';
+    final name = '${agentTitle(agent)} ${_label(limit)}';
     final title = Row(
       spacing: 8,
       children: [
-        AgentMark(limit.agent, size: 15),
+        AgentMark(agent, size: 15),
         Expanded(child: Text(name, style: theme.ui(t.text, size: 13))),
       ],
     );
@@ -193,10 +291,10 @@ class _LimitRow extends StatelessWidget {
           );
     final status = Text(
       word,
-      key: ValueKey('usage-limit-${limit.agent}-${limit.kind}'),
+      key: ValueKey((agent, limit.id, limit.window)),
       style: theme.ui(ink, size: 13),
     );
-    final used = !expired && limit.hasUtilization()
+    final used = !_outdated(standing) && limit.hasUtilization()
         ? Text(
             '${(limit.utilization * 100).round()}% used',
             textAlign: TextAlign.right,

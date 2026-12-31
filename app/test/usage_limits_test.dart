@@ -15,10 +15,12 @@ void main() {
   final heading = find.text('Account limits');
   Future<void> show(
     WidgetTester tester,
-    GetUsageResponse report, {
+    GetAccountLimitsResponse report, {
     double width = 1000,
   }) async {
-    final fake = settingsFake()..usage = report;
+    final fake = settingsFake()
+      ..usage = busyUsage()
+      ..accountLimits = report;
     final d = await fake.connect(tester);
     await pumpSettings(
       tester,
@@ -32,7 +34,7 @@ void main() {
   testWidgets('warnings open the compact rows and stay visible when closed', (
     tester,
   ) async {
-    await show(tester, busyUsage());
+    await show(tester, claudeLimits());
     expect(find.text('Claude 5-hour'), findsOne);
     expect(find.text('Claude Weekly'), findsOne);
     expect(find.text('86% used'), findsOne);
@@ -53,9 +55,9 @@ void main() {
   testWidgets('normal reports are collapsed, missing values stay absent', (
     tester,
   ) async {
-    final report = busyUsage();
-    report.limits.first
-      ..status = 'allowed'
+    final report = claudeLimits();
+    report.agents.single.limits.first
+      ..level = AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_OK
       ..clearUtilization()
       ..clearResetsAt()
       ..clearSeen();
@@ -74,12 +76,14 @@ void main() {
   testWidgets(
     'the window expires while the page is open, not a new allowance',
     (tester) async {
-      final report = busyUsage();
+      final report = claudeLimits();
       final reset = fixtureNow.add(const Duration(minutes: 1));
-      report.limits.first
-        ..status = 'rejected'
+      report.agents.single.limits.first
+        ..level = AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_REACHED
         ..resetsAt = Int64(reset.millisecondsSinceEpoch);
-      report.limits.last.resetsAt = msAgo(const Duration(days: 2));
+      report.agents.single.limits.last.resetsAt = msAgo(
+        const Duration(days: 2),
+      );
       await show(tester, report);
       expect(find.text('Limit reached'), findsOne);
       expect(find.text('Within limit'), findsNothing);
@@ -95,8 +99,46 @@ void main() {
     variant: macAndLinux,
   );
 
+  testWidgets('a stale reading is not healthy even before reset', (
+    tester,
+  ) async {
+    final report = codexLimits(0.25);
+    report.agents.single.limits.single.staleAt = msAgo(
+      const Duration(minutes: 1),
+    );
+    await show(tester, report);
+    expect(find.text('Out of date'), findsOne);
+    await tester.tap(heading);
+    await tester.pumpAndSettle();
+    expect(find.text('Within limit'), findsNothing);
+    expect(find.text('25% used'), findsNothing);
+    expect(find.text('Resets in 3h 00m'), findsOne);
+  });
+
+  testWidgets('named limits sharing a window and unavailable agents', (
+    tester,
+  ) async {
+    final report = codexLimits(0.86);
+    report.agents.single.limits.add(
+      codexLimits(0.42).agents.single.limits.single
+        ..id = 'extra'
+        ..name = 'Extra',
+    );
+    report.agents.add(
+      AccountLimits(
+        agent: 'claude',
+        state: AccountLimitsState.ACCOUNT_LIMITS_STATE_NO_CHAT,
+      ),
+    );
+    await show(tester, report, width: 640);
+    expect(find.text('Codex 5-hour'), findsOne);
+    expect(find.text('Codex 5-hour, Extra'), findsOne);
+    expect(find.text('No chat awake'), findsOne);
+    expectTextInside(tester, 640);
+  }, variant: macAndLinux);
+
   testWidgets('no limit reports leave no group', (tester) async {
-    await show(tester, busyUsage()..limits.clear());
+    await show(tester, GetAccountLimitsResponse());
     expect(find.byKey(const ValueKey('usage-limits')), findsNothing);
     expect(heading, findsNothing);
   });

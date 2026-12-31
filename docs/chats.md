@@ -18,9 +18,9 @@ In **Settings › Usage**, pick a date range and select a total to chart it by d
 
 In **Breakdown**, switch between **Agents**, **Models**, **Projects** and **Chats**. Click a heading to sort, then click again to reverse the order. **Chats** lists up to 20 chats, chosen by cost and then tokens. Sorting changes the order of this list, not which chats it includes. Select a chat to open it.
 
-**Account limits** shows the latest reports, independent of the date range. It opens for a warning or a reached limit. Expand it to see each window, when the agent reported it and the percentage used if available. **Out of date** means the reset time has passed without a newer report. It doesn’t tell you how much is available now.
+**Account limits** shows the latest reports, independent of the date range. It opens for a warning or a reached limit. Expand it to see each window, when the agent reported it and the percentage used if available. **Out of date** means the report is too old or the window has reset. Nushi hides the percentage until a new report arrives. When an agent can’t provide a report, expand **Account limits** to see why.
 
-Nushi asks Claude and Codex for their limits again while **Usage** is open and after a turn, when the last report is more than a few minutes old. It uses their own sign-ins and starts no chat. Claude can only answer while one of its chats is awake and between turns.
+Nushi asks Claude and Codex for their limits again while **Usage** is open and after a turn, when the last report is more than a few minutes old. Updates leave your table sort in place. Nushi uses the agents’ own sign-ins and starts no chat. Claude can only answer while one of its chats is awake and between turns.
 
 **Settings › Usage › Deshi › View costs** groups all saved Deshi sessions by model provider and working folder, including command-line sessions. Each worktree has its own folder. Open **Skill and tool activity** for totals across those sessions. This report covers all dates and excludes deleted sessions. The regular Usage totals above it count turns observed by Nushi in the selected date range. Old turns don’t acquire estimates when prices become available.
 

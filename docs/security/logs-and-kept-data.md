@@ -103,7 +103,7 @@ The daemon keeps how much of their limits Claude's and Codex's accounts have use
 - **Sends:** Nothing of Nushi's own. The agent asks its service with its own login: every 5 minutes at most while the limits show, every 15 as turns end, and once more after a window resets or the login changes. Nushi never starts a sign-in for it.
 - **Limits:**
   - Nushi reads no credential store and holds no token for this.
-  - `GetAccountLimits` and `GetUsage` answer only the local app (macOnly). Paired devices aren't told of `limits_changed`.
+  - `GetAccountLimits` and `GetUsage` answer only the local app (macOnly). Usage reads `GetAccountLimits` when it opens, then each minute and on `limits_changed` until it closes. Paired devices aren't told of `limits_changed`.
   - Logs name the agent and the error, at the first failure of a row. codex-acp-go cuts the service's own reply out of it.
 - **Not covered:** Anyone who can read the daemon's memory can test a guessed email against the digest.
 - **See:** [ADR 0183](../adr/0183-account-limits-are-asked-of-the-agents.md), [`internal/features/usage/refresh.go`](../../internal/features/usage/refresh.go), [`internal/api/limits.go`](../../internal/api/limits.go).

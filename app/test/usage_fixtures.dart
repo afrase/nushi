@@ -32,7 +32,7 @@ String usageDay(int back) =>
     dayKey(DateTime(fixtureNow.year, fixtureNow.month, fixtureNow.day - back));
 
 /// A busy week: Claude, PiG and OpenCode report a cost, Codex and Ante
-/// none; Claude's two limits, the 5-hour one near it.
+/// none.
 GetUsageResponse busyUsage() => GetUsageResponse(
   totals: usageTotals(
     usd: 145.80,
@@ -183,28 +183,38 @@ GetUsageResponse busyUsage() => GetUsageResponse(
   ],
   noCost: ['ante', 'codex'],
   earliest: msAgo(const Duration(days: 23)),
-  limits: [
-    UsageLimit(
+);
+
+/// Claude's latest windows, separate from any date range.
+GetAccountLimitsResponse claudeLimits() => GetAccountLimitsResponse(
+  agents: [
+    AccountLimits(
       agent: 'claude',
-      kind: 'five_hour',
-      status: 'allowed_warning',
-      utilization: 0.86,
-      resetsAt: Int64(
-        fixtureNow
-            .add(const Duration(hours: 1, minutes: 5))
-            .millisecondsSinceEpoch,
-      ),
-      seen: msAgo(const Duration(minutes: 12)),
-    ),
-    UsageLimit(
-      agent: 'claude',
-      kind: 'seven_day',
-      status: 'allowed',
-      utilization: 0.64,
-      resetsAt: Int64(
-        fixtureNow.add(const Duration(days: 4)).millisecondsSinceEpoch,
-      ),
-      seen: msAgo(const Duration(minutes: 12)),
+      state: AccountLimitsState.ACCOUNT_LIMITS_STATE_READ,
+      limits: [
+        AccountLimit(
+          staleAt: msAgo(const Duration(minutes: -18)),
+          window: 'five_hour',
+          level: AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_NEAR,
+          utilization: 0.86,
+          resetsAt: Int64(
+            fixtureNow
+                .add(const Duration(hours: 1, minutes: 5))
+                .millisecondsSinceEpoch,
+          ),
+          seen: msAgo(const Duration(minutes: 12)),
+        ),
+        AccountLimit(
+          staleAt: msAgo(const Duration(minutes: -18)),
+          window: 'seven_day',
+          level: AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_OK,
+          utilization: 0.64,
+          resetsAt: Int64(
+            fixtureNow.add(const Duration(days: 4)).millisecondsSinceEpoch,
+          ),
+          seen: msAgo(const Duration(minutes: 12)),
+        ),
+      ],
     ),
   ],
 );
@@ -494,4 +504,28 @@ GetUsageResponse cachedUsage() => GetUsageResponse(
   ],
   noCost: ['ante', 'codex'],
   earliest: msAgo(const Duration(days: 12)),
+);
+
+/// Codex's five hours, [used] of them.
+GetAccountLimitsResponse codexLimits(double used) => GetAccountLimitsResponse(
+  agents: [
+    AccountLimits(
+      agent: 'codex',
+      state: AccountLimitsState.ACCOUNT_LIMITS_STATE_READ,
+      limits: [
+        AccountLimit(
+          id: 'codex',
+          window: 'primary',
+          windowMinutes: Int64(300),
+          utilization: used,
+          seen: msAgo(const Duration(minutes: 3)),
+          staleAt: msAgo(const Duration(minutes: -27)),
+          resetsAt: msAgo(const Duration(hours: -3)),
+          level: used >= 0.8
+              ? AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_NEAR
+              : AccountLimitLevel.ACCOUNT_LIMIT_LEVEL_OK,
+        ),
+      ],
+    ),
+  ],
 );

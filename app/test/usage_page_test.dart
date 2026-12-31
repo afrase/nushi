@@ -29,10 +29,12 @@ Future<(FakeDaemon, Daemon)> _open(
   WidgetTester tester,
   GetUsageResponse usage, {
   Size size = const Size(1000, 1700),
+  GetAccountLimitsResponse? limits,
   Tokens tokens = Tokens.dark,
 }) async {
   viewport(tester, size); // one pixel a point, as Settings' goldens
   final fake = settingsFake()..usage = usage;
+  if (limits != null) fake.accountLimits = limits;
   final d = await fake.connect(tester);
   await pumpSettings(
     tester,
@@ -347,7 +349,7 @@ void main() {
     for (final g in [...quiet.agents, ...quiet.models, ...quiet.folders]) {
       g.totals.cacheReadTokens = Int64.ZERO;
     }
-    final (_, d) = await _open(tester, quiet);
+    final (_, d) = await _open(tester, quiet, limits: claudeLimits());
     expect(find.byKey(const ValueKey('usage-cached')), findsNothing);
     expect(find.text('Cached'), findsNothing);
     expect(find.byKey(const ValueKey('usage-cached-cell')), findsNothing);
@@ -438,7 +440,7 @@ void main() {
           totals: usageTotals(usd: 1, input: 1000, output: 1000),
         ),
       );
-    final (_, d) = await _open(tester, twins);
+    final (_, d) = await _open(tester, twins, limits: claudeLimits());
     for (final e
         in find
             .descendant(
@@ -511,6 +513,22 @@ void main() {
     d.dispose();
   });
 
+  testWidgets('a limits event preserves the table sort', (tester) async {
+    final (fake, d) = await _open(tester, busyUsage());
+    addTearDown(d.dispose);
+    await tester.tap(find.byKey(const ValueKey('sort-name')));
+    await tester.pumpAndSettle();
+    expect(_names(tester).first, 'Ante');
+    fake
+      ..usage = busyUsage()
+      ..accountLimits = claudeLimits()
+      ..emit(EventsResponse(limitsChanged: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Claude near limit'), findsOne);
+    expect(_names(tester).first, 'Ante');
+    expect(_asked(fake), hasLength(1));
+  });
+
   testWidgets('nothing kept yet: one plain line, nothing else', (tester) async {
     final (_, d) = await _open(tester, emptyUsage());
     expect(
@@ -526,11 +544,8 @@ void main() {
   testWidgets('nothing in the span: it says so, and keeps the limits', (
     tester,
   ) async {
-    final quiet = GetUsageResponse(
-      earliest: msAgo(const Duration(days: 40)),
-      limits: busyUsage().limits,
-    );
-    final (_, d) = await _open(tester, quiet);
+    final quiet = GetUsageResponse(earliest: msAgo(const Duration(days: 40)));
+    final (_, d) = await _open(tester, quiet, limits: claudeLimits());
     expect(find.text('No usage recorded in the last 7 days'), findsOneWidget);
     expect(find.byKey(const ValueKey('usage-limits')), findsOneWidget);
     expect(find.text('Spend by day'), findsNothing);

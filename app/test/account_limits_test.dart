@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,17 +17,6 @@ import 'usage_fixtures.dart';
 // by an older daemon's or the phone's app; that Settings › Usage is such a
 // thing; and how one stands by the clock.
 
-/// Codex's five hours, [used] of them.
-GetAccountLimitsResponse _codex(double used) => GetAccountLimitsResponse(
-  agents: [
-    AccountLimits(
-      agent: 'codex',
-      state: AccountLimitsState.ACCOUNT_LIMITS_STATE_READ,
-      limits: [AccountLimit(id: 'codex', window: 'primary', utilization: used)],
-    ),
-  ],
-);
-
 Iterable<Object> _asked(FakeDaemon fake) =>
     fake.calls.whereType<GetAccountLimitsRequest>();
 
@@ -33,7 +24,7 @@ void main() {
   testWidgets('read again on limits_changed only while it shows', (
     tester,
   ) async {
-    final fake = FakeDaemon([])..accountLimits = _codex(0.42);
+    final fake = FakeDaemon([])..accountLimits = codexLimits(0.42);
     final d = await fake.connect(tester);
     fake.emit(EventsResponse(limitsChanged: true));
     await tester.pumpAndSettle();
@@ -45,7 +36,7 @@ void main() {
     await d.accountLimits.refresh();
     expect(d.accountLimits.agents.single.limits.single.utilization, 0.42);
     fake
-      ..accountLimits = _codex(0.86)
+      ..accountLimits = codexLimits(0.86)
       ..emit(EventsResponse(limitsChanged: true));
     await tester.pumpAndSettle();
     expect(d.accountLimits.agents.single.limits.single.utilization, 0.86);
@@ -75,21 +66,86 @@ void main() {
     expect(find.text('Account limits'), findsNothing);
 
     fake
-      ..usage = busyUsage()
-      ..accountLimits = _codex(0.86)
+      ..accountLimits = codexLimits(0.86)
       ..emit(EventsResponse(limitsChanged: true));
     await tester.pumpAndSettle();
-    expect((_asked(fake).length, reports()), (2, 2));
+    expect((_asked(fake).length, reports()), (2, 1));
+    expect(find.text('Codex 5-hour'), findsOne);
     expect(find.text('86% used'), findsOne);
     await tester.pump(const Duration(minutes: 1));
-    expect((_asked(fake).length, reports()), (3, 2));
+    expect((_asked(fake).length, reports()), (3, 1));
 
     d.closeSettings();
     await tester.pumpAndSettle();
     fake.emit(EventsResponse(limitsChanged: true));
     await tester.pump(const Duration(minutes: 1));
-    expect((_asked(fake).length, reports()), (3, 2));
+    expect((_asked(fake).length, reports()), (3, 1));
   });
+
+  testWidgets(
+    'a sign-out replaces the last warning and no plan hides the row',
+    (tester) async {
+      final fake = settingsFake()..accountLimits = codexLimits(0.86);
+      final d = await fake.connect(tester);
+      addTearDown(d.dispose);
+      await pumpSettings(tester, d, SettingsSection.usage);
+      expect(find.text('86% used'), findsOne);
+      Future<void> update(AccountLimitsState state) async {
+        fake
+          ..accountLimits = GetAccountLimitsResponse(
+            agents: [AccountLimits(agent: 'codex', state: state)],
+          )
+          ..emit(EventsResponse(limitsChanged: true));
+        await tester.pumpAndSettle();
+      }
+
+      await update(AccountLimitsState.ACCOUNT_LIMITS_STATE_SIGNED_OUT);
+      expect(find.text('86% used'), findsNothing);
+      expect(find.text('Signed out'), findsWidgets);
+      await update(AccountLimitsState.ACCOUNT_LIMITS_STATE_NO_PLAN);
+      expect(find.text('Account limits'), findsNothing);
+    },
+  );
+
+  testWidgets('a late usage report does not trigger another limits read', (
+    tester,
+  ) async {
+    final wait = Completer<GetUsageResponse>();
+    final fake = settingsFake()
+      ..on((r) => r is GetUsageRequest ? wait.future : null);
+    final d = await fake.connect(tester);
+    addTearDown(d.dispose);
+    await pumpSettings(tester, d, SettingsSection.usage);
+    d.closeSettings();
+    await tester.pumpAndSettle();
+    final before = _asked(fake).length;
+    wait.complete(busyUsage());
+    await tester.pumpAndSettle();
+    expect(_asked(fake), hasLength(before));
+  });
+
+  for (final legacy in [true, false]) {
+    testWidgets('only an older daemon uses report limits (legacy: $legacy)', (
+      tester,
+    ) async {
+      final fake = FakeDaemon([])
+        ..usage = GetUsageResponse(
+          limits: [
+            UsageLimit(
+              agent: 'claude',
+              kind: 'five_hour',
+              status: 'allowed_warning',
+              utilization: 0.95,
+            ),
+          ],
+        );
+      if (legacy) fake.api = accountLimitsApi - 1;
+      final d = await fake.connect(tester);
+      addTearDown(d.dispose);
+      await pumpSettings(tester, d, SettingsSection.usage);
+      expect(find.text('95% used'), legacy ? findsOne : findsNothing);
+    });
+  }
 
   testWidgets('an older daemon and the phone are never asked', (tester) async {
     final older = FakeDaemon([])..api = accountLimitsApi - 1;
