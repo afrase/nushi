@@ -1,6 +1,7 @@
 import 'package:nushi/composer/composer_code.dart' show paintedSpan;
 import 'package:nushi/connections/prompt_box.dart';
 import 'package:nushi/connections/provider_checks.dart';
+import 'package:nushi/connections/sample_variables.dart';
 import 'package:nushi/connections/template_preview.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -30,6 +31,7 @@ Future<void> showFirstMessageExample(
       PromptBox.unsaved(daemon, 'deshi.prompt') ||
       PromptBox.unsaved(daemon, 'deshi.instructions');
   var plain = sample.plain;
+  var overrides = const <String, String>{};
   Future<String>? result;
   return showDialog(
     context: page,
@@ -39,6 +41,7 @@ Future<void> showFirstMessageExample(
         final t = theme.t;
         final values = {
           for (final f in fields) f.name: plain ? f.plain : f.git,
+          ...overrides,
         };
         void change(bool value) {
           if (value == plain) return;
@@ -56,7 +59,17 @@ Future<void> showFirstMessageExample(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 10,
               children: [
-                TemplateSampleBar((plain: plain, change: change)),
+                if (daemon.daemonApi >= deshiSampleValuesApi)
+                  SampleVariables(
+                    (plain: plain, change: change),
+                    fields,
+                    onChanged: (values) => update(() {
+                      overrides = values;
+                      result = null;
+                    }),
+                  )
+                else
+                  TemplateSampleBar((plain: plain, change: change)),
                 Wrap(
                   spacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -75,9 +88,11 @@ Future<void> showFirstMessageExample(
                     fixed,
                     own,
                     plain: plain,
+                    overrides: overrides,
                   ),
                   builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
+                    if (!snapshot.hasData &&
+                        snapshot.connectionState != ConnectionState.done) {
                       return const Text('Rendering preview…');
                     }
                     if (snapshot.hasError) {
@@ -121,6 +136,7 @@ Future<String> _system(
   String fixed,
   String own, {
   required bool plain,
+  required Map<String, String> overrides,
 }) async {
   Future<String> expand(String text, {required bool system}) async {
     if (text.isEmpty) return '';
@@ -135,6 +151,7 @@ Future<String> _system(
       system: system,
       render: true,
       plain: plain,
+      overrides: overrides,
     );
     if (r.problem.isNotEmpty) throw FormatException('$name: ${r.problem}');
     return r.result;

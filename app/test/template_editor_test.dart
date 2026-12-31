@@ -231,6 +231,72 @@ void main() {
   }, variant: macAndLinux);
 
   testWidgets(
+    'sample variables override both templates until removed or closed',
+    (tester) async {
+      final (fake, d) = await _open(tester);
+      fake.on(
+        (input) => switch (input) {
+          PreviewDeshiPromptRequest(
+            render: true,
+            system: false,
+            :final overrides,
+          ) =>
+            PreviewDeshiPromptResponse(
+              result: overrides['InGit'] == 'false' ? 'Plain.' : 'Git.',
+            ),
+          _ => null,
+        },
+      );
+      await tester.enterText(_own, '{{if .InGit}}Git.{{else}}Plain.{{end}}');
+      await tapInSight(tester, buttonLabeled('Show example'));
+      Future<void> add(String name) async {
+        await tapInSight(tester, buttonLabeled('Add variable'));
+        await tester.enterText(fieldHinted('Filter'), name);
+        await tester.pumpAndSettle();
+        await _key(tester, LogicalKeyboardKey.enter);
+      }
+
+      Finder field(String name, Type type) => find.descendant(
+        of: find.byKey(ValueKey('sample $name')),
+        matching: find.byType(type),
+      );
+      await add('InGit');
+      await tapInSight(tester, field('InGit', Toggle));
+      expect(find.textContaining('\nPlain.'), findsOne);
+      await add('ContextWindow');
+      await tester.enterText(field('ContextWindow', TextField), '98765');
+      await tester.pump(Waits.typing);
+      await add('Folder');
+      await tester.enterText(field('Folder', TextField), '/demo/pond');
+      await tester.pump(Waits.typing);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('cwd: /demo/pond'), findsOne);
+      final calls = fake.calls.whereType<PreviewDeshiPromptRequest>().where(
+        (r) => r.render,
+      );
+      for (final system in [true, false]) {
+        expect(calls.lastWhere((r) => r.system == system).overrides, {
+          'InGit': 'false',
+          'ContextWindow': '98765',
+          'Folder': '/demo/pond',
+        });
+      }
+      await tapInSight(tester, field('InGit', IconTap));
+      expect(find.textContaining('\nGit.'), findsOne);
+      expect(calls.last.overrides.containsKey('InGit'), isFalse);
+      expect(calls.last.overrides['Folder'], '/demo/pond');
+      await tapInSight(tester, buttonLabeled('Done'));
+      await tapInSight(tester, buttonLabeled('Show example'));
+      expect(calls.last.overrides, isEmpty);
+      expect(find.textContaining('cwd: /work/atlas/web'), findsOne);
+      await tapInSight(tester, buttonLabeled('Done'));
+      expect(fake.settingsEdits, isEmpty);
+      await closeView(tester, d);
+    },
+    variant: macAndLinux,
+  );
+
+  testWidgets(
     'Show example identifies a template error without hiding context',
     (tester) async {
       final (fake, d) = await _open(tester);

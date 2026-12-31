@@ -89,7 +89,7 @@ int dataDirOnWeb = 0;
 String? get appFiles => kIsWeb ? null : dataDir;
 
 /// The API version this app was built with (`internal/api.Version`).
-const apiVersion = 206;
+const apiVersion = 207;
 
 /// The oldest daemon API this app works with (ADR 0004): below it the Mac
 /// shows only its Restart screen (`OutdatedScreen`) until the daemon has
@@ -118,6 +118,9 @@ const inspectionApi = 192;
 
 /// The chat list includes the current model, and sidebar.rowShows accepts it.
 const sidebarModelApi = 202;
+
+/// PreviewDeshiPrompt accepts individual sample values.
+const deshiSampleValuesApi = 207;
 
 /// The app's link to nushid. [connected] follows a ping every few seconds;
 /// while connected, daemon events keep [chats] current. When no daemon

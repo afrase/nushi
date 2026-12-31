@@ -6207,6 +6207,10 @@ message PreviewDeshiPromptRequest {
   bool render = 3;
   // Linux outside Git instead of macOS in a Git repository.
   bool plain = 4;
+  // Replace individual sample values by DeshiTemplateField.name for this
+  // render only. Boolean and integer fields use their decimal or true/false
+  // spelling. An empty string overrides a string field. API 207.
+  map<string, string> overrides = 5;
 }
 
 message PreviewDeshiPromptResponse {

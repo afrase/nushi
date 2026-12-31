@@ -456,6 +456,12 @@ void main() {
         await tester.enterText(find.byKey(_own), 'Use metric units.');
         await tapInSight(tester, buttonLabeled('Show example'));
         await look('context');
+        await tapInSight(tester, buttonLabeled('Add variable'));
+        await look('variables');
+        await tapInSight(tester, find.textContaining('.InGit '));
+        await tapInSight(tester, buttonLabeled('Add variable'));
+        await tapInSight(tester, find.textContaining('.ContextWindow '));
+        await look('overrides');
         await tapInSight(tester, buttonLabeled('Done'));
         await tapInSight(tester, buttonLabeled('Template fields'));
         await look('fields');

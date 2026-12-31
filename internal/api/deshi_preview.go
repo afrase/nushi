@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -53,6 +54,51 @@ func templateFields() []*nushiv1.DeshiTemplateField {
 	}
 }
 
+// sampleValues changes only this request's copy. Keep the types that Go
+// template conditions see in a real chat. Never include input in an error.
+func sampleValues(data *prompt.Data, overrides map[string]string) error {
+	if len(overrides) == 0 {
+		return nil
+	}
+	text := map[string]*string{
+		"Folder": &data.Folder, "FolderName": &data.FolderName,
+		"ProjectRoot": &data.ProjectRoot, "ProjectName": &data.ProjectName,
+		"System": &data.System, "OS": &data.OS, "Arch": &data.Arch,
+		"Date": &data.Date, "Time": &data.Time, "Weekday": &data.Weekday,
+		"TimeZone": &data.TimeZone, "Program": &data.Program,
+		"ModelID": &data.ModelID, "ModelName": &data.ModelName,
+	}
+	for name, value := range overrides {
+		switch name {
+		case "InGit", "PruneContext":
+			if value != "true" && value != "false" {
+				return fmt.Errorf("%s must be true or false.", name)
+			}
+			if name == "InGit" {
+				data.InGit = value == "true"
+			} else {
+				data.PruneContext = value == "true"
+			}
+		case "ContextWindow":
+			n, err := strconv.ParseInt(value, 10, 64)
+			if err != nil || n < 0 {
+				return errors.New("ContextWindow must be a whole number of tokens, 0 or more.")
+			}
+			data.ContextWindow = n
+		default:
+			field := text[name]
+			if field == nil {
+				return errors.New("Unknown template field.")
+			}
+			if utf8.RuneCountInString(value) > 1024 {
+				return fmt.Errorf("Use at most 1024 characters for %s.", name)
+			}
+			*field = value
+		}
+	}
+	return nil
+}
+
 // PreviewDeshiPrompt checks a draft as the user types. Only an explicit
 // preview runs it, with the same renderer and limits as a new chat.
 func (s *server) PreviewDeshiPrompt(_ context.Context, req *connect.Request[nushiv1.PreviewDeshiPromptRequest]) (*connect.Response[nushiv1.PreviewDeshiPromptResponse], error) {
@@ -78,7 +124,9 @@ func (s *server) PreviewDeshiPrompt(_ context.Context, req *connect.Request[nush
 		if in.Plain {
 			data = plainExample
 		}
-		out.Result, err = render(strings.TrimSpace(in.Text), data)
+		if err = sampleValues(&data, in.Overrides); err == nil {
+			out.Result, err = render(strings.TrimSpace(in.Text), data)
+		}
 		if !in.System {
 			// Host.instructions drops surrounding blanks after expansion.
 			out.Result = strings.TrimSpace(out.Result)

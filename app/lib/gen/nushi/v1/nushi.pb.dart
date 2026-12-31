@@ -47520,12 +47520,14 @@ class PreviewDeshiPromptRequest extends $pb.GeneratedMessage {
     $core.bool? system,
     $core.bool? render,
     $core.bool? plain,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? overrides,
   }) {
     final result = PreviewDeshiPromptRequest._();
     if (text != null) result.text = text;
     if (system != null) result.system = system;
     if (render != null) result.render = render;
     if (plain != null) result.plain = plain;
+    if (overrides != null) result.overrides.addEntries(overrides);
     return result;
   }
 
@@ -47546,6 +47548,11 @@ class PreviewDeshiPromptRequest extends $pb.GeneratedMessage {
     ..aOB(2, _omitFieldNames ? '' : 'system')
     ..aOB(3, _omitFieldNames ? '' : 'render')
     ..aOB(4, _omitFieldNames ? '' : 'plain')
+    ..m<$core.String, $core.String>(5, _omitFieldNames ? '' : 'overrides',
+        entryClassName: 'PreviewDeshiPromptRequest.OverridesEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('nushi.v1'))
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -47612,6 +47619,12 @@ class PreviewDeshiPromptRequest extends $pb.GeneratedMessage {
   $core.bool hasPlain() => $_has(3);
   @$pb.TagNumber(4)
   void clearPlain() => $_clearField(4);
+
+  /// Replace individual sample values by DeshiTemplateField.name for this
+  /// render only. Boolean and integer fields use their decimal or true/false
+  /// spelling. An empty string overrides a string field. API 207.
+  @$pb.TagNumber(5)
+  $pb.PbMap<$core.String, $core.String> get overrides => $_getMap(4);
 }
 
 class PreviewDeshiPromptResponse extends $pb.GeneratedMessage {

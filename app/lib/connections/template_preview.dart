@@ -11,7 +11,9 @@ typedef TemplateSample = ({bool plain, ValueChanged<bool> change});
 
 /// Choose the example data for a single template or the whole first turn.
 class TemplateSampleBar extends StatelessWidget {
-  const new(this.sample, {super.key});
+  const new(this.sample, {this.extra, super.key});
+
+  final Widget? extra;
 
   final TemplateSample sample;
 
@@ -37,6 +39,7 @@ class TemplateSampleBar extends StatelessWidget {
               ),
           ],
         ),
+        ?extra,
         Text(
           'Sample values only. Nothing is sent to a model.',
           style: theme.ui(t.textMuted, size: 12),

@@ -168,6 +168,8 @@ In a new chat, Deshi puts a `<context>` block before your first message, separat
 
 In **Settings › Model providers › Context**, choose **Show example** to see the complete system prompt and a sample first user message. Deshi fills in both templates, including unsaved edits, with the same [sample values](#template-fields). Switch between a macOS Git repository and a plain Linux folder to see how the prompt and `<environment>` change.
 
+To test a condition, choose **Add variable** and select a template field. For example, turn on `.PruneContext` and try `.ContextWindow` at 127999 and 128000 to test the cutoff in the [trimming example](#template-fields). Each value applies to both templates, even if you switch examples. Other fields keep their sample values. Remove a row with **×** to restore that field, or close the dialog to clear them all. To insert a field in the template itself, use **Template fields** in the editor.
+
 The first user message shows where `<context>` ends and your words begin. The example uses invented data and follows **Include project instructions**. It doesn't save edits, read project files or contact a model.
 
 #### Let Deshi trim old tool results

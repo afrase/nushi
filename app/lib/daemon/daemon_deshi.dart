@@ -10,12 +10,14 @@ extension DaemonDeshi on Daemon {
     required bool system,
     required bool render,
     bool plain = false,
+    Map<String, String> overrides = const {},
   }) => client.previewDeshiPrompt(
     PreviewDeshiPromptRequest(
       text: text,
       system: system,
       render: render,
       plain: plain,
+      overrides: overrides.entries,
     ),
   );
 }
