@@ -18805,6 +18805,7 @@ enum EventsResponse_Kind {
   assistant,
   schedulesChanged,
   todoChanged,
+  limitsChanged,
   notSet
 }
 
@@ -18833,6 +18834,7 @@ class EventsResponse extends $pb.GeneratedMessage {
     Assistant? assistant,
     $core.bool? schedulesChanged,
     $core.bool? todoChanged,
+    $core.bool? limitsChanged,
   }) {
     final result = EventsResponse._();
     if (chatId != null) result.chatId = chatId;
@@ -18858,6 +18860,7 @@ class EventsResponse extends $pb.GeneratedMessage {
     if (assistant != null) result.assistant = assistant;
     if (schedulesChanged != null) result.schedulesChanged = schedulesChanged;
     if (todoChanged != null) result.todoChanged = todoChanged;
+    if (limitsChanged != null) result.limitsChanged = limitsChanged;
     return result;
   }
 
@@ -18893,6 +18896,7 @@ class EventsResponse extends $pb.GeneratedMessage {
     21: EventsResponse_Kind.assistant,
     22: EventsResponse_Kind.schedulesChanged,
     23: EventsResponse_Kind.todoChanged,
+    24: EventsResponse_Kind.limitsChanged,
     0: EventsResponse_Kind.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -18920,7 +18924,8 @@ class EventsResponse extends $pb.GeneratedMessage {
       20,
       21,
       22,
-      23
+      23,
+      24
     ])
     ..aOS(1, _omitFieldNames ? '' : 'chatId')
     ..aOM<ItemEvent>(2, _omitFieldNames ? '' : 'item',
@@ -18958,6 +18963,7 @@ class EventsResponse extends $pb.GeneratedMessage {
         subBuilder: Assistant.$_createMessage)
     ..aOB(22, _omitFieldNames ? '' : 'schedulesChanged')
     ..aOB(23, _omitFieldNames ? '' : 'todoChanged')
+    ..aOB(24, _omitFieldNames ? '' : 'limitsChanged')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -19003,6 +19009,7 @@ class EventsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(21)
   @$pb.TagNumber(22)
   @$pb.TagNumber(23)
+  @$pb.TagNumber(24)
   EventsResponse_Kind whichKind() =>
       _EventsResponse_KindByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(2)
@@ -19026,6 +19033,7 @@ class EventsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(21)
   @$pb.TagNumber(22)
   @$pb.TagNumber(23)
+  @$pb.TagNumber(24)
   void clearKind() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -19295,6 +19303,19 @@ class EventsResponse extends $pb.GeneratedMessage {
   $core.bool hasTodoChanged() => $_has(22);
   @$pb.TagNumber(23)
   void clearTodoChanged() => $_clearField(23);
+
+  /// What is known of the account limits changed, or an agent that was
+  /// asked for them has answered or failed. A client showing them gets
+  /// them again (GetAccountLimits; chat_id is empty). Never sent to a
+  /// paired device. API 209.
+  @$pb.TagNumber(24)
+  $core.bool get limitsChanged => $_getBF(23);
+  @$pb.TagNumber(24)
+  set limitsChanged($core.bool value) => $_setBool(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasLimitsChanged() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearLimitsChanged() => $_clearField(24);
 }
 
 /// A chat's config options, all of them.
@@ -39841,7 +39862,8 @@ class GetUsageResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(8)
   void clearEarliest() => $_clearField(8);
 
-  /// The latest of each account limit an agent reported of itself.
+  /// The account limits as last told, for an app before API 209: a later
+  /// one calls GetAccountLimits.
   @$pb.TagNumber(9)
   $pb.PbList<UsageLimit> get limits => $_getList(8);
 }
@@ -40206,7 +40228,8 @@ class UsageChat extends $pb.GeneratedMessage {
   UsageTotals ensureTotals() => $_ensure(3);
 }
 
-/// An account limit as the agent reported it (Claude's rate limits).
+/// An account limit, as an app before API 209 reads it. AccountLimit says
+/// more.
 class UsageLimit extends $pb.GeneratedMessage {
   factory UsageLimit({
     $core.String? agent,
@@ -40276,8 +40299,8 @@ class UsageLimit extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearAgent() => $_clearField(1);
 
-  /// Its window as the agent names it ("five_hour", "seven_day"); "" when
-  /// it doesn't say.
+  /// Its window in Claude's words ("five_hour", "seven_day"), else in words
+  /// to show, one of each for an agent; "" when it doesn't say.
   @$pb.TagNumber(2)
   $core.String get kind => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -40287,7 +40310,9 @@ class UsageLimit extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearKind() => $_clearField(2);
 
-  /// "allowed", "allowed_warning" or "rejected", as the agent says.
+  /// "allowed", "allowed_warning" or "rejected". From API 209 "" once it
+  /// has reset, as nobody has said yet how the window after it stands, or
+  /// once it is old and nobody said when it resets.
   @$pb.TagNumber(3)
   $core.String get status => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -40297,7 +40322,8 @@ class UsageLimit extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearStatus() => $_clearField(3);
 
-  /// How much of it is used, 0 to 1, when the agent said.
+  /// How much of it is used, 0 to 1, when the agent said. From API 209 not
+  /// once status is "" for its age.
   @$pb.TagNumber(4)
   $core.double get utilization => $_getN(3);
   @$pb.TagNumber(4)
@@ -40326,6 +40352,378 @@ class UsageLimit extends $pb.GeneratedMessage {
   $core.bool hasSeen() => $_has(5);
   @$pb.TagNumber(6)
   void clearSeen() => $_clearField(6);
+}
+
+class GetAccountLimitsRequest extends $pb.GeneratedMessage {
+  factory GetAccountLimitsRequest() => GetAccountLimitsRequest._();
+
+  GetAccountLimitsRequest._();
+
+  factory GetAccountLimitsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAccountLimitsRequest()..mergeFromBuffer(data, registry);
+  factory GetAccountLimitsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAccountLimitsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetAccountLimitsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: GetAccountLimitsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAccountLimitsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAccountLimitsRequest copyWith(
+          void Function(GetAccountLimitsRequest) updates) =>
+      super.copyWith((message) => updates(message as GetAccountLimitsRequest))
+          as GetAccountLimitsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetAccountLimitsRequest() / GetAccountLimitsRequest.new instead')
+  static GetAccountLimitsRequest create() => GetAccountLimitsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetAccountLimitsRequest._();
+  @$core.override
+  GetAccountLimitsRequest createEmptyInstance() => GetAccountLimitsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetAccountLimitsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetAccountLimitsRequest>(
+          GetAccountLimitsRequest.$_createMessage);
+  static GetAccountLimitsRequest? _defaultInstance;
+}
+
+class GetAccountLimitsResponse extends $pb.GeneratedMessage {
+  factory GetAccountLimitsResponse({
+    $core.Iterable<AccountLimits>? agents,
+  }) {
+    final result = GetAccountLimitsResponse._();
+    if (agents != null) result.agents.addAll(agents);
+    return result;
+  }
+
+  GetAccountLimitsResponse._();
+
+  factory GetAccountLimitsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAccountLimitsResponse()..mergeFromBuffer(data, registry);
+  factory GetAccountLimitsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAccountLimitsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetAccountLimitsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: GetAccountLimitsResponse.$_createMessage)
+    ..pPM<AccountLimits>(1, _omitFieldNames ? '' : 'agents',
+        subBuilder: AccountLimits.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAccountLimitsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAccountLimitsResponse copyWith(
+          void Function(GetAccountLimitsResponse) updates) =>
+      super.copyWith((message) => updates(message as GetAccountLimitsResponse))
+          as GetAccountLimitsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetAccountLimitsResponse() / GetAccountLimitsResponse.new instead')
+  static GetAccountLimitsResponse create() => GetAccountLimitsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetAccountLimitsResponse._();
+  @$core.override
+  GetAccountLimitsResponse createEmptyInstance() =>
+      GetAccountLimitsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetAccountLimitsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetAccountLimitsResponse>(
+          GetAccountLimitsResponse.$_createMessage);
+  static GetAccountLimitsResponse? _defaultInstance;
+
+  /// In the app's order. An agent that isn't installed, or that can't say
+  /// its account's limits, isn't among them.
+  @$pb.TagNumber(1)
+  $pb.PbList<AccountLimits> get agents => $_getList(0);
+}
+
+/// What is known of the limits of the account an agent is signed in to.
+/// Whether two agents share an account isn't known.
+class AccountLimits extends $pb.GeneratedMessage {
+  factory AccountLimits({
+    $core.String? agent,
+    AccountLimitsState? state,
+    $core.bool? refreshing,
+    $core.Iterable<AccountLimit>? limits,
+  }) {
+    final result = AccountLimits._();
+    if (agent != null) result.agent = agent;
+    if (state != null) result.state = state;
+    if (refreshing != null) result.refreshing = refreshing;
+    if (limits != null) result.limits.addAll(limits);
+    return result;
+  }
+
+  AccountLimits._();
+
+  factory AccountLimits.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountLimits()..mergeFromBuffer(data, registry);
+  factory AccountLimits.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountLimits()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountLimits',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: AccountLimits.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'agent')
+    ..aE<AccountLimitsState>(2, _omitFieldNames ? '' : 'state',
+        enumValues: AccountLimitsState.values)
+    ..aOB(3, _omitFieldNames ? '' : 'refreshing')
+    ..pPM<AccountLimit>(4, _omitFieldNames ? '' : 'limits',
+        subBuilder: AccountLimit.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountLimits clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountLimits copyWith(void Function(AccountLimits) updates) =>
+      super.copyWith((message) => updates(message as AccountLimits))
+          as AccountLimits;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AccountLimits() / AccountLimits.new instead')
+  static AccountLimits create() => AccountLimits._();
+  static $pb.GeneratedMessage $_createMessage() => AccountLimits._();
+  @$core.override
+  AccountLimits createEmptyInstance() => AccountLimits._();
+  @$core.pragma('dart2js:noInline')
+  static AccountLimits getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AccountLimits>(
+          AccountLimits.$_createMessage);
+  static AccountLimits? _defaultInstance;
+
+  /// As Agent.name.
+  @$pb.TagNumber(1)
+  $core.String get agent => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set agent($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAgent() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAgent() => $_clearField(1);
+
+  /// How the last read went: why there may be nothing newer. Whether a
+  /// limit still counts is each one's own (AccountLimit.stale_at).
+  @$pb.TagNumber(2)
+  AccountLimitsState get state => $_getN(1);
+  @$pb.TagNumber(2)
+  set state(AccountLimitsState value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasState() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearState() => $_clearField(2);
+
+  /// The agent is being asked now: limits_changed follows.
+  @$pb.TagNumber(3)
+  $core.bool get refreshing => $_getBF(2);
+  @$pb.TagNumber(3)
+  set refreshing($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRefreshing() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRefreshing() => $_clearField(3);
+
+  /// The plan's own first, a shorter window before a longer one.
+  @$pb.TagNumber(4)
+  $pb.PbList<AccountLimit> get limits => $_getList(3);
+}
+
+/// How much of a limit was used in one window of time when it was last
+/// seen. How it stands now goes by the client's clock, as time passes with
+/// no event:
+///  - From stale_at on it isn't how things stand any more. It may show with
+///    its age (seen), as neither healthy nor needing attention.
+///  - From resets_at on, its window is over as well, and nothing is known of
+///    the next one: utilization mustn't show, nor 0 in its place.
+///  - Before both, level says how it stands.
+/// id and window together tell one of an agent's limits from another.
+class AccountLimit extends $pb.GeneratedMessage {
+  factory AccountLimit({
+    $core.String? id,
+    $core.String? name,
+    $core.String? window,
+    $fixnum.Int64? windowMinutes,
+    AccountLimitLevel? level,
+    $core.double? utilization,
+    $fixnum.Int64? resetsAt,
+    $fixnum.Int64? seen,
+    $fixnum.Int64? staleAt,
+  }) {
+    final result = AccountLimit._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (window != null) result.window = window;
+    if (windowMinutes != null) result.windowMinutes = windowMinutes;
+    if (level != null) result.level = level;
+    if (utilization != null) result.utilization = utilization;
+    if (resetsAt != null) result.resetsAt = resetsAt;
+    if (seen != null) result.seen = seen;
+    if (staleAt != null) result.staleAt = staleAt;
+    return result;
+  }
+
+  AccountLimit._();
+
+  factory AccountLimit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountLimit()..mergeFromBuffer(data, registry);
+  factory AccountLimit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountLimit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountLimit',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: AccountLimit.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOS(3, _omitFieldNames ? '' : 'window')
+    ..aInt64(4, _omitFieldNames ? '' : 'windowMinutes')
+    ..aE<AccountLimitLevel>(5, _omitFieldNames ? '' : 'level',
+        enumValues: AccountLimitLevel.values)
+    ..aD(6, _omitFieldNames ? '' : 'utilization')
+    ..aInt64(7, _omitFieldNames ? '' : 'resetsAt')
+    ..aInt64(8, _omitFieldNames ? '' : 'seen')
+    ..aInt64(9, _omitFieldNames ? '' : 'staleAt')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountLimit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountLimit copyWith(void Function(AccountLimit) updates) =>
+      super.copyWith((message) => updates(message as AccountLimit))
+          as AccountLimit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AccountLimit() / AccountLimit.new instead')
+  static AccountLimit create() => AccountLimit._();
+  static $pb.GeneratedMessage $_createMessage() => AccountLimit._();
+  @$core.override
+  AccountLimit createEmptyInstance() => AccountLimit._();
+  @$core.pragma('dart2js:noInline')
+  static AccountLimit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AccountLimit>(
+          AccountLimit.$_createMessage);
+  static AccountLimit? _defaultInstance;
+
+  /// The limit as the agent names it: an account can have several.
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  /// What to call it beside its window ("Opus"); "" for the plan's own.
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  /// The window as the agent names it ("five_hour", "primary"). To show,
+  /// window_minutes says more. "individual" is Codex's limit on what the
+  /// user may spend; "" is the limit as a whole, of no window.
+  @$pb.TagNumber(3)
+  $core.String get window => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set window($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasWindow() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearWindow() => $_clearField(3);
+
+  /// How long the window is (300, 10080); 0 when the agent didn't say.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get windowMinutes => $_getI64(3);
+  @$pb.TagNumber(4)
+  set windowMinutes($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasWindowMinutes() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearWindowMinutes() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  AccountLimitLevel get level => $_getN(4);
+  @$pb.TagNumber(5)
+  set level(AccountLimitLevel value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLevel() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLevel() => $_clearField(5);
+
+  /// How much of it is used, 0 to 1; absent when the agent didn't say, and
+  /// once the window is over.
+  @$pb.TagNumber(6)
+  $core.double get utilization => $_getN(5);
+  @$pb.TagNumber(6)
+  set utilization($core.double value) => $_setDouble(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasUtilization() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearUtilization() => $_clearField(6);
+
+  /// When the window ends (ms); 0 when the agent didn't say.
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get resetsAt => $_getI64(6);
+  @$pb.TagNumber(7)
+  set resetsAt($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasResetsAt() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearResetsAt() => $_clearField(7);
+
+  /// When the agent said it (ms).
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get seen => $_getI64(7);
+  @$pb.TagNumber(8)
+  set seen($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSeen() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSeen() => $_clearField(8);
+
+  /// Until when it counts as how things stand (ms): always set, and never
+  /// after resets_at. One that is reached or 80% used counts until it
+  /// resets, as what is used of a window only grows.
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get staleAt => $_getI64(8);
+  @$pb.TagNumber(9)
+  set staleAt($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasStaleAt() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearStaleAt() => $_clearField(9);
 }
 
 class GetAssistantRequest extends $pb.GeneratedMessage {
@@ -49264,6 +49662,18 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, GetUsageRequest request) =>
       _client.invoke<GetUsageResponse>(
           ctx, 'NushiService', 'GetUsage', request, GetUsageResponse());
+
+  /// How much of their limits the accounts the agents are signed in to have
+  /// used (ADR 0183), for each installed agent that can say. It answers at
+  /// once with what is known; what is old is asked for again meanwhile, and
+  /// limits_changed says when that has ended. A client calls it as it shows
+  /// the limits, each minute while it does, and on limits_changed: how
+  /// often an agent is asked is the daemon's to say. This computer's only.
+  /// API 209.
+  $async.Future<GetAccountLimitsResponse> getAccountLimits(
+          $pb.ClientContext? ctx, GetAccountLimitsRequest request) =>
+      _client.invoke<GetAccountLimitsResponse>(ctx, 'NushiService',
+          'GetAccountLimits', request, GetAccountLimitsResponse());
 
   /// Desktop only. Text from the chat log is read on explicit request.
   $async.Future<InspectSessionResponse> inspectSession(

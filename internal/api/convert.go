@@ -105,6 +105,8 @@ func toProto(e model.Event, refs bool) *nushiv1.EventsResponse {
 		out.Kind = &nushiv1.EventsResponse_SchedulesChanged{SchedulesChanged: true}
 	case e.TodoChanged:
 		out.Kind = &nushiv1.EventsResponse_TodoChanged{TodoChanged: true}
+	case e.LimitsChanged:
+		out.Kind = &nushiv1.EventsResponse_LimitsChanged{LimitsChanged: true}
 	}
 	return out
 }

@@ -665,6 +665,14 @@ service NushiService {
   // limits agents reported. The Mac's only: it names project folders and
   // chats' titles, which the phone has no page for. API 126.
   rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
+  // How much of their limits the accounts the agents are signed in to have
+  // used (ADR 0183), for each installed agent that can say. It answers at
+  // once with what is known; what is old is asked for again meanwhile, and
+  // limits_changed says when that has ended. A client calls it as it shows
+  // the limits, each minute while it does, and on limits_changed: how
+  // often an agent is asked is the daemon's to say. This computer's only.
+  // API 209.
+  rpc GetAccountLimits(GetAccountLimitsRequest) returns (GetAccountLimitsResponse);
 
   // Desktop only. Text from the chat log is read on explicit request.
   rpc InspectSession(InspectSessionRequest) returns (InspectSessionResponse);
@@ -3015,6 +3023,11 @@ message EventsResponse {
     // or the user's, or the day turned at 04:00. A client showing it
     // lists it again (ListTodo; chat_id is empty; API 173).
     bool todo_changed = 23;
+    // What is known of the account limits changed, or an agent that was
+    // asked for them has answered or failed. A client showing them gets
+    // them again (GetAccountLimits; chat_id is empty). Never sent to a
+    // paired device. API 209.
+    bool limits_changed = 24;
   }
 }
 
@@ -5387,7 +5400,8 @@ message GetUsageResponse {
   repeated string no_cost = 7;
   // When the first turn kept ended, of all (ms); 0 when none is.
   int64 earliest = 8;
-  // The latest of each account limit an agent reported of itself.
+  // The account limits as last told, for an app before API 209: a later
+  // one calls GetAccountLimits.
   repeated UsageLimit limits = 9;
 }
 
@@ -5423,20 +5437,108 @@ message UsageChat {
   UsageTotals totals = 4;
 }
 
-// An account limit as the agent reported it (Claude's rate limits).
+// An account limit, as an app before API 209 reads it. AccountLimit says
+// more.
 message UsageLimit {
   string agent = 1;
-  // Its window as the agent names it ("five_hour", "seven_day"); "" when
-  // it doesn't say.
+  // Its window in Claude's words ("five_hour", "seven_day"), else in words
+  // to show, one of each for an agent; "" when it doesn't say.
   string kind = 2;
-  // "allowed", "allowed_warning" or "rejected", as the agent says.
+  // "allowed", "allowed_warning" or "rejected". From API 209 "" once it
+  // has reset, as nobody has said yet how the window after it stands, or
+  // once it is old and nobody said when it resets.
   string status = 3;
-  // How much of it is used, 0 to 1, when the agent said.
+  // How much of it is used, 0 to 1, when the agent said. From API 209 not
+  // once status is "" for its age.
   optional double utilization = 4;
   // When it resets (ms); 0 when not said.
   int64 resets_at = 5;
   // When the agent reported it (ms).
   int64 seen = 6;
+}
+
+message GetAccountLimitsRequest {}
+
+message GetAccountLimitsResponse {
+  // In the app's order. An agent that isn't installed, or that can't say
+  // its account's limits, isn't among them.
+  repeated AccountLimits agents = 1;
+}
+
+// What is known of the limits of the account an agent is signed in to.
+// Whether two agents share an account isn't known.
+message AccountLimits {
+  // As Agent.name.
+  string agent = 1;
+  // How the last read went: why there may be nothing newer. Whether a
+  // limit still counts is each one's own (AccountLimit.stale_at).
+  AccountLimitsState state = 2;
+  // The agent is being asked now: limits_changed follows.
+  bool refreshing = 3;
+  // The plan's own first, a shorter window before a longer one.
+  repeated AccountLimit limits = 4;
+}
+
+enum AccountLimitsState {
+  // Not read since the daemon started: the limits are those it kept.
+  ACCOUNT_LIMITS_STATE_UNSPECIFIED = 0;
+  ACCOUNT_LIMITS_STATE_READ = 1;
+  // The agent has no login, and so no limits.
+  ACCOUNT_LIMITS_STATE_SIGNED_OUT = 2;
+  // The login has no plan with limits: an API key, another provider. A
+  // limit may still come, of a chat whose project has another login.
+  ACCOUNT_LIMITS_STATE_NO_PLAN = 3;
+  // The agent's CLI is too old to say. A limit may still come, told with a
+  // turn.
+  ACCOUNT_LIMITS_STATE_UNSUPPORTED = 4;
+  // Only the agent of a chat that is awake can say, and none is awake.
+  ACCOUNT_LIMITS_STATE_NO_CHAT = 5;
+  // The last read failed. The daemon tries again, less and less often.
+  ACCOUNT_LIMITS_STATE_FAILED = 6;
+}
+
+// How much of a limit was used in one window of time when it was last
+// seen. How it stands now goes by the client's clock, as time passes with
+// no event:
+//  - From stale_at on it isn't how things stand any more. It may show with
+//    its age (seen), as neither healthy nor needing attention.
+//  - From resets_at on, its window is over as well, and nothing is known of
+//    the next one: utilization mustn't show, nor 0 in its place.
+//  - Before both, level says how it stands.
+// id and window together tell one of an agent's limits from another.
+message AccountLimit {
+  // The limit as the agent names it: an account can have several.
+  string id = 1;
+  // What to call it beside its window ("Opus"); "" for the plan's own.
+  string name = 2;
+  // The window as the agent names it ("five_hour", "primary"). To show,
+  // window_minutes says more. "individual" is Codex's limit on what the
+  // user may spend; "" is the limit as a whole, of no window.
+  string window = 3;
+  // How long the window is (300, 10080); 0 when the agent didn't say.
+  int64 window_minutes = 4;
+  AccountLimitLevel level = 5;
+  // How much of it is used, 0 to 1; absent when the agent didn't say, and
+  // once the window is over.
+  optional double utilization = 6;
+  // When the window ends (ms); 0 when the agent didn't say.
+  int64 resets_at = 7;
+  // When the agent said it (ms).
+  int64 seen = 8;
+  // Until when it counts as how things stand (ms): always set, and never
+  // after resets_at. One that is reached or 80% used counts until it
+  // resets, as what is used of a window only grows.
+  int64 stale_at = 9;
+}
+
+enum AccountLimitLevel {
+  // Not said, or the window is over.
+  ACCOUNT_LIMIT_LEVEL_UNSPECIFIED = 0;
+  ACCOUNT_LIMIT_LEVEL_OK = 1;
+  // 80% of it is used, or the agent warns of it.
+  ACCOUNT_LIMIT_LEVEL_NEAR = 2;
+  // All of it is used, or the agent says it stops the user.
+  ACCOUNT_LIMIT_LEVEL_REACHED = 3;
 }
 
 message GetAssistantRequest {}

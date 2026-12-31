@@ -27,13 +27,17 @@ type claudes struct {
 	mu    sync.Mutex
 	fakes []*claudetest.Fake
 	specs []claudeagent.Spec // how the Go agent started each
+	plan  string             // get_usage's answer from the claudes started next, on a baker's login; "" is claudes too old to say
 }
 
 // spawn starts a fake claude that answers initialize and any other
 // request, and each prompt with an echo (the Go agent's turn starts
 // there), a streamed answer, its result and claude going idle.
 func (c *claudes) spawn(ctx context.Context, s claudeagent.Spec) (*claudeagent.Proc, error) {
-	ok := `{"type":"control_response","response":{"subtype":"success","request_id":"$req","response":{}}}`
+	answers := func(with string) string {
+		return `{"type":"control_response","response":{"subtype":"success","request_id":"$req","response":` + with + `}}`
+	}
+	ok := answers("{}")
 	turn := strings.Join([]string{
 		`{"type":"user","uuid":"$uuid","message":{"role":"user","content":"…"},"isReplay":true}`,
 		`{"type":"stream_event","event":{"type":"message_start","message":{"id":"msg_$uuid","model":"claude-sonnet-5-5","usage":{"input_tokens":5}}}}`,
@@ -43,12 +47,17 @@ func (c *claudes) spawn(ctx context.Context, s claudeagent.Spec) (*claudeagent.P
 		`{"type":"system","subtype":"session_state_changed","state":"idle"}`,
 	}, "\n")
 	f := claudetest.New()
-	f.Respond(`{"type":"control_request","request":{"subtype":"initialize"}}`, ok)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	hello := ok
+	if c.plan != "" {
+		hello = answers(`{"capabilities":["get_usage_detached_v1"],"account":{"email":"baker@example.com","subscriptionType":"Claude Max","apiProvider":"firstParty"}}`)
+		f.Respond(`{"type":"control_request","request":{"subtype":"get_usage"}}`, answers(c.plan))
+	}
+	f.Respond(`{"type":"control_request","request":{"subtype":"initialize"}}`, hello)
 	f.Respond(`{"type":"user"}`, turn)
 	f.Respond(`{"type":"control_request"}`, ok)
-	c.mu.Lock()
 	c.fakes, c.specs = append(c.fakes, f), append(c.specs, s)
-	c.mu.Unlock()
 	return f.Spawn(ctx, s)
 }
 

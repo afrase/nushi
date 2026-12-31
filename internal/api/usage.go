@@ -12,12 +12,15 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// Usage sums what the chats' turns used (internal/features/usage, ADR
-// 0136).
+// Usage sums what the chats' turns used and keeps the agents' account
+// limits (internal/features/usage, ADR 0136 and 0183).
 type Usage interface {
 	// Report sums the turns that ended at from or later (zero: all of
-	// them), days counted in the daemon's time zone.
+	// them), days counted in the daemon's time zone. It asks no agent.
 	Report(ctx context.Context, from time.Time) (model.UsageReport, error)
+	// AccountLimits is what is known of each agent's account limits, at
+	// once; what is old is asked for again.
+	AccountLimits() []model.AccountLimits
 }
 
 // GetUsage is this computer's only (macOnly): the page names project

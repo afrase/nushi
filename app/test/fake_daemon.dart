@@ -404,6 +404,9 @@ class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
   /// until a test sets it.
   GetUsageResponse usage = GetUsageResponse();
 
+  /// What GetAccountLimits answers (ADR 0183): no agent that can say.
+  GetAccountLimitsResponse accountLimits = GetAccountLimitsResponse();
+
   /// What GetMemory answers: a footprint as a Mac's or Linux's daemon
   /// reads it, every time (internal/api/memory.go). Null: refused as
   /// Unimplemented, as by a daemon on a system whose processes it
@@ -759,6 +762,7 @@ class FakeDaemon with Refusals, FakeAssistant, FakeTodo implements Transport {
               null => GetProjectIconResponse(),
             },
           GetUsageRequest() => usage,
+          GetAccountLimitsRequest() => accountLimits,
           GetRemoteRequest() => GetRemoteResponse(remote: remote),
           GetPushKeyRequest() => GetPushKeyResponse(key: pushKey),
           // A worktree chat's folder is in git, on its branch; any other

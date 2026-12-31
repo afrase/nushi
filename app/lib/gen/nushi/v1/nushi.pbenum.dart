@@ -268,5 +268,91 @@ class DevServerState extends $pb.ProtobufEnum {
   const DevServerState._(super.value, super.name);
 }
 
+class AccountLimitsState extends $pb.ProtobufEnum {
+  /// Not read since the daemon started: the limits are those it kept.
+  static const AccountLimitsState ACCOUNT_LIMITS_STATE_UNSPECIFIED =
+      AccountLimitsState._(
+          0, _omitEnumNames ? '' : 'ACCOUNT_LIMITS_STATE_UNSPECIFIED');
+  static const AccountLimitsState ACCOUNT_LIMITS_STATE_READ =
+      AccountLimitsState._(
+          1, _omitEnumNames ? '' : 'ACCOUNT_LIMITS_STATE_READ');
+
+  /// The agent has no login, and so no limits.
+  static const AccountLimitsState ACCOUNT_LIMITS_STATE_SIGNED_OUT =
+      AccountLimitsState._(
+          2, _omitEnumNames ? '' : 'ACCOUNT_LIMITS_STATE_SIGNED_OUT');
+
+  /// The login has no plan with limits: an API key, another provider. A
+  /// limit may still come, of a chat whose project has another login.
+  static const AccountLimitsState ACCOUNT_LIMITS_STATE_NO_PLAN =
+      AccountLimitsState._(
+          3, _omitEnumNames ? '' : 'ACCOUNT_LIMITS_STATE_NO_PLAN');
+
+  /// The agent's CLI is too old to say. A limit may still come, told with a
+  /// turn.
+  static const AccountLimitsState ACCOUNT_LIMITS_STATE_UNSUPPORTED =
+      AccountLimitsState._(
+          4, _omitEnumNames ? '' : 'ACCOUNT_LIMITS_STATE_UNSUPPORTED');
+
+  /// Only the agent of a chat that is awake can say, and none is awake.
+  static const AccountLimitsState ACCOUNT_LIMITS_STATE_NO_CHAT =
+      AccountLimitsState._(
+          5, _omitEnumNames ? '' : 'ACCOUNT_LIMITS_STATE_NO_CHAT');
+
+  /// The last read failed. The daemon tries again, less and less often.
+  static const AccountLimitsState ACCOUNT_LIMITS_STATE_FAILED =
+      AccountLimitsState._(
+          6, _omitEnumNames ? '' : 'ACCOUNT_LIMITS_STATE_FAILED');
+
+  static const $core.List<AccountLimitsState> values = <AccountLimitsState>[
+    ACCOUNT_LIMITS_STATE_UNSPECIFIED,
+    ACCOUNT_LIMITS_STATE_READ,
+    ACCOUNT_LIMITS_STATE_SIGNED_OUT,
+    ACCOUNT_LIMITS_STATE_NO_PLAN,
+    ACCOUNT_LIMITS_STATE_UNSUPPORTED,
+    ACCOUNT_LIMITS_STATE_NO_CHAT,
+    ACCOUNT_LIMITS_STATE_FAILED,
+  ];
+
+  static final $core.List<AccountLimitsState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static AccountLimitsState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const AccountLimitsState._(super.value, super.name);
+}
+
+class AccountLimitLevel extends $pb.ProtobufEnum {
+  /// Not said, or the window is over.
+  static const AccountLimitLevel ACCOUNT_LIMIT_LEVEL_UNSPECIFIED =
+      AccountLimitLevel._(
+          0, _omitEnumNames ? '' : 'ACCOUNT_LIMIT_LEVEL_UNSPECIFIED');
+  static const AccountLimitLevel ACCOUNT_LIMIT_LEVEL_OK =
+      AccountLimitLevel._(1, _omitEnumNames ? '' : 'ACCOUNT_LIMIT_LEVEL_OK');
+
+  /// 80% of it is used, or the agent warns of it.
+  static const AccountLimitLevel ACCOUNT_LIMIT_LEVEL_NEAR =
+      AccountLimitLevel._(2, _omitEnumNames ? '' : 'ACCOUNT_LIMIT_LEVEL_NEAR');
+
+  /// All of it is used, or the agent says it stops the user.
+  static const AccountLimitLevel ACCOUNT_LIMIT_LEVEL_REACHED =
+      AccountLimitLevel._(
+          3, _omitEnumNames ? '' : 'ACCOUNT_LIMIT_LEVEL_REACHED');
+
+  static const $core.List<AccountLimitLevel> values = <AccountLimitLevel>[
+    ACCOUNT_LIMIT_LEVEL_UNSPECIFIED,
+    ACCOUNT_LIMIT_LEVEL_OK,
+    ACCOUNT_LIMIT_LEVEL_NEAR,
+    ACCOUNT_LIMIT_LEVEL_REACHED,
+  ];
+
+  static final $core.List<AccountLimitLevel?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static AccountLimitLevel? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const AccountLimitLevel._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

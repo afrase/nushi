@@ -512,6 +512,9 @@ const (
 	NushiServiceLinkChatPullProcedure = "/nushi.v1.NushiService/LinkChatPull"
 	// NushiServiceGetUsageProcedure is the fully-qualified name of the NushiService's GetUsage RPC.
 	NushiServiceGetUsageProcedure = "/nushi.v1.NushiService/GetUsage"
+	// NushiServiceGetAccountLimitsProcedure is the fully-qualified name of the NushiService's
+	// GetAccountLimits RPC.
+	NushiServiceGetAccountLimitsProcedure = "/nushi.v1.NushiService/GetAccountLimits"
 	// NushiServiceInspectSessionProcedure is the fully-qualified name of the NushiService's
 	// InspectSession RPC.
 	NushiServiceInspectSessionProcedure = "/nushi.v1.NushiService/InspectSession"
@@ -1256,6 +1259,14 @@ type NushiServiceClient interface {
 	// limits agents reported. The Mac's only: it names project folders and
 	// chats' titles, which the phone has no page for. API 126.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// How much of their limits the accounts the agents are signed in to have
+	// used (ADR 0183), for each installed agent that can say. It answers at
+	// once with what is known; what is old is asked for again meanwhile, and
+	// limits_changed says when that has ended. A client calls it as it shows
+	// the limits, each minute while it does, and on limits_changed: how
+	// often an agent is asked is the daemon's to say. This computer's only.
+	// API 209.
+	GetAccountLimits(context.Context, *connect.Request[v1.GetAccountLimitsRequest]) (*connect.Response[v1.GetAccountLimitsResponse], error)
 	// Desktop only. Text from the chat log is read on explicit request.
 	InspectSession(context.Context, *connect.Request[v1.InspectSessionRequest]) (*connect.Response[v1.InspectSessionResponse], error)
 	// Read totals across stored Deshi logs only when explicitly requested.
@@ -2419,6 +2430,12 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(nushiServiceMethods.ByName("GetUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		getAccountLimits: connect.NewClient[v1.GetAccountLimitsRequest, v1.GetAccountLimitsResponse](
+			httpClient,
+			baseURL+NushiServiceGetAccountLimitsProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("GetAccountLimits")),
+			connect.WithClientOptions(opts...),
+		),
 		inspectSession: connect.NewClient[v1.InspectSessionRequest, v1.InspectSessionResponse](
 			httpClient,
 			baseURL+NushiServiceInspectSessionProcedure,
@@ -2772,6 +2789,7 @@ type nushiServiceClient struct {
 	findChatPull            *connect.Client[v1.FindChatPullRequest, v1.FindChatPullResponse]
 	linkChatPull            *connect.Client[v1.LinkChatPullRequest, v1.LinkChatPullResponse]
 	getUsage                *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	getAccountLimits        *connect.Client[v1.GetAccountLimitsRequest, v1.GetAccountLimitsResponse]
 	inspectSession          *connect.Client[v1.InspectSessionRequest, v1.InspectSessionResponse]
 	getDeshiSpending        *connect.Client[v1.GetDeshiSpendingRequest, v1.GetDeshiSpendingResponse]
 	getAssistant            *connect.Client[v1.GetAssistantRequest, v1.GetAssistantResponse]
@@ -3673,6 +3691,11 @@ func (c *nushiServiceClient) GetUsage(ctx context.Context, req *connect.Request[
 	return c.getUsage.CallUnary(ctx, req)
 }
 
+// GetAccountLimits calls nushi.v1.NushiService.GetAccountLimits.
+func (c *nushiServiceClient) GetAccountLimits(ctx context.Context, req *connect.Request[v1.GetAccountLimitsRequest]) (*connect.Response[v1.GetAccountLimitsResponse], error) {
+	return c.getAccountLimits.CallUnary(ctx, req)
+}
+
 // InspectSession calls nushi.v1.NushiService.InspectSession.
 func (c *nushiServiceClient) InspectSession(ctx context.Context, req *connect.Request[v1.InspectSessionRequest]) (*connect.Response[v1.InspectSessionResponse], error) {
 	return c.inspectSession.CallUnary(ctx, req)
@@ -4479,6 +4502,14 @@ type NushiServiceHandler interface {
 	// limits agents reported. The Mac's only: it names project folders and
 	// chats' titles, which the phone has no page for. API 126.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// How much of their limits the accounts the agents are signed in to have
+	// used (ADR 0183), for each installed agent that can say. It answers at
+	// once with what is known; what is old is asked for again meanwhile, and
+	// limits_changed says when that has ended. A client calls it as it shows
+	// the limits, each minute while it does, and on limits_changed: how
+	// often an agent is asked is the daemon's to say. This computer's only.
+	// API 209.
+	GetAccountLimits(context.Context, *connect.Request[v1.GetAccountLimitsRequest]) (*connect.Response[v1.GetAccountLimitsResponse], error)
 	// Desktop only. Text from the chat log is read on explicit request.
 	InspectSession(context.Context, *connect.Request[v1.InspectSessionRequest]) (*connect.Response[v1.InspectSessionResponse], error)
 	// Read totals across stored Deshi logs only when explicitly requested.
@@ -5638,6 +5669,12 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(nushiServiceMethods.ByName("GetUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nushiServiceGetAccountLimitsHandler := connect.NewUnaryHandler(
+		NushiServiceGetAccountLimitsProcedure,
+		svc.GetAccountLimits,
+		connect.WithSchema(nushiServiceMethods.ByName("GetAccountLimits")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nushiServiceInspectSessionHandler := connect.NewUnaryHandler(
 		NushiServiceInspectSessionProcedure,
 		svc.InspectSession,
@@ -6162,6 +6199,8 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceLinkChatPullHandler.ServeHTTP(w, r)
 		case NushiServiceGetUsageProcedure:
 			nushiServiceGetUsageHandler.ServeHTTP(w, r)
+		case NushiServiceGetAccountLimitsProcedure:
+			nushiServiceGetAccountLimitsHandler.ServeHTTP(w, r)
 		case NushiServiceInspectSessionProcedure:
 			nushiServiceInspectSessionHandler.ServeHTTP(w, r)
 		case NushiServiceGetDeshiSpendingProcedure:
@@ -6923,6 +6962,10 @@ func (UnimplementedNushiServiceHandler) LinkChatPull(context.Context, *connect.R
 
 func (UnimplementedNushiServiceHandler) GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.GetUsage is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) GetAccountLimits(context.Context, *connect.Request[v1.GetAccountLimitsRequest]) (*connect.Response[v1.GetAccountLimitsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.GetAccountLimits is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) InspectSession(context.Context, *connect.Request[v1.InspectSessionRequest]) (*connect.Response[v1.InspectSessionResponse], error) {

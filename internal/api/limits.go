@@ -1,13 +1,57 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 	"github.com/afrase/nushi/internal/model"
 )
+
+// GetAccountLimits is this computer's only (macOnly), as GetUsage is.
+func (s *server) GetAccountLimits(context.Context, *connect.Request[nushiv1.GetAccountLimitsRequest]) (*connect.Response[nushiv1.GetAccountLimitsResponse], error) {
+	out, now := &nushiv1.GetAccountLimitsResponse{}, time.Now()
+	for _, a := range s.Usage.AccountLimits() {
+		p := &nushiv1.AccountLimits{Agent: a.Agent, State: limitsStates[a.State], Refreshing: a.Refreshing}
+		for _, l := range a.Limits {
+			p.Limits = append(p.Limits, limitProto(l, now))
+		}
+		out.Agents = append(out.Agents, p)
+	}
+	return connect.NewResponse(out), nil
+}
+
+var limitsStates = map[model.LimitsState]nushiv1.AccountLimitsState{
+	model.LimitsUnread:      nushiv1.AccountLimitsState_ACCOUNT_LIMITS_STATE_UNSPECIFIED,
+	model.LimitsRead:        nushiv1.AccountLimitsState_ACCOUNT_LIMITS_STATE_READ,
+	model.LimitsSignedOut:   nushiv1.AccountLimitsState_ACCOUNT_LIMITS_STATE_SIGNED_OUT,
+	model.LimitsNone:        nushiv1.AccountLimitsState_ACCOUNT_LIMITS_STATE_NO_PLAN,
+	model.LimitsUnsupported: nushiv1.AccountLimitsState_ACCOUNT_LIMITS_STATE_UNSUPPORTED,
+	model.LimitsNoChat:      nushiv1.AccountLimitsState_ACCOUNT_LIMITS_STATE_NO_CHAT,
+	model.LimitsFailed:      nushiv1.AccountLimitsState_ACCOUNT_LIMITS_STATE_FAILED,
+}
+
+var limitLevels = map[model.LimitLevel]nushiv1.AccountLimitLevel{
+	model.LimitUnknown: nushiv1.AccountLimitLevel_ACCOUNT_LIMIT_LEVEL_UNSPECIFIED,
+	model.LimitOK:      nushiv1.AccountLimitLevel_ACCOUNT_LIMIT_LEVEL_OK,
+	model.LimitNear:    nushiv1.AccountLimitLevel_ACCOUNT_LIMIT_LEVEL_NEAR,
+	model.LimitReached: nushiv1.AccountLimitLevel_ACCOUNT_LIMIT_LEVEL_REACHED,
+}
+
+// limitProto is l as it stands now. Once its window has reset, how it stood
+// is left out, so no client can take it for how the next window stands.
+func limitProto(l model.Limit, now time.Time) *nushiv1.AccountLimit {
+	out := &nushiv1.AccountLimit{Id: l.ID, Name: l.Name, Window: l.Kind, WindowMinutes: int64(l.Window / time.Minute),
+		ResetsAt: unixMs(l.ResetsAt), Seen: unixMs(l.Seen), StaleAt: unixMs(l.StaleAt())}
+	if !l.Reset(now) {
+		out.Level, out.Utilization = limitLevels[l.Level()], l.Utilization
+	}
+	return out
+}
 
 // olderLimits are limits for an app before API 209. It knows them by agent
 // and window alone, so a second one of the same name is left out, and it

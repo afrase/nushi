@@ -3452,6 +3452,30 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// How much of their limits the accounts the agents are signed in to have
+  /// used (ADR 0183), for each installed agent that can say. It answers at
+  /// once with what is known; what is old is asked for again meanwhile, and
+  /// limits_changed says when that has ended. A client calls it as it shows
+  /// the limits, each minute while it does, and on limits_changed: how
+  /// often an agent is asked is the daemon's to say. This computer's only.
+  /// API 209.
+  Future<nushiv1nushi.GetAccountLimitsResponse> getAccountLimits(
+    nushiv1nushi.GetAccountLimitsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.getAccountLimits,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Desktop only. Text from the chat log is read on explicit request.
   Future<nushiv1nushi.InspectSessionResponse> inspectSession(
     nushiv1nushi.InspectSessionRequest input, {
