@@ -80,9 +80,17 @@ mac() {
   [ -f "$app/Contents/Info.plist" ] || fail "$app isn't a Mac app"
   [ -x "$helper/Contents/MacOS/nushid" ] || fail "no $helper/Contents/MacOS/nushid"
   [ ! -e "$app/Contents/MacOS/nushid" ] || fail "nushid still in Contents/MacOS"
-  # What users' Macs run, whichever kind built it (an Intel one can: release.yml).
-  archs=$(lipo -archs "$helper/Contents/MacOS/nushid") || fail "nushid isn't a Mac program"
-  [ "$archs" = arm64 ] || fail "nushid is built for $archs, not arm64"
+  # What users' Macs run, and nothing for Intel, whichever kind built it (an
+  # Intel one can: release.yml). The Makefile says so for nushid,
+  # app/pubspec.yaml for what Flutter builds.
+  arm64_only "$helper/Contents/MacOS/nushid"
+  arm64_only "$app/Contents/MacOS/$(key "$app" CFBundleExecutable)"
+  for part in "$app"/Contents/Frameworks/*.framework; do
+    arm64_only "$part/$(basename "$part" .framework)"
+  done
+  for part in "$app"/Contents/Frameworks/*.dylib; do
+    [ ! -e "$part" ] || arm64_only "$part"
+  done
   [ "$(key "$helper" CFBundleIdentifier)" = com.nushihq.Nushi.daemon ] || fail "helper's bundle id"
   [ "$(key "$helper" CFBundleExecutable)" = nushid ] || fail "helper's executable"
   [ "$(key "$helper" LSBackgroundOnly)" = true ] || fail "helper isn't background-only"
@@ -113,6 +121,12 @@ mac() {
     echo "check-bundle: every part is signed with the certificate whose SHA-256 is $want"
   fi
   echo "check-bundle: $app is laid out and signed"
+}
+
+# arm64_only checks that the program or library $1 is built for arm64 alone.
+arm64_only() {
+  archs=$(lipo -archs "$1") || fail "$1 isn't a Mac program"
+  [ "$archs" = arm64 ] || fail "$1 is built for $archs, not arm64 alone"
 }
 
 # signed_by checks that the part $1 has arm64 code signed with the
