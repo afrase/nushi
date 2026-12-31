@@ -453,6 +453,7 @@ void main() {
         await look('none');
         await tapInSight(tester, find.textContaining('input tokens'));
         await look('tokens');
+        await tester.enterText(find.byKey(_own), 'Use metric units.');
         await tapInSight(tester, buttonLabeled('Show example'));
         await look('context');
         await tapInSight(tester, buttonLabeled('Done'));

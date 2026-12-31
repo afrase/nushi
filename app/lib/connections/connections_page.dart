@@ -11,6 +11,7 @@ import 'package:nushi/connections/provider_choices.dart';
 import 'package:nushi/connections/provider_help.dart';
 import 'package:nushi/connections/provider_kind.dart';
 import 'package:nushi/connections/provider_row.dart';
+import 'package:nushi/connections/template_preview.dart';
 import 'package:nushi/controls/menu.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/daemon.dart';
@@ -73,6 +74,11 @@ class _Providers extends StatefulWidget {
 class _ProvidersState extends State<_Providers> {
   late final _checks = ProviderChecks.of(widget.daemon);
   late final _plan = ChatGptSignIn.of(widget.daemon);
+
+  // Keep the example, template previews and completion labels in sync.
+  bool _plain = false;
+  TemplateSample get _sample =>
+      (plain: _plain, change: (value) => setState(() => _plain = value));
 
   /// As last listed, by an earlier visit until this one has its own; null
   /// before any.
@@ -399,7 +405,7 @@ class _ProvidersState extends State<_Providers> {
           actions: actions,
           children: rows,
         ),
-        if (_apis) DeshiContext(widget.daemon),
+        if (_apis) DeshiContext(widget.daemon, sample: _sample),
         if (widget.daemon.daemonApi case > 0 && < deshiPromptApi)
           SettingsGroup(
             title: 'Instructions',
@@ -413,6 +419,7 @@ class _ProvidersState extends State<_Providers> {
         else
           DeshiInstructions(
             widget.daemon,
+            sample: _sample,
             deshis: _apis ? _checks.deshisPrompt : null,
             nushis: _checks.prompt,
             fields: _checks.templateFields,

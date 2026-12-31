@@ -166,7 +166,9 @@ Under **Edit › Models**, **Choose a model** sets the API, context and reply li
 
 In a new chat, Deshi puts a `<context>` block before your first message, separate from the system prompt. It includes the chat folder, system, start date, [MCP server names](mcp-and-skills.md#deshi) and [skills](mcp-and-skills.md#skills-in-deshi) with short descriptions. A chat linked to Jira includes just the issue key in `<jira>`. Existing chats and their forks keep their original layout.
 
-In **Settings › Model providers › Context**, choose **Show example** to see the format with sample data. The example follows **Include project instructions**. It doesn't read project files or contact a model.
+In **Settings › Model providers › Context**, choose **Show example** to see the complete system prompt and a sample first user message. Deshi fills in both templates, including unsaved edits, with the same [sample values](#template-fields). Switch between a macOS Git repository and a plain Linux folder to see how the prompt and `<environment>` change.
+
+The first user message shows where `<context>` ends and your words begin. The example uses invented data and follows **Include project instructions**. It doesn't save edits, read project files or contact a model.
 
 #### Let Deshi trim old tool results
 

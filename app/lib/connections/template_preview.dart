@@ -9,6 +9,43 @@ import 'package:nushi/theme/theme.dart';
 /// Both boxes use the same sample, including the completion labels.
 typedef TemplateSample = ({bool plain, ValueChanged<bool> change});
 
+/// Choose the example data for a single template or the whole first turn.
+class TemplateSampleBar extends StatelessWidget {
+  const new(this.sample, {super.key});
+
+  final TemplateSample sample;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = NushiTheme.of(context);
+    final t = theme.t;
+    const git = 'macOS, Git repository';
+    const plain = 'Linux, plain folder';
+    return Wrap(
+      spacing: 12,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        MenuButton(
+          label: sample.plain ? plain : git,
+          entries: [
+            for (final option in [git, plain])
+              MenuEntry(
+                option,
+                checked: sample.plain == (option == plain),
+                onPick: () => sample.change(option == plain),
+              ),
+          ],
+        ),
+        Text(
+          'Sample values only. Nothing is sent to a model.',
+          style: theme.ui(t.textMuted, size: 12),
+        ),
+      ],
+    );
+  }
+}
+
 class PreviewButton extends StatelessWidget {
   const new({required this.open, required this.toggle, super.key});
 
@@ -67,34 +104,11 @@ class _TemplatePreviewState extends State<TemplatePreview> {
   Widget build(BuildContext context) {
     final theme = NushiTheme.of(context);
     final t = theme.t;
-    const git = 'macOS, Git repository';
-    const plain = 'Linux, plain folder';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            MenuButton(
-              label: widget.sample.plain ? plain : git,
-              entries: [
-                for (final option in [git, plain])
-                  MenuEntry(
-                    option,
-                    checked: widget.sample.plain == (option == plain),
-                    onPick: () => widget.sample.change(option == plain),
-                  ),
-              ],
-            ),
-            Text(
-              'Sample values only. Nothing is sent to a model.',
-              style: theme.ui(t.textMuted, size: 12),
-            ),
-          ],
-        ),
+        TemplateSampleBar(widget.sample),
         FutureBuilder(
           future: _preview,
           builder: (context, snapshot) {

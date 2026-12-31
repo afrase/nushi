@@ -74,6 +74,13 @@ class PromptBox extends StatefulWidget {
   static ValueNotifier<String?> draft(Daemon daemon, String setting) =>
       (_typed[daemon] ??= {})[setting] ??= ValueNotifier(null);
 
+  /// The draft, saved template or default, even when the box is folded.
+  static String source(Daemon daemon, String setting, {String standard = ''}) {
+    final saved = daemon.settingsFile.value?.values[setting];
+    final text = draft(daemon, setting).value ?? jsonOrNull(saved ?? 'null');
+    return text is String && text.trim().isNotEmpty ? text : standard;
+  }
+
   /// Whether something typed for [setting] waits to be saved.
   static bool unsaved(Daemon daemon, String setting) =>
       draft(daemon, setting).value != null;

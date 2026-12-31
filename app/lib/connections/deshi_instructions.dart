@@ -30,6 +30,7 @@ const _own = 'deshi.instructions';
 class DeshiInstructions extends StatefulWidget {
   const new(
     this.daemon, {
+    required this.sample,
     required this.deshis,
     required this.nushis,
     required this.fields,
@@ -37,6 +38,7 @@ class DeshiInstructions extends StatefulWidget {
   });
 
   final Daemon daemon;
+  final TemplateSample sample;
 
   /// The editable default and Nushi's fixed text from the daemon; empty
   /// before. [deshis] is null with a daemon that can't replace it.
@@ -54,10 +56,6 @@ class DeshiInstructions extends StatefulWidget {
 
 class _DeshiInstructionsState extends State<DeshiInstructions> {
   bool _preview = false;
-  bool _plain = false;
-
-  TemplateSample get _sample =>
-      (plain: _plain, change: (value) => setState(() => _plain = value));
 
   @override
   Widget build(BuildContext context) => SettingsGroup(
@@ -85,7 +83,7 @@ class _DeshiInstructionsState extends State<DeshiInstructions> {
     ],
     children: [
       if (widget.deshis case final deshis?)
-        _SystemPrompt(widget.daemon, deshis, widget._fields, _sample),
+        _SystemPrompt(widget.daemon, deshis, widget._fields, widget.sample),
       _Nushis(widget.nushis),
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -105,7 +103,7 @@ class _DeshiInstructionsState extends State<DeshiInstructions> {
             _own,
             fields: widget._fields,
             preview: _preview,
-            sample: _sample,
+            sample: widget.sample,
             lines: const (4, 14),
             footer: (text) => PromptTokens(
               widget.daemon,
