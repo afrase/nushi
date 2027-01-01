@@ -126,11 +126,11 @@ Change tile… › Choose image… opens the system file panel. This is the only
 - **Sends:** Nothing reaches the daemon, agents or network.
 - **Limits:**
   - The app requires a regular file. It checks the 16 MB limit before and after reading.
-  - `imageKind` in `images.dart` checks bytes regardless of name. It accepts the full PNG signature, JPEG, GIF (87a or 89a) and WebP. It excludes SVG.
+  - `imageKind` in `prepare_image.dart` checks bytes regardless of name. It accepts the full PNG signature, JPEG, GIF (87a or 89a) and WebP. It excludes SVG.
   - The same check determines which prompt images pass unchanged.
   - Flutter must decode the image. The dialog explains refusals.
   - The app ignores malformed names in `app.json`. Stored names cannot cause reads or removals outside `tiles/`.
-- **See:** [ADR 0112](../adr/0112-project-tiles.md), [`tile_images.dart`](../../app/lib/projects/tile_images.dart), [`images.dart`](../../app/lib/images/images.dart).
+- **See:** [ADR 0112](../adr/0112-project-tiles.md), [`tile_images.dart`](../../app/lib/projects/tile_images.dart), [`prepare_image.dart`](../../app/lib/images/prepare_image.dart).
 
 ### A tile image's memory
 

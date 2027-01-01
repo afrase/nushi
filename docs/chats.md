@@ -376,9 +376,11 @@ Attach with **⌘U**, drop or paste. Use `@` for file and folder paths.
 | Images combined | 20 MB. Agents may reject messages above about 22 MB. |
 | Phone upload | 8 MB per file, 100 MB retained per chat. Oldest files go first. |
 
-Supported images travel as images. Other desktop files travel as [links to their current locations](adr/0091-attached-files-go-as-links.md). Claude asks before reading outside the chat folder. If an agent can't accept a pasted picture, Nushi warns you. A copied URL or text with a picture representation pastes as text.
+On desktop and phone, a thumbnail means the agent will receive the image with your message. A file card means the agent will receive a link instead.
 
-The phone uploads complete files to the daemon's data folder. They stay until deletion of the chat or eviction at the limit. If an [older daemon](adr/0004-connect-over-unix-socket.md) refuses uploads, update it on the Mac.
+On desktop, file cards link to the [original files](adr/0091-attached-files-go-as-links.md). Claude asks before reading outside the chat folder. If an agent can't accept a pasted picture, Nushi warns you. A copied URL or text with a picture representation pastes as text.
+
+For file cards, the phone uploads a copy of each file to the daemon's data folder. The copies stay until deletion of the chat or eviction at the limit. If an [older daemon](adr/0004-connect-over-unix-socket.md) refuses uploads, update it on the Mac.
 
 Sent file chips open supported files inside the chat folder. Other chips reveal the file in Finder.
 
