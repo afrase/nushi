@@ -45,6 +45,7 @@ const (
 	DeshisModelsDev           = "deshi.modelsDev"
 	DeshisPruneContext        = "deshi.pruneContext"
 	DeshisProjectInstructions = "deshi.projectInstructions"
+	DeshisLivePlans           = "deshi.livePlans"
 )
 
 // The settings for chats' generated titles (ADR 0182), newer than the old file
@@ -205,6 +206,9 @@ func (f *File) DeshiPruneContext() bool { return boolOf(f.values(), DeshisPruneC
 
 // DeshiProjectInstructions says whether to include project files automatically.
 func (f *File) DeshiProjectInstructions() bool { return boolOf(f.values(), DeshisProjectInstructions) }
+
+// DeshiLivePlans says whether Deshi can create or update a live checklist.
+func (f *File) DeshiLivePlans() bool { return boolOf(f.values(), DeshisLivePlans) }
 
 // TitleMaker is the agent that makes new chats' titles, and the model as that
 // agent names it (Deshi's has its connection in front); "" while titles are off

@@ -25,7 +25,8 @@ func TestThePlanToolIsFound(t *testing.T) {
 	_, err := g.ask(sid, "m-1", "Hello")
 	testcheck.NoErr(t, err)
 	sent := g.sent()
-	if first, _, _ := strings.Cut(planTool.Description, " Each call"); !strings.Contains(sent, "- update_plan: "+first) {
+	if first, _, _ := strings.Cut(planTool.Description, "\n"); !strings.Contains(sent, "- update_plan: "+first) ||
+		!strings.Contains(first, "only for large changes") || !strings.Contains(first, "Do not use it for questions, investigations or small changes") {
 		t.Errorf("the list doesn't say when to call it: %s", sent)
 	}
 	if !strings.Contains(sent, `\"enum\":[\"pending\",\"in_progress\",\"completed\"]`) && !strings.Contains(sent, `\\\"enum\\\":[\\\"pending\\\"`) {

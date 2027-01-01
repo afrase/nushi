@@ -684,5 +684,13 @@
     "description": "Deshi sends AGENTS.md or CLAUDE.md to the model when a chat starts, moves or compacts. The assistant keeps its own instructions.",
     "row": "Model providers › Include project instructions",
     "program": "daemon"
+  },
+  {
+    "id": "deshi.livePlans",
+    "type": "boolean",
+    "default": true,
+    "description": "Deshi can show a checklist above the message box for large changes. Turning this off stops new plans and updates in open chats too.",
+    "row": "Model providers › Let Deshi show live plans",
+    "program": "daemon"
   }
 ]

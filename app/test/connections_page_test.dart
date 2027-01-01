@@ -21,7 +21,11 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/main.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/settings/settings_file.dart'
-    show deshiApisApi, deshiProjectInstructionsApi, deshiPruningApi;
+    show
+        deshiApisApi,
+        deshiLivePlansApi,
+        deshiProjectInstructionsApi,
+        deshiPruningApi;
 import 'package:nushi/settings/settings_rows.dart';
 
 import 'connections_fixture.dart';
@@ -432,6 +436,43 @@ void main() {
     fake.settingsChanged();
     await tester.pumpAndSettle();
     expect(on(id), isFalse);
+    await closeView(tester, d);
+  }, variant: macAndLinux);
+
+  testWidgets('Deshi live plans are on unless turned off', (tester) async {
+    const id = 'deshi.livePlans';
+    final fake = settingsFake();
+    fake.answer = FakeConnections(bakeryAndGarden()).over(fake.answer);
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    final toggle = find.descendant(
+      of: find.byWidgetPredicate((w) => w is SettingsRow && w.setting == id),
+      matching: find.byType(SettingsSwitch),
+    );
+    expect(find.text('Let Deshi show live plans'), findsOne);
+    expect(tester.widget<SettingsSwitch>(toggle).value, isTrue);
+    await tapInSight(tester, toggle);
+    expect(fake.settingsValues[id], 'false');
+    expect(tester.widget<SettingsSwitch>(toggle).value, isFalse);
+    expect(find.byKey(const ValueKey('setting-changed $id')), findsOne);
+    fake.settingsValues.remove(id);
+    fake.settingsChanged();
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsSwitch>(toggle).value, isTrue);
+    await closeView(tester, d);
+  }, variant: macAndLinux);
+
+  testWidgets('an older daemon cannot disable Deshi live plans', (
+    tester,
+  ) async {
+    final fake = FakeDaemon([])
+      ..answer = FakeConnections(bakeryAndGarden()).answer
+      ..api = deshiLivePlansApi - 1;
+    final d = await fake.connect(tester);
+    await pumpSettings(tester, d, SettingsSection.connections);
+    expect(d.settingsFile.knows('deshi.livePlans'), isFalse);
+    expect(find.text('Let Deshi show live plans'), findsNothing);
+    expect(find.textContaining('to change Deshi’s live plans'), findsOne);
     await closeView(tester, d);
   }, variant: macAndLinux);
 

@@ -92,7 +92,7 @@ For "Folder not trusted", start a new Deshi chat in the folder. Check the server
 
 ### Nushi's tools
 
-Nushi supplies its own MCP server to Claude, Codex, Freehand and OpenCode sessions. Deshi gets the same tools inside the daemon, plus `ask` for [question cards](chats.md#answer-a-question) and `update_plan` for [its plan](chats.md#plans-tools-and-timing). The tools for other chats are in beta.
+Nushi supplies its own MCP server to Claude, Codex, Freehand and OpenCode sessions. Deshi gets the same tools inside the daemon, plus `ask` for [question cards](chats.md#answer-a-question) and, by default, `update_plan` for [live plans](agent-setup.md#let-deshi-show-live-plans). The tools for other chats are in beta.
 
 | Task | Tools |
 | --- | --- |

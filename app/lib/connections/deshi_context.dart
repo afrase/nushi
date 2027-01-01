@@ -61,6 +61,10 @@ class DeshiContext extends StatelessWidget {
           OlderDaemonRow(daemon, to: 'let Deshi trim old tool results')
         else
           ProviderSwitchRow(daemon, 'deshi.pruneContext'),
+        if (api > 0 && api < deshiLivePlansApi)
+          OlderDaemonRow(daemon, to: 'change Deshi’s live plans')
+        else
+          ProviderSwitchRow(daemon, 'deshi.livePlans'),
       ],
     );
   }

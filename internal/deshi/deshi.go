@@ -60,6 +60,7 @@ type Wishes struct {
 	Prompt              func() string            // replaces the default for new chats in Nushi
 	Instructions        func() string            // after it and Nushi's part
 	ProjectInstructions func(folder string) bool // whether to load AGENTS.md or CLAUDE.md
+	LivePlans           func() bool              // whether to offer the live checklist
 	PruneContext        func() bool              // whether the model may omit old tool outputs
 	ModelsDev           func() bool              // whether models are looked up on models.dev
 	Catalog             string                   // the address of that list (ModelsDev); "" for none

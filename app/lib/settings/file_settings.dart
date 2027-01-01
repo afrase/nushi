@@ -280,6 +280,9 @@ const Set<String> settingsOfChatTitlesApi = {
   'chats.titleModel',
 };
 
+/// The settings the daemon knows only from `deshiLivePlansApi` on.
+const Set<String> settingsOfDeshiLivePlansApi = {'deshi.livePlans'};
+
 /// [text]'s comma-separated words as a list, blanks around each and empty
 /// ones left out: a list setting kept in `app.json` as one line.
 List<String> commaList(String text) => [
@@ -320,4 +323,5 @@ final List<DaemonFileSetting> daemonFileSettings = [
   (id: 'deshi.modelsDev', value: null),
   (id: 'deshi.pruneContext', value: null),
   (id: 'deshi.projectInstructions', value: null),
+  (id: 'deshi.livePlans', value: null),
 ];
