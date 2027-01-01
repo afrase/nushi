@@ -184,17 +184,18 @@ func (h *Host) limit() int64 {
 	return 1000
 }
 
-// emit writes an event; logged ones are saved for a resume to replay.
+// emit logs and writes events in the same order. Save each event before
+// the client can act on it: after TurnEnd it may start the next turn.
 func (h *Host) emit(parent string, ev any, logged bool) {
 	b, _ := json.Marshal(map[string]any{"timestamp": time.Now().UTC(), "id": "evt_x", "event": ev, "parent": parent})
 	h.wmu.Lock()
-	_, _ = h.w.Write(append(b, '\n'))
-	h.wmu.Unlock()
+	defer h.wmu.Unlock()
 	if logged && h.s != nil {
 		h.store.mu.Lock()
 		h.s.log = append(h.s.log, string(b))
 		h.store.mu.Unlock()
 	}
+	_, _ = h.w.Write(append(b, '\n'))
 }
 
 func (h *Host) info() map[string]any {
