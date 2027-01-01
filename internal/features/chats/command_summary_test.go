@@ -68,3 +68,52 @@ func TestCommandActivity(t *testing.T) {
 		}
 	}
 }
+
+func TestCompoundCommandActivity(t *testing.T) {
+	for script, want := range map[string]string{
+		`cd garden; cat src/bed.go | head; rg bulbs src; cat src/seed.go | sed -n '5,25p'; rg rows src`:                                                               "Read bed.go and seed.go, 2 searches",
+		`cd garden; sed -n '3,7p' src/bed.go; sed -n '18,24p' src/bed.go; sed -n '1,12p' src/seed.go; rg -n 'grow|plant' src | grep -v _test | head -20; rg rows src`: "Read bed.go and seed.go, 3 searches",
+		`cd garden; sed -n '1,10p' src/bed.go; sed -n '11,20p' src/seed.go; sed -n '10p' src/water.go; rg sprouts src | head; rg buds src/*.go`:                       "Read bed.go and 2 more files, Search for sprouts in src, rg",
+		`cd garden; cat src/bed.go; rg sprouts | custom; head -n 4 src/seed.go`:                                                                                       "Read bed.go, rg | custom, Read seed.go",
+		`cat bed.go; cat seed.go | sed -n '1p;w output'`:                                                                                                              "Read bed.go, cat | sed",
+		`cat bed.go; cat seed.go | sed -n '1p' other.go`:                                                                                                              "Read bed.go, cat | sed",
+		`cat bed.go; rg seeds | grep sprouts other.go`:                                                                                                                "Read bed.go, rg | grep",
+		`cat bed.go; rg seeds | grep "$term"`:                                                                                                                         "Read bed.go, rg | grep",
+		`cat bed.go; rg seeds | grep sprouts > matches`:                                                                                                               "Read bed.go, rg | grep",
+		`cat bed.go; rg seeds && rm seed.go`:                                                                                                                          "Read bed.go, rg && rm",
+		`cat bed.go; "$tool" args`:                                                                                                                                    "Read bed.go, Shell script",
+		`cat bed.go; sed -i 's/pink/red/' seed.go; cat water.go`:                                                                                                      "Read bed.go, sed, Read water.go",
+		`cd garden && cat bed.go | sed -n '1,10p' && rg rows src | grep -n seed`:                                                                                      "Read bed.go, 2 searches",
+		`cat bed.go | sed -n '1p;w output'`:                                                                                                                           "cat | sed",
+		`cat bed.go | sed -n '1p' > seed.go`:                                                                                                                          "cat | sed",
+		`rg rows src | grep -- '$seed'`:                                                                                                                               "2 searches",
+		`rg rows src | rg --pre custom bed`:                                                                                                                           "rg | rg",
+		`rg rows src | grep seed | sh`:                                                                                                                                "rg | grep | sh",
+		`rg rows src |& grep seed`:                                                                                                                                    "rg |& grep",
+		`cat bed.go | sed -n '1p' && rm bed.go`:                                                                                                                       "cat | sed && rm",
+		`cat bed.go; cat seed.go && rm seed.go; cat water.go`:                                                                                                         "Read bed.go, cat && rm, Read water.go",
+		strings.Repeat("date; ", 30):                                                                                                                                  scriptLabel,
+	} {
+		if got := commandSummary(parseShell(script), ""); got != want {
+			t.Errorf("%q: got %q, want %q", script, got, want)
+		}
+	}
+}
+
+func TestCompoundCommandDescription(t *testing.T) {
+	it := model.Item{Kind: model.ToolCall, ToolKind: "execute", Title: "Run", Status: "completed",
+		Input: `{"command":"cd garden; cat bed.go; rg seeds src", "description":"Check the garden layout"}`}
+	if label, _ := InspectCall(&it); label != "Check the garden layout" {
+		t.Errorf("compound label = %q", label)
+	}
+	it.CommandDescription = "Publish\ngarden changes"
+	it.Input = `{"command":"git push && gh pr create"}`
+	label, actions := InspectCall(&it)
+	if label != "Publish garden changes" || !actions.Push || actions.Creates != 1 || recordedCommand(it.Input) != "git push && gh pr create" {
+		t.Errorf("label = %q, actions = %+v, recorded = %q", label, actions, recordedCommand(it.Input))
+	}
+	it.Input = `{"command":"cd garden; go test ./beds"}`
+	if label, _ := InspectCall(&it); label != "go test ./beds" {
+		t.Errorf("single task label = %q", label)
+	}
+}

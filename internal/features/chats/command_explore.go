@@ -20,39 +20,55 @@ var (
 	searchFlags = regexp.MustCompile(`^-[nHiIsSvFwxlLoUuN]+$`)
 )
 
-func (e *exploration) add(a []string) bool {
-	args := a[1:]
-	switch a[0] {
+// Other sed programs can edit files, run commands or write output even without -i.
+func printOnly(args []string) bool {
+	return len(args) >= 2 && args[0] == "-n" && printRanges.MatchString(args[1])
+}
+
+func readRule(c commandNode) []commandStep {
+	if len(c.args) == 0 {
+		return nil
+	}
+	args := c.args[1:]
+	switch c.args[0] {
 	case "cat":
 	case "head", "tail":
 		args = afterLimit(args)
 	case "sed":
-		// Only numeric print ranges. Other programs can edit files,
-		// run commands or write output even without -i.
-		if len(args) < 3 || args[0] != "-n" || !printRanges.MatchString(args[1]) {
-			return false
+		if !printOnly(args) {
+			return nil
 		}
 		args = args[2:]
-	case "rg", "grep":
-		label := searchLabel(args)
-		if label == "" {
-			return false
-		}
-		e.searches++
-		e.search = label
-		return true
 	default:
-		return false
+		return nil
 	}
 	if len(args) == 0 || !plainTargets(args) {
-		return false
+		return nil
 	}
-	for _, file := range args {
+	return []commandStep{{files: args}}
+}
+
+func searchRule(c commandNode) []commandStep {
+	if len(c.args) == 0 || (c.args[0] != "rg" && c.args[0] != "grep") {
+		return nil
+	}
+	label := searchWords(searchOperands(c.args[1:]))
+	if label == "" {
+		return nil
+	}
+	return []commandStep{{search: label}}
+}
+
+func (e *exploration) add(step commandStep) {
+	if step.search != "" {
+		e.searches++
+		e.search = step.search
+	}
+	for _, file := range step.files {
 		if !slices.Contains(e.files, file) {
 			e.files = append(e.files, file)
 		}
 	}
-	return true
 }
 
 func plainTargets(args []string) bool {
@@ -70,7 +86,7 @@ func plainTarget(file string) bool {
 
 // Only skip options whose arity is known. Otherwise a glob or a context
 // count could be mistaken for the query.
-func searchLabel(args []string) string {
+func searchOperands(args []string) []string {
 	var words []string
 	for len(args) > 0 {
 		flag := args[0]
@@ -87,14 +103,14 @@ func searchLabel(args []string) string {
 		case searchFlags.MatchString(flag), flag == "--hidden", flag == "--no-heading", flag == "--fixed-strings":
 		case flag == "-g", flag == "--glob", flag == "-t", flag == "--type", flag == "-C", flag == "-A", flag == "-B", flag == "-m":
 			if len(args) == 0 {
-				return ""
+				return nil
 			}
 			args = args[1:]
 		default:
-			return ""
+			return nil
 		}
 	}
-	return searchWords(words)
+	return words
 }
 
 func searchWords(args []string) string {

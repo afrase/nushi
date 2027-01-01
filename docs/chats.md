@@ -83,9 +83,11 @@ Reopen a question to inspect answers without resending them.
 
 ### Plans, tools and timing
 
-Open a run to see its calls in order. A command row names files, searches and test targets when Nushi recognizes them. Reading several ranges of one file counts once. A single search shows the query and scope. A chain of searches shows a count. A trailing `| head` or `| tail` that only limits output stays out of the label. Other commands can show a short outline. The label describes the request, not which branches ran. Open the row to read the recorded command. If the input is unavailable or cut short, Nushi falls back to the agent's title, which can be incomplete.
+Open a run to see its calls in order. A command row names files, searches and test targets when Nushi recognizes them. For a sequence of commands, it can show the agent’s description instead. Open the row to read the recorded command. The label describes the request, not which branches ran. If the input is unavailable or cut short, Nushi falls back to the agent's title, which can be incomplete.
 
-Python rows name the script or module. For inline Python, the label shows a line count and, when available, the agent’s description, a leading `#` comment or a filename mentioned in the code. A mention does not mean the script read or changed that file. For other scripts Nushi can show the agent’s description when it can’t identify the steps. New Deshi chats can supply descriptions. Existing chats keep their original tools.
+Reading several ranges of one file counts once. A single search shows the query and scope. Multiple searches show a count, including searches in a pipeline. Filters such as `| head`, `| tail` and `| sed -n '1,20p'` that only select lines stay out of the label. An unfamiliar pipeline can show a short outline alongside the files and searches from other commands in the same call.
+
+Python rows name the script or module. For inline Python, the label shows a line count and, when available, the agent’s description, a leading `#` comment or a filename mentioned in the code. A mention does not mean the script read or changed that file. New Deshi chats can supply descriptions. Existing chats keep their original tools.
 
 Fold **Command** and **Output** separately or copy either one. Output starts folded unless the call failed. An exit code, when available, stays beside **Output** even when folded.
 
