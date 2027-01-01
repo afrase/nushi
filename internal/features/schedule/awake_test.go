@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -88,6 +89,23 @@ func TestAStalledDreamLetsTheRestartGo(t *testing.T) {
 	r.wantHolds(1, 2)
 	r.endDream(c, "", nil)
 	r.wantHolds(0, 2)
+}
+
+// A sign of life can arrive as the tick logs a stall. Whichever gets
+// the lock first, the dream is active once both have finished.
+func TestADreamReportsActivityAsTheSchedulerChecksForStalls(t *testing.T) {
+	r := dreamy(t)
+	r.until(at(3, 0))
+	c := <-r.dreams.calls
+	r.clock.pass(stallAfter)
+	var wg sync.WaitGroup
+	wg.Go(c.updated)
+	r.s.stalls(r.clock.Now())
+	wg.Wait()
+	if !r.s.Busy() {
+		t.Error("the dream is still stalled after reporting activity")
+	}
+	r.endDream(c, "", nil)
 }
 
 func TestASendThatFailsLetsTheComputerSleep(t *testing.T) {
