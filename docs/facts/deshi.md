@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.4.3](https://github.com/afrase/deshi/tree/v0.4.3) (2026-12-31), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [3832b2e](https://github.com/afrase/deshi/tree/3832b2e38102b492e1f5e184f84d6658e074fbda) (2027-01-01), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -159,9 +159,10 @@ Read at commit `611895c`.
 - `Connection.Account` is `chatgpt` for a connection that uses the user's plan in place of a key. Its address and API are fixed, `SetKey` refuses it, and `SaveConnection` never turns one kind into the other.
 - `SignInChatGPT` blocks until the browser comes back to a port of `127.0.0.1`, for at most 5 minutes, and makes the connection only once that worked. So the browser has to run where the daemon does. With `ErrChatGPTNoPlan` and `ErrNotKept` there is a connection all the same. A second sign-in for the same name is refused while one waits (seen: a declined and a cancelled one leave nothing).
 - `ChatGPT` says who is signed in from `chatgpt.json`, without a request. Only a request tells that OpenAI ended the sign-in: then the error is `KindKeyRefused`, or `KindNoKey` when nobody is signed in, and nothing is sent.
-- For both HTTP and streamed refusals, Deshi sets `Error.Kind` to `KindNoMoney` and `Error.Code` to `subscription_sharing_usage_limit_exceeded`. Nushi checks both. For records without a code it recognizes the `ChatGPTUsage` link at the end of the message. `RetryAfter`, when present, is a suggested wait, not a reset time.
+- For ChatGPT usage limits in HTTP errors and streamed replies, Deshi sets `Error.Kind` to `KindNoMoney` and `Error.Code` to `subscription_sharing_usage_limit_exceeded`. Nushi checks both. For records without a code it recognizes the `ChatGPTUsage` link at the end of the message. `RetryAfter`, when present, is a suggested wait, not a reset time.
 - OpenAI's guide for apps on a ChatGPT plan describes no endpoint, header or event that tells the limits, how much is left or when they reset (read on 2026-12-31). A reached limit is a 429 with `subscription_sharing_usage_limit_exceeded`. It can be the plan's or the share the user gave Deshi, and the guide says not to infer which, nor a reset time. It has apps link to ChatGPT › Settings › Usage and forbids ChatGPT's `backend-api`. So the plan's limits aren't in Usage, and **Manage usage** stays a link. Codex can be signed in to another account.
-- The words of these errors are the library's own. They name the connection in ` of the connection "…"` or ` for the connection "…"`, which Nushi takes out. A test fails if the words for a missing sign-in change (seen).
+- Deshi keeps OpenAI's explanation when available and does not retry a usage limit. An unexpected field type in a streamed error no longer turns the refusal into a broken connection.
+- Deshi writes its own sign-in errors. They name the connection in ` of the connection "…"` or ` for the connection "…"`, which Nushi takes out. A test fails if the words for a missing sign-in change (seen).
 - A plan may give no price for a request. Deshi can still estimate what the same tokens would cost at API rates. For public prices it looks for the model maker’s rates rather than a plan rate.
 
 ## Its CLI (read)
