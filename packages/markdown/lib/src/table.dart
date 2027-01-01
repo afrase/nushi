@@ -12,16 +12,26 @@ class _TableBuilder extends MarkdownElementBuilder {
   ) => LayoutBuilder(
     builder: (context, constraints) {
       if (!constraints.hasBoundedWidth) return child;
-      return SingleChildScrollView(
+      // As with code blocks, keep the cells in the surrounding selection
+      // without letting the scroll view start a selection of its own.
+      final selection = SelectionContainer.maybeOf(context);
+      final scroll = SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: ConstrainedBox(
           constraints: BoxConstraints(minWidth: constraints.maxWidth),
           // The intrinsic width is the sum of the word widths below.
           // Give flex a tight target or it can grow past the viewport
           // even when all the words fit.
-          child: IntrinsicWidth(child: child),
+          child: IntrinsicWidth(
+            child: selection == null
+                ? child
+                : SelectionRegistrarScope(registrar: selection, child: child),
+          ),
         ),
       );
+      return selection == null
+          ? scroll
+          : SelectionContainer.disabled(child: scroll);
     },
   );
 }
