@@ -86,7 +86,13 @@ func (r *run) showLocked() bool {
 // to end (Dreamer.Dream), not stalled: its count starts once they are
 // quiet.
 func (s *Service) stalls(now time.Time) {
-	var stalled []*run
+	// Activity can resume before we log the stall. Keep the time that
+	// made this tick mark the run stalled.
+	type stall struct {
+		r     *run
+		since time.Time
+	}
+	var stalled []stall
 	quiet := s.dreamer.Quiet()
 	s.mu.Lock()
 	for _, r := range s.live {
@@ -99,12 +105,12 @@ func (s *Service) stalls(now time.Time) {
 		}
 		r.stalled = true
 		r.showLocked()
-		stalled = append(stalled, r)
+		stalled = append(stalled, stall{r, r.last})
 	}
 	s.mu.Unlock()
-	for _, r := range stalled {
-		slog.Info("scheduled run stalled", "file", r.rec.File, "quiet since", r.last)
-		s.syncAwake(r)
+	for _, st := range stalled {
+		slog.Info("scheduled run stalled", "file", st.r.rec.File, "quiet since", st.since)
+		s.syncAwake(st.r)
 	}
 	if len(stalled) > 0 {
 		s.changed()
