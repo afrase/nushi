@@ -25,6 +25,42 @@ const _table = '''
 ''';
 
 void main() {
+  testWidgets('a swipe reveals the last column without moving the message', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: SelectionArea(
+              child: StreamingMarkdown(
+                'Garden plan\n\n'
+                '| Location | Variety | Planting | Harvest |\n'
+                '| --- | --- | --- | --- |\n'
+                '| Greenhouse | Strawberries | February | September |',
+                style: _style,
+                streaming: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final title = find.text('Garden plan');
+    final before = tester.getTopLeft(title);
+    final end = find.text('September');
+    expect(tester.getTopRight(end).dx, greaterThan(320));
+    await tester.dragFrom(
+      tester.getCenter(find.text('Location')),
+      const Offset(-400, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopRight(end).dx, lessThanOrEqualTo(320));
+    expect(tester.getTopLeft(end).dx, greaterThanOrEqualTo(0));
+    expect(tester.getTopLeft(title), before);
+  });
+
   for (final width in [420.0, 700.0, 1200.0]) {
     testWidgets('a short column keeps its words whole, $width wide', (
       tester,
@@ -54,10 +90,13 @@ void main() {
           reason: '$name on one line',
         );
       }
-      // The table still fits its room.
+      // At 420 the words alone need more room. At wider sizes the
+      // entire table fits without scrolling.
+      final viewport = tester.getSize(find.byType(SingleChildScrollView)).width;
+      expect(viewport, lessThanOrEqualTo(width));
       expect(
         tester.getSize(find.byType(Table)).width,
-        lessThanOrEqualTo(width),
+        width == 420 ? greaterThan(viewport) : equals(viewport),
       );
       expect(tester.takeException(), isNull);
     });

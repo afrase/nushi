@@ -49,6 +49,8 @@ Pins, search and rewind can reach [older messages](adr/0026-the-transcript-lays-
 
 **Jump to latest** resumes automatic scrolling. Amber means the agent needs you. Nushi [restores your position](adr/0154-a-transcripts-place-kept-as-an-anchor.md) unless the chat needs you or you rewound past it.
 
+Scroll sideways inside a wide table to see the remaining columns. On the phone, swipe left on the table.
+
 Hover for [message actions](adr/0076-messages-as-bubbles-with-actions-on-hover.md) and time. Faint text awaits the daemon. One check means sent, two mean answered. Failed sends return to the box.
 
 Use the left rail to jump to pinned replies. Claude's fast model titles Claude pins. The phone can follow pins only. Forks inherit pins for retained messages. Without [transcript copies](adr/0085-pinned-messages-kept-by-the-daemon.md), pins disappear with the agent's messages.
