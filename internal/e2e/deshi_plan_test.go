@@ -99,6 +99,37 @@ func TestDeshiKeepsAPlan(t *testing.T) {
 	}
 }
 
+// The setting changes the tools of an open chat without changing history.
+func TestDeshiLivePlansSwitch(t *testing.T) {
+	yes := fake.Reply{fake.Text("Yes.")}
+	b := newBakery(t, fake.Reply{plans("x Knead")}, yes,
+		listNushi(), fake.Reply{plans("> Bake")}, yes,
+		fake.Reply{plans("x Bake")}, yes)
+	set := func(value string) {
+		t.Helper()
+		must(b.c.EditSettings(t.Context(), connect.NewRequest(&nushiv1.EditSettingsRequest{
+			Edits: []*nushiv1.SettingsEdit{{Key: "deshi.livePlans", Value: value}},
+		})))
+	}
+	b.say(b.id, "Knead")
+	set("false")
+	b.say(b.id, "Bake")
+	if got := b.model(); !strings.Contains(got, "- ask: ") || strings.Contains(got, "- update_plan: ") || !strings.Contains(got, "has no tool") {
+		t.Fatal("expected ask but no plan tool, even for a direct call")
+	}
+	set("true")
+	b.say(b.id, "Try again")
+	var shown []string
+	for _, it := range b.get(b.id).Items {
+		if it.Kind == nushiv1.ItemKind_ITEM_KIND_PLAN {
+			shown = append(shown, withPlans([]*nushiv1.Item{it})...)
+		}
+	}
+	if !slices.Equal(shown, []string{"PLAN x Knead", "PLAN x Bake"}) {
+		t.Errorf("expected only the plans made while enabled, got %q", shown)
+	}
+}
+
 // A call that fails or doesn't run leaves the plan as it was, and has a row that
 // says why. The model hears what to mend.
 func TestDeshisPlanStaysAfterAFailedCall(t *testing.T) {

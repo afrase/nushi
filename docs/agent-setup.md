@@ -182,6 +182,12 @@ The model can replace large command outputs and tool images with file references
 
 Turning the switch off prevents further trimming by the model. It doesn’t restore earlier results to the model’s context. [Rewind](chats.md#rewind) to before the change to restore them. Automatic compaction works either way.
 
+#### Let Deshi show live plans
+
+The default prompt reserves the [live checklist](chats.md#plans-tools-and-timing) for large changes with distinct milestones. It tells Deshi to skip the checklist for questions, investigations and small changes, even when they take many tool calls.
+
+To disable the checklist, turn off **Settings › Model providers › Context › Let Deshi show live plans** (`deshi.livePlans`). This removes `update_plan` from Deshi’s tools, even in open chats and chats with a custom prompt. Existing plans stay where they are. Other agents keep their own planning tools.
+
 #### Include project instructions
 
 By default, Deshi sends `AGENTS.md` or, if absent, `CLAUDE.md` from each folder between the repository root and the chat folder. To skip these files, turn off **Settings › Model providers › Context › Include project instructions** (`deshi.projectInstructions`). Deshi checks the switch on the first message, after a move and at compaction. It doesn't remove earlier messages or prevent the model from reading files.
@@ -209,7 +215,7 @@ Gateways can identify the app by `X-Title: Deshi` and group requests by the chat
 
 #### System prompt
 
-**Settings › Model providers › Instructions** shows the three parts of the system prompt in order. Choose **Show** beside **System prompt** to read the first part. The default tells the model it runs inside Nushi. It asks the model to briefly explain its plan before the first tool call of each turn and share progress when it changes direction or switches tasks. It also asks the model to prefer the Nushi MCP server for user interaction and verify its work.
+**Settings › Model providers › Instructions** shows the three parts of the system prompt in order. Choose **Show** beside **System prompt** to read the first part. The default tells the model it runs inside Nushi. It asks the model to briefly say what it will do before the first tool call of each turn and share progress when it changes direction or switches tasks. It also asks the model to prefer the Nushi MCP server for user interaction and verify its work.
 
 **Edit** replaces that entire part for new chats (`deshi.prompt`, up to 32,000 characters). **Reset** or saving an empty box restores the default. Existing chats keep their original prompt.
 

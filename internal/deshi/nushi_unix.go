@@ -21,6 +21,7 @@ type nushi struct {
 	tools Tools
 	id    acp.SessionID
 	ask   Ask
+	plans func() bool
 	prune func() bool
 	// shown gets the id of a call to ask's row once the chat shows it.
 	shown <-chan string
@@ -43,7 +44,7 @@ func (s *session) serve(id acp.SessionID, ask Ask, entries []acp.MCPServer) {
 			s.show.Unlock()
 			s.chat.Serve(nushi{
 				name: e.Stdio.Name, key: key, tools: from, id: id, ask: ask, shown: s.asks,
-				prune: s.host.pruneContext,
+				plans: s.host.livePlans, prune: s.host.pruneContext,
 			})
 			return
 		}
@@ -62,8 +63,8 @@ func (s *session) addIssue(p *harness.Prompt) {
 
 func (n nushi) Name() string { return n.name }
 
-// Tools also offers ask and update_plan where a person sees the chat. Deshi checks this list
-// before each message and call, so an open chat follows the pruning switch.
+// Deshi checks Tools before each message and call, so both switches apply
+// even if the model remembers a tool from earlier in the chat.
 func (n nushi) Tools(context.Context) (string, []harness.Tool, error) {
 	granted, grant, err := n.tools.Granted(n.key)
 	if err != nil {
@@ -71,7 +72,10 @@ func (n nushi) Tools(context.Context) (string, []harness.Tool, error) {
 	}
 	var out []harness.Tool
 	if !grant.Hidden {
-		out = append(out, askTool, planTool)
+		out = append(out, askTool)
+		if n.plans() {
+			out = append(out, planTool)
+		}
 	}
 	if n.prune != nil && n.prune() {
 		out = append(out, harness.PruneContextTool())
@@ -89,7 +93,7 @@ func (n nushi) Call(ctx context.Context, tool string, arguments json.RawMessage)
 	case !n.tools.Seen(n.key):
 	case tool == askTool.Name:
 		call = n.question
-	case tool == planTool.Name:
+	case tool == planTool.Name && n.plans():
 		call = updatePlan
 	}
 	text, err := call(ctx, n.key, tool, arguments)

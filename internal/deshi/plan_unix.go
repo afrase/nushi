@@ -21,13 +21,13 @@ import (
 // lookup of the server shows the first 160 characters, which say when to call it.
 var planTool = harness.Tool{
 	Name: "update_plan",
-	Description: "Shows the user your plan for the work in this chat as a live checklist. Call it before work with several steps, and again when a step starts or is done. " +
+	Description: "Use this live checklist only for large changes with distinct milestones. Do not use it for questions, investigations or small changes.\n" +
+		"Update the checklist when a step starts or ends. " +
 		"Each call replaces the whole plan, so give all steps in order, the completed ones too. Each step is {content, status}. " +
 		"content says in a few concrete words, for the user, what gets done. status is pending, in_progress or completed, and at most one step is in_progress. " +
 		"Mark a step in_progress when you begin it and completed as soon as it is finished, never while it is unfinished or blocked. " +
 		"Add, remove, reorder or reword steps when the work changes. Leave a finished plan as it is. An empty list of steps clears a plan that no longer applies. " +
-		"Don't make a plan for simple questions, trivial tasks or small changes. " +
-		`Example: {"steps":[{"content":"Find where dates are read","status":"completed"},{"content":"Accept both formats","status":"in_progress"},{"content":"Run the tests","status":"pending"}]}`,
+		`Example: {"steps":[{"content":"Design the new storage format","status":"completed"},{"content":"Migrate existing records","status":"in_progress"},{"content":"Switch readers to the new format","status":"pending"}]}`,
 	Schema: tools.Schema(`"steps":{"type":"array","items":{"type":"object","properties":{`+
 		`"content":{"type":"string"},"status":{"type":"string","enum":["pending","in_progress","completed"]}},`+
 		`"required":["content","status"],"additionalProperties":false}}`, "steps"),

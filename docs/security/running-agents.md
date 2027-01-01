@@ -448,6 +448,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Settings estimates prompt tokens locally from the three instruction texts, including drafts. Counting does not expand templates, read project files or contact a server.
   - Templates have no access to the environment, credentials, file contents or commands. Project instructions and field values are not templates. Deshi disallows `range` and template calls and limits each result to 256 KiB.
   - Hidden sessions lack `chat_send`, `chat_new`, `chat_rename`, `chats_archive`, `chats_delete`, `chats_update`, `ask` and `update_plan`. Only open chats and side chats receive questions. The model supplies question text and previews. Only that chat gets the answer.
+  - Turning off **Let Deshi show live plans** (`deshi.livePlans`, on by default) blocks `update_plan` even in open chats.
   - `update_plan` changes only the plan its own chat shows. It runs nothing and sends nothing. The steps are the model’s words. They stay in Deshi’s log and Nushi’s transcript copy, as its messages do.
   - Live output shows the last 64 KiB. The library retains up to 1 GiB. Stop ends the turn and command. Background commands have separate Stop controls. Delete stops commands before removing the chat folder.
   - Rewind, compact, fork and move require a known chat or point. Rewind leaves files unchanged.

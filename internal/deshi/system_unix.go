@@ -58,6 +58,11 @@ func (h *Host) instructions(data templates.Data) (string, error) {
 	return fromUser + "\n" + own, nil
 }
 
+func (h *Host) livePlans() bool {
+	read := h.wished().LivePlans
+	return read == nil || read()
+}
+
 func (h *Host) pruneContext() bool {
 	read := h.wished().PruneContext
 	return read != nil && read()

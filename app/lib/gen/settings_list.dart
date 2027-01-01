@@ -639,4 +639,12 @@ const settingsList = <SettingInfo>[
     row: 'Model providers › Include project instructions',
     program: 'daemon',
   ),
+  SettingInfo(
+    id: 'deshi.livePlans',
+    type: 'boolean',
+    defaultJson: 'true',
+    description: 'Deshi can show a checklist above the message box for large changes. Turning this off stops new plans and updates in open chats too.',
+    row: 'Model providers › Let Deshi show live plans',
+    program: 'daemon',
+  ),
 ];
