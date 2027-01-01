@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	harness "github.com/afrase/deshi"
 
@@ -106,7 +107,7 @@ func TestFailuresOverAPlan(t *testing.T) {
 		words string
 		at    []model.Option
 	}{
-		{limit, "your ChatGPT plan's limit is reached", []model.Option{{ID: harness.ChatGPTUsage, Name: "Manage usage", Kind: "link"}}},
+		{limit, "ChatGPT reported a usage limit for Deshi. Check your plan and app limits.", []model.Option{{ID: harness.ChatGPTUsage, Name: "Manage usage", Kind: "link"}}},
 		{ended, "the ChatGPT sign-in has ended or was taken back: sign in again", model.ToConnections()},
 		{credit, "the account's credit or its spending limit is used up: top up", nil},
 	} {
@@ -117,6 +118,45 @@ func TestFailuresOverAPlan(t *testing.T) {
 		if !slices.Equal(n.Options, c.at) {
 			t.Errorf("%s leads to %+v", c.e.Kind, n.Options)
 		}
+	}
+}
+
+// A limit is the same live and in the transcript, even if the message
+// doesn't mention ChatGPT or the link. The words alone don't name a limit.
+func TestChatGPTLimitNotice(t *testing.T) {
+	const (
+		code     = "subscription_sharing_usage_limit_exceeded"
+		report   = "ChatGPT reported a usage limit for Deshi"
+		fallback = report + ". Check your plan and app limits."
+		link     = ". See " + harness.ChatGPTUsage
+		detail   = report + ". OpenAI says: The daily limit is reached"
+	)
+	for _, c := range []struct {
+		message string
+		after   time.Duration
+		want    string
+	}{
+		{"your ChatGPT plan's limit is reached, or the one that you set for Deshi" + link, 0, fallback},
+		{report + link, 0, fallback},
+		{"", 0, fallback},
+		{detail + link, 0, detail + "."},
+		{"Daily limit\u202e reached", 0, report + ": Daily limit reached"},
+		{"", 30 * time.Second, report + ". OpenAI suggested waiting 30s before retrying."},
+		{detail + link, 30 * time.Second, detail + ". OpenAI suggested waiting 30s before retrying."},
+	} {
+		e := &harness.Error{Kind: harness.KindNoMoney, Code: code, Message: c.message, RetryAfter: c.after}
+		want := []model.Option{manageUsage()}
+		if got := failure(e); got != c.want || !slices.Equal(mendedAt(e), want) {
+			t.Errorf("%q: live: %q, %+v", c.message, got, mendedAt(e))
+		}
+		n, ok := endNotice(&view{over: true, how: "failed", why: e})
+		if !ok || n.Text != "The turn failed: "+c.want || !slices.Equal(n.Options, want) {
+			t.Errorf("%q: history: %+v", c.message, n)
+		}
+	}
+	other := &harness.Error{Kind: harness.KindNoMoney, Code: "other", Message: report + link}
+	if atPlanLimit(other) {
+		t.Error("an unrelated code led to Manage usage")
 	}
 }
 
