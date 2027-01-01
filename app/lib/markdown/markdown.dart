@@ -232,9 +232,9 @@ class AgentMarkdown extends StatelessWidget {
   /// `markdown_outline.dart`).
   final HeadingMarkBuilder? headingMark;
 
-  /// What an image shows as, in place of [_chatImage] (Jira's text: only
-  /// its attachments).
-  final Widget Function(Uri uri, String? alt)? images;
+  /// Override an image (Jira attachments, Deshi session images). Return
+  /// null for the usual [_chatImage] handling.
+  final Widget? Function(Uri uri, String? alt)? images;
 
   /// The user typed it: its line breaks stay as typed, and it shows as a
   /// user message's band does, a size up, semibold, in the band's colors.
@@ -333,7 +333,8 @@ class AgentMarkdown extends StatelessWidget {
         onTapLink: (href, text) => unawaited(_open(context, href, text)),
         imageBuilder: quoted
             ? _imageWords
-            : images ?? (uri, alt) => _chatImage(folder, uri, alt),
+            : (uri, alt) =>
+                  images?.call(uri, alt) ?? _chatImage(folder, uri, alt),
         style: style,
         files: files,
         onTapFile: onTapFile,

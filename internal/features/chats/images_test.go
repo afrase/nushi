@@ -106,3 +106,21 @@ func TestAnImageIsHashedOnceAsItComesIn(t *testing.T) {
 	}
 	hasNot(c2.id, firstHash)
 }
+
+// Repeated pictures cost one reference. Other agents have no Deshi paths.
+func TestDeshiOlderImages(t *testing.T) {
+	items := []model.Item{{Images: hashed([]model.Image{{Data: []byte("loaf")}, {Data: []byte("bun")}})}}
+	items = append(items, items[0])
+	var c chat
+	if len(c.olderImages(items)) != 0 {
+		t.Fatal("older images for another agent")
+	}
+	c.record.Agent = "deshi"
+	got := c.olderImages(items)
+	if len(got) != 2 || !got[0].Ref() || !got[1].Ref() || got[0].Hash != items[0].Images[1].Hash || got[1].Hash != items[0].Images[0].Hash {
+		t.Fatalf("unexpected references: %+v", got)
+	}
+	if items[0].Images[0].Data == nil {
+		t.Fatal("making a reference changed the item")
+	}
+}

@@ -1057,6 +1057,10 @@ message GetChatResponse {
   // items it has after these, as they load and as they come, for the
   // chat's whole list (issue #62). API 154.
   repeated string older_written = 11;
+  // With recent and image_refs in Deshi chats: references only, even for
+  // small images, to the last 1000 distinct images before this page. A
+  // Markdown image can name one by its Deshi filename. API 210.
+  repeated ImageData older_images = 12;
 }
 
 message GetChatItemsRequest {

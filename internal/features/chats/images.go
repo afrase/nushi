@@ -226,3 +226,28 @@ func (c *chat) copyImageLocked(hash string) (model.Image, error) {
 	}
 	return model.Image{}, ErrNoImage
 }
+
+// olderImages lets a Deshi reply name an image from before the loaded
+// page. Use only metadata, also available in a sleeping chat's heads.
+// Like writtenBy, bound the snapshot even for a very long chat.
+func (c *chat) olderImages(items []model.Item) []model.Image {
+	if c.record.Agent != "deshi" {
+		return nil
+	}
+	var out []model.Image
+	seen := make(map[string]bool)
+	for _, item := range slices.Backward(items) {
+		for _, img := range slices.Backward(item.Images) {
+			if img.Hash == "" || seen[img.Hash] {
+				continue
+			}
+			seen[img.Hash] = true
+			img.Data = nil
+			out = append(out, img)
+			if len(out) == 1000 {
+				return out
+			}
+		}
+	}
+	return out
+}

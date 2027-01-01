@@ -71,6 +71,7 @@ Different providers can offer the same model. Check the provider before sending 
 
 - **Reads:** Chat Markdown can load any regular local image up to 20 MB. Relative paths start in the chat folder and `..` can leave it. Absolute paths can reach any file.
   - Before lookup Nushi rejects double leading slashes and escapes that decode to a leading slash. Windows could otherwise authenticate to a network share.
+  - In Deshi replies, `$DESHI_CHAT/img/…` and absolute session image paths can identify a [chat image](chats-and-transcripts.md#a-chats-images-by-hash-getchatimage) by the first 32 hex digits of its hash. Desktop and phone match only that chat’s attachments and use their full hashes for `GetChatImage`. This doesn’t expand environment variables or give the phone access to local files.
   - Preview Markdown reads only chat files through `WatchChatFile`.
 - **Sends:** In chat, a click loads a remote image. Previews show remote images as text.
 - **Limits:** Links open only over HTTP or HTTPS. HTML `<img>` uses the same builder as `![]()` and reads only `src`, `alt`, `width` and `height`. Other HTML stays plain text.

@@ -1782,6 +1782,7 @@ class GetChatResponse extends $pb.GeneratedMessage {
     $core.int? older,
     $core.Iterable<Item>? running,
     $core.Iterable<$core.String>? olderWritten,
+    $core.Iterable<ImageData>? olderImages,
   }) {
     final result = GetChatResponse._();
     if (chat != null) result.chat = chat;
@@ -1795,6 +1796,7 @@ class GetChatResponse extends $pb.GeneratedMessage {
     if (older != null) result.older = older;
     if (running != null) result.running.addAll(running);
     if (olderWritten != null) result.olderWritten.addAll(olderWritten);
+    if (olderImages != null) result.olderImages.addAll(olderImages);
     return result;
   }
 
@@ -1830,6 +1832,8 @@ class GetChatResponse extends $pb.GeneratedMessage {
     ..pPM<Item>(10, _omitFieldNames ? '' : 'running',
         subBuilder: Item.$_createMessage)
     ..pPS(11, _omitFieldNames ? '' : 'olderWritten')
+    ..pPM<ImageData>(12, _omitFieldNames ? '' : 'olderImages',
+        subBuilder: ImageData.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1946,6 +1950,12 @@ class GetChatResponse extends $pb.GeneratedMessage {
   /// chat's whole list (issue #62). API 154.
   @$pb.TagNumber(11)
   $pb.PbList<$core.String> get olderWritten => $_getList(10);
+
+  /// With recent and image_refs in Deshi chats: references only, even for
+  /// small images, to the last 1000 distinct images before this page. A
+  /// Markdown image can name one by its Deshi filename. API 210.
+  @$pb.TagNumber(12)
+  $pb.PbList<ImageData> get olderImages => $_getList(11);
 }
 
 class GetChatItemsRequest extends $pb.GeneratedMessage {

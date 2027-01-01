@@ -47,6 +47,11 @@ func (s *server) GetChat(_ context.Context, req *connect.Request[nushiv1.GetChat
 	resp.Items = itemsProto(c.Items, req.Msg.ImageRefs)
 	resp.Running = itemsProto(part.Running, req.Msg.ImageRefs)
 	resp.OlderWritten = part.Written
+	if req.Msg.ImageRefs {
+		for _, img := range part.Images {
+			resp.OlderImages = append(resp.OlderImages, imageProto(img, true))
+		}
+	}
 	return connect.NewResponse(resp), nil
 }
 

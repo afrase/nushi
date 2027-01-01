@@ -13,10 +13,11 @@ var ErrNoItem = errors.New("no such item: the chat changed")
 
 // RecentPart is a chat's snapshot with only its recent items.
 type RecentPart struct {
-	Chat    model.Chat   // its Items are the recent part
-	Older   int          // how many items come before them
-	Running []model.Item // those before them whose subagent or background command runs, or that ask the user
-	Written []string     // every file the items before them wrote (writtenBy)
+	Chat    model.Chat    // its Items are the recent part
+	Older   int           // how many items come before them
+	Running []model.Item  // those before them whose subagent or background command runs, or that ask the user
+	Images  []model.Image // image references before the page for Deshi Markdown
+	Written []string      // every file the items before them wrote (writtenBy)
 }
 
 // Recent returns a snapshot of a chat with only its last n items, reaching
@@ -39,7 +40,7 @@ func (s *Service) Recent(chatID string, n int) (RecentPart, error) {
 	}
 	start := pageStart(c.items, len(c.items), n)
 	return RecentPart{Chat: c.snapshotLocked(slices.Clone(c.items[start:])), Older: start, Running: runningIn(c.items[:start]),
-		Written: writtenBy(c.items[:start])}, nil
+		Images: c.olderImages(c.items[:start]), Written: writtenBy(c.items[:start])}, nil
 }
 
 // recentInCopyLocked is Recent for a chat whose items were let go: only
@@ -56,7 +57,7 @@ func (c *chat) recentInCopyLocked(n int) (RecentPart, error) {
 		return RecentPart{}, err
 	}
 	// The heads carry what writtenBy reads (transcripts' itemHead).
-	return RecentPart{Chat: c.snapshotLocked(items), Older: start, Written: writtenBy(heads[:start])}, nil
+	return RecentPart{Chat: c.snapshotLocked(items), Older: start, Images: c.olderImages(heads[:start]), Written: writtenBy(heads[:start])}, nil
 }
 
 // runningIn is those of items whose subagent or background command runs,
