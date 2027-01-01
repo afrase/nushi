@@ -8,6 +8,7 @@ import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/daemon/errors.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/images/deshi_images.dart';
 import 'package:nushi/markdown/markdown.dart';
 import 'package:nushi/motion/paced.dart';
 import 'package:nushi/preview/preview.dart';
@@ -254,6 +255,15 @@ class _LinkedMarkdownState extends State<LinkedMarkdown> {
     widget.text,
     live: live,
     shown: shown,
+    images: !widget.homeOnly && widget.chat.agent == 'deshi'
+        ? (uri, _) => deshiImage(
+            uri,
+            widget.chat.sessionId,
+            widget.chat.items,
+            widget.chat.olderImages,
+            (images: widget.daemon.images, chatId: widget.chat.id),
+          )
+        : null,
     files: files,
     onTapFile: onTapFile,
     transcript: !widget.homeOnly,

@@ -681,7 +681,9 @@ Markdown links also accept absolute paths, `~/`, `file://`, `file://~/…` and p
 
 Hover to inspect the destination. The tooltip preserves the complete web host and port, escapes non-ASCII hosts and warns about omitted usernames. Long paths may shorten.
 
-Markdown images such as `![Menu](out/menu.png)` and HTML `<img>` use the same file lookup. Remote images wait for **Load image**. Missing or unsupported sources and files over 20 MB show a reason. The phone shows text for local images in messages.
+Markdown images such as `![Menu](out/menu.png)` and HTML `<img>` use the same file lookup. Remote images wait for **Load image**. Missing or unsupported sources and files over 20 MB show a reason. The phone shows text for local files it can’t access.
+
+Desktop and phone both show images Deshi has already attached to the chat. A reply can use `$DESHI_CHAT/img/…` or the full path to that session image. Nushi matches the filename to the chat’s copy, so the original screenshot can be gone. It doesn’t expand other environment variables.
 
 ### Mermaid diagrams
 

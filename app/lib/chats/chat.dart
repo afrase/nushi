@@ -21,6 +21,7 @@ import 'package:nushi/composer/draft.dart';
 import 'package:nushi/editor/file_edit.dart';
 import 'package:nushi/files/file_tabs.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/images/deshi_images.dart';
 import 'package:nushi/preview/preview.dart' show previewKind;
 import 'package:nushi/preview/preview_entry.dart';
 import 'package:nushi/settings/settings.dart';
@@ -201,6 +202,7 @@ class ChatState extends ChangeNotifier {
     tab.value = ChatTab.changes;
   }
 
+  String sessionId = ''; // the agent's, for Deshi's absolute image paths
   String agent = ''; // the agent it runs, such as "claude"
 
   /// The chat whose agent started it (chat_new, ADR 0170); '' for one the
@@ -799,6 +801,9 @@ class ChatState extends ChangeNotifier {
   /// (chat_files.dart).
   List<String> olderWritten = const [];
 
+  /// References only, for images Deshi replies name across page boundaries.
+  List<ImageData> olderImages = const [];
+
   // How many of the first [items] olderWritten counts already: the older
   // pages loaded since the snapshot. A rewind among them asks for a fresh
   // snapshot, as the list can't tell what only the cut items wrote.
@@ -879,6 +884,8 @@ class ChatState extends ChangeNotifier {
     revision++;
     older = s.older;
     olderWritten = [...s.olderWritten];
+    olderImages = s.olderImages;
+    if (s.chat.sessionId.isNotEmpty) sessionId = s.chat.sessionId;
     _counted = 0;
     runningBefore
       ..clear()
@@ -967,6 +974,9 @@ class ChatState extends ChangeNotifier {
       before: olderWritten,
     );
     _countRuns(kept);
+    if (agent == 'deshi') {
+      olderImages = trimmedImages(items, start, olderImages);
+    }
     items.removeRange(0, start);
     _counted = max(0, _counted - start);
     older += start;
@@ -1005,6 +1015,7 @@ class ChatState extends ChangeNotifier {
     outbox.clear();
     older = 0;
     olderWritten = const [];
+    olderImages = const [];
     _counted = 0;
     olderFailed = false;
     revision++;
@@ -1073,6 +1084,7 @@ class ChatState extends ChangeNotifier {
   void take(Chat c) {
     worktree = c.hasWorktree() ? c.worktree : null;
     agent = c.agent;
+    sessionId = c.sessionId;
     startedBy = c.startedBy;
     scratch = c.scratch;
     jiraSite = c.jiraSite;

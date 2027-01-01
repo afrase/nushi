@@ -188,7 +188,7 @@ Mac and phone clients can request one image from a chat.
 
 - **Reads:** The daemon matches SHA-256 against that chat's own image items. For references ([ADR 0105](../adr/0105-an-awake-chat-holds-its-images-as-references.md)), it reads `transcripts/<chat id>/images/<hash>` through the copy's `os.Root`.
   - The item supplies the hash for the path. The daemon checks the length and never treats request text as a path.
-- **Sends:** `image_refs` exposes only hashes and sizes derivable from bytes already available through `GetChat`.
+- **Sends:** `image_refs` exposes only metadata for images already available through `GetChat`. A recent page of a Deshi chat also carries references to up to 1,000 distinct earlier images, newest first, without their bytes (`older_images`, API 210).
 - **Limits:** Requests require 64 lowercase hexadecimal digits before lookup. The daemon never sends images over 32 MB.
 - **Writes:** Routine logs record only the call. Read failures log a warning with the hash and OS error, including `<chat id>/images/<hash>` but no image bytes.
 - **See:** [ADR 0099](../adr/0099-the-phone-fetches-a-chats-images-on-their-own.md), [ADR 0105](../adr/0105-an-awake-chat-holds-its-images-as-references.md), `internal/api/images.go`, `internal/transcripts/images.go`.
