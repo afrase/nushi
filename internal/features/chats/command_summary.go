@@ -22,6 +22,10 @@ func outline(file *syntax.File) string {
 	}
 	var b shellOutline
 	b.sequence(file.Stmts)
+	return b.label()
+}
+
+func (b *shellOutline) label() string {
 	if b.unknown || b.Len() == 0 || b.Len() > 80 {
 		return scriptLabel
 	}

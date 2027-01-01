@@ -10,8 +10,8 @@ import (
 )
 
 // commandSummary describes the recorded syntax, not which branches ran.
-// Only condense a chain if every part is accounted for. The outline still
-// covers loops, unfamiliar tools and conditional commands.
+// Prefer the agent’s purpose for a sequence. An outline is the last resort
+// for statements we can’t describe from the recorded arguments.
 func commandSummary(file *syntax.File, description string) string {
 	description = labelText(description, 64)
 	if file != nil {
@@ -25,92 +25,52 @@ func commandSummary(file *syntax.File, description string) string {
 	return outline(file)
 }
 
-type activityCall struct {
-	args []string
-	join string
-	body string // literal Python on standard input, if any
-}
-
-// Keep the left side of an output limit, but not of a pipe into an
-// arbitrary command. In particular `rg x | head file` also names a file.
-func collectActivity(calls *[]activityCall, stmt *syntax.Stmt, join string) bool {
-	if stmt.Background || stmt.Negated {
-		return false
-	}
-	switch c := stmt.Cmd.(type) {
-	case *syntax.BinaryCmd:
-		if len(stmt.Redirs) != 0 {
-			return false
-		}
-		switch c.Op {
-		case syntax.AndStmt:
-			return collectActivity(calls, c.X, join) && collectActivity(calls, c.Y, " && ")
-		case syntax.OrStmt, syntax.PipeAll:
-			return false
-		case syntax.Pipe:
-			return limitOutput(c.Y) && collectActivity(calls, c.X, join)
-		}
-	case *syntax.CallExpr:
-		args := literalArgs(c.Args)
-		if len(c.Assigns) != 0 || len(args) == 0 || slices.Contains(args, "") {
-			return false
-		}
-		call := activityCall{args: args, join: join}
-		if len(stmt.Redirs) != 0 {
-			call.body = pythonInput(args, stmt.Redirs)
-			if call.body == "" {
-				return false
-			}
-		}
-		*calls = append(*calls, call)
-		return true
-	}
-	return false
-}
-
-func limitOutput(stmt *syntax.Stmt) bool {
-	c, ok := stmt.Cmd.(*syntax.CallExpr)
-	if !ok || len(c.Assigns) != 0 || stmt.Background || stmt.Negated || len(stmt.Redirs) != 0 {
-		return false
-	}
-	a := literalArgs(c.Args)
-	return len(a) > 0 && (a[0] == "head" || a[0] == "tail") && len(afterLimit(a[1:])) == 0
-}
-
+// Keep an unfamiliar pipeline or conditional intact without throwing away
+// recognizable statements on either side of it.
 func activityLabel(file *syntax.File, description string) string {
-	var calls []activityCall
+	var steps []commandStep
+	matched := false
 	for _, stmt := range file.Stmts {
-		if !collectActivity(&calls, stmt, "; ") {
-			return ""
-		}
-	}
-	if len(calls) > 1 && calls[0].args[0] == "cd" && len(calls[0].args) == 2 {
-		calls = calls[1:]
-	}
-	// A description belongs to the whole script, not one step of a chain.
-	if len(calls) != 1 {
-		description = ""
-	}
-	return activityChain(calls, description)
-}
-
-func activityChain(calls []activityCall, description string) string {
-	var label strings.Builder
-	var reads exploration
-	for _, c := range calls {
-		if reads.add(c.args) {
+		if group := describeStatement(stmt, description); len(group) > 0 {
+			group[0].join = "; "
+			steps = append(steps, group...)
+			matched = matched || !group[0].directory || len(group) > 1
 			continue
 		}
-		task := c.task(description)
-		if task == "" {
+		if len(file.Stmts) == 1 {
 			return ""
+		}
+		var b shellOutline
+		b.statement(stmt)
+		steps = append(steps, commandStep{label: b.label(), join: "; "})
+	}
+	if !matched {
+		return ""
+	}
+	if len(steps) > 1 && steps[0].directory {
+		steps = steps[1:]
+	}
+	// A description belongs to the whole job, not one step in the middle.
+	if description != "" && len(steps) > 1 {
+		return description
+	}
+	return activityChain(steps)
+}
+
+func activityChain(steps []commandStep) string {
+	var label strings.Builder
+	var reads exploration
+	for _, step := range steps {
+		if step.label == "" {
+			reads.add(step)
+			continue
 		}
 		if group := reads.label(); group != "" {
 			appendActivity(&label, ", ", group)
 			reads = exploration{}
-			c.join = ", "
+			step.join = ", "
 		}
-		appendActivity(&label, c.join, task)
+		appendActivity(&label, step.join, step.label)
 	}
 	appendActivity(&label, ", ", reads.label())
 	return labelText(label.String(), 96)
@@ -124,22 +84,6 @@ func appendActivity(b *strings.Builder, join, part string) {
 		b.WriteString(join)
 	}
 	b.WriteString(part)
-}
-
-func (c activityCall) task(description string) string {
-	a := c.args
-	if isPython(a[0]) {
-		return pythonLabel(a[1:], c.body, description)
-	}
-	if len(a) >= 2 && a[0] == "rg" && a[1] == "--files" {
-		if len(a) == 3 && plainTarget(a[2]) {
-			return "List files in " + a[2]
-		}
-		if len(a) == 2 {
-			return "List files"
-		}
-	}
-	return taskLabel(a)
 }
 
 // Don't promote arbitrary arguments to the row. Keep familiar tasks and
