@@ -480,6 +480,7 @@ Settings › Model providers pairs each server address with a key. A wrong addre
   - A wrong entry can cause a refused request. Deshi requires HTTPS including redirects, short plain effort names, at most 32 MiB and 50,000 models.
   - Responses reveal only whether a key exists. Deshi strips it from server messages and omits rejected input because any field could contain a key.
   - No ChatGPT token reaches Nushi's own code, the app or a log. The app gets the email address, over the local socket only. Nushi never reads the sign-in of Codex or of any other program.
+  - For a ChatGPT usage limit, the transcript shows Deshi's message as bounded plain text and any suggested wait. **Manage usage** opens the fixed ChatGPT usage page, never a URL taken from the error. Nushi makes no request to check the limit.
   - Changing scheme, host or port removes the stored key and headers. Addresses require `http` or `https` without credentials, `?` or `#`. Deshi rejects cross-host redirects.
   - Names allow 64 characters, addresses and variables 2 KiB each, keys 16 KiB. Each connection allows 200 manually entered models with IDs up to 256 bytes. Checks stop after 30 s.
 - **Not covered:** The page warns that plain `http` exposes keys and that programs running as you can read stored keys ([Deshi in the daemon](#deshi-in-the-daemon)).

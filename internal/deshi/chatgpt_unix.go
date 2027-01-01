@@ -100,10 +100,40 @@ func planNote(c harness.Connection) model.OptionNote {
 	return model.OptionNote{Text: "Using ChatGPT plan", Page: manageUsage()}
 }
 
-// atPlanLimit says that the plan has no more for now. The library gives an Error no
-// field for it, only this page in its words.
+const planLimitCode = "subscription_sharing_usage_limit_exceeded"
+
+// atPlanLimit uses OpenAI's code for both HTTP and streamed failures. Keep
+// the usage link as a fallback for records without a code.
 func atPlanLimit(e *harness.Error) bool {
-	return e != nil && e.Kind == harness.KindNoMoney && strings.Contains(e.Message, harness.ChatGPTUsage)
+	if e == nil || e.Kind != harness.KindNoMoney {
+		return false
+	}
+	return e.Code == planLimitCode || e.Code == "" && strings.HasSuffix(e.Message, ". See "+harness.ChatGPTUsage)
+}
+
+// limitWords keeps OpenAI's explanation when there is one. Deshi v0.4.3
+// substituted its own message for every such refusal, even in the saved log.
+func limitWords(e *harness.Error) string {
+	const report = "ChatGPT reported a usage limit for Deshi"
+	words := strings.TrimSuffix(e.Message, " See "+harness.ChatGPTUsage)
+	words = strings.TrimSpace(plaintext.Line(words, maxWords))
+	switch strings.TrimSuffix(words, ".") {
+	case "", report, planLimitCode, "your ChatGPT plan's limit is reached",
+		"your ChatGPT plan's limit is reached, or the one that you set for Deshi":
+		if e.RetryAfter <= 0 {
+			return report + ". Check your plan and app limits."
+		}
+		words = report
+	default:
+		if !strings.HasPrefix(words, report) {
+			words = report + ": " + words
+		}
+	}
+	// A saved notice can outlive the wait. This isn't a countdown or a reset time.
+	if e.RetryAfter > 0 {
+		words = strings.TrimSuffix(words, ".") + ". OpenAI suggested waiting " + e.RetryAfter.String() + " before retrying."
+	}
+	return words
 }
 
 // ofConnection is where the library's words name the connection, which the row or the
@@ -113,6 +143,9 @@ var ofConnection = regexp.MustCompile(` (?:of|for) the connection "[^"]*"`)
 // planWords are the library's own for a failure over a plan or its sign-in, which say
 // all there is, "" for any other. Those for a key would be wrong before them.
 func planWords(e *harness.Error) string {
+	if atPlanLimit(e) {
+		return limitWords(e)
+	}
 	switch e.Kind {
 	case harness.KindNoKey, harness.KindKeyRefused, harness.KindNotAllowed, harness.KindNoMoney:
 	default:

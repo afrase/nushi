@@ -22,6 +22,8 @@ In **Breakdown**, switch between **Agents**, **Models**, **Projects** and **Chat
 
 Nushi asks Claude and Codex for their limits again while **Usage** is open and after a turn, when the last report is more than a few minutes old. Updates leave your table sort in place. Nushi uses the agents’ own sign-ins and starts no chat. Claude can only answer while one of its chats is awake and between turns.
 
+**Codex Weekly** reports what Codex sees with its own sign-in. It doesn't tell you how much of your [ChatGPT plan](agent-setup.md#use-a-chatgpt-plan) Deshi can use. If ChatGPT reports a usage limit in a Deshi chat, choose **Manage usage** to check your plan and **Connected App Limits**. A suggested wait comes from OpenAI. It isn't a reset time or an automatic retry.
+
 **Settings › Usage › Deshi › View costs** groups all saved Deshi sessions by model provider and working folder, including command-line sessions. Each worktree has its own folder. Open **Skill and tool activity** for totals across those sessions. This report covers all dates and excludes deleted sessions. The regular Usage totals above it count turns observed by Nushi in the selected date range. Old turns don’t acquire estimates when prices become available.
 
 A restart restores tabs, panes, reading positions and navigation history. Find bars close.

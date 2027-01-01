@@ -94,8 +94,8 @@ final Item _atLimit = Item(
   kind: ItemKind.ITEM_KIND_NOTICE,
   status: 'turn_failed',
   text:
-      "The turn failed: your ChatGPT plan's limit is reached, or the one that "
-      'you set for Deshi',
+      'The turn failed: ChatGPT reported a usage limit for Deshi. '
+      'Check your plan and app limits.',
   options: [Option(id: _usage, name: 'Manage usage', kind: 'link')],
 );
 
@@ -118,13 +118,20 @@ ConfigOption _model({bool several = true}) => ConfigOption(
   ],
 );
 
-FakeDaemon _atTheLimit() {
+FakeDaemon _atTheLimit({String? afterProgress}) {
   final c = chat('c', 'deshi', 'Loaf timers');
   return FakeDaemon([c])
     ..answer = (input) => input is GetChatRequest
         ? GetChatResponse(
             chat: c,
-            items: [userSays('u', 'Wrap the events'), _atLimit],
+            items: [
+              userSays('u', 'Wrap the events'),
+              if (afterProgress != null) ...[
+                agentSays('a', 'I found the timer.'),
+                _atLimit.deepCopy()..text = afterProgress,
+              ] else
+                _atLimit,
+            ],
             config: [_model()],
           )
         : null;
@@ -253,6 +260,8 @@ void main() {
     final opened = <Uri>[];
     fakeWebViews().open = (url) async => opened.add(url);
     final d = await openApp(tester, _atTheLimit());
+    expect(find.text(_atLimit.text), findsOne);
+    expect(buttonLabeled('Try again'), findsOne);
     await tester.tap(buttonLabeled('Manage usage'));
     await tester.pumpAndSettle();
     expect(opened, [Uri.parse(_usage)]);
@@ -270,6 +279,26 @@ void main() {
     await tester.tap(find.text('Manage usage').last);
     await tester.pumpAndSettle();
     expect(opened, hasLength(2));
+    await closeView(tester, d);
+  }, variant: onMac);
+
+  testWidgets('a detailed limit notice leaves both actions in reach', (
+    tester,
+  ) async {
+    const notice =
+        'The turn failed: ChatGPT reported a usage limit for Deshi. '
+        'OpenAI says: The daily limit is reached. '
+        'OpenAI suggested waiting 30s before retrying.';
+    final d = await openApp(
+      tester,
+      _atTheLimit(afterProgress: notice),
+      size: const Size(720, 900),
+    );
+    expect(find.text(notice), findsOne);
+    expect(buttonLabeled('Manage usage').hitTestable(), findsOne);
+    expect(buttonLabeled('Continue').hitTestable(), findsOne);
+    expectTextInside(tester, 720);
+    await render(tester, find.byType(NushiApp), 'chatgpt_limit_narrow');
     await closeView(tester, d);
   }, variant: onMac);
 
