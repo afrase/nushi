@@ -431,6 +431,7 @@ class ToolCallView extends StatelessWidget {
         : it.title;
     final (added, removed) = callLineCounts([it]);
     final command = isCommand(it);
+    final wrap = it.commandSummary.isNotEmpty && !TouchTargets.of(context);
     final preview = previewPath(it);
     final page = show && it.status == 'completed' ? showUrl(it) : null;
     final input = showsInput(it);
@@ -498,7 +499,7 @@ class ToolCallView extends StatelessWidget {
                                     )
                                   : Typed(
                                       title,
-                                      wrap: it.commandSummary.isNotEmpty,
+                                      wrap: wrap,
                                       keep: pathed ? verb!.length + 1 : 0,
                                       shine: working,
                                     ),

@@ -150,7 +150,7 @@ void main() {
     expect(find.text(it.title), findsNothing);
   });
   for (final MapEntry(key: name, value: screen) in iPhones.entries) {
-    testWidgets('background status leaves room for the script on $name', (
+    testWidgets('a one-line summary opens to the script on $name', (
       tester,
     ) async {
       const summary =
@@ -177,10 +177,17 @@ void main() {
       const note = 'in the background: done';
       expect(find.text(name == 'landscape' ? note : 'done'), findsOne);
       expect(find.bySemanticsLabel(RegExp(note)), findsOne);
+      final title = find.text(summary);
+      final text = tester.widget<Text>(title);
+      expect(text.maxLines, 1);
+      expect(text.overflow, TextOverflow.ellipsis);
       expect(
-        tester.getSize(find.text(summary)).width,
+        tester.getSize(title).width,
         greaterThan(tester.getSize(row).width / 2),
       );
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(find.text(_script, findRichText: true), findsOne);
       await endPhone(tester, phone);
     }, variant: onPhone);
   }
