@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/transcript/command_parts.dart';
 import 'package:nushi/transcript/message_actions.dart';
 import 'package:nushi/transcript/tool_calls.dart';
@@ -148,6 +149,48 @@ void main() {
     expect(tester.getSize(full).height, greaterThan(40));
     expect(find.text(it.title), findsNothing);
   });
+  for (final MapEntry(key: name, value: screen) in iPhones.entries) {
+    testWidgets('a one-line summary opens to the script on $name', (
+      tester,
+    ) async {
+      const summary =
+          'Shell script: Check the catalog for duplicate entries '
+          'and refresh the basket fixtures';
+      final call = _call('catalog', summary, _script)
+        ..started = msAgo(const Duration(seconds: 2))
+        ..ended = msAgo(const Duration(seconds: 1))
+        ..backgroundCommand = BackgroundCommand(id: 'job', state: 'done');
+      final c = chat('basket', 'deshi', 'Update the catalog');
+      final fake = FakeDaemon([c])..chatItems[c.id] = [call];
+      final phone = await startPhone(
+        tester,
+        fake,
+        size: screen.size,
+        insets: screen.insets,
+        brightness: Brightness.light,
+      );
+      await tester.tap(find.text(c.title));
+      await tester.pumpAndSettle();
+      await render(tester, find.byType(PhoneApp), 'background-script-$name');
+      final row = find.byType(ToolCallView);
+      expect(find.text('1s'), findsOne);
+      const note = 'in the background: done';
+      expect(find.text(name == 'landscape' ? note : 'done'), findsOne);
+      expect(find.bySemanticsLabel(RegExp(note)), findsOne);
+      final title = find.text(summary);
+      final text = tester.widget<Text>(title);
+      expect(text.maxLines, 1);
+      expect(text.overflow, TextOverflow.ellipsis);
+      expect(
+        tester.getSize(title).width,
+        greaterThan(tester.getSize(row).width / 2),
+      );
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(find.text(_script, findRichText: true), findsOne);
+      await endPhone(tester, phone);
+    }, variant: onPhone);
+  }
   testWidgets('background failure counts once and opens its output', (
     tester,
   ) async {

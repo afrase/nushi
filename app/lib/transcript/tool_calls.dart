@@ -312,9 +312,9 @@ abstract final class RowRoom {
   /// The narrowest row of one call that has its Preview in its header.
   static const preview = 250.0;
 
-  /// The narrowest row of one call that says a command of its is "in the
-  /// background" in words; narrower, only the command's state.
-  static const note = 340.0;
+  /// Text width for the full background note and time, leaving about half
+  /// for the command summary. In less space show only the state and time.
+  static const note = 400.0;
 
   /// The narrowest run's row that shows its counts in its header.
   static const runCounts = 350.0;
@@ -403,6 +403,9 @@ class ToolCallView extends StatelessWidget {
     final it = item;
     final code = theme.code(t.text, size: 12).copyWith(height: 1.2);
     final show = isShow(it);
+    final note = it.hasBackgroundCommand()
+        ? 'in the background: ${it.backgroundCommand.state}'
+        : null;
     final backgroundFailed = it.backgroundCommand.state == 'failed';
     final failed = it.status == 'failed' || backgroundFailed;
     final path = _named(it);
@@ -428,6 +431,7 @@ class ToolCallView extends StatelessWidget {
         : it.title;
     final (added, removed) = callLineCounts([it]);
     final command = isCommand(it);
+    final wrap = it.commandSummary.isNotEmpty && !TouchTargets.of(context);
     final preview = previewPath(it);
     final page = show && it.status == 'completed' ? showUrl(it) : null;
     final input = showsInput(it);
@@ -460,6 +464,11 @@ class ToolCallView extends StatelessWidget {
                 header: LayoutBuilder(
                   builder: (context, row) {
                     final room = _AfterTitle.roomIn(row.maxWidth);
+                    final fullNote =
+                        note != null &&
+                        row.maxWidth - _iconRoom >=
+                            MediaQuery.textScalerOf(context)
+                                .scale(RowRoom.note);
                     // Its time keeps its place before the spinner does: it
                     // says the call runs too, ticking. An offer keeps its
                     // place before the time: it's what the row asks of you.
@@ -490,7 +499,7 @@ class ToolCallView extends StatelessWidget {
                                     )
                                   : Typed(
                                       title,
-                                      wrap: it.commandSummary.isNotEmpty,
+                                      wrap: wrap,
                                       keep: pathed ? verb!.length + 1 : 0,
                                       shine: working,
                                     ),
@@ -514,7 +523,7 @@ class ToolCallView extends StatelessWidget {
                             ],
                             // The call ends; the command runs on
                             // (background_commands.dart).
-                            if (it.hasBackgroundCommand()) ...[
+                            if (note != null) ...[
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Shine(
@@ -522,10 +531,10 @@ class ToolCallView extends StatelessWidget {
                                       it.backgroundCommand.state == 'running' &&
                                       !still,
                                   child: Text(
-                                    box.maxWidth >= RowRoom.note
-                                        ? 'in the background: '
-                                              '${it.backgroundCommand.state}'
+                                    fullNote
+                                        ? note
                                         : it.backgroundCommand.state,
+                                    semanticsLabel: note,
                                     maxLines: 1,
                                     softWrap: false,
                                     overflow: TextOverflow.ellipsis,
