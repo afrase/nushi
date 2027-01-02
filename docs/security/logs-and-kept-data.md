@@ -66,12 +66,13 @@
 
 - **Reads:** The app reads saved drafts and their images at startup. Each explicit retry scans for drafts again without rereading open drafts. `AttachedFile.at` checks each linked file's size without reading its contents. This can access a mounted network volume.
 - **Writes:** `local-drafts/<id>/draft.json` contains the prompt, file references, image names, folder, worktree request, agent, model and effort in clear text.
+  - The record includes only the selected agent’s explicit model and effort choices. The draft keeps other agents’ choices in memory until the app quits or you discard the draft.
   - The app saves each draft after 500 ms without changes. It tries pending saves and discards when it becomes inactive, hides or quits.
   - The store writes images to `local-drafts/<id>/drafts/<image>` before it atomically renames the complete record to `draft.json`.
   - On macOS and Linux, the store sets mode 0600 on files before renaming them and 0700 on new folders. It leaves existing folder permissions unchanged.
 - **Sends:** Failure warnings in the [app log](#the-apps-log-lines) can reach the daemon. They can include local draft IDs, counts and error codes. They omit draft contents, paths and exception text.
 - **Limits:**
-  - The store has no fields for account credentials. The app sends no draft contents to the daemon.
+  - The store has no fields for account credentials. The store sends no draft contents to the daemon. The editor requests [model and effort options](running-agents.md#model-and-effort-options-before-a-chat-starts) separately.
   - Restoring or saving a draft creates no chat, agent session, scratch folder, branch or worktree.
   - The store refuses to replace or delete an existing record if its contents differ from the last version it read or wrote.
   - Saving an empty draft or discarding it removes its record. Cleanup targets only recognized image and temporary filenames for that draft. It leaves linked files alone.

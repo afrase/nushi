@@ -224,6 +224,7 @@ final class DraftChoices extends ChangeNotifier {
   }
 
   void _picked() {
+    if (draft.switching) return;
     _known.problems.clear();
     unawaited(load());
   }

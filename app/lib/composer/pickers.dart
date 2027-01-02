@@ -20,6 +20,7 @@ import 'package:nushi/web/web_page.dart' show openLinkOrSay;
 
 part 'model_choices.dart';
 part 'model_labels.dart';
+part 'model_menu.dart';
 
 /// The agent's config options in the prompt box's row (ADR 0111), without
 /// labels, as in Claude Code, each a quiet pill with a ▾: the mode's value
