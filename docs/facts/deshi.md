@@ -2,6 +2,8 @@
 
 What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.5.0](https://github.com/afrase/deshi/tree/v0.5.0) (2027-01-02), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
+The [Connections](#connections-read-seen) notes also cover the v0.5.1 refresh changes (read at `249338d`).
+
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
 - It speaks three APIs: OpenAI's Responses (`responses`), Anthropic's Messages (`messages`) and OpenAI's Chat Completions (`chat`).
@@ -28,7 +30,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - A failed try is `RequestVoid`, with the time of the next try, or none for the last. Tries: 8 a request, 3 when the connection breaks in the middle or is silent for 5 minutes, after 1, 2, 4, 8, 16 and then 30 s, less up to a quarter, or as long as the server's `Retry-After` says.
 - Every reply and every void try may carry its tokens. Nushi adds them up for the turn, and takes the last reply's for the context meter.
 - A model's window and output limit come from the server's list, or from the connection's `Limits`. Unknown is 0, and then Nushi shows no meter.
-- When a list leaves out a window or the efforts, `Refresh` also asks `/v1/model/info` and `/model_group/info`, where LiteLLM's proxy has them (seen). For 5 s at most, and no failure there is an error. A chat keeps the limits its model had when it was picked, but takes in a window that was unknown then.
+- When a list leaves out a window or the efforts, `Refresh` also asks `/v1/model/info` and `/model_group/info`, where LiteLLM's proxy has them (seen). The lookup takes at most 5 s. In v0.5.0 `Refresh` ignored lookup failures. See [Connections](#connections-read-seen) for v0.5.1. A chat keeps the limits its model had when it was picked, but takes in a window that was unknown then.
 - With `Config.Catalog` a public list of models fills in efforts, sizes and the API that nobody else named (seen). `Refresh` fetches it beside the server's list and `RefreshCatalog` alone, if the copy is over a day old, with its etag, and after a failure not for ten minutes. The copy is `catalog-<hash>.json` in Deshi's folder. No turn waits for it. `Config.UseCatalog` is asked each time. Nushi calls `RefreshCatalog` as an agent opens, after a check and as the setting changes, then lists every open chat's options anew.
 - Nushi also calls `RefreshCatalog` in the background when another agent starts a turn. `CatalogEstimator` provides a snapshot for local price lookups. Nushi checks the setting again before using it.
 - A record counts only if the maker and the id are clear. For any other model `Efforts` has what most models of the list take, `FromOthers`. Nushi says that they aren't confirmed (seen).
@@ -45,7 +47,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - What a server took a model over is kept in `models.json`, so later chats begin there (seen).
 - When no API is left, or the user chose the one that is refused, the turn fails with the server's words and a sentence in brackets that the API can be chosen, or that it was. An `Error` has no field for that, so Nushi reads the sentence and says it in its own words, with the way to Model providers. A test fails if it changes (seen).
 - `History` keeps the last `OptionsChanged` also when its turn was rewound. So Nushi drops the line at the `Rewound` (seen). A fork's own `OptionsChanged` has no `Refused`, but it repeats `Moved`. So Nushi tells of a move only when the API is another one than before (seen).
-- What was refused isn't offered in any chat until the connection is tested. The library tells only the chat that found out, so Nushi lists the options of every open chat anew then (seen). If the server named the levels that it takes, that is kept in `models.json` and holds after a restart (seen). A guess is only in memory.
+- What was refused isn't offered in any chat until Deshi successfully refreshes the list. The library tells only the chat that found out, so Nushi lists the options of every open chat anew then (seen). If the server named the levels that it takes, that is kept in `models.json` and holds after a restart (seen). A guess is only in memory.
 - Refusals are kept for each API, and `Models` answers for the API that a new chat would use. A chat that stays with another one is still offered an effort that was refused there. Picked again, it is refused again (seen).
 
 ## Messages
@@ -150,8 +152,11 @@ Read at commit `611895c`.
 - An address is always needed. One saved without by an older version is Anthropic's, and is written out with the next save.
 - Behind an address that ends in a version (`/v2`) an API's path follows at once, behind any other after `/v1`. The other way is tried if that gives a 404, and what worked is kept. Nushi takes a `/v1` or the path of an API off the end as before, so an address stays the same one (seen).
 - `Refresh` asks `models` with `Authorization: Bearer`, and with `X-Api-Key` and `?limit=1000` in Anthropic's way if that gives no list or leaves something out.
-- `Refresh` takes a list that gives only ids and names, and one whose capabilities have a form it doesn't know: what it can't read counts as not said.
-- `Refresh` saves the list for the address it asked, over one another address gave meanwhile, and a list from another address isn't used. So Nushi ends a connection's tests before it changes or deletes it (seen).
+- `Refresh` accepts lists with only model IDs. Missing details alone do not indicate an incomplete reply. In v0.5.0 `Refresh` treated unreadable capabilities as missing.
+- Before saving a reply, `Refresh` checks that the connection still exists at the same address. Nushi ends a connection's checks before changing or deleting it (seen).
+- In v0.5.1 `Refresh` also rejects the reply if the credential revision no longer matches the request.
+- `Refresh` compares the reply only with a usable list for the same connection, address and credential revision. Without one, it can save an empty or partial list. A complete list with usable models can remove models or details.
+- With a matching list, `Refresh` rejects replies with no usable chat models. It also rejects incomplete replies when it detects that missing pages, unreadable fields or failed detail requests would erase models or known details. In these cases it returns `nil` and a `KindBroken` error. Deshi keeps the list and what it learned from refusals.
 - The key goes in one of two headers, `Authorization: Bearer` first, or `X-Api-Key` first for a connection of an older version and one with Messages chosen. A server that refuses the key is asked once more with the other, and the one that it took is kept in `models.json` (seen).
 - With no key the server is asked without one. Only a variable that isn't set, or a stored key that is gone, fails before anything is sent.
 - An error of `Connections` names the broken entries, and the good ones are there beside it. Saving a broken one anew mends it.

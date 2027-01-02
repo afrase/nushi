@@ -264,16 +264,23 @@ func (h *Host) TestConnection(ctx context.Context, name string) (model.Connectio
 	if errors.Is(context.Cause(within), errChanged) {
 		return model.ConnectionTest{}, errChanged
 	}
-	if ctx.Err() == nil && within.Err() != nil {
-		err = &harness.Error{Kind: harness.KindUnreachable, Message: "no answer in " + testLimit.String()}
-	}
-	e, ok := errors.AsType[*harness.Error](err)
+	e, ok := errors.AsType[*harness.Error](orNoAnswer(ctx, within, err))
 	if !ok {
 		return model.ConnectionTest{}, err
 	}
 	kept, _ := lib.Models(name)
-	return model.ConnectionTest{Models: len(kept), Problem: sentence(failure(e)), NoList: e.Kind == harness.KindNotFound,
+	return model.ConnectionTest{Models: len(kept), Problem: checkFailure(e), NoList: e.Kind == harness.KindNotFound,
 		Failure: kindOf(e)}, nil
+}
+
+// orNoAnswer replaces err if the check ran out of time. KindBroken stays: the list
+// may have arrived in time, and only the requests for its details were too late.
+func orNoAnswer(ctx, within context.Context, err error) error {
+	e, ok := errors.AsType[*harness.Error](err)
+	if ctx.Err() != nil || within.Err() == nil || ok && e.Kind == harness.KindBroken {
+		return err
+	}
+	return &harness.Error{Kind: harness.KindUnreachable, Message: "no answer in " + testLimit.String()}
 }
 
 // sentence is words with a capital first letter, for a line of their own.
@@ -285,14 +292,15 @@ func sentence(words string) string {
 	return string(unicode.ToUpper(first)) + words[n:]
 }
 
-// kindOf is the kind of a test's failure, as the app marks it.
+// kindOf classifies a failed provider check for the app. KindBroken maps to
+// FailedOtherwise because the server may have replied (see checkFailure).
 func kindOf(e *harness.Error) model.ConnectionFailure {
 	switch e.Kind {
 	case harness.KindNoKey, harness.KindKeyStore:
 		return model.FailedNoKey
 	case harness.KindKeyRefused, harness.KindNotAllowed:
 		return model.FailedKeyRefused
-	case harness.KindUnreachable, harness.KindBroken, harness.KindCertificate:
+	case harness.KindUnreachable, harness.KindCertificate:
 		return model.FailedUnreachable
 	case harness.KindRateLimit, harness.KindOverloaded, harness.KindServerError:
 		return model.FailedBusy

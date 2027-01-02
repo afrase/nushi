@@ -168,13 +168,31 @@ func failure(e *harness.Error) string {
 		return cmp.Or(plaintext.Line(e.Message, maxWords), words)
 	}
 	message, hint := aboutAPI(e.Message)
-	if said := plaintext.Line(message, maxWords); said != "" {
-		words += ": " + said
-	}
+	words = withDetail(words, message)
 	if hint != "" {
 		words = strings.TrimSuffix(words, ".") + ". " + hint
 	}
 	return words
+}
+
+// withDetail appends the cleaned, shortened message unless it is empty.
+func withDetail(words, message string) string {
+	if said := plaintext.Line(message, maxWords); said != "" {
+		return words + ": " + said
+	}
+	return words
+}
+
+// notRefreshed is the fallback message when a provider check returns KindBroken.
+const notRefreshed = "Couldn't refresh the model list"
+
+// checkFailure explains why a provider check failed. Deshi can return
+// KindBroken for an incomplete list even when the network works.
+func checkFailure(e *harness.Error) string {
+	if e.Kind == harness.KindBroken {
+		return withDetail(notRefreshed, e.Message)
+	}
+	return sentence(failure(e))
 }
 
 // failed is a turn's failure as a chat reads one (chats.ErrorWords and
