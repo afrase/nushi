@@ -326,17 +326,10 @@ class _ComposerState extends State<Composer> {
     }
   }
 
-  EditableTextState? _editable() =>
-      _focus.context?.findAncestorStateOfType<EditableTextState>();
+  EditableTextState? _editable() => editableOn(_focus);
 
-  /// Whether [point], global, is above the middle of the field's row of
-  /// the caret at [at]: where a click on a code box's fence row lands.
-  bool? _rowAbove(int at, Offset point) {
-    final e = _editable()?.renderEditable;
-    if (e == null || !e.attached || !e.hasSize) return null;
-    final row = e.getLocalRectForCaret(TextPosition(offset: at));
-    return e.globalToLocal(point).dy < row.center.dy;
-  }
+  bool? _rowAbove(int at, Offset point) =>
+      aboveCaretRow(_editable(), at, point);
 
   /// Up in an empty box: your last message back in it, with its files and
   /// the saved uploads, not another chat's (ADR 0170). A long last turn
@@ -665,7 +658,7 @@ class _ComposerState extends State<Composer> {
               onKeyEvent: _onKey,
               skipTraversal: true,
               child: ComposerField(
-                chat,
+                chat: chat,
                 onChanged: (_) {
                   _edits++;
                   if (pageFinds.isNotEmpty) unawaited(_reclaimKeyboard());
@@ -685,8 +678,7 @@ class _ComposerState extends State<Composer> {
                   touch: touch,
                 ),
                 locked: _locked,
-                bleed: roomy ? 4 : 0, // into the card's padding
-                pad: roomy ? 2 : 6,
+                roomy: roomy,
                 lines: phone?.lines,
               ),
             );
@@ -827,20 +819,21 @@ class _ComposerState extends State<Composer> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         drafted(shown: cards),
-                        if (roomy) ...[
-                          field,
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              plus,
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: command ? CommandLine(chat) : pickers,
-                              ),
-                              send,
-                            ],
-                          ),
-                        ] else
+                        if (roomy)
+                          ...roomyRows(
+                            field,
+                            Row(
+                              children: [
+                                plus,
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: command ? CommandLine(chat) : pickers,
+                                ),
+                                send,
+                              ],
+                            ),
+                          )
+                        else
                           // The text between the + and what sends it, on one
                           // row: a narrow box is often a short one too.
                           Row(

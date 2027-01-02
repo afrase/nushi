@@ -9,6 +9,9 @@ import 'package:nushi/images/images.dart' show ClickableImage;
 import 'package:nushi/motion/spinner.dart';
 import 'package:nushi/theme/theme.dart';
 
+/// Both chats and local drafts show this message when an image fails to load.
+const imageFailedText = 'Couldn’t load the image';
+
 /// One of a chat's images that came as a reference, [size] tall at most
 /// as [ClickableImage]: while it comes, a box of its size with a spinner;
 /// if it fails, a box that says so with Try again (asked again by itself
@@ -222,7 +225,7 @@ class _ImageRefState extends State<ImageRef> {
       );
     } else {
       final said = Text(
-        'Couldn’t load the image',
+        imageFailedText,
         textAlign: TextAlign.center,
         style: theme.ui(t.text, size: small ? 12 : 13),
       );
