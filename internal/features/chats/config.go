@@ -217,7 +217,7 @@ func (c *chat) setConfig(ctx context.Context, agent Agent, sid, id, value string
 	if updated != nil {
 		c.config = c.optionsLocked(updated)
 	} else if i := configIndex(c.config, id); i >= 0 {
-		c.config[i].Current = value
+		c.config[i].Current, c.config[i].Assumed = value, true
 	}
 	c.configChangedLocked()
 	return nil
