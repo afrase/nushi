@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.4.4](https://github.com/afrase/deshi/tree/v0.4.4) (2027-01-02), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.5.0](https://github.com/afrase/deshi/tree/v0.5.0) (2027-01-02), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -112,6 +112,7 @@ Read at commit `611895c`.
 ## Compact, rewind, fork, ask (read, seen)
 - `Compact` runs as a turn of its own, with the cause `compact` and no message. The model writes a summary, or, asked for a plain one, nobody does: the library lists the user's messages. `Compacted.Text` is what the model goes on from, with the library's own sentences. `Compacted.Summary` is the summary as the model wrote it, and empty for a plain one. Nushi shows `Summary`, and words of its own for a plain one (seen).
 - The library also compacts by itself, in the middle of a turn. A 413 on a compaction makes it take the plain way by itself. A 400 doesn't, as it may mean anything: the chat stays as it was and the user decides.
+- With pruning enabled, the model can receive a `<context-usage>` note that stays out of the transcript (seen). Deshi checks before regular requests, including between tool calls in a turn. It reports the highest threshold reached at 70%, 85% or 95% of the automatic compaction threshold. It skips warnings for unknown windows (read).
 - `PruneContextTool()` adds `prune_context` to a host’s tool list. Deshi runs it in the calling session. The model can list and select up to 100 eligible outputs per call and repeat both steps in one turn. Deshi can replace text that saves at least 4 KiB and tool images with file references. It keeps the calls and their status. `Shrunk.Why == ShrinkByModel` marks the change in live events and history (seen). On Messages with signed thinking, lists skip queued outputs. Deshi applies the queue only if the turn succeeds (read).
 - `Rewind` takes the number of a message of the user's, of a step's event or of a rewind. It goes to before the message, to after the whole step (all its calls), or to before that rewind. No file is changed back.
 - The log only grows. A rewind is an event, and `History` leaves out what it took away. After an undo the history is the old one again: the undone `Rewound` isn't in it, only the one that undid it, which can be undone in turn.
