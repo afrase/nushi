@@ -211,8 +211,8 @@ ChatState? shownSide(ChatState chat) =>
 /// as wide as it's wanted (a subagent's, the preview) the transcript keeps
 /// [ChatView.leastBesideWide]; beside the rest, [ChatView.minWidth], and
 /// beside the details rail [ChatView.leastBesideDetails] (ADR 0092). The
-/// rail is [rail] wide: the details panel's, or the assistant's Today
-/// column's as dragged.
+/// rail needs at least [rail] points: the details panel's fixed width or
+/// the minimum width of the assistant's Today column.
 BesideFit chatFit({
   required double room,
   required List<PaneSpec> panes,

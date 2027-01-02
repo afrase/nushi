@@ -13,23 +13,19 @@ import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/day_line.dart' show dayWords;
 import 'package:nushi/window/beside_fit.dart' show PaneSpec;
 
-/// Today's column's sizes: it opens at 380, and its left edge drags it
-/// between 320 and 560, kept in `paneWidths` under `today`. A chat's
-/// details panel keeps its one width (ADR 0092); this column holds To do
-/// items, whose text wraps rather than being cut.
-const todayColumn = PaneSpec('today', initial: 380, min: 320, cap: 560);
+/// Today starts wider than a chat's fixed details panel (ADR 0092) so
+/// task titles have room beside their due dates. Dragging the left edge
+/// saves the width under `today`; narrowing the window doesn't.
+const todayColumn = PaneSpec('today', initial: 480, min: 320, cap: 560);
 
-/// Today's column (ADR 0168), in the place a chat's details panel takes
-/// beside the assistant's transcript, under its rule (it shows while the
-/// transcript keeps 484 beside it, so from 864 at its first width, and
-/// tucks away for the panes), at its own width ([todayColumn]): today's
-/// date, then its cards on the pane's fill, as the details' widgets, each
-/// folding by its title and dragged into its order: To do (first,
-/// until dragged), Offers while they're off or unreadable, Coming up,
-/// Notes, and the agent's MCP servers, a card that has nothing to show
-/// left out. It keeps Notes' listing current while it shows. The dream
-/// is the assistant's own upkeep: its runs show on the Memory page, not
-/// here (ADR 0168's amendment of 2026-12-15).
+/// Today's cards sit beside the assistant's transcript (ADR 0168). Without
+/// other panes the transcript keeps 484 points. The column narrows to
+/// [todayColumn]'s minimum before it hides.
+///
+/// Below the date, each card folds by its title and can be dragged into
+/// order. To do comes first by default, then Offers while off or unreadable,
+/// Coming up, Notes and the agent's MCP servers. The column keeps the notes
+/// list current while visible. Dream runs appear on Memory, not here.
 class TodayColumn extends StatefulWidget {
   const new({required this.daemon, required this.chat, super.key});
 

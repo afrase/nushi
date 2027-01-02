@@ -15,8 +15,8 @@ import 'todo_fixture.dart' show todoFixtureDay;
 import 'todo_today_fixture.dart';
 
 // Today drawn whole, to look at (make renders): the column at its first
-// width, dragged wide and narrow, gone at 720, and the To do card in
-// each of its states, dark and light.
+// width, narrowed at 1100, gone at 720 and dragged to both limits, and
+// the To do card in each of its states, dark and light.
 
 /// Draws Today as [scene] leaves it, at each of [widths] and theme, as
 /// `<name>_<width>_<theme>.png`.
@@ -79,7 +79,7 @@ void main() {
   setUpAll(loadFonts);
   rendersOnly();
 
-  _renders('today', (tester, _) async {}, widths: const [1700, 720]);
+  _renders('today', (tester, _) async {}, widths: const [1700, 1100, 720]);
   _renders('today_560', (tester, _) async {}, column: 560);
   _renders('today_320', (tester, _) async {}, column: 320);
 

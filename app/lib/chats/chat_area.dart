@@ -303,16 +303,14 @@ class _ChatAreaState extends State<ChatArea> {
         panes: openPanes(widget.chat, widget.daemon, room: _width),
         saved: paneWidths.value,
         wantRail: true,
-        rail: _railWidth,
+        rail: _railMin,
       ).rail;
 
-  /// The rail's width: the details panel's, or its own place's column's
-  /// as last dragged.
-  double get _railWidth =>
-      widget.look?.columnPane?.saved(paneWidths.value) ?? DetailsPanel.width;
+  /// A resizable column can give up room before it has to hide.
+  double get _railMin => widget.look?.columnPane?.min ?? DetailsPanel.width;
 
   /// The narrowest chat area with room for the rail at all (ADR 0092).
-  double get _railFrom => _railWidth + ChatView.leastBesideDetails;
+  double get _railFrom => _railMin + ChatView.leastBesideDetails;
 
   /// A file to show (ChatState.showFile, from a review's finding) shows in
   /// the Changes view.

@@ -21,8 +21,9 @@ part 'beside_layout.dart';
 /// its terminal). The panes run its full height, their own top rows level
 /// with [head], whether beside [main] or over it.
 ///
-/// How the room is shared is [besideFit]'s: when [main] would keep less
-/// than [railLeast] beside the rail, the rail tucks itself away (kept,
+/// How the room is shared is [besideFit]'s: the rail narrows to its minimum
+/// before it hides. If [main] would still keep less than [railLeast]
+/// beside the rail, the rail tucks itself away (kept,
 /// not drawn; never saved, as it's still wanted); when [main] would keep
 /// less than [least] beside the panes alone, they narrow, the widest
 /// first, never saved; and once each is at its least, they lie over it.
@@ -151,10 +152,10 @@ class _BesideState extends State<Beside> {
   bool _drags(String name) =>
       name != widget.cover && widget.panes.any((p) => p.name == name);
 
-  /// The room as last laid out, whether the rail showed in it, and the
-  /// panes' widths ([besideFit]'s) in it.
+  /// The room, the rail's upper limit (null while hidden) and the panes'
+  /// widths as last laid out.
   double _room = 0;
-  bool _rail = false;
+  double? _railMax;
   Map<String, double> _fitted = const {};
 
   /// Holds the focus while it's in the rail.
@@ -193,8 +194,13 @@ class _BesideState extends State<Beside> {
     wantRail: widget.details != null,
     least: widget.least,
     railLeast: widget.railLeast,
-    rail: widget.details?.width ?? 0,
+    rail: widget.details?.min ?? 0,
   );
+
+  /// A resizable rail gives the panes room before it hides. Its limit
+  /// changes during a pane drag, even when the rail stays visible.
+  double? _railLimit(BesideFit fit) =>
+      fit.rail ? min(widget.details!.cap, fit.left - widget.railLeast) : null;
 
   /// A pane's edge is dragged to [width] (null: let go): the rail shows or
   /// tucks as the room it leaves says, and the rest, narrowed for the
@@ -211,7 +217,7 @@ class _BesideState extends State<Beside> {
     final moved = fit.widths.entries.any(
       (e) => e.key != name && e.value != _fitted[e.key],
     );
-    if (fit.rail != _rail || moved) setState(() {});
+    if (_railLimit(fit) != _railMax || moved) setState(() {});
   }
 
   @override
@@ -229,12 +235,12 @@ class _BesideState extends State<Beside> {
         final over = fit.over;
         final rail = fit.rail;
         // The rail going with the focus in it: the keys stay with [keep].
-        if (_rail && !rail && _railFocus.hasFocus) {
+        if (_railMax != null && !rail && _railFocus.hasFocus) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) widget.keep?.requestFocus();
           });
         }
-        _rail = rail;
+        _railMax = _railLimit(fit);
         final t = NushiTheme.of(context).t;
         final now = {for (final p in panes) p.name, if (rail) ?details?.name};
         // What glides: what's open beside [main] and the sidebar, which
@@ -415,7 +421,7 @@ class _BesideState extends State<Beside> {
                       name: details.name,
                       initial: details.initial,
                       min: details.min,
-                      max: min(details.cap, fit.left - widget.railLeast),
+                      max: _railMax ?? details.min,
                       left: true,
                       child: details.child,
                     ),
