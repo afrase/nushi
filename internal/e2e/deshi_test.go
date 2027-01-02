@@ -70,14 +70,6 @@ func deshiChat(a *app, folder string) string {
 	return id
 }
 
-func (a *app) pick(id, option, value string) {
-	a.t.Helper()
-	must(a.c.SetConfigOption(a.t.Context(), connect.NewRequest(&nushiv1.SetConfigOptionRequest{ChatId: id, ConfigId: option, Value: value})))
-	until(a.t, "the option "+option, func() bool {
-		return slices.ContainsFunc(a.get(id).Config, func(o *nushiv1.ConfigOption) bool { return o.Id == option && o.Current == value })
-	})
-}
-
 // The sidebar can name the current model without opening the chat. After
 // a restart only its saved pick is known, and listing it must not wake it.
 func TestDeshiListedModel(t *testing.T) {

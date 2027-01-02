@@ -5,8 +5,11 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
+
+	"connectrpc.com/connect"
 
 	"github.com/afrase/nushi/internal/features/servers"
 	"github.com/afrase/nushi/internal/features/terminals"
@@ -29,6 +32,15 @@ func (a *app) settled(id string) *nushiv1.GetChatResponse {
 	a.t.Helper()
 	until(a.t, "the turn's end", func() bool { return !a.get(id).Status.Busy })
 	return a.get(id)
+}
+
+// pick sets chat id's option to value, and waits for the chat to be on it.
+func (a *app) pick(id, option, value string) {
+	a.t.Helper()
+	must(a.c.SetConfigOption(a.t.Context(), connect.NewRequest(&nushiv1.SetConfigOptionRequest{ChatId: id, ConfigId: option, Value: value})))
+	until(a.t, "the option "+option, func() bool {
+		return slices.ContainsFunc(a.get(id).Config, func(o *nushiv1.ConfigOption) bool { return o.Id == option && o.Current == value })
+	})
 }
 
 // gitRepo makes a repository with one commit on main.
