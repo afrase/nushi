@@ -24,6 +24,9 @@ type Remembered interface {
 	Mode(agent string) string
 	SetMode(agent, mode string) error
 	Picks(agent string) map[string]string
+	// ReadPicks is Picks with no repair of what it reads. It fails when it can't
+	// give them all.
+	ReadPicks(agent string) (map[string]string, error)
 	SetPick(agent, id, value string) error
 	Commands(agent string) []model.Command
 	SetCommands(agent string, commands []model.Command) error

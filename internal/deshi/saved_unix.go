@@ -17,13 +17,13 @@ var errNoID = errors.New("deshi's models can't be read")
 
 // SavedModels are the models a new chat can be on: what each connection's server
 // last listed, and what the user typed (chats.SavedModelReader). It reads deshi's
-// files alone. Unlike a chat's options they never have one that only the chat is
-// on. It fails when nothing could be read, as that doesn't say that nothing is
-// set up.
+// files alone, and can't say before something else has made the harness. Unlike a
+// chat's options they never have one that only the chat is on. It fails when nothing
+// could be read, as that doesn't say that nothing is set up.
 func (h *Host) SavedModels() (model.SavedModels, error) {
-	lib, err := h.harness()
-	if err != nil {
-		return model.SavedModels{}, err
+	lib := h.made()
+	if lib == nil {
+		return model.SavedModels{}, nil
 	}
 	connections, unread := lib.Connections()
 	out := model.SavedModels{State: model.SavedNeedsSetup}
