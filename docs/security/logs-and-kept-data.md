@@ -67,6 +67,7 @@
 - **Reads:** The app reads saved drafts and their images at startup. Each explicit retry scans for drafts again without rereading open drafts. `AttachedFile.at` checks each linked file's size without reading its contents. This can access a mounted network volume.
 - **Writes:** `local-drafts/<id>/draft.json` contains the prompt, file references, image names, folder, worktree request, agent, model and effort in clear text.
   - The app saves each draft after 500 ms without changes. It tries pending saves and discards when it becomes inactive, hides or quits.
+  - For a first Send, the store immediately saves a new request ID and a second copy of the plain text, destination and agent choices in the same record.
   - The store writes images to `local-drafts/<id>/drafts/<image>` before it atomically renames the complete record to `draft.json`.
   - On macOS and Linux, the store sets mode 0600 on files before renaming them and 0700 on new folders. It leaves existing folder permissions unchanged.
 - **Sends:** Failure warnings in the [app log](#the-apps-log-lines) can reach the daemon. They can include local draft IDs, counts and error codes. They omit draft contents, paths and exception text.
@@ -74,11 +75,14 @@
   - The store has no fields for account credentials. The app sends no draft contents to the daemon.
   - Restoring or saving a draft creates no chat, agent session, scratch folder, branch or worktree.
   - The store refuses to replace or delete an existing record if its contents differ from the last version it read or wrote.
-  - Saving an empty draft or discarding it removes its record. Cleanup targets only recognized image and temporary filenames for that draft. It leaves linked files alone.
+  - Clearing or discarding a draft removes its record unless a first Send is pending. The original prompt stays on disk even if you edit or clear the text.
+  - Only a matching request ID can clear the pending copy. Saving or restoring it sends no message.
+  - Cleanup targets only recognized image and temporary filenames for that draft. It leaves linked files alone.
   - The store keeps missing image names until the caller removes them. For open drafts, the app checks for those images again only on relaunch.
   - `load()` lists IDs in `unread` for records it cannot restore, including records with unknown fields. It leaves those records and unrecognized files untouched.
 - **Not covered:**
-  - Failed writes remain pending in memory. If the app quits before a retry succeeds, edits can disappear or a discarded draft can return.
+  - Failed autosaves and discards remain pending in memory. If the app quits before a retry succeeds, edits can disappear or a discarded draft can return.
+  - `writeWhole` flushes the file before renaming it but does not flush the directory. A power loss can undo the rename.
   - The record and images do not form a single transaction. An interrupted save can leave unused images on disk.
   - The store does not serialize simultaneous writers. Another writer can change the record after the check.
   - The store does not encrypt drafts. Anyone with access to these files can read sensitive text, paths and images.

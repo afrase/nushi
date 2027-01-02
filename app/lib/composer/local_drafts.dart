@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:nushi/composer/draft.dart';
 import 'package:nushi/composer/drafts_mac.dart';
+import 'package:nushi/composer/first_send.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ImageData;
 import 'package:nushi/native/file_mode.dart';
 
@@ -53,6 +54,11 @@ final class LocalDraft extends ChangeNotifier {
   void forgetMissingImage(String name) =>
       _missing.value = [..._missing.value.where((n) => n != name)];
 
+  /// The saved first Send, if any. Its presence does not prove delivery.
+  /// Setting or removing it does not notify listeners: it is not an edit.
+  FirstSend? get pendingSend => _pendingSend;
+  FirstSend? _pendingSend;
+
   final Directory _dir;
 
   // For its images only: its save would delete every file it doesn't know.
@@ -75,7 +81,8 @@ final class LocalDraft extends ChangeNotifier {
   static final _imageType = RegExp(r'^image/[a-z]+$');
 
   /// Whether [draft] is empty and no missing image remains. Destination
-  /// and agent choices alone don't keep a draft on disk.
+  /// and agent choices alone don't keep a draft on disk. A [pendingSend]
+  /// does, even while this is true.
   bool get isEmpty => draft.isEmpty && _missing.value.isEmpty;
 
   Map<String, Object?> _json(List<String> images) => {
@@ -85,6 +92,9 @@ final class LocalDraft extends ChangeNotifier {
     'model': model.value,
     'effort': effort.value,
     'draft': {...draft.toJson(), if (images.isNotEmpty) 'images': images},
+    // Left out when there is none: an older build leaves a record with a key
+    // it doesn't know as it is, and must still open the others.
+    'pendingSend': ?_pendingSend?.toJson(),
   };
 
   // images with each missing one back after the one it followed.
@@ -146,6 +156,9 @@ final class LocalDraft extends ChangeNotifier {
       );
       _names = names;
       _missing.value = missing;
+      if (record case {'pendingSend': final send}) {
+        _pendingSend = FirstSend.fromJson(send);
+      }
     } else {
       throw const FormatException();
     }
@@ -265,12 +278,16 @@ final class LocalDrafts {
 
   /// Creates a draft in memory with a new local ID. Writes nothing to disk.
   LocalDraft create() {
+    final id = _newId();
+    return _open[id] = _at(id);
+  }
+
+  static String _newId() {
     final random = Random.secure();
-    final id = [
+    return [
       for (var i = 0; i < 16; i++)
         random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ].join();
-    return _open[id] = _at(id);
   }
 
   LocalDraft _at(String id) => LocalDraft._(id, Directory('${_root.path}/$id'));
@@ -315,8 +332,9 @@ final class LocalDrafts {
     throw ArgumentError.value(draft.id);
   }
 
-  /// Saves [draft] or removes its saved copy if empty. Ignores late saves
-  /// of a discarded draft. Refuses to recreate a record deleted elsewhere.
+  /// Saves [draft], or removes its saved copy if it is empty and no first
+  /// Send is pending. Ignores late saves of a discarded draft. Refuses to
+  /// recreate a record deleted elsewhere.
   ///
   /// Throws for unsupported attachments or failed writes. Only the record
   /// replacement is atomic. A failed save can leave unused images. The next
@@ -324,7 +342,7 @@ final class LocalDrafts {
   void save(LocalDraft draft) {
     // A save still on its way mustn't bring a discarded draft back.
     if (!_holds(draft) || draft._discarded) return;
-    if (draft.isEmpty) {
+    if (draft.isEmpty && draft._pendingSend == null) {
       draft
         .._eraseRecord()
         .._eraseRest();
@@ -333,11 +351,63 @@ final class LocalDrafts {
     }
   }
 
+  /// Saves [draft] and a snapshot of its first Send in one write, then
+  /// returns the snapshot. Returns null and writes nothing if the draft is
+  /// ineligible or a Send is already pending. Throws if the write fails,
+  /// which leaves no Send pending.
+  FirstSend? prepare(LocalDraft draft) {
+    if (!_holds(draft) ||
+        draft._discarded ||
+        draft._pendingSend != null ||
+        draft._missing.value.isNotEmpty ||
+        draft.agent.value.isEmpty ||
+        !isPlainText(draft.draft)) {
+      return null;
+    }
+    final send = FirstSend(
+      requestId: _newId(),
+      text: draft.draft.text.text,
+      folder: draft.folder.value,
+      worktree: draft.worktree.value,
+      agent: draft.agent.value,
+      model: draft.model.value,
+      effort: draft.effort.value,
+    );
+    _savePending(draft, send);
+    return send;
+  }
+
+  /// Saves [draft] without its pending Send if [requestId] matches, and
+  /// returns whether it did. If this throws, [LocalDraft.pendingSend] says
+  /// whether the snapshot is still saved.
+  bool resolve(LocalDraft draft, String requestId) {
+    if (!_holds(draft) || draft._pendingSend?.requestId != requestId) {
+      return false;
+    }
+    _savePending(draft, null);
+    return true;
+  }
+
+  // In memory the draft has what its record has, also when the save throws:
+  // it may have failed before the record changed, or in the cleanup after.
+  void _savePending(LocalDraft draft, FirstSend? send) {
+    final LocalDraft(_pendingSend: was, _last: record) = draft;
+    draft._pendingSend = send;
+    try {
+      save(draft);
+    } on Object {
+      if (draft._last == record) draft._pendingSend = was;
+      rethrow;
+    }
+  }
+
   /// Deletes the record, then removes only recognized image and temporary
   /// files for this draft. Leaves linked files alone. If cleanup throws,
-  /// call [discard] again to retry it.
+  /// call [discard] again to retry it. Throws a [StateError] and deletes
+  /// nothing while a first Send is pending.
   void discard(LocalDraft draft) {
     if (!_holds(draft)) return;
+    if (draft._pendingSend != null) throw StateError('a Send is pending');
     draft
       .._eraseRecord()
       .._discarded = true

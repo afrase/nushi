@@ -3,6 +3,7 @@ import 'dart:io' show FileSystemException;
 
 import 'package:flutter/foundation.dart';
 import 'package:nushi/app_log.dart';
+import 'package:nushi/composer/first_send.dart';
 import 'package:nushi/composer/local_drafts.dart';
 import 'package:nushi/motion/motion.dart';
 
@@ -39,7 +40,8 @@ final class DesktopDrafts {
   final _failed = ValueNotifier<Map<String, LocalDraftFailure>>(const {});
 
   /// Opens an empty draft in memory. Clearing it later removes the saved
-  /// copy immediately but keeps the draft open.
+  /// copy immediately but keeps the draft open. While a first Send is
+  /// pending, clearing it keeps the record and the Send's snapshot.
   LocalDraft create() {
     final draft = _store.create();
     _hold(draft);
@@ -47,8 +49,53 @@ final class DesktopDrafts {
     return draft;
   }
 
+  /// Saves the draft and its first Send together before returning the snapshot.
+  /// Returns null if the draft is ineligible, a Send is already pending or
+  /// the write fails. Check [failed] for write failures. Sends nothing.
+  FirstSend? prepare(LocalDraft draft) {
+    final held = _openHeld(draft);
+    if (held == null) return null;
+    final FirstSend? send;
+    try {
+      send = _store.prepare(draft);
+    } on Object catch (e) {
+      _notWritten(held, e);
+      return null;
+    }
+    if (send != null) _written(held);
+    return send;
+  }
+
+  /// Removes the pending snapshot only if [requestId] matches. Keeps later
+  /// edits. Returns false if the request does not match or the write fails.
+  ///
+  /// This never clears the message. To clear one that was sent, do it before
+  /// this call, or a crash in between can restore it with no Send pending.
+  bool resolve(LocalDraft draft, String requestId) {
+    final held = _openHeld(draft);
+    if (held == null) return false;
+    try {
+      if (!_store.resolve(draft, requestId)) return false;
+    } on Object catch (e) {
+      _notWritten(held, e);
+      // Gone if only the cleanup after it failed, which a flush retries.
+      return draft.pendingSend == null;
+    }
+    _written(held);
+    return true;
+  }
+
+  // Null for a draft discarded, or another store's.
+  _Held? _openHeld(LocalDraft draft) {
+    final held = _held[draft.id];
+    return held != null && identical(held.draft, draft) && !held.discarding
+        ? held
+        : null;
+  }
+
   /// Cancels the pending save and closes [draft] even if deletion fails.
-  /// A later [flush] retries the deletion, not the save.
+  /// A later [flush] retries the deletion, not the save. Does nothing while
+  /// a first Send is pending: the draft stays open and saved.
   void discard(LocalDraft draft) {
     final held = _held[draft.id];
     if (held == null || !identical(held.draft, draft)) {
@@ -56,6 +103,7 @@ final class DesktopDrafts {
       _store.discard(draft);
       return;
     }
+    if (draft.pendingSend != null) return;
     draft.removeListener(held.changed);
     held
       ..discarding = true
@@ -137,31 +185,38 @@ final class DesktopDrafts {
   // Saves or discards the draft as it is now. One that fails stays pending
   // for the next change, flush or retry.
   void _write(_Held held) {
+    try {
+      held.discarding ? _store.discard(held.draft) : _store.save(held.draft);
+    } on Object catch (e) {
+      return _notWritten(held, e);
+    }
+    _written(held);
+  }
+
+  void _notWritten(_Held held, Object e) {
+    held.timer?.cancel();
+    held
+      ..pending = true
+      ..stored = true; // even a save that fails can leave an image
+    final id = held.draft.id;
+    final failure = held.discarding
+        ? LocalDraftFailure.discard
+        : LocalDraftFailure.save;
+    if (_failed.value[id] == failure) return;
+    appLog.warn('Could not ${failure.name} the local draft', {
+      'draft': id,
+      'err': _code(e),
+    });
+    _failed.value = Map.unmodifiable({..._failed.value, id: failure});
+  }
+
+  void _written(_Held held) {
     held.timer?.cancel();
     final _Held(:draft, :discarding) = held;
     final id = draft.id;
-    try {
-      if (discarding) {
-        _store.discard(draft);
-      } else {
-        held.stored = true; // even a save that fails can leave an image
-        _store.save(draft);
-      }
-    } on Object catch (e) {
-      final failure = discarding
-          ? LocalDraftFailure.discard
-          : LocalDraftFailure.save;
-      if (_failed.value[id] == failure) return;
-      appLog.warn('Could not ${failure.name} the local draft', {
-        'draft': id,
-        'err': _code(e),
-      });
-      _failed.value = Map.unmodifiable({..._failed.value, id: failure});
-      return;
-    }
     held
       ..pending = false
-      ..stored = !draft.isEmpty;
+      ..stored = !draft.isEmpty || draft.pendingSend != null;
     if (discarding) _held.remove(id);
     if (_failed.value.containsKey(id)) {
       _failed.value = Map.unmodifiable({..._failed.value}..remove(id));
