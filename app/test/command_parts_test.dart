@@ -223,12 +223,13 @@ void main() {
           banner: false,
         ),
       );
-      if (width == 350) {
-        expect(
-          tester.getSize(find.text(calls.first.commandSummary)).height,
-          greaterThan(22),
-        );
-      }
+      final title = tester.widget<Text>(find.text(calls.first.commandSummary));
+      expect(title.maxLines, 1);
+      expect(title.overflow, TextOverflow.ellipsis);
+      expect(
+        tester.getSize(find.byType(ToolCallView).first).height,
+        Collapsible.nestedHeight,
+      );
       expect(find.text('Exit code 8'), findsOne);
       expect(find.text('Check failed\nMissing fixture'), findsOne);
       expect(find.text('Output (2 lines)'), findsOne);
