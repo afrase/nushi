@@ -38,7 +38,7 @@ Use fill to distinguish adjacent surfaces (ADR [0111](adr/0111-surfaces-and-floa
 | `quote` | quoted text |
 | `needsWash` | the phone's Needs you card, and a card that waits in its transcript: `base` half way to `needsSoft`, so a `needsSoft` count still shows on it |
 
-Inside a run, command rows keep the `codeBlock` fill when folded. Command and Output share that fill, separated by `line`. A failure changes the terminal icon and status to `crashed`, not the fill.
+Inside a run, folded tool rows share the card’s background. Expanded Command and Output share the `codeBlock` fill, separated by `line`. A failure changes the terminal icon and status to `crashed`, not the fill.
 
 Use `line` for internal dividers and the composer edge. Use `floatLine` for floating elements. Fields use `fieldBorder`, `fieldBorderHover`, `focus` with a caret and `crashed` for errors.
 
@@ -318,7 +318,7 @@ New chat and Settings are `PhoneGroup`s (`phone/groups.dart`): rows on one `rais
 
 Use one level of cards without outlines (ADR [0111](adr/0111-surfaces-and-floating-panes.md)). Tool rows use `raised` with `control` corners. Show expanded output on `codeBlock`. Use `cardBox`, an amber mark and `NeedsYou` for permissions, questions and trust. Give the main answer a solid fill.
 
-- On the phone, keep command summaries to one line and end long ones with an ellipsis. In narrow tool rows, show just the background command’s state and duration beside the summary. Keep “in the background” for wide rows and screen readers.
+- Keep tool titles to one line and end long ones with an ellipsis. In narrow tool rows, show just the background command’s state and duration beside the summary. Keep “in the background” for wide rows and screen readers.
 - Put numbered choices on `lifted`. Use `accentSoft` with an accent chip for the selection. Mute alternatives only for single choices. Use checkboxes for multiple choices. Keep check marks on answers when users reopen the card.
 - A click selects without sending. Show the quoted answer below the field in `PickBar` on `lifted` with a reply arrow, "With note" `NotePill` when applicable and ×. Reserve space beside Send or above it on narrow cards (`PickFoot`).
 - On the phone a waiting card is `needsWash` with `panel` corners (`waitingBox`), its mark and title in `needs`. The pill's words go to screen readers only. Question options are `base` rows with descriptions in `textSecondary`. Permission options stack at `ControlSize.touch`, each the card's width, in the agent's order. One question's Skip and Send share the foot (`PhoneFoot`), under the pick or "Nothing picked yet". With several questions Skip stays by the title, as it skips them all, and each tab (`QuestionTabs`) is `TouchTargets.size` both ways at least with its title whole. On check boxes a keyboard's place is a focus ring, shown once ↑, ↓ or Space is pressed and gone at a touch. ↑ and ↓ bring the option they go to in sight, a tap scrolls nothing. Only picks are selected to a screen reader.

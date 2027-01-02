@@ -401,7 +401,7 @@ class ToolCallView extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final it = item;
-    final code = theme.code(t.text, size: 12).copyWith(height: 1.2);
+    final code = theme.code(t.textSecondary, size: 12).copyWith(height: 1.2);
     final show = isShow(it);
     final note = it.hasBackgroundCommand()
         ? 'in the background: ${it.backgroundCommand.state}'
@@ -431,7 +431,6 @@ class ToolCallView extends StatelessWidget {
         : it.title;
     final (added, removed) = callLineCounts([it]);
     final command = isCommand(it);
-    final wrap = it.commandSummary.isNotEmpty && !TouchTargets.of(context);
     final preview = previewPath(it);
     final page = show && it.status == 'completed' ? showUrl(it) : null;
     final input = showsInput(it);
@@ -455,7 +454,6 @@ class ToolCallView extends StatelessWidget {
               return Collapsible(
                 ids: [it.id],
                 nested: nested,
-                command: command,
                 folded: callFolded(it),
                 // What's beside the title has the row less the icon and the
                 // title's least: its words end in an ellipsis rather than run
@@ -499,7 +497,6 @@ class ToolCallView extends StatelessWidget {
                                     )
                                   : Typed(
                                       title,
-                                      wrap: wrap,
                                       keep: pathed ? verb!.length + 1 : 0,
                                       shine: working,
                                     ),
