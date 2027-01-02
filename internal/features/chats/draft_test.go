@@ -211,18 +211,19 @@ func TestADraftByAnAwakeChatLeavesThePicksAlone(t *testing.T) {
 }
 
 // An unknown agent, a folder that a start would refuse and models that can't be
-// read are errors, not a lack of choices.
+// read are errors, each told apart, not a lack of choices.
 func TestADraftThatCannotBeRead(t *testing.T) {
 	broken := errors.New("broken")
 	for name, tc := range map[string]struct {
 		saved savedLoaves
 		draft model.ChatDraft
+		want  error
 	}{
-		"agent":  {draft: model.ChatDraft{Agent: "grill"}},
-		"folder": {draft: model.ChatDraft{Agent: "oven", Folder: filepath.Join(t.TempDir(), "gone")}},
-		"models": {savedLoaves{err: broken}, model.ChatDraft{Agent: "oven"}},
+		"agent":  {draft: model.ChatDraft{Agent: "grill"}, want: ErrDraftAgent},
+		"folder": {draft: model.ChatDraft{Agent: "oven", Folder: filepath.Join(t.TempDir(), "gone")}, want: ErrDraftFolder},
+		"models": {savedLoaves{err: broken}, model.ChatDraft{Agent: "oven"}, broken},
 	} {
-		if got, err := draft(t, tc.saved, nil, tc.draft); err == nil || !reflect.DeepEqual(got, model.DraftChoices{}) {
+		if got, err := draft(t, tc.saved, nil, tc.draft); !errors.Is(err, tc.want) || !reflect.DeepEqual(got, model.DraftChoices{}) {
 			t.Errorf("%s: %+v, %v", name, got, err)
 		}
 	}

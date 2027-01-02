@@ -50,7 +50,7 @@ func (h *Host) SavedModels() (model.SavedModels, error) {
 		return model.SavedModels{}, unread
 	}
 	if unread != nil {
-		slog.Warn("deshi's models can't be read", "agent", "deshi", "err", unread)
+		slog.Warn("deshi's models can't be read", "agent", "deshi") // unread names files, and may quote one
 		out.Partial = true
 	}
 	return out, nil

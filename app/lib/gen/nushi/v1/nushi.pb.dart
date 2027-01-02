@@ -2786,6 +2786,459 @@ class ChatCommands extends $pb.GeneratedMessage {
   $pb.PbList<Command> get commands => $_getList(0);
 }
 
+/// An empty agent selects the default. Supply an absolute path to an existing
+/// folder or leave it empty for a scratch chat. The lookup creates no folder.
+class GetDraftOptionsRequest extends $pb.GeneratedMessage {
+  factory GetDraftOptionsRequest({
+    $core.String? agent,
+    $core.String? folder,
+    $core.String? model,
+  }) {
+    final result = GetDraftOptionsRequest._();
+    if (agent != null) result.agent = agent;
+    if (folder != null) result.folder = folder;
+    if (model != null) result.model = model;
+    return result;
+  }
+
+  GetDraftOptionsRequest._();
+
+  factory GetDraftOptionsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetDraftOptionsRequest()..mergeFromBuffer(data, registry);
+  factory GetDraftOptionsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetDraftOptionsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetDraftOptionsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: GetDraftOptionsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'agent')
+    ..aOS(2, _omitFieldNames ? '' : 'folder')
+    ..aOS(3, _omitFieldNames ? '' : 'model')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetDraftOptionsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetDraftOptionsRequest copyWith(
+          void Function(GetDraftOptionsRequest) updates) =>
+      super.copyWith((message) => updates(message as GetDraftOptionsRequest))
+          as GetDraftOptionsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetDraftOptionsRequest() / GetDraftOptionsRequest.new instead')
+  static GetDraftOptionsRequest create() => GetDraftOptionsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetDraftOptionsRequest._();
+  @$core.override
+  GetDraftOptionsRequest createEmptyInstance() => GetDraftOptionsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetDraftOptionsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetDraftOptionsRequest>(
+          GetDraftOptionsRequest.$_createMessage);
+  static GetDraftOptionsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get agent => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set agent($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAgent() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAgent() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get folder => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set folder($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFolder() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFolder() => $_clearField(2);
+
+  /// Optional DraftModel.value. If unavailable, no other model replaces it.
+  @$pb.TagNumber(3)
+  $core.String get model => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set model($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasModel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearModel() => $_clearField(3);
+}
+
+/// Options from saved settings or an awake chat with the same agent and folder.
+/// Both picks are always present, even when their values are empty.
+class GetDraftOptionsResponse extends $pb.GeneratedMessage {
+  factory GetDraftOptionsResponse({
+    DraftOptionsState? state,
+    $core.Iterable<$core.String>? providers,
+    $core.Iterable<DraftModel>? models,
+    $core.bool? partial,
+    DraftPick? model,
+    DraftPick? effort,
+  }) {
+    final result = GetDraftOptionsResponse._();
+    if (state != null) result.state = state;
+    if (providers != null) result.providers.addAll(providers);
+    if (models != null) result.models.addAll(models);
+    if (partial != null) result.partial = partial;
+    if (model != null) result.model = model;
+    if (effort != null) result.effort = effort;
+    return result;
+  }
+
+  GetDraftOptionsResponse._();
+
+  factory GetDraftOptionsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetDraftOptionsResponse()..mergeFromBuffer(data, registry);
+  factory GetDraftOptionsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetDraftOptionsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetDraftOptionsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: GetDraftOptionsResponse.$_createMessage)
+    ..aE<DraftOptionsState>(1, _omitFieldNames ? '' : 'state',
+        enumValues: DraftOptionsState.values)
+    ..pPS(2, _omitFieldNames ? '' : 'providers')
+    ..pPM<DraftModel>(3, _omitFieldNames ? '' : 'models',
+        subBuilder: DraftModel.$_createMessage)
+    ..aOB(4, _omitFieldNames ? '' : 'partial')
+    ..aOM<DraftPick>(5, _omitFieldNames ? '' : 'model',
+        subBuilder: DraftPick.$_createMessage)
+    ..aOM<DraftPick>(6, _omitFieldNames ? '' : 'effort',
+        subBuilder: DraftPick.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetDraftOptionsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetDraftOptionsResponse copyWith(
+          void Function(GetDraftOptionsResponse) updates) =>
+      super.copyWith((message) => updates(message as GetDraftOptionsResponse))
+          as GetDraftOptionsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetDraftOptionsResponse() / GetDraftOptionsResponse.new instead')
+  static GetDraftOptionsResponse create() => GetDraftOptionsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetDraftOptionsResponse._();
+  @$core.override
+  GetDraftOptionsResponse createEmptyInstance() => GetDraftOptionsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetDraftOptionsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetDraftOptionsResponse>(
+          GetDraftOptionsResponse.$_createMessage);
+  static GetDraftOptionsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  DraftOptionsState get state => $_getN(0);
+  @$pb.TagNumber(1)
+  set state(DraftOptionsState value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasState() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearState() => $_clearField(1);
+
+  /// Deshi lists providers in order, including those with no models.
+  /// An awake chat leaves this list empty.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get providers => $_getList(1);
+
+  /// Deshi lists each model once in provider order. An awake chat lists each
+  /// model once in the agent’s order and may include group labels.
+  /// Only the chat’s active model can include effort choices, all unconfirmed.
+  @$pb.TagNumber(3)
+  $pb.PbList<DraftModel> get models => $_getList(2);
+
+  /// If true, the agent may offer models missing from this list.
+  @$pb.TagNumber(4)
+  $core.bool get partial => $_getBF(3);
+  @$pb.TagNumber(4)
+  set partial($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPartial() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPartial() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  DraftPick get model => $_getN(4);
+  @$pb.TagNumber(5)
+  set model(DraftPick value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasModel() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearModel() => $_clearField(5);
+  @$pb.TagNumber(5)
+  DraftPick ensureModel() => $_ensure(4);
+
+  @$pb.TagNumber(6)
+  DraftPick get effort => $_getN(5);
+  @$pb.TagNumber(6)
+  set effort(DraftPick value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasEffort() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearEffort() => $_clearField(6);
+  @$pb.TagNumber(6)
+  DraftPick ensureEffort() => $_ensure(5);
+}
+
+/// Use value to select the model. Do not split it to recover the provider or ID.
+/// IDs can contain slashes. Options from an awake chat omit provider and id.
+class DraftModel extends $pb.GeneratedMessage {
+  factory DraftModel({
+    $core.String? value,
+    $core.String? provider,
+    $core.String? id,
+    $core.String? name,
+    $core.String? description,
+    $core.String? group,
+    $core.bool? isDefault,
+    DraftEffortConfidence? effortConfidence,
+    ConfigOption? effort,
+  }) {
+    final result = DraftModel._();
+    if (value != null) result.value = value;
+    if (provider != null) result.provider = provider;
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (description != null) result.description = description;
+    if (group != null) result.group = group;
+    if (isDefault != null) result.isDefault = isDefault;
+    if (effortConfidence != null) result.effortConfidence = effortConfidence;
+    if (effort != null) result.effort = effort;
+    return result;
+  }
+
+  DraftModel._();
+
+  factory DraftModel.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DraftModel()..mergeFromBuffer(data, registry);
+  factory DraftModel.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DraftModel()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DraftModel',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: DraftModel.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'value')
+    ..aOS(2, _omitFieldNames ? '' : 'provider')
+    ..aOS(3, _omitFieldNames ? '' : 'id')
+    ..aOS(4, _omitFieldNames ? '' : 'name')
+    ..aOS(5, _omitFieldNames ? '' : 'description')
+    ..aOS(6, _omitFieldNames ? '' : 'group')
+    ..aOB(7, _omitFieldNames ? '' : 'isDefault')
+    ..aE<DraftEffortConfidence>(8, _omitFieldNames ? '' : 'effortConfidence',
+        enumValues: DraftEffortConfidence.values)
+    ..aOM<ConfigOption>(9, _omitFieldNames ? '' : 'effort',
+        subBuilder: ConfigOption.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DraftModel clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DraftModel copyWith(void Function(DraftModel) updates) =>
+      super.copyWith((message) => updates(message as DraftModel)) as DraftModel;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DraftModel() / DraftModel.new instead')
+  static DraftModel create() => DraftModel._();
+  static $pb.GeneratedMessage $_createMessage() => DraftModel._();
+  @$core.override
+  DraftModel createEmptyInstance() => DraftModel._();
+  @$core.pragma('dart2js:noInline')
+  static DraftModel getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DraftModel>(DraftModel.$_createMessage);
+  static DraftModel? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get value => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set value($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasValue() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearValue() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get provider => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set provider($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasProvider() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearProvider() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get id => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set id($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get name => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set name($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get description => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set description($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDescription() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDescription() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get group => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set group($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasGroup() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearGroup() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get isDefault => $_getBF(6);
+  @$pb.TagNumber(7)
+  set isDefault($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasIsDefault() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearIsDefault() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  DraftEffortConfidence get effortConfidence => $_getN(7);
+  @$pb.TagNumber(8)
+  set effortConfidence(DraftEffortConfidence value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasEffortConfidence() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearEffortConfidence() => $_clearField(8);
+
+  /// Absent when the model offers no effort choices in this list.
+  /// The current value is the default, or empty if unknown.
+  @$pb.TagNumber(9)
+  ConfigOption get effort => $_getN(8);
+  @$pb.TagNumber(9)
+  set effort(ConfigOption value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasEffort() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearEffort() => $_clearField(9);
+  @$pb.TagNumber(9)
+  ConfigOption ensureEffort() => $_ensure(8);
+}
+
+/// The selected value, or an empty value if nothing is selected.
+/// A nonempty missing field identifies a requested or remembered choice absent
+/// from the returned options. A default can replace a missing remembered choice.
+/// With UNSUPPORTED, availability is unknown and both picks remain empty.
+/// If the daemon cannot read remembered choices, the call returns an error.
+class DraftPick extends $pb.GeneratedMessage {
+  factory DraftPick({
+    $core.String? value,
+    DraftPickSource? source,
+    $core.String? missing,
+  }) {
+    final result = DraftPick._();
+    if (value != null) result.value = value;
+    if (source != null) result.source = source;
+    if (missing != null) result.missing = missing;
+    return result;
+  }
+
+  DraftPick._();
+
+  factory DraftPick.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DraftPick()..mergeFromBuffer(data, registry);
+  factory DraftPick.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DraftPick()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DraftPick',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'nushi.v1'),
+      createEmptyInstance: DraftPick.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'value')
+    ..aE<DraftPickSource>(2, _omitFieldNames ? '' : 'source',
+        enumValues: DraftPickSource.values)
+    ..aOS(3, _omitFieldNames ? '' : 'missing')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DraftPick clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DraftPick copyWith(void Function(DraftPick) updates) =>
+      super.copyWith((message) => updates(message as DraftPick)) as DraftPick;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DraftPick() / DraftPick.new instead')
+  static DraftPick create() => DraftPick._();
+  static $pb.GeneratedMessage $_createMessage() => DraftPick._();
+  @$core.override
+  DraftPick createEmptyInstance() => DraftPick._();
+  @$core.pragma('dart2js:noInline')
+  static DraftPick getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DraftPick>(DraftPick.$_createMessage);
+  static DraftPick? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get value => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set value($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasValue() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearValue() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  DraftPickSource get source => $_getN(1);
+  @$pb.TagNumber(2)
+  set source(DraftPickSource value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSource() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSource() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get missing => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set missing($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMissing() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMissing() => $_clearField(3);
+}
+
 class ListAgentsRequest extends $pb.GeneratedMessage {
   factory ListAgentsRequest({
     $core.bool? refreshEnvironment,
@@ -48423,6 +48876,13 @@ class NushiServiceApi {
           $pb.ClientContext? ctx, StartChatRequest request) =>
       _client.invoke<StartChatResponse>(
           ctx, 'NushiService', 'StartChat', request, StartChatResponse());
+
+  /// Returns model and effort options over the local socket only (API 212).
+  /// The daemon never starts or wakes a chat or contacts a provider.
+  $async.Future<GetDraftOptionsResponse> getDraftOptions(
+          $pb.ClientContext? ctx, GetDraftOptionsRequest request) =>
+      _client.invoke<GetDraftOptionsResponse>(ctx, 'NushiService',
+          'GetDraftOptions', request, GetDraftOptionsResponse());
 
   /// Lists the agents chats can run, the default first, each as found on
   /// this Mac now: its CLI on the login shell's PATH and its version. Each

@@ -58,6 +58,9 @@ const (
 	NushiServiceGetChatImageProcedure = "/nushi.v1.NushiService/GetChatImage"
 	// NushiServiceStartChatProcedure is the fully-qualified name of the NushiService's StartChat RPC.
 	NushiServiceStartChatProcedure = "/nushi.v1.NushiService/StartChat"
+	// NushiServiceGetDraftOptionsProcedure is the fully-qualified name of the NushiService's
+	// GetDraftOptions RPC.
+	NushiServiceGetDraftOptionsProcedure = "/nushi.v1.NushiService/GetDraftOptions"
 	// NushiServiceListAgentsProcedure is the fully-qualified name of the NushiService's ListAgents RPC.
 	NushiServiceListAgentsProcedure = "/nushi.v1.NushiService/ListAgents"
 	// NushiServiceSignInAgentProcedure is the fully-qualified name of the NushiService's SignInAgent
@@ -644,6 +647,9 @@ type NushiServiceClient interface {
 	GetChatImage(context.Context, *connect.Request[v1.GetChatImageRequest]) (*connect.Response[v1.GetChatImageResponse], error)
 	// Starts an agent in a folder and opens a chat with it.
 	StartChat(context.Context, *connect.Request[v1.StartChatRequest]) (*connect.Response[v1.StartChatResponse], error)
+	// Returns model and effort options over the local socket only (API 212).
+	// The daemon never starts or wakes a chat or contacts a provider.
+	GetDraftOptions(context.Context, *connect.Request[v1.GetDraftOptionsRequest]) (*connect.Response[v1.GetDraftOptionsResponse], error)
 	// Lists the agents chats can run, the default first, each as found on
 	// this Mac now: its CLI on the login shell's PATH and its version. Each
 	// CLI is only asked what it is, with file writes and the network denied.
@@ -1444,6 +1450,12 @@ func NewNushiServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+NushiServiceStartChatProcedure,
 			connect.WithSchema(nushiServiceMethods.ByName("StartChat")),
+			connect.WithClientOptions(opts...),
+		),
+		getDraftOptions: connect.NewClient[v1.GetDraftOptionsRequest, v1.GetDraftOptionsResponse](
+			httpClient,
+			baseURL+NushiServiceGetDraftOptionsProcedure,
+			connect.WithSchema(nushiServiceMethods.ByName("GetDraftOptions")),
 			connect.WithClientOptions(opts...),
 		),
 		listAgents: connect.NewClient[v1.ListAgentsRequest, v1.ListAgentsResponse](
@@ -2625,6 +2637,7 @@ type nushiServiceClient struct {
 	findInChat              *connect.Client[v1.FindInChatRequest, v1.FindInChatResponse]
 	getChatImage            *connect.Client[v1.GetChatImageRequest, v1.GetChatImageResponse]
 	startChat               *connect.Client[v1.StartChatRequest, v1.StartChatResponse]
+	getDraftOptions         *connect.Client[v1.GetDraftOptionsRequest, v1.GetDraftOptionsResponse]
 	listAgents              *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
 	signInAgent             *connect.Client[v1.SignInAgentRequest, v1.SignInAgentResponse]
 	listAgentSessions       *connect.Client[v1.ListAgentSessionsRequest, v1.ListAgentSessionsResponse]
@@ -2869,6 +2882,11 @@ func (c *nushiServiceClient) GetChatImage(ctx context.Context, req *connect.Requ
 // StartChat calls nushi.v1.NushiService.StartChat.
 func (c *nushiServiceClient) StartChat(ctx context.Context, req *connect.Request[v1.StartChatRequest]) (*connect.Response[v1.StartChatResponse], error) {
 	return c.startChat.CallUnary(ctx, req)
+}
+
+// GetDraftOptions calls nushi.v1.NushiService.GetDraftOptions.
+func (c *nushiServiceClient) GetDraftOptions(ctx context.Context, req *connect.Request[v1.GetDraftOptionsRequest]) (*connect.Response[v1.GetDraftOptionsResponse], error) {
+	return c.getDraftOptions.CallUnary(ctx, req)
 }
 
 // ListAgents calls nushi.v1.NushiService.ListAgents.
@@ -3887,6 +3905,9 @@ type NushiServiceHandler interface {
 	GetChatImage(context.Context, *connect.Request[v1.GetChatImageRequest]) (*connect.Response[v1.GetChatImageResponse], error)
 	// Starts an agent in a folder and opens a chat with it.
 	StartChat(context.Context, *connect.Request[v1.StartChatRequest]) (*connect.Response[v1.StartChatResponse], error)
+	// Returns model and effort options over the local socket only (API 212).
+	// The daemon never starts or wakes a chat or contacts a provider.
+	GetDraftOptions(context.Context, *connect.Request[v1.GetDraftOptionsRequest]) (*connect.Response[v1.GetDraftOptionsResponse], error)
 	// Lists the agents chats can run, the default first, each as found on
 	// this Mac now: its CLI on the login shell's PATH and its version. Each
 	// CLI is only asked what it is, with file writes and the network denied.
@@ -4683,6 +4704,12 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 		NushiServiceStartChatProcedure,
 		svc.StartChat,
 		connect.WithSchema(nushiServiceMethods.ByName("StartChat")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nushiServiceGetDraftOptionsHandler := connect.NewUnaryHandler(
+		NushiServiceGetDraftOptionsProcedure,
+		svc.GetDraftOptions,
+		connect.WithSchema(nushiServiceMethods.ByName("GetDraftOptions")),
 		connect.WithHandlerOptions(opts...),
 	)
 	nushiServiceListAgentsHandler := connect.NewUnaryHandler(
@@ -5871,6 +5898,8 @@ func NewNushiServiceHandler(svc NushiServiceHandler, opts ...connect.HandlerOpti
 			nushiServiceGetChatImageHandler.ServeHTTP(w, r)
 		case NushiServiceStartChatProcedure:
 			nushiServiceStartChatHandler.ServeHTTP(w, r)
+		case NushiServiceGetDraftOptionsProcedure:
+			nushiServiceGetDraftOptionsHandler.ServeHTTP(w, r)
 		case NushiServiceListAgentsProcedure:
 			nushiServiceListAgentsHandler.ServeHTTP(w, r)
 		case NushiServiceSignInAgentProcedure:
@@ -6306,6 +6335,10 @@ func (UnimplementedNushiServiceHandler) GetChatImage(context.Context, *connect.R
 
 func (UnimplementedNushiServiceHandler) StartChat(context.Context, *connect.Request[v1.StartChatRequest]) (*connect.Response[v1.StartChatResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.StartChat is not implemented"))
+}
+
+func (UnimplementedNushiServiceHandler) GetDraftOptions(context.Context, *connect.Request[v1.GetDraftOptionsRequest]) (*connect.Response[v1.GetDraftOptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nushi.v1.NushiService.GetDraftOptions is not implemented"))
 }
 
 func (UnimplementedNushiServiceHandler) ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error) {

@@ -213,6 +213,25 @@ extension type NushiServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Returns model and effort options over the local socket only (API 212).
+  /// The daemon never starts or wakes a chat or contacts a provider.
+  Future<nushiv1nushi.GetDraftOptionsResponse> getDraftOptions(
+    nushiv1nushi.GetDraftOptionsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.NushiService.getDraftOptions,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Lists the agents chats can run, the default first, each as found on
   /// this Mac now: its CLI on the login shell's PATH and its version. Each
   /// CLI is only asked what it is, with file writes and the network denied.

@@ -49,6 +49,9 @@ service NushiService {
   rpc GetChatImage(GetChatImageRequest) returns (GetChatImageResponse);
   // Starts an agent in a folder and opens a chat with it.
   rpc StartChat(StartChatRequest) returns (StartChatResponse);
+  // Returns model and effort options over the local socket only (API 212).
+  // The daemon never starts or wakes a chat or contacts a provider.
+  rpc GetDraftOptions(GetDraftOptionsRequest) returns (GetDraftOptionsResponse);
   // Lists the agents chats can run, the default first, each as found on
   // this Mac now: its CLI on the login shell's PATH and its version. Each
   // CLI is only asked what it is, with file writes and the network denied.
@@ -1158,6 +1161,93 @@ message Command {
 
 message ChatCommands {
   repeated Command commands = 1;
+}
+
+// An empty agent selects the default. Supply an absolute path to an existing
+// folder or leave it empty for a scratch chat. The lookup creates no folder.
+message GetDraftOptionsRequest {
+  string agent = 1;
+  string folder = 2;
+  // Optional DraftModel.value. If unavailable, no other model replaces it.
+  string model = 3;
+}
+
+// Options from saved settings or an awake chat with the same agent and folder.
+// Both picks are always present, even when their values are empty.
+message GetDraftOptionsResponse {
+  DraftOptionsState state = 1;
+  // Deshi lists providers in order, including those with no models.
+  // An awake chat leaves this list empty.
+  repeated string providers = 2;
+  // Deshi lists each model once in provider order. An awake chat lists each
+  // model once in the agent’s order and may include group labels.
+  // Only the chat’s active model can include effort choices, all unconfirmed.
+  repeated DraftModel models = 3;
+  // If true, the agent may offer models missing from this list.
+  bool partial = 4;
+  DraftPick model = 5;
+  DraftPick effort = 6;
+}
+
+// What the daemon can determine without starting a session.
+enum DraftOptionsState {
+  DRAFT_OPTIONS_STATE_UNSPECIFIED = 0;
+  // The agent cannot report options here or at this time.
+  DRAFT_OPTIONS_STATE_UNSUPPORTED = 1;
+  // No provider is configured, or none has a model.
+  DRAFT_OPTIONS_STATE_NEEDS_SETUP = 2;
+  // The daemon found models. Check partial before treating the list as complete.
+  DRAFT_OPTIONS_STATE_KNOWN = 3;
+}
+
+// Use value to select the model. Do not split it to recover the provider or ID.
+// IDs can contain slashes. Options from an awake chat omit provider and id.
+message DraftModel {
+  string value = 1;
+  string provider = 2;
+  string id = 3;
+  string name = 4;
+  string description = 5;
+  string group = 6;
+  bool is_default = 7;
+  DraftEffortConfidence effort_confidence = 8;
+  // Absent when the model offers no effort choices in this list.
+  // The current value is the default, or empty if unknown.
+  ConfigOption effort = 9;
+}
+
+// How much the daemon knows about the effort levels a model accepts.
+enum DraftEffortConfidence {
+  DRAFT_EFFORT_CONFIDENCE_UNSPECIFIED = 0;
+  // No information about effort is available.
+  DRAFT_EFFORT_CONFIDENCE_UNKNOWN = 1;
+  // The model accepts no effort setting.
+  DRAFT_EFFORT_CONFIDENCE_NONE = 2;
+  // The listed levels may not apply to this model.
+  DRAFT_EFFORT_CONFIDENCE_UNCONFIRMED = 3;
+  // The model accepts the listed levels.
+  DRAFT_EFFORT_CONFIDENCE_CONFIRMED = 4;
+}
+
+// The selected value, or an empty value if nothing is selected.
+// A nonempty missing field identifies a requested or remembered choice absent
+// from the returned options. A default can replace a missing remembered choice.
+// With UNSUPPORTED, availability is unknown and both picks remain empty.
+// If the daemon cannot read remembered choices, the call returns an error.
+message DraftPick {
+  string value = 1;
+  DraftPickSource source = 2;
+  string missing = 3;
+}
+
+// How the daemon selected the value. NONE means no selection.
+enum DraftPickSource {
+  DRAFT_PICK_SOURCE_UNSPECIFIED = 0;
+  DRAFT_PICK_SOURCE_NONE = 1;
+  DRAFT_PICK_SOURCE_REQUESTED = 2;
+  DRAFT_PICK_SOURCE_REMEMBERED = 3;
+  // The only model in a complete list, or the provider’s default effort.
+  DRAFT_PICK_SOURCE_DEFAULT = 4;
 }
 
 message ListAgentsRequest {

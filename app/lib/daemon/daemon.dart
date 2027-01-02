@@ -90,7 +90,7 @@ int dataDirOnWeb = 0;
 String? get appFiles => kIsWeb ? null : dataDir;
 
 /// The API version this app was built with (`internal/api.Version`).
-const apiVersion = 211;
+const apiVersion = 212;
 
 /// The oldest daemon API this app works with (ADR 0004): below it the Mac
 /// shows only its Restart screen (`OutdatedScreen`) until the daemon has
@@ -129,6 +129,9 @@ const deshiGlobalsApi = 208;
 /// GetAccountLimits tells the agents' account limits. Below it only
 /// GetUsage's limits do, with no word on how old is too old.
 const accountLimitsApi = 209;
+
+/// GetDraftOptions returns model and effort options before a chat starts.
+const draftOptionsApi = 212;
 
 /// The app's link to nushid. [connected] follows a ping every few seconds;
 /// while connected, daemon events keep [chats] current. When no daemon

@@ -14,6 +14,116 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
+/// What the daemon can determine without starting a session.
+class DraftOptionsState extends $pb.ProtobufEnum {
+  static const DraftOptionsState DRAFT_OPTIONS_STATE_UNSPECIFIED =
+      DraftOptionsState._(
+          0, _omitEnumNames ? '' : 'DRAFT_OPTIONS_STATE_UNSPECIFIED');
+
+  /// The agent cannot report options here or at this time.
+  static const DraftOptionsState DRAFT_OPTIONS_STATE_UNSUPPORTED =
+      DraftOptionsState._(
+          1, _omitEnumNames ? '' : 'DRAFT_OPTIONS_STATE_UNSUPPORTED');
+
+  /// No provider is configured, or none has a model.
+  static const DraftOptionsState DRAFT_OPTIONS_STATE_NEEDS_SETUP =
+      DraftOptionsState._(
+          2, _omitEnumNames ? '' : 'DRAFT_OPTIONS_STATE_NEEDS_SETUP');
+
+  /// The daemon found models. Check partial before treating the list as complete.
+  static const DraftOptionsState DRAFT_OPTIONS_STATE_KNOWN =
+      DraftOptionsState._(3, _omitEnumNames ? '' : 'DRAFT_OPTIONS_STATE_KNOWN');
+
+  static const $core.List<DraftOptionsState> values = <DraftOptionsState>[
+    DRAFT_OPTIONS_STATE_UNSPECIFIED,
+    DRAFT_OPTIONS_STATE_UNSUPPORTED,
+    DRAFT_OPTIONS_STATE_NEEDS_SETUP,
+    DRAFT_OPTIONS_STATE_KNOWN,
+  ];
+
+  static final $core.List<DraftOptionsState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static DraftOptionsState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DraftOptionsState._(super.value, super.name);
+}
+
+/// How much the daemon knows about the effort levels a model accepts.
+class DraftEffortConfidence extends $pb.ProtobufEnum {
+  static const DraftEffortConfidence DRAFT_EFFORT_CONFIDENCE_UNSPECIFIED =
+      DraftEffortConfidence._(
+          0, _omitEnumNames ? '' : 'DRAFT_EFFORT_CONFIDENCE_UNSPECIFIED');
+
+  /// No information about effort is available.
+  static const DraftEffortConfidence DRAFT_EFFORT_CONFIDENCE_UNKNOWN =
+      DraftEffortConfidence._(
+          1, _omitEnumNames ? '' : 'DRAFT_EFFORT_CONFIDENCE_UNKNOWN');
+
+  /// The model accepts no effort setting.
+  static const DraftEffortConfidence DRAFT_EFFORT_CONFIDENCE_NONE =
+      DraftEffortConfidence._(
+          2, _omitEnumNames ? '' : 'DRAFT_EFFORT_CONFIDENCE_NONE');
+
+  /// The listed levels may not apply to this model.
+  static const DraftEffortConfidence DRAFT_EFFORT_CONFIDENCE_UNCONFIRMED =
+      DraftEffortConfidence._(
+          3, _omitEnumNames ? '' : 'DRAFT_EFFORT_CONFIDENCE_UNCONFIRMED');
+
+  /// The model accepts the listed levels.
+  static const DraftEffortConfidence DRAFT_EFFORT_CONFIDENCE_CONFIRMED =
+      DraftEffortConfidence._(
+          4, _omitEnumNames ? '' : 'DRAFT_EFFORT_CONFIDENCE_CONFIRMED');
+
+  static const $core.List<DraftEffortConfidence> values =
+      <DraftEffortConfidence>[
+    DRAFT_EFFORT_CONFIDENCE_UNSPECIFIED,
+    DRAFT_EFFORT_CONFIDENCE_UNKNOWN,
+    DRAFT_EFFORT_CONFIDENCE_NONE,
+    DRAFT_EFFORT_CONFIDENCE_UNCONFIRMED,
+    DRAFT_EFFORT_CONFIDENCE_CONFIRMED,
+  ];
+
+  static final $core.List<DraftEffortConfidence?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static DraftEffortConfidence? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DraftEffortConfidence._(super.value, super.name);
+}
+
+/// How the daemon selected the value. NONE means no selection.
+class DraftPickSource extends $pb.ProtobufEnum {
+  static const DraftPickSource DRAFT_PICK_SOURCE_UNSPECIFIED =
+      DraftPickSource._(
+          0, _omitEnumNames ? '' : 'DRAFT_PICK_SOURCE_UNSPECIFIED');
+  static const DraftPickSource DRAFT_PICK_SOURCE_NONE =
+      DraftPickSource._(1, _omitEnumNames ? '' : 'DRAFT_PICK_SOURCE_NONE');
+  static const DraftPickSource DRAFT_PICK_SOURCE_REQUESTED =
+      DraftPickSource._(2, _omitEnumNames ? '' : 'DRAFT_PICK_SOURCE_REQUESTED');
+  static const DraftPickSource DRAFT_PICK_SOURCE_REMEMBERED = DraftPickSource._(
+      3, _omitEnumNames ? '' : 'DRAFT_PICK_SOURCE_REMEMBERED');
+
+  /// The only model in a complete list, or the provider’s default effort.
+  static const DraftPickSource DRAFT_PICK_SOURCE_DEFAULT =
+      DraftPickSource._(4, _omitEnumNames ? '' : 'DRAFT_PICK_SOURCE_DEFAULT');
+
+  static const $core.List<DraftPickSource> values = <DraftPickSource>[
+    DRAFT_PICK_SOURCE_UNSPECIFIED,
+    DRAFT_PICK_SOURCE_NONE,
+    DRAFT_PICK_SOURCE_REQUESTED,
+    DRAFT_PICK_SOURCE_REMEMBERED,
+    DRAFT_PICK_SOURCE_DEFAULT,
+  ];
+
+  static final $core.List<DraftPickSource?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static DraftPickSource? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DraftPickSource._(super.value, super.name);
+}
+
 /// Where the switch on one of your servers reaches (API 157).
 class McpUserSwitch extends $pb.ProtobufEnum {
   /// No switch on yours.
