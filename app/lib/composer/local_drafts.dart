@@ -13,7 +13,7 @@ import 'package:nushi/native/file_mode.dart';
 typedef LoadedDrafts = ({List<LocalDraft> drafts, List<String> unread});
 
 /// A prompt and its destination and agent choices before a chat exists.
-/// Changes notify listeners. Only [LocalDrafts.save] writes them to disk.
+/// The desktop app listens for changes and saves them with [LocalDrafts.save].
 final class LocalDraft extends ChangeNotifier {
   new _(this.id, this._dir) : _files = DraftFiles(_dir.path) {
     for (final l in <Listenable>[
@@ -49,7 +49,7 @@ final class LocalDraft extends ChangeNotifier {
   ValueListenable<List<String>> get missingImages => _missing;
 
   /// Removes all references to [name] from [missingImages] in memory.
-  /// Call [LocalDrafts.save] to keep the change.
+  /// The desktop app saves the change like any other edit.
   void forgetMissingImage(String name) =>
       _missing.value = [..._missing.value.where((n) => n != name)];
 
