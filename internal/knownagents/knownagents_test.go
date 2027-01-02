@@ -358,3 +358,24 @@ func TestWhoMakesTitles(t *testing.T) {
 		t.Errorf("titles of their own: %q; can be asked: %q", own, can)
 	}
 }
+
+// Deshi alone can say what a chat can start on before there is one. It doesn't
+// run on Windows, so there it can't either.
+func TestWhoHasSavedModels(t *testing.T) {
+	t.Setenv("DESHI_HOME", t.TempDir())
+	state := model.SavedNeedsSetup
+	if runtime.GOOS == "windows" {
+		state = model.SavedUnsupported
+	}
+	for _, a := range All(t.TempDir()) {
+		if (a.Saved != nil) != (a.Agent.Name == "deshi") {
+			t.Errorf("%s has a reader of saved models: %v", a.Agent.Name, a.Saved != nil)
+		}
+		if a.Saved == nil {
+			continue
+		}
+		if s, err := a.Saved.SavedModels(); err != nil || s.State != state || len(s.Models) != 0 {
+			t.Errorf("%s: %+v, %v", a.Agent.Name, s, err)
+		}
+	}
+}

@@ -21,7 +21,8 @@ import (
 // doesn't import chats, so these are where a changed method fails. A
 // Local's lines are what it adds to its Harness.
 var (
-	_ chats.Completer = (*deshi.Host)(nil)
+	_ chats.Completer        = (*deshi.Host)(nil)
+	_ chats.SavedModelReader = (*deshi.Host)(nil)
 
 	_ chats.Forker           = claude.Harness{}
 	_ chats.ToolReader       = claude.Harness{}

@@ -42,6 +42,9 @@ func (h *Host) Complete(context.Context, string, string, string) (string, error)
 	return "", h.Ready()
 }
 
+// SavedModels are of an agent that doesn't run here.
+func (*Host) SavedModels() (model.SavedModels, error) { return model.SavedModels{}, nil }
+
 // SkillsChanged has no chat to tell.
 func (*Host) SkillsChanged() {}
 

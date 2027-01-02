@@ -95,6 +95,7 @@ func chatKinds(dir string, known []knownagents.Agent, agentSvc *agents.Service) 
 			Deleted:  a.Deleted,
 			Explain:  signedOut(a.Agent.SignIn, agentSvc.Explain(name)),
 			NoSignIn: a.Agent.NoSignIn,
+			Saved:    a.Saved,
 			Ready:    func() error { _, err := agentSvc.Run(name); return err },
 			Run:      func() (model.AgentRun, error) { return agentSvc.Run(name) },
 		}
