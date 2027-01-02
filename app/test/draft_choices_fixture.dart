@@ -5,6 +5,7 @@ import 'package:nushi/composer/draft_choices.dart';
 import 'package:nushi/composer/local_drafts.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/text/plain_text.dart' show capital;
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -31,6 +32,10 @@ class DraftBakery {
     'mill': [],
   };
   String remembered = 'oven/rye';
+
+  /// Each model's effort levels by its value, its default first. With none
+  /// for any model, every pick is on 'low'.
+  final efforts = <String, List<String>>{};
   final checks = <Completer<TestConnectionResponse>>[];
 
   /// Answers a read in place of [options], unless it gives null.
@@ -45,7 +50,13 @@ class DraftBakery {
     final models = [
       for (final MapEntry(key: provider, value: ids) in saved.entries)
         for (final id in ids)
-          DraftModel(value: '$provider/$id', provider: provider, id: id),
+          DraftModel(
+            value: '$provider/$id',
+            provider: provider,
+            id: id,
+            name: capital(id),
+            effort: _effort(efforts['$provider/$id']),
+          ),
     ];
     bool has(String model) => models.any((m) => m.value == model);
     final wanted = r.model.isNotEmpty ? r.model : remembered;
@@ -64,6 +75,7 @@ class DraftBakery {
                 : DraftPickSource.DRAFT_PICK_SOURCE_NONE,
             missing: wanted,
           );
+    final levels = efforts.isEmpty ? null : efforts[pick.value] ?? [];
     return GetDraftOptionsResponse(
       state: models.isEmpty
           ? DraftOptionsState.DRAFT_OPTIONS_STATE_NEEDS_SETUP
@@ -71,14 +83,26 @@ class DraftBakery {
       providers: saved.keys,
       models: models,
       model: pick,
-      effort: pick.value.isEmpty
+      effort: pick.value.isEmpty || levels != null && levels.isEmpty
           ? DraftPick(source: DraftPickSource.DRAFT_PICK_SOURCE_NONE)
           : DraftPick(
-              value: 'low',
+              value: levels?.first ?? 'low',
               source: DraftPickSource.DRAFT_PICK_SOURCE_DEFAULT,
             ),
     );
   }
+
+  static ConfigOption? _effort(List<String>? levels) => levels == null
+      ? null
+      : ConfigOption(
+          id: 'effort',
+          name: 'Effort',
+          category: 'thought_level',
+          current: levels.first,
+          values: [
+            for (final l in levels) ConfigValue(value: l, name: capital(l)),
+          ],
+        );
 
   /// Has [c] refresh [provider], up to where the check waits for the test.
   Future<void> refresh(
