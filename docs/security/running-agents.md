@@ -60,13 +60,27 @@ Nushi no longer uses `npm ci` to install Node adapters.
 Different providers can offer the same model. Check the provider before sending a chat to it.
 
 - **Reads:** Pi and PiG supply provider names with each model in `get_available_models`. The shared bridge groups those models without another request.
-  - For a proposed chat, the daemon’s internal lookup can reuse model options from memory. The source chat must be awake, and its agent and folder path must match exactly. The lookup never starts or wakes a chat, launches a process, sends a request or reads prompts. For [Deshi](#deshi-in-the-daemon), it reads saved settings instead. It reads remembered choices without renaming or repairing `agents.json`.
 - **Writes:** The app keeps the last 20 distinct model values picked successfully in `recentModels`, including any provider names in those values.
 - **Sends:** Picking a Pi or PiG model sends the same provider and model ID to `set_model` whether the list has one provider or several.
   - The daemon sends the current model ID, display name and provider group, when known, to the desktop and paired phones with the chat list and status events. It reads the session’s options or the saved choice without waking the agent or contacting a provider.
   - Browsing and search use the agent's list locally. The app sends the original model value to the daemon, never a shortened label or the search text.
   - **Manage usage** opens the web address supplied with the active model's note only when you select the link.
 - **See:** `internal/pi/config.go`, `internal/features/chats/config.go`, `app/lib/composer/pickers.dart`.
+
+### Model and effort options before a chat starts
+
+`GetDraftOptions` (API 212) lets the desktop check choices without starting or waking a chat. The list can be incomplete.
+
+- **Reads:** The daemon checks that any supplied path is absolute and names an existing folder. It reads no folder contents, worktree data or prompts.
+- **Reads:** For [Deshi](#deshi-in-the-daemon), it reads saved settings. For other agents, it uses options from an awake chat only if the agent and folder path match exactly.
+- **Reads:** The daemon reads remembered choices without renaming or repairing `agents.json`.
+- **Sends:** The local client receives available options and any selected or missing choices. The daemon contacts no provider.
+- **Sends:** Deshi lists models in provider order. An awake chat supplies models in the agent’s order, with optional group labels and no provider list.
+- **Limits:** An awake chat can supply effort choices only for its active model. Those choices are unconfirmed.
+- **Limits:** Only the local socket accepts this call (`macOnly`). The daemon rejects requests over a paired device’s channel.
+- **Limits:** Errors omit paths, file contents and internal error details.
+- **Limits:** The lookup starts no process, changes no settings and creates no scratch folder or worktree.
+- **See:** `internal/features/chats/draft.go`, `internal/api/api.go`.
 
 ### Images and links in an agent's Markdown
 
@@ -421,7 +435,7 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
   - Sleep closes that chat's sessions and stops their commands and MCP servers. Automatic sleep waits for background work. Wake reopens the saved session without sending a message to a model.
   - It calls Nushi tools directly in Go with the chat's key ([ADR 0043](../adr/0043-an-mcp-server-of-nushis-own-for-a-chats-tools.md)). No separate tools process or environment variable carries that key.
 - **Reads:** Connections, models and chats under `$DESHI_HOME` or `~/.deshi`. History images must be regular files within the chat folder's `os.Root`, up to 8 MiB each and 32 per message.
-  - For a proposed chat, the daemon’s internal lookup reads locally saved connection and model details and your remembered model and effort choices. It checks that any supplied path is absolute and names an existing folder. It reads no folder contents or worktree data, opens no session and contacts no provider. The lookup never initializes Deshi. Until initialization, choices are unknown.
+  - [Draft options](#model-and-effort-options-before-a-chat-starts) come from saved connection and model details. `GetDraftOptions` never initializes Deshi. Until initialization, choices are unknown.
   - `view_image` reads local PNG, JPEG, GIF and WebP files up to 16 MiB without asking. Absolute paths, paths relative to the chat folder and symlinks can reach files outside the project. The opened file must be regular.
   - Skills in the project and your home folder ([Deshi's skills](mcp-and-skills.md#deshis-skills)).
 - **Writes:** The same folder (0700, files 0600). Chat logs include all messages and output, even secrets. New chats offer an optional `description` on Bash calls. The model supplies it as part of the call. It stays in Deshi’s log and model context, separate from the command the shell runs. Development daemons (`NUSHI_DATA`, `make run`) use `deshi` inside the data folder unless `DESHI_HOME` overrides it.

@@ -115,6 +115,15 @@ abstract final class NushiService {
     nushiv1nushi.StartChatResponse.new,
   );
 
+  /// Returns model and effort options over the local socket only (API 212).
+  /// The daemon never starts or wakes a chat or contacts a provider.
+  static const getDraftOptions = connect.Spec(
+    '/$name/GetDraftOptions',
+    connect.StreamType.unary,
+    nushiv1nushi.GetDraftOptionsRequest.new,
+    nushiv1nushi.GetDraftOptionsResponse.new,
+  );
+
   /// Lists the agents chats can run, the default first, each as found on
   /// this Mac now: its CLI on the login shell's PATH and its version. Each
   /// CLI is only asked what it is, with file writes and the network denied.

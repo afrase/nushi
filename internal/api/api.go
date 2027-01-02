@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the API version reported by Ping. Bump it when methods are added.
-const Version = 211
+const Version = 212
 
 // Release is the version a release build stamps in (make package's
 // VERSION, through -ldflags -X), "" in a build that isn't packaged
@@ -209,6 +209,8 @@ var macOnly = map[string]bool{
 	// stand (ADR 0183).
 	nushiv1connect.NushiServiceGetUsageProcedure:         true,
 	nushiv1connect.NushiServiceGetAccountLimitsProcedure: true,
+	// Only the desktop app shows choices for a chat that hasn't started.
+	nushiv1connect.NushiServiceGetDraftOptionsProcedure: true,
 	// Inspection can show the full retained text, including tool output.
 	nushiv1connect.NushiServiceInspectSessionProcedure:   true,
 	nushiv1connect.NushiServiceGetDeshiSpendingProcedure: true,

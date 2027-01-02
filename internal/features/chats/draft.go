@@ -1,6 +1,8 @@
 package chats
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/afrase/nushi/internal/model"
@@ -22,17 +24,24 @@ func (s *Service) draftStrategy(k *kind) draftStrategy {
 	return awakeStrategy{s, k}
 }
 
+// ErrDraftAgent and ErrDraftFolder are a draft that is wrong itself. Any other
+// error of Draft's is of choices that couldn't be read.
+var (
+	ErrDraftAgent  = errors.New("unknown agent")
+	ErrDraftFolder = errors.New("unusable folder")
+)
+
 // Draft is what d could start on, and what it would. It only reads: nothing is
 // opened, woken, made, remembered or told. An agent that can't say isn't asked as
 // Models asks it, which opens a session.
 func (s *Service) Draft(d model.ChatDraft) (model.DraftChoices, error) {
 	k, err := s.kindOf(d.Agent)
 	if err != nil {
-		return model.DraftChoices{}, err
+		return model.DraftChoices{}, fmt.Errorf("%w: %w", ErrDraftAgent, err)
 	}
 	if d.Folder != "" {
 		if err := checkFolder(d.Folder); err != nil {
-			return model.DraftChoices{}, err
+			return model.DraftChoices{}, fmt.Errorf("%w: %w", ErrDraftFolder, err)
 		}
 	}
 	offered, option, err := s.draftStrategy(k).models(d.Folder)

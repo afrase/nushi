@@ -3,7 +3,9 @@
 package deshi
 
 import (
+	"bytes"
 	"io/fs"
+	"log/slog"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -229,7 +231,8 @@ func TestSavedModelsWhileTheHarnessChanges(t *testing.T) {
 	wg.Wait()
 }
 
-// What can't be read isn't taken for what isn't there.
+// What can't be read isn't taken for what isn't there, and the log has neither the
+// file nor what the library says of it.
 func TestSavedModelsThatCannotBeRead(t *testing.T) {
 	g := newGarden(t)
 	home := os.Getenv("DESHI_HOME")
@@ -241,7 +244,14 @@ func TestSavedModelsThatCannotBeRead(t *testing.T) {
 	both, err := os.ReadFile(lists)
 	testcheck.NoErr(t, err)
 	testcheck.Write(t, lists, strings.Replace(string(both), `"pond": {`, `"pond": 7, "gone": {`, 1))
+	var log bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
 	s, err := g.host.SavedModels()
+	slog.SetDefault(old)
+	if got := log.String(); !strings.Contains(got, "can't be read") || strings.Contains(got, home) || strings.Contains(got, "models.json") || strings.Contains(got, "pond") || strings.Contains(got, "err=") {
+		t.Errorf("logged %s", got)
+	}
 	if err != nil || !s.Partial || s.State != model.SavedKnown || len(s.Models) != 2 || !slices.Equal(s.Providers, []string{"shed", "pond"}) {
 		t.Errorf("with one list broken: %+v, %v", s, err)
 	}

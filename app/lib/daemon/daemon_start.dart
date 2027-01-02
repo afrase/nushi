@@ -63,6 +63,20 @@ extension DaemonStart on Daemon {
   /// to its chat.
   (String?, Place) get _place => (selectedId, place);
 
+  /// Reads model and effort options without starting or waking a chat.
+  /// Returns null only for remote daemons or versions below [draftOptionsApi].
+  /// If the agent cannot report options, the response state is `unsupported`.
+  Future<GetDraftOptionsResponse?> draftOptions(
+    String agent,
+    String folder, {
+    String model = '',
+  }) async {
+    if (remote || daemonApi < draftOptionsApi) return null;
+    return await client.getDraftOptions(
+      GetDraftOptionsRequest(agent: agent, folder: folder, model: model),
+    );
+  }
+
   /// Starts a chat with [agent] in [folder], or in a scratch folder of its
   /// own (''); never in a worktree unless asked, as nothing is remembered
   /// (the worktree chip's menu moves it). A chat on a Jira [issue] remembers
