@@ -7,8 +7,9 @@ type ChatDraft struct {
 	Model  string // the SavedModel.Value picked for it, "" for none
 }
 
-// DraftChoices are what a ChatDraft can start on, by what its agent has saved,
-// and what it would start on. Their zero value is an agent that can't say.
+// DraftChoices are what a ChatDraft can start on, by what its agent has saved or
+// told an awake chat in the folder, and what it would start on. Their zero value
+// is an agent that can't say.
 type DraftChoices struct {
 	SavedModels
 
@@ -20,8 +21,8 @@ type DraftChoices struct {
 type DraftPick struct {
 	Value string
 	From  DraftSource
-	// Missing is what was asked for or remembered and isn't among the saved
-	// choices, so Value isn't it.
+	// Missing is what was asked for or remembered and isn't among the choices,
+	// so Value isn't it.
 	Missing string
 }
 
@@ -37,7 +38,8 @@ const (
 )
 
 // SavedModels are the models that an agent can start a chat on, as far as it
-// has them saved: reading them opens no session and asks no server.
+// has them saved or an awake chat was told them: reading them opens no session
+// and asks no server.
 type SavedModels struct {
 	State     SavedState
 	Providers []string     // in the agent's order, with those that have no model
@@ -52,19 +54,25 @@ type SavedState int
 
 // The states of SavedModels.
 const (
-	SavedUnsupported SavedState = iota // the agent can't say, or doesn't run here
+	SavedUnsupported SavedState = iota // the agent can't say, or not now, or doesn't run here
 	SavedNeedsSetup                    // no provider, or none with a model
 	SavedKnown
 )
 
 // SavedModel is one model of one provider.
 type SavedModel struct {
-	Value        string // what picks it: the model in ChatRecord.Picks and ChatStart
-	Provider, ID string // ID is the provider's own, which may have slashes
-	Name         string // the ID when it has no other
-	Efforts      EffortsKnown
-	// Effort is the option a chat on it would have, on its default; its ID is
-	// "" unless there are efforts to pick from.
+	Value string // what picks it: the model in ChatRecord.Picks and ChatStart
+	// ID is the provider's own, which may have slashes. Both are "" for one
+	// that a chat was told, as its Value can't be told apart.
+	Provider, ID string
+	Name         string // the ID, or the Value, when it has no other
+	// Description, Group and Default are ConfigValue's, for one that a chat
+	// was told.
+	Description, Group string
+	Default            bool
+	Efforts            EffortsKnown
+	// Effort is the option a chat on it would have, on its default, "" when
+	// that isn't known; its ID is "" unless there are efforts to pick from.
 	Effort ConfigOption
 }
 
@@ -75,6 +83,6 @@ type EffortsKnown int
 const (
 	EffortsUnknown     EffortsKnown = iota // nobody has named any
 	EffortsNone                            // it takes none
-	EffortsUnconfirmed                     // most others take them, nobody said that it does
+	EffortsUnconfirmed                     // most others take them, or a chat on it lists some, which may be a guess
 	EffortsConfirmed
 )

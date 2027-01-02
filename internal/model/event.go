@@ -202,6 +202,9 @@ type ConfigOption struct {
 	Pending                                        string
 	Values                                         []ConfigValue
 	Note                                           OptionNote
+	// Assumed says Current was set and the agent hasn't listed its options
+	// since, so those that depend on it may still be as they were before.
+	Assumed bool
 }
 
 // OptionNote is a line for an option's menu on the values it has now, as that

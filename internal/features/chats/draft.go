@@ -6,15 +6,25 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// SavedModelReader reads the models an agent has saved, with no session, process
-// or request (Kind.Saved).
-type SavedModelReader interface {
-	SavedModels() (model.SavedModels, error)
+// draftStrategy is a way to find the models a draft in folder can start on, and
+// the id of the option that picks one, which its pick is remembered by. It only
+// reads, and its choices are the caller's to keep.
+type draftStrategy interface {
+	models(folder string) (offered model.SavedModels, option string, err error)
+}
+
+// draftStrategy is how k's models are found. An agent that saves them is taken at
+// its word, also when that is that it can't say.
+func (s *Service) draftStrategy(k *kind) draftStrategy {
+	if k.Saved != nil {
+		return savedStrategy{k.Saved}
+	}
+	return awakeStrategy{s, k}
 }
 
 // Draft is what d could start on, and what it would. It only reads: nothing is
-// opened, made, remembered or told. An agent with no SavedModelReader can't say,
-// and isn't asked as Models asks it, which opens a session.
+// opened, woken, made, remembered or told. An agent that can't say isn't asked as
+// Models asks it, which opens a session.
 func (s *Service) Draft(d model.ChatDraft) (model.DraftChoices, error) {
 	k, err := s.kindOf(d.Agent)
 	if err != nil {
@@ -25,18 +35,15 @@ func (s *Service) Draft(d model.ChatDraft) (model.DraftChoices, error) {
 			return model.DraftChoices{}, err
 		}
 	}
-	if k.Saved == nil {
-		return model.DraftChoices{}, nil
-	}
-	saved, err := k.Saved.SavedModels()
-	if err != nil || saved.State == model.SavedUnsupported {
+	offered, option, err := s.draftStrategy(k).models(d.Folder)
+	if err != nil || offered.State == model.SavedUnsupported {
 		return model.DraftChoices{}, err
 	}
-	out := model.DraftChoices{SavedModels: saved}
+	out := model.DraftChoices{SavedModels: offered}
 	picks := s.remembered.Picks(k.Name)
-	out.Model = draftModel(saved, d.Model, picks[modelPick])
-	if i := slices.IndexFunc(saved.Models, func(m model.SavedModel) bool { return m.Value == out.Model.Value }); i >= 0 {
-		out.Effort = draftEffort(saved.Models[i].Effort, picks)
+	out.Model = draftModel(offered, d.Model, picks[option])
+	if i := slices.IndexFunc(offered.Models, func(m model.SavedModel) bool { return m.Value == out.Model.Value }); i >= 0 {
+		out.Effort = draftEffort(offered.Models[i].Effort, picks)
 	}
 	return out, nil
 }
@@ -63,14 +70,18 @@ func draftModel(saved model.SavedModels, asked, remembered string) model.DraftPi
 }
 
 // draftEffort is the effort on a model with this option: the remembered one if
-// the model takes it, as applyPicks has it, else the default.
+// the model takes it, as applyPicks has it, else the default, if that is known.
 func draftEffort(o model.ConfigOption, picks map[string]string) model.DraftPick {
 	if o.ID == "" {
 		return model.DraftPick{}
 	}
 	remembered := picks[o.ID]
-	if slices.ContainsFunc(o.Values, func(v model.ConfigValue) bool { return v.Value == remembered }) {
+	if remembered != "" && slices.ContainsFunc(o.Values, func(v model.ConfigValue) bool { return v.Value == remembered }) {
 		return model.DraftPick{Value: remembered, From: model.DraftRemembered}
 	}
-	return model.DraftPick{Value: o.Current, From: model.DraftDefault, Missing: remembered}
+	pick := model.DraftPick{Missing: remembered}
+	if o.Current != "" {
+		pick.Value, pick.From = o.Current, model.DraftDefault
+	}
+	return pick
 }

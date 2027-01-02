@@ -64,4 +64,7 @@ func TestDeshiDraft(t *testing.T) {
 	if got := ask("deshi", "", ""); got.Model.From != model.DraftRemembered || got.Effort != (model.DraftPick{Value: "high", From: model.DraftRemembered}) {
 		t.Errorf("after a chat: %+v at %+v", got.Model, got.Effort)
 	}
+	if got := ask("deshi", folder, ""); got.State != model.SavedKnown || got.Models[0].Provider != "oven" || got.Models[0].Effort.Current != "default" {
+		t.Errorf("beside an awake chat: %+v", got.Models)
+	}
 }

@@ -60,6 +60,7 @@ Nushi no longer uses `npm ci` to install Node adapters.
 Different providers can offer the same model. Check the provider before sending a chat to it.
 
 - **Reads:** Pi and PiG supply provider names with each model in `get_available_models`. The shared bridge groups those models without another request.
+  - For a proposed chat, the daemon’s internal lookup can reuse model options from memory. The source chat must be awake, and its agent and folder path must match exactly. The lookup never starts or wakes a chat, launches a process, sends a request or reads prompts. For [Deshi](#deshi-in-the-daemon), it reads saved settings instead.
 - **Writes:** The app keeps the last 20 distinct model values picked successfully in `recentModels`, including any provider names in those values.
 - **Sends:** Picking a Pi or PiG model sends the same provider and model ID to `set_model` whether the list has one provider or several.
   - The daemon sends the current model ID, display name and provider group, when known, to the desktop and paired phones with the chat list and status events. It reads the session’s options or the saved choice without waking the agent or contacting a provider.
