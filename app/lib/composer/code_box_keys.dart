@@ -35,10 +35,13 @@ import 'package:nushi/spelling/spell_check.dart';
 /// box draws no code boxes. [e] goes down or repeats: the box keeps a
 /// key's release from here. [field] is the box's text field, for where
 /// its rows wrap and to keep the caret in sight.
+///
+/// When [sends] is false, treat every Enter as a line key.
 KeyEventResult? codeBoxKey(
   KeyEvent e,
   ComposerText text, {
   required EditableTextState? Function() field,
+  bool sends = true,
 }) {
   if (e is KeyDownEvent) {
     _held = null;
@@ -66,7 +69,7 @@ KeyEventResult? codeBoxKey(
   final down = e is KeyDownEvent;
   if (key == LogicalKeyboardKey.enter ||
       key == LogicalKeyboardKey.numpadEnter) {
-    if (!isLineKey(e)) return null;
+    if (sends && !isLineKey(e)) return null;
     if (down) {
       if (openBox(v) case final made?) return _set(text, made, field);
     }

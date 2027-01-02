@@ -45,9 +45,7 @@ class DraftCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: inBox
-        ? const EdgeInsets.fromLTRB(6, 8, 6, 4)
-        : const EdgeInsets.only(bottom: 6),
+    padding: inBox ? AttachedCards.inBox : const EdgeInsets.only(bottom: 6),
     child: TouchTargets.of(context) ? _settled(_strip(context)) : _cards(),
   );
 
@@ -83,7 +81,7 @@ class DraftCards extends StatelessWidget {
             label: plainPath(f.name),
             spoken: '${plainPath(f.name)}, ${fileCardDetail(f)}',
             alone: alone,
-            onRemove: () => _removeFile(f),
+            onRemove: () => _removeFile(draft, f),
           ),
         ),
       for (final (i, image) in images.indexed)
@@ -132,27 +130,55 @@ class DraftCards extends StatelessWidget {
         draft.outputs.value = [...draft.outputs.value.where((n) => n != o)],
   );
 
-  void _removeFile(AttachedFile f) =>
-      draft.files.value = [...draft.files.value.where((n) => n != f)];
-
-  Widget _cards() => Wrap(
-    spacing: 6,
-    runSpacing: 6,
-    children: [
+  Widget _cards() => AttachedCards(
+    draft,
+    before: [
       if (draft.toSubagent.value case (_, final agent)?) _to(agent),
       // Only when there are some: an empty one still takes a spacing,
       // which put the first row 6pt right of the rows wrapped under it.
       if (draft.replies.value.isNotEmpty)
         ReplyCards(draft.replies, onDone: onDone),
       for (final o in draft.outputs.value) _output(o),
+    ],
+  );
+}
+
+void _removeFile(Draft draft, AttachedFile f) =>
+    draft.files.value = [...draft.files.value.where((n) => n != f)];
+
+/// Removable file and image cards for the desktop composer. A chat can add
+/// reply and output cards [before] them. A local draft can show missing
+/// images [after] them.
+class AttachedCards extends StatelessWidget {
+  const new(
+    this.draft, {
+    super.key,
+    this.before = const [],
+    this.after = const [],
+  });
+
+  final Draft draft;
+  final List<Widget> before;
+  final List<Widget> after;
+
+  /// Padding for cards inside the composer, above the text.
+  static const inBox = EdgeInsets.fromLTRB(6, 8, 6, 4);
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      ...before,
       for (final f in draft.files.value)
-        FileCard(f, onRemove: () => _removeFile(f)),
+        FileCard(f, onRemove: () => _removeFile(draft, f)),
       if (draft.images.cardCount > 0)
         Thumbnails(
           draft.images.value,
           pending: draft.images.pending,
           onRemove: draft.images.removeAt,
         ),
+      ...after,
     ],
   );
 }

@@ -15,21 +15,21 @@ import 'package:nushi/theme/theme.dart';
 /// The phone edits plain text in the browser. Desktop adds code boxes
 /// and a spelling menu whose keys come before the box's ([SpellField]).
 class ComposerField extends StatelessWidget {
-  const new(
-    this.chat, {
-    required this.onChanged,
+  const new({
     required this.text,
     required this.focus,
     required this.hint,
-    required this.locked,
-    required this.bleed,
-    required this.pad,
-    required this.lines,
+    required this.roomy,
     super.key,
+    this.chat,
+    this.onChanged,
+    this.locked = false,
+    this.lines,
   });
 
-  final ChatState chat;
-  final ValueChanged<String> onChanged;
+  /// The current chat, or null for a local draft.
+  final ChatState? chat;
+  final ValueChanged<String>? onChanged;
   final ComposerText text;
   final FocusNode focus;
   final String hint;
@@ -37,11 +37,10 @@ class ComposerField extends StatelessWidget {
   /// Whether it's read-only for now ([ChatState.rewinding]).
   final bool locked;
 
-  /// How far a code box's panel goes past the text's sides.
-  final double bleed;
-
-  /// The room over and under the text; a phone's is what its buttons take.
-  final double pad;
+  /// Whether the controls sit below the text (`roomyRows`). In this layout,
+  /// code panels extend into the card padding. The desktop field also needs
+  /// less vertical padding because it no longer shares a row with buttons.
+  final bool roomy;
 
   /// The most lines that fit above the phone keyboard. Resize the field
   /// in place so a change of height leaves composition alone.
@@ -72,11 +71,11 @@ class ComposerField extends StatelessWidget {
       text,
       focus: focus,
       chat: chat,
-      locked: chat.rewinding,
+      locked: chat?.rewinding,
       builder: (context, focus, menu) => CodePanels(
         text: text,
         focus: focus,
-        bleed: bleed,
+        bleed: roomy ? 4 : 0,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: switch (lines) {
@@ -113,7 +112,11 @@ class ComposerField extends StatelessWidget {
                 border: InputBorder.none,
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: 6,
-                  vertical: touch ? around / 2 : pad,
+                  vertical: touch
+                      ? around / 2
+                      : roomy
+                      ? 2
+                      : 6,
                 ),
               ),
             ),
@@ -125,4 +128,18 @@ class ComposerField extends StatelessWidget {
 
   Widget _field(bool touch, TextField field) =>
       touch ? MediaQuery.withNoTextScaling(child: field) : field;
+}
+
+/// The editable field attached to [focus], or null if none is mounted.
+EditableTextState? editableOn(FocusNode focus) =>
+    focus.context?.findAncestorStateOfType<EditableTextState>();
+
+/// Whether the global [point] is above the center of the caret at offset [at].
+/// Used to place the caret after a click on a code fence. Returns null if
+/// [field] has no layout yet.
+bool? aboveCaretRow(EditableTextState? field, int at, Offset point) {
+  final e = field?.renderEditable;
+  if (e == null || !e.attached || !e.hasSize) return null;
+  final row = e.getLocalRectForCaret(TextPosition(offset: at));
+  return e.globalToLocal(point).dy < row.center.dy;
 }

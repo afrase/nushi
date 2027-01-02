@@ -89,6 +89,13 @@ class _BoxCardState extends State<BoxCard>
   }
 }
 
+/// Places [field] above [controls] in chats and local drafts (ADR 0111).
+List<Widget> roomyRows(Widget field, Widget controls) => [
+  field,
+  const SizedBox(height: 10),
+  controls,
+];
+
 /// Two highlights run from the command end of the box to Run. The whole
 /// focus ring underneath them, like the action itself, changes at once.
 class CommandTrace extends CustomPainter {
