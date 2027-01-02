@@ -83,6 +83,18 @@ Different providers can offer the same model. Check the provider before sending 
 - **Limits:** Browsing draft options never triggers a [provider check](#deshis-connections). Only an explicit call to `DraftChoices.refresh` can request one.
 - **See:** `internal/features/chats/draft.go`, `internal/api/api.go`, `app/lib/composer/draft_choices.dart`.
 
+### Checking a draft’s choices at startup
+
+A stale model ID can match another model’s display name. `StartOptions.Draft` enables exact matching inside the daemon. No RPC or desktop action enables it.
+
+- **Runs:** Unlike [browsing options](#model-and-effort-options-before-a-chat-starts), validation starts the agent. The daemon requires the caller’s `Check` callback to confirm [trust](trust.md) in the existing folder first.
+- **Reads:** The daemon checks each explicit choice against the session’s raw values. Display names, case variants and provider aliases cannot substitute for a missing value.
+- **Sends:** The daemon applies the model before effort because the model determines the available levels. It sends no prompt.
+- **Writes:** The daemon rechecks explicit choices after it reapplies remembered settings. It saves and lists the chat only if those checks pass.
+- **Limits:** On refusal, the daemon returns the current raw values for the rejected option. If Deshi needs a model, the daemon returns the available models.
+- **Not covered:** Startup can run project hooks before validation finishes. On refusal the daemon disconnects and requests session deletion where supported. The agent may retain the session.
+- **See:** `internal/features/chats/draft_start.go`, `internal/features/chats/asked_picks.go`, [ADR 0170](../adr/0170-agents-start-chats-and-message-other-chats.md) for `chat_new` name matching.
+
 ### Images and links in an agent's Markdown
 
 - **Reads:** Chat Markdown can load any regular local image up to 20 MB. Relative paths start in the chat folder and `..` can leave it. Absolute paths can reach any file.

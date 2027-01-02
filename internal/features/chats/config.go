@@ -301,15 +301,25 @@ func (c *chat) optionsLocked(opts []acp.SessionConfigOption) []model.ConfigOptio
 // then (from useLocked on) what the agent reports doesn't move the picks
 // or the stored mode.
 func (c *chat) reapply(ctx context.Context, agent Agent, sid, mode string, picks map[string]string) error {
-	kept := c.applyPicks(ctx, agent, sid, picks)
+	err, _ := c.restore(ctx, agent, sid, mode, picks)
+	return err
+}
+
+// restore is reapply that also reports, as closed, that the agent quit during
+// one of the changes. Done may close only after such a change has failed.
+func (c *chat) restore(ctx context.Context, agent Agent, sid, mode string, picks map[string]string) (modeErr, closed error) {
+	kept, closed := c.applyPicks(ctx, agent, sid, picks)
 	c.mu.Lock()
 	c.saveLocked(func(s *model.ChatRecord) { s.Picks = kept })
 	c.mu.Unlock()
-	err := c.startMode(ctx, agent, sid, mode)
+	modeErr = c.startMode(ctx, agent, sid, mode)
 	c.mu.Lock()
 	c.reapplying = false
 	c.mu.Unlock()
-	return err
+	if closed == nil && errors.Is(modeErr, acp.ErrClosed) {
+		closed = modeErr
+	}
+	return modeErr, closed
 }
 
 // applyPicks sets each of picks the agent offers on session sid, the model
@@ -317,8 +327,9 @@ func (c *chat) reapply(ctx context.Context, agent Agent, sid, mode string, picks
 // agent's order. A value set already isn't set again (an agent that keeps
 // them in its sessions is left alone). One the agent no longer offers (a
 // retired model) is left out of what it returns, and logged; one it fails
-// to set is kept for the next time.
-func (c *chat) applyPicks(ctx context.Context, agent Agent, sid string, picks map[string]string) map[string]string {
+// to set is kept for the next time. closed is the error of one it failed to
+// set because the agent quit.
+func (c *chat) applyPicks(ctx context.Context, agent Agent, sid string, picks map[string]string) (kept map[string]string, closed error) {
 	c.mu.Lock()
 	rank := func(id string) int {
 		i := configIndex(c.config, id)
@@ -333,7 +344,6 @@ func (c *chat) applyPicks(ctx context.Context, agent Agent, sid string, picks ma
 	ids := slices.Sorted(maps.Keys(picks))
 	slices.SortStableFunc(ids, func(a, b string) int { return cmp.Compare(rank(a), rank(b)) })
 	c.mu.Unlock()
-	var kept map[string]string
 	for _, id := range ids {
 		value := picks[id]
 		c.mu.Lock()
@@ -348,11 +358,14 @@ func (c *chat) applyPicks(ctx context.Context, agent Agent, sid string, picks ma
 		if set {
 			if err := c.setConfig(ctx, agent, sid, id, value); err != nil {
 				c.log().Warn("putting a picked option back", "option", id, "value", value, "err", err)
+				if errors.Is(err, acp.ErrClosed) {
+					closed = err
+				}
 			}
 		}
 		kept = withPick(kept, id, value)
 	}
-	return kept
+	return kept, closed
 }
 
 // startMode switches session sid, just opened on agent, to mode (the one

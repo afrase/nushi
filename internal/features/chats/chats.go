@@ -202,7 +202,7 @@ type chat struct {
 	following    map[string]*follow              // workflows followed, by their call (workflows.go)
 	op           chatOp                          // what it is busy with: a turn or a step on its session (ops.go)
 	halting      bool                            // being deleted: never reopens
-	askedModel   string                          // StartOptions.Model only while opening the first session
+	askedModel   askedPick                       // StartOptions.Model only while opening the first session
 	unlisted     bool                            // a new chat whose start may yet be refused (asked_picks.go): nothing of it is stored, copied or told
 	switched     bool                            // and halted for good: its chat moved to another agent kind (switch_agent.go)
 	historyStays bool                            // the last PlanDelete said the agent's history stays (delete.go)

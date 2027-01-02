@@ -13,22 +13,32 @@ import (
 	"github.com/afrase/nushi/internal/model"
 )
 
-// StartOptions are a new chat's: a worktree of its own (on Branch, else
-// a name of Nushi's; from From, a commit or ref, else the folder's HEAD),
-// and the Jira issue or GitHub pull request or issue it's on, which it
-// remembers. Check, when given, looks at the new worktree before the
-// agent starts there: on error, StartOn tries to remove
-// the worktree and returns the check's error.
-// Assistant makes it the assistant's one chat (ADR 0168), in folder, its
-// home: one never archived, moved, forked, rewound or deleted. StartedBy
-// is the chat whose agent started it (chat_new, ADR 0170), which it
-// remembers. Title is the name it has from the start, as Rename sets one.
-// Model and Effort are what it starts on in place of the agent's
-// remembered ones, each a value the agent offers or the name it shows it
-// under: one the agent doesn't offer or take is a model.PickError, and no
-// chat (asked_picks.go). The assistant's chat and one with StartedBy are
-// refused the same way when their agent needs a model picked and has none:
-// nobody is there to pick it before the first message.
+// StartOptions configures a new chat. Title sets its initial name as Rename
+// would. The chat remembers its Jira issue or GitHub issue or pull request.
+//
+// Worktree creates a worktree on Branch from the commit or ref in From.
+// By default, Nushi names the branch and starts it at the folder's HEAD.
+// If supplied, Check inspects the new worktree before the agent starts.
+// On failure, StartOn tries to remove the worktree and returns Check's error.
+//
+// Assistant starts the assistant's only chat in its home folder (ADR 0168).
+// Nobody can archive, move, fork, rewind or delete that chat. StartedBy
+// records which chat's agent requested the new chat (chat_new, ADR 0170).
+//
+// Model and Effort override remembered choices. StartOn normally accepts
+// an option's value or display name (chat_new, ADR 0170). It applies the
+// model first because the model determines the available effort levels.
+//
+// Draft starts a user's chat in an existing folder. The caller must supply
+// Check to confirm trust before the agent starts. Draft cannot be combined
+// with Worktree, Assistant or StartedBy. Each explicit choice must match
+// the agent's raw value exactly. A stale value can name a different option.
+// StartOn rechecks those choices after it restores remembered settings.
+//
+// If a choice is unavailable or the agent refuses it, StartOn returns a
+// wrapped *model.PickError without listing the chat. The same applies to
+// Draft, Assistant and StartedBy when the agent needs a model and has none.
+// For drafts, PickError.Offered contains the agent's current raw choices.
 type StartOptions struct {
 	Worktree     bool
 	Branch, From string
@@ -40,14 +50,16 @@ type StartOptions struct {
 	Title        string
 	Model        string
 	Effort       string
+	Draft        bool
 }
 
 // ErrStart is a new chat whose agent didn't start: "couldn't start Codex:
 // " and why.
 var ErrStart = errors.New("couldn't start")
 
-// StartOn opens a chat with agent ("" for the default) in folder, or in a
-// new scratch folder of its own when folder is "", as opts say.
+// StartOn opens a chat without sending a prompt. An empty agent selects
+// the default. Drafts require an absolute path to an existing folder.
+// For other starts, an empty folder requests a new scratch folder.
 func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartOptions) (string, error) {
 	k, err := s.kindOf(agent)
 	if err != nil {
@@ -55,28 +67,10 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	}
 	c := s.newChat(k)
 	c.id, c.issue = rand.Text(), opts.Issue
-	asked := opts.Model != "" || opts.Effort != "" || k.inProcess() && (opts.Assistant || opts.StartedBy != "")
+	asked := opts.Draft || opts.Model != "" || opts.Effort != "" || k.inProcess() && (opts.Assistant || opts.StartedBy != "")
 	c.unlisted = asked
 	scratch := folder == ""
-	var wt *model.Worktree
-	switch {
-	case scratch:
-		folder = filepath.Join(s.scratch, c.id)
-		err = os.MkdirAll(folder, 0o700)
-	case opts.Worktree:
-		if err = checkFolder(folder); err == nil {
-			wt, folder, err = s.addWorktree(ctx, folder, opts.Branch, opts.From)
-		}
-		if err == nil && opts.Check != nil {
-			if err = opts.Check(folder); err != nil {
-				s.dropWorktree(c, wt)
-			}
-		}
-	default:
-		if err = checkFolder(folder); err == nil && s.worktrees != nil {
-			wt = s.worktrees.Found(ctx, folder) // a worktree that was there: listed under its repository
-		}
-	}
+	folder, wt, err := s.startFolder(ctx, c, folder, opts)
 	if err != nil {
 		return "", err
 	}
@@ -88,14 +82,14 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	}
 	// A ModelStarter needs the same selection before it renders the prompt.
 	picks := s.remembered.Picks(k.Name)
-	c.record.Picks, c.askedModel = picks, opts.Model
+	c.record.Picks, c.askedModel = picks, askedPick{opts.Model, opts.Draft}
 	o, err := c.openSession(ctx, "", folder, byLoad, forkCut{})
 	if err != nil {
 		drop()
 		return "", fmt.Errorf("%w %s: %w", ErrStart, k.Title, err)
 	}
 	c.mu.Lock()
-	c.askedModel = ""
+	c.askedModel = askedPick{}
 	c.record = model.ChatRecord{ID: c.id, SessionID: o.sid, Agent: k.Name, Folder: folder, Created: time.Now(), Worktree: wt, Scratch: scratch, Issue: opts.Issue, GitHub: opts.GitHub, Assistant: opts.Assistant,
 		StartedBy: opts.StartedBy, Name: strings.TrimSpace(opts.Title), UserStarted: !opts.Assistant && opts.StartedBy == ""}
 	if opts.Assistant {
@@ -106,14 +100,25 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	s.useLocked(c, o)
 	c.beginOpLocked(opStart) // until reapply: no prompt before its picks are on it
 	c.mu.Unlock()
-	if !asked {
-		s.register(c)
-	} else if picks, err = c.pickAsked(ctx, o, opts, picks); err != nil {
+	refuse := func(err error) (string, error) {
+		if opts.Draft {
+			err = cutShort(ctx, o.agent, err)
+		}
 		s.refuseStart(c, o.sid)
 		drop()
 		return "", fmt.Errorf("%w %s: %w", ErrStart, k.Title, err)
 	}
-	mode := c.reapply(ctx, o.agent, o.sid, s.remembered.Mode(k.Name), picks)
+	if !asked {
+		s.register(c)
+	} else if picks, err = c.pickAsked(ctx, o, opts, picks); err != nil {
+		return refuse(err)
+	}
+	mode, closed := c.restore(ctx, o.agent, o.sid, s.remembered.Mode(k.Name), picks)
+	if opts.Draft {
+		if err := c.checkDraftPicks(ctx, o, opts, closed); err != nil {
+			return refuse(err)
+		}
+	}
 	if asked {
 		s.register(c)
 	}
@@ -123,6 +128,37 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 	c.settled(mode)
 	c.log().Info("chat created", "scratch", scratch, "worktree", wt != nil)
 	return c.id, nil
+}
+
+// startFolder prepares the chat folder and identifies its worktree, if any.
+// Drafts use the existing folder and never create a scratch folder or worktree.
+func (s *Service) startFolder(ctx context.Context, c *chat, folder string, opts StartOptions) (string, *model.Worktree, error) {
+	switch {
+	case opts.Draft:
+		if err := checkDraftFolder(folder, opts); err != nil {
+			return "", nil, err
+		}
+	case folder == "":
+		folder = filepath.Join(s.scratch, c.id)
+		return folder, nil, os.MkdirAll(folder, 0o700)
+	default:
+		if err := checkFolder(folder); err != nil {
+			return "", nil, err
+		}
+	}
+	if opts.Worktree {
+		wt, in, err := s.addWorktree(ctx, folder, opts.Branch, opts.From)
+		if err == nil && opts.Check != nil {
+			if err = opts.Check(in); err != nil {
+				s.dropWorktree(c, wt)
+			}
+		}
+		return in, wt, err
+	}
+	if s.worktrees == nil {
+		return folder, nil, nil
+	}
+	return folder, s.worktrees.Found(ctx, folder), nil // List existing worktrees under their repository.
 }
 
 // settled ends a new chat's reapply (mode, its error): it stores the mode
