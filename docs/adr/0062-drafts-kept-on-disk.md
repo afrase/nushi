@@ -26,6 +26,13 @@ The side chat's slot also holds focus chats now ([ADR 0168](0168-the-assistant-o
 ## Amendment (2026-12-26)
 An archived chat keeps its draft, whoever archived it. An archive keeps the rest of the chat, and an agent can do it now too ([ADR 0174](0174-an-agent-archives-and-deletes-chats.md)), while words are being written there. An archived chat has no box, so they show again once it is unarchived. They go when the chat is deleted. The phone keeps its own drafts the same way.
 
+## Amendment (2027-01-02)
+A draft can exist before the chat itself. On the desktop, `LocalDrafts(dataDir)` gives each `LocalDraft` an opaque ID on this device. It uses `Random.secure()` to generate 32 lowercase hexadecimal digits. Each `LocalDraft` uses the composer's `Draft` and adds the folder, worktree request, agent, model and effort. An empty folder path means a scratch folder. Saving the draft creates no chat, agent session, scratch folder, branch or worktree.
+
+Each draft has its own `local-drafts/<id>/draft.json` and its own `drafts/` folder for images. The store does not filter drafts by the daemon's chat list. After a downgrade, older versions can clean up images for `drafts.json` without deleting local draft images.
+
+The store uses `Draft.isEmpty` to check the composer. Non-whitespace text, a file or an image counts as content. A missing image still counts until the caller removes its reference. Saving an empty draft removes the saved copy, even if the destination or agent choices remain. The app does not call this API yet. The startup and autosave rules for chat drafts do not apply.
+
 ## Alternatives considered
 - The daemon keeping drafts: one store for both, but a round trip per pause and a draft per device is what each wants.
 - `app.json`: rewritten whole on every setting; a 1 MB draft would ride along each time.

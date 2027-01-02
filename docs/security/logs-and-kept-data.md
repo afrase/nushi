@@ -54,11 +54,31 @@
 
 ### Drafts on disk
 
-- **Writes:** Nushi stores drafts in clear text in `drafts.json` and `drafts/`. Files use mode 0600 inside the 0700 data folder.
+- **Writes:** Nushi stores chat drafts in clear text in `drafts.json` and `drafts/`. Files use mode 0600 inside the 0700 data folder.
   - Drafts include text, file mentions, attachment paths, quoted reply cards and images.
   - A focus chat draft also includes the To do note and chat ID.
 - **Limits:** Sending the message or deleting the chat clears the draft. An archived chat keeps its draft until then.
 - **See:** [ADR 0062](../adr/0062-drafts-kept-on-disk.md).
+
+### Desktop drafts before a chat exists
+
+[`LocalDrafts`](../../app/lib/composer/local_drafts.dart) stores drafts only on this device. The desktop app does not call this API yet.
+
+- **Reads:** The store reads each draft and its saved images. On load, `AttachedFile.at` checks each linked file's size without opening or copying its contents.
+- **Writes:** `local-drafts/<id>/draft.json` contains the prompt, file references, image names, folder, worktree request, agent, model and effort in clear text.
+  - The store writes images to `local-drafts/<id>/drafts/<image>` before it atomically renames the complete record to `draft.json`.
+  - On macOS and Linux, the store sets mode 0600 on files before renaming them and 0700 on new folders. It leaves existing folder permissions unchanged.
+- **Limits:**
+  - The store has no fields for account credentials and sends nothing to the daemon.
+  - The store refuses to replace or delete an existing record if its contents differ from the last version it read or wrote.
+  - Saving an empty draft or discarding it removes its record. Cleanup targets only recognized image and temporary filenames for that draft. It leaves linked files alone.
+  - The store keeps the names of missing images until the caller explicitly removes them.
+  - `load()` lists IDs in `unread` for records it cannot restore, including records with unknown fields. It leaves those records and unrecognized files untouched.
+- **Not covered:**
+  - The record and images do not form a single transaction. An interrupted save can leave unused images on disk.
+  - The store does not serialize simultaneous writers. Another writer can change the record after the check.
+  - The store does not encrypt drafts. Anyone with access to these files can read sensitive text, paths and images.
+- **See:** [ADR 0062](../adr/0062-drafts-kept-on-disk.md), [`AttachedFile.at`](../../app/lib/composer/attached_files.dart).
 
 ### The app's log lines
 
@@ -215,7 +235,8 @@ Menu choices can expose these values when you share dotfiles.
 | `app.json` | Window state |
 | `reviews.json` | Review comments and quoted lines |
 | `context.json` | Latest context breakdown per chat, excluding agent Markdown |
-| `drafts.json` and its images | Drafts |
+| `drafts.json` and its images | Chat drafts |
+| `local-drafts/<id>/draft.json` and its images | [Desktop drafts before a chat exists](#desktop-drafts-before-a-chat-exists) |
 | `comment_drafts.json` | Unposted GitHub and Jira text |
 | `pulls/` | Pull requests as received |
 
