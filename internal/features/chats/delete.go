@@ -135,7 +135,12 @@ func (s *Service) probeDeletes(ctx context.Context, c *chat) (deletes, cantStart
 // in dir; when the chats can't be read, that one might.
 func (s *Service) othersWorkIn(c *chat, dir string) bool {
 	stored, err := s.sessions.Sessions()
-	return err != nil || slices.ContainsFunc(stored, func(sess model.ChatRecord) bool { return sess.ID != c.id && realpath.Within(sess.Folder, dir) })
+	return err != nil || otherWorksIn(stored, c, dir)
+}
+
+// otherWorksIn is othersWorkIn for chats already read.
+func otherWorksIn(stored []model.ChatRecord, c *chat, dir string) bool {
+	return slices.ContainsFunc(stored, func(sess model.ChatRecord) bool { return sess.ID != c.id && realpath.Within(sess.Folder, dir) })
 }
 
 // startDeleter starts the chat's agent with no session, to delete sessions

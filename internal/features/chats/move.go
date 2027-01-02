@@ -125,7 +125,7 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 			c.stopAgent(old)
 		}
 		s.later(func() { s.discard(c, sides) }) // discarding outlives the request
-		if left := oldWT != nil && wt != oldWT && !oldWT.Found; left && (!fresh || s.inUse(c, oldWT.Path) || !s.dropWorktree(oldWT)) {
+		if left := oldWT != nil && wt != oldWT && !oldWT.Found; left && (!fresh || !s.dropWorktree(c, oldWT)) {
 			c.mu.Lock()
 			c.saveLocked(func(s *model.ChatRecord) { // it stays, with the work in it, until Delete
 				s.EarlierWorktrees = append(s.EarlierWorktrees, *oldWT)
@@ -138,7 +138,7 @@ func (s *Service) Move(ctx context.Context, chatID, folder string, worktree bool
 			c.log().Warn("mode after moving", "err", err)
 		}
 	} else if worktree && wt != nil {
-		s.dropWorktree(wt) // only one this move made: an earlier one may have another chat in it
+		s.dropWorktree(c, wt) // Only this move's new worktree qualifies.
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -355,9 +355,26 @@ func (s *Service) moveSession(ctx context.Context, c *chat, sid, from, to string
 	return o, nil
 }
 
-// inUse says whether something but chat c may run in dir: another chat
-// (or the chats can't be read), a terminal (c's too: it stays in its
-// folder) or a dev server.
-func (s *Service) inUse(c *chat, dir string) bool {
-	return s.terminals != nil && s.terminals.Within(dir) || s.servers != nil && s.servers.Within(dir) || s.othersWorkIn(c, dir)
+// inUse reports why automatic cleanup should leave dir in place. A terminal
+// counts even if it belongs to c because terminals stay in their folders.
+// A read error or an empty Folder field leaves another chat's location
+// unknown. Sessions omits unreadable records, and the store caches their
+// list until restart, even after a repair on disk.
+func (s *Service) inUse(c *chat, dir string) error {
+	switch {
+	case s.terminals != nil && s.terminals.Within(dir):
+		return errors.New("a Nushi terminal uses the worktree")
+	case s.servers != nil && s.servers.Within(dir):
+		return errors.New("a dev server uses the worktree")
+	}
+	// Check Unreadable first so Sessions includes any record saved between calls.
+	unreadable := len(s.sessions.Unreadable()) > 0
+	stored, err := s.sessions.Sessions()
+	switch {
+	case unreadable || err != nil || slices.ContainsFunc(stored, func(r model.ChatRecord) bool { return r.ID != c.id && r.Folder == "" }):
+		return errors.New("cannot verify all stored chat folders")
+	case otherWorksIn(stored, c, dir):
+		return errors.New("another chat may use the worktree")
+	}
+	return nil
 }

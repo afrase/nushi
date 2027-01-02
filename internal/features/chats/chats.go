@@ -22,6 +22,9 @@ import (
 type Sessions interface {
 	SaveSession(model.ChatRecord) error
 	Sessions() ([]model.ChatRecord, error)
+	// Unreadable are the ids of the chats Sessions leaves out, as their
+	// records don't read.
+	Unreadable() []string
 	DeleteSession(id string) error
 }
 

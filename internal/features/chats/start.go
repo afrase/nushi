@@ -17,7 +17,8 @@ import (
 // a name of Nushi's; from From, a commit or ref, else the folder's HEAD),
 // and the Jira issue or GitHub pull request or issue it's on, which it
 // remembers. Check, when given, looks at the new worktree before the
-// agent starts there: an error drops the worktree and is StartOn's.
+// agent starts there: on error, StartOn tries to remove
+// the worktree and returns the check's error.
 // Assistant makes it the assistant's one chat (ADR 0168), in folder, its
 // home: one never archived, moved, forked, rewound or deleted. StartedBy
 // is the chat whose agent started it (chat_new, ADR 0170), which it
@@ -68,7 +69,7 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 		}
 		if err == nil && opts.Check != nil {
 			if err = opts.Check(folder); err != nil {
-				s.dropWorktree(wt)
+				s.dropWorktree(c, wt)
 			}
 		}
 	default:
@@ -83,7 +84,7 @@ func (s *Service) StartOn(ctx context.Context, agent, folder string, opts StartO
 		if scratch {
 			_ = os.Remove(folder) // a scratch folder: empty, or left for the user
 		}
-		s.dropWorktree(wt)
+		s.dropWorktree(c, wt)
 	}
 	// A ModelStarter needs the same selection before it renders the prompt.
 	picks := s.remembered.Picks(k.Name)

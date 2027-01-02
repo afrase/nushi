@@ -254,9 +254,8 @@ func (s *Service) StartFrom(ctx context.Context, n model.ChatStart) (model.ChatS
 	return out, nil
 }
 
-// Unstart deletes chat id, which StartFrom started, when its first
-// message was refused: chat_new makes no chat that doesn't start. The
-// worktree made for it goes too, unless something is in it by now.
+// Unstart deletes the chat that StartFrom created if chat_new could not
+// send its first message. dropWorktree checks whether cleanup is safe.
 func (s *Service) Unstart(ctx context.Context, id string) error {
 	c, err := s.listed(id)
 	if err != nil {
@@ -268,7 +267,7 @@ func (s *Service) Unstart(ctx context.Context, id string) error {
 	if err := s.Delete(ctx, id, nil); err != nil {
 		return err
 	}
-	s.dropWorktree(wt)
+	s.dropWorktree(c, wt)
 	return nil
 }
 

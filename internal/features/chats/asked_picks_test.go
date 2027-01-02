@@ -290,11 +290,18 @@ func lateStart(t *testing.T, ctx context.Context, ask model.ChatStart) (*oven, *
 		made, err := o.svc.StartFrom(ctx, ask)
 		done <- startAnswer{made, err}
 	}()
+	c := o.waiting(t, done)
+	return o, c, done
+}
+
+// waiting returns the chat once startup pauses for the agent's model list.
+func (o *oven) waiting(t *testing.T, done <-chan startAnswer) *chat {
+	t.Helper()
 	var c *chat
 	testcheck.Wait(t, "the start to wait for the list", func() bool {
 		select {
 		case a := <-done:
-			t.Fatalf("%+v answered before its list came: %+v, %v", ask, a.made, a.err)
+			t.Fatalf("answered before its list came: %+v, %v", a.made, a.err)
 		default:
 		}
 		o.fakeAgent.mu.Lock()
@@ -307,7 +314,7 @@ func lateStart(t *testing.T, ctx context.Context, ask model.ChatStart) (*oven, *
 		defer c.mu.Unlock()
 		return c.optionsTold != nil
 	})
-	return o, c, done
+	return c
 }
 
 // An agent that quits before it could list or take a model, and a start

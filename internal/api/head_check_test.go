@@ -48,6 +48,10 @@ func (*headWorktrees) Inspect(context.Context, model.Worktree) (model.WorktreeSt
 	return model.WorktreeState{}, nil // the head's own files: no work
 }
 
+func (*headWorktrees) BranchUse(context.Context, model.Worktree) (model.BranchUse, error) {
+	return model.BranchUse{OnIt: true}, nil
+}
+
 func (*headWorktrees) DeleteBranch(context.Context, model.Worktree) error { return nil }
 
 func (w *headWorktrees) Remove(_ context.Context, wt model.Worktree, _ bool) error {

@@ -97,6 +97,7 @@ type dropSessions struct{}
 
 func (dropSessions) SaveSession(model.ChatRecord) error    { return nil }
 func (dropSessions) Sessions() ([]model.ChatRecord, error) { return nil, nil }
+func (dropSessions) Unreadable() []string                  { return nil }
 func (dropSessions) DeleteSession(string) error            { return nil }
 
 // largeRecord is a record as long as a busy chat's gets: every list at or

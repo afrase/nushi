@@ -374,10 +374,9 @@ func (s *Service) stopWhere(which func(*server) bool, by string) {
 	wg.Wait()
 }
 
-// Within says whether a server lives in dir or a folder in it, by either
-// spelling (realpath.Within): a worktree with one isn't removed by a move
-// (chats' inUse). The folders are compared after the lock: that reads
-// the file system.
+// Within reports whether a live server uses dir or a subfolder. Automatic
+// cleanup skips these worktrees. Compare paths after releasing the lock
+// because realpath.Within reads the file system.
 func (s *Service) Within(dir string) bool {
 	s.mu.Lock()
 	alive := slices.Clone(s.alive)

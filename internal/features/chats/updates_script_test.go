@@ -145,6 +145,7 @@ func (o *scriptOut) SaveSession(r model.ChatRecord) error {
 	return nil
 }
 func (o *scriptOut) Sessions() ([]model.ChatRecord, error) { return nil, nil }
+func (o *scriptOut) Unreadable() []string                  { return nil }
 func (o *scriptOut) DeleteSession(string) error            { return nil }
 
 func (o *scriptOut) Turn(u model.TurnUsage) { o.line("meter turn", u) }

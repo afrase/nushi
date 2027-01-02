@@ -252,6 +252,17 @@ Selecting a change block in Changes on the Mac calls `StageHunks`. Only one inde
 - **Limits:** The new name must meet Git's rules and avoid existing local and remote branch names.
 - **See:** `internal/git/branches.go`.
 
+### Automatic worktree cleanup
+
+After a failed start or move, Nushi may remove the worktree it created for that attempt. The same checks apply when a chat without messages leaves its worktree.
+
+- **Limits:** Nushi skips worktrees it did not create for this chat. It checks for uncommitted changes, ignored files, commits at risk and another checkout of the branch.
+  - Just before removal, the daemon checks the worktree and its subfolders for other stored chats, Nushi terminals and running dev servers. Archived chats count.
+  - The daemon keeps the worktree and branch if it cannot list chats, the store reports an unreadable record or another chat lacks a recorded folder.
+- **Runs:** Nushi runs `git worktree remove` without `--force`. If removal succeeds and the check found the branch, Nushi runs `git branch -D --`.
+- **Not covered:** The checks use recorded folders, not all processes on the machine. No lock prevents new use between inspection and removal.
+- **See:** [ADR 0063](../adr/0063-clean-up-after-a-pull-request.md), `internal/features/chats/worktree.go` (`dropWorktree`), `internal/features/chats/move.go` (`inUse`).
+
 ### Removing a chat's worktree and branch
 
 Pull request cleanup can remove uncommitted work and ignored files. The daemon rechecks potential losses before forced cleanup and stops if they exceed what the dialog showed.
