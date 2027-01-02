@@ -10,7 +10,9 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	harness "github.com/afrase/deshi"
 	"github.com/afrase/deshi/fake"
@@ -67,6 +69,14 @@ func saved(s model.SavedModels) []string {
 	return out
 }
 
+// listedHost is a new Host after the check that listing the agents makes, which
+// makes its harness.
+func listedHost() *Host {
+	h := &Host{}
+	_ = h.Ready() // with no connection yet it isn't
+	return h
+}
+
 func wantSaved(t *testing.T, h *Host, state model.SavedState, providers string, models ...string) {
 	t.Helper()
 	s, err := h.SavedModels()
@@ -104,7 +114,7 @@ func TestSavedModels(t *testing.T) {
 	}
 	testcheck.Write(t, lists, strings.Replace(string(kept), "Later rose", "Rose", 1))
 	before, asked := files(t, home), requests()
-	wantSaved(t, &Host{}, model.SavedKnown, "shed pond bare",
+	wantSaved(t, listedHost(), model.SavedKnown, "shed pond bare",
 		"shed/hill/rose/1|shed|hill/rose/1|Rose|confirmed|default|low|high",
 		"shed/fern-1|shed|fern-1|fern-1|none",
 		"shed/ivy-1|shed|ivy-1|ivy-1|confirmed|default|medium",
@@ -144,12 +154,79 @@ func TestSavedModelsHaveNoneOfAChats(t *testing.T) {
 func TestSavedModelsBeforeSetup(t *testing.T) {
 	home := filepath.Join(t.TempDir(), "deshi")
 	t.Setenv("DESHI_HOME", home)
-	wantSaved(t, &Host{}, model.SavedNeedsSetup, "")
+	wantSaved(t, listedHost(), model.SavedNeedsSetup, "")
 	if _, err := os.Stat(home); !os.IsNotExist(err) {
 		t.Errorf("deshi's folder is there: %v", err)
 	}
 	(&garden{t: t, host: &Host{}}).connect("bare")
-	wantSaved(t, &Host{}, model.SavedNeedsSetup, "bare")
+	wantSaved(t, listedHost(), model.SavedNeedsSetup, "bare")
+}
+
+// Nothing is known before something else makes the harness, or once deshi's folder
+// is another, and looking never makes one: that removes what a crash left of an
+// old fork.
+func TestSavedModelsNeverMakeTheHarness(t *testing.T) {
+	newGarden(t)
+	home := os.Getenv("DESHI_HOME")
+	half := filepath.Join(home, "sessions", ".new-old")
+	leave := func() {
+		t.Helper()
+		testcheck.Write(t, filepath.Join(half, "log"), "half a fork")
+		old := time.Now().Add(-48 * time.Hour)
+		testcheck.NoErr(t, os.Chtimes(half, old, old))
+	}
+	there := func() bool { _, err := os.Stat(filepath.Join(half, "log")); return err == nil }
+	shed := []string{"shed/rose-1|shed|rose-1|Rose|confirmed|default|low|high", "shed/fern-1|shed|fern-1|fern-1|none"}
+
+	leave()
+	before, h := files(t, home), &Host{}
+	wantSaved(t, h, model.SavedUnsupported, "")
+	if h.lib != nil || h.home != "" || !there() || !reflect.DeepEqual(files(t, home), before) {
+		t.Errorf("looking made a harness (%v) or changed the folder (the half is there: %v)", h.lib != nil, there())
+	}
+	testcheck.NoErr(t, h.Ready())
+	if there() {
+		t.Fatal("making the harness left the half, so this test shows nothing")
+	}
+	wantSaved(t, h, model.SavedKnown, "shed", shed...)
+	leave()
+	wantSaved(t, h, model.SavedKnown, "shed", shed...)
+	if !there() {
+		t.Error("looking again removed the half")
+	}
+
+	for _, other := range []string{filepath.Join(t.TempDir(), "deshi"), "deshi"} {
+		t.Setenv("DESHI_HOME", other)
+		wantSaved(t, h, model.SavedUnsupported, "")
+		if _, err := os.Stat(other); !os.IsNotExist(err) {
+			t.Errorf("%s is there: %v", other, err)
+		}
+	}
+}
+
+// Looking while the harness is made and dropped gives all or nothing.
+func TestSavedModelsWhileTheHarnessChanges(t *testing.T) {
+	newGarden(t)
+	h := &Host{}
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for i := range 20 {
+			h.UseNushi(nil, Wishes{Catalog: []string{"", "http://127.0.0.1:1"}[i%2]})
+			if err := h.Ready(); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	for range 3 {
+		wg.Go(func() {
+			for range 20 {
+				if s, err := h.SavedModels(); err != nil || s.Partial || (s.State == model.SavedKnown) != (len(s.Models) == 2) || s.State == model.SavedNeedsSetup {
+					t.Errorf("%+v, %v", s, err)
+				}
+			}
+		})
+	}
+	wg.Wait()
 }
 
 // What can't be read isn't taken for what isn't there.
@@ -177,10 +254,6 @@ func TestSavedModelsThatCannotBeRead(t *testing.T) {
 	testcheck.Write(t, filepath.Join(home, "connections.json"), "{")
 	if s, err := g.host.SavedModels(); err == nil {
 		t.Errorf("with the connections broken: %+v", s)
-	}
-	t.Setenv("DESHI_HOME", "deshi")
-	if s, err := g.host.SavedModels(); err == nil {
-		t.Errorf("with no absolute folder: %+v", s)
 	}
 }
 

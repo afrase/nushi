@@ -90,6 +90,45 @@ func (s *Store) Picks(agent string) map[string]string {
 	return prefs[agent].Picks
 }
 
+// ReadPicks is Picks for a caller that may change nothing: an agents.json that
+// doesn't parse stays where it is. That is an error, and so is a value of another
+// shape in agent's own entry, or a pick that is null, as what is left isn't all that
+// was picked. The error has neither the path nor anything the file holds.
+func (s *Store) ReadPicks(agent string) (map[string]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, err := os.ReadFile(filepath.Join(s.dir, "agents.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return map[string]string{}, nil
+	}
+	if at, ok := errors.AsType[*fs.PathError](err); ok {
+		return nil, at.Err
+	}
+	if err != nil {
+		return nil, err
+	}
+	var all map[string]json.RawMessage
+	if json.Unmarshal(b, &all) != nil {
+		return nil, errNotItsShape
+	}
+	var prefs struct {
+		agentPrefs
+
+		Picks map[string]*string `json:"picks"` // in place of agentPrefs', where a null reads as ""
+	}
+	if own, ok := all[agent]; ok && json.Unmarshal(own, &prefs) != nil {
+		return nil, errNotItsShape
+	}
+	picks := make(map[string]string, len(prefs.Picks))
+	for id, value := range prefs.Picks {
+		if value == nil {
+			return nil, errNotItsShape
+		}
+		picks[id] = *value
+	}
+	return picks, nil
+}
+
 // SetPick remembers value as the one last picked for agent's option id.
 func (s *Store) SetPick(agent, id, value string) error {
 	return s.changeAgent(agent, func(p *agentPrefs) {

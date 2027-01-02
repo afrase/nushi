@@ -202,6 +202,18 @@ func (h *Host) folder() string {
 	return h.home
 }
 
+// made is the harness if there is one for deshi's folder as it is now, nil if not.
+// It never makes one, which removes what a crash left of an old fork.
+func (h *Host) made() *harness.Harness {
+	home := Home()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.home != home {
+		return nil
+	}
+	return h.lib
+}
+
 // harness is the library's for deshi's folder as it is now: the login
 // shell may name another when it is read again, which chats opened from
 // then on use.

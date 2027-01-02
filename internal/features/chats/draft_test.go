@@ -7,11 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	acp "github.com/afrase/acp-go/unstable"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/store"
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
@@ -126,6 +128,85 @@ func TestADraftWithNoChoices(t *testing.T) {
 				t.Errorf("%+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+// A draft leaves a file of picks that can't be read whole where it is, and fails
+// instead of going by what is left of it or by a default. With nothing remembered
+// no file is made.
+func TestADraftLeavesThePicksAlone(t *testing.T) {
+	saved := savedLoaves{have: model.SavedModels{State: model.SavedKnown, Models: []model.SavedModel{loaf("north", "rye", "low", "high")}}}
+	for name, tc := range map[string]struct {
+		body  string // "" for no file
+		saved savedLoaves
+		from  model.DraftSource // of both picks
+		fails bool
+	}{
+		"valid":                   {body: `{"oven": {"picks": {"model": "north/rye", "heat": "high"}}}`, saved: saved, from: model.DraftRemembered},
+		"missing":                 {saved: saved, from: model.DraftDefault},
+		"malformed":               {body: `{"oven": {"picks": hush}}`, saved: saved, fails: true},
+		"malformed in part":       {body: `{"oven": {"picks": {"model": "north/rye", "heat": ["hush"]}}}`, saved: saved, fails: true},
+		"a model of null":         {body: `{"oven": {"picks": {"model": null, "heat": "high"}}}`, saved: saved, fails: true},
+		"an effort of null":       {body: `{"oven": {"picks": {"model": "north/rye", "heat": null}}}`, saved: saved, fails: true},
+		"malformed, not asked of": {body: `{`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path, files := filepath.Join(dir, "agents.json"), 0
+			if tc.body != "" {
+				testcheck.Write(t, path, tc.body)
+				files = 1
+			}
+			svc := newService(t, []Kind{{Harness: model.HarnessInfo{Name: "oven"}, Saved: tc.saved}}, Options{Remembered: store.New(dir), Sessions: &memSessions{}, Scratch: t.TempDir()})
+			got, err := svc.Draft(model.ChatDraft{Agent: "oven"})
+			if (err != nil) != tc.fails || got.Model.From != tc.from || got.Effort.From != tc.from {
+				t.Errorf("%+v, %v", got, err)
+			}
+			if err != nil && (!reflect.DeepEqual(got, model.DraftChoices{}) || strings.Contains(err.Error(), "hush") || strings.Contains(err.Error(), dir)) {
+				t.Errorf("%+v, or the error tells of the file: %v", got, err)
+			}
+			if left, err := os.ReadDir(dir); err != nil || len(left) != files {
+				t.Errorf("the folder has %v, %v", left, err)
+			}
+			if b, _ := os.ReadFile(path); string(b) != tc.body {
+				t.Errorf("the file has %q", b)
+			}
+		})
+	}
+}
+
+// So does a draft that goes by an awake chat, whose start still sets a broken file
+// aside: here the file breaks after it.
+func TestADraftByAnAwakeChatLeavesThePicksAlone(t *testing.T) {
+	m, dir, folder := newMills(t, false, nil, millOptions("north\x1fspelt", "high")), t.TempDir(), t.TempDir()
+	m.svc.remembered = store.New(dir)
+	startChat(t, m.svc, folder)
+	path := filepath.Join(dir, "agents.json")
+	for _, tc := range []struct {
+		body  string
+		fails bool
+	}{
+		{`{"oven": {"picks": {"grain": "north\u001fspelt", "heat": "low"}}}`, false},
+		{`{"oven": {"picks": hush}}`, true},
+		{`{"oven": {"picks": {"grain": null, "heat": "low"}}}`, true},
+		{`{"oven": {"picks": {"grain": "north\u001fspelt", "heat": ["hush"]}}}`, true},
+	} {
+		testcheck.Write(t, path, tc.body)
+		was := m.reached()
+		got, err := m.svc.Draft(model.ChatDraft{Agent: "oven", Folder: folder})
+		switch {
+		case tc.fails && (err == nil || !reflect.DeepEqual(got, model.DraftChoices{}) || strings.Contains(err.Error(), "hush") || strings.Contains(err.Error(), dir)):
+			t.Errorf("%s: %+v, %v", tc.body, got, err)
+		case !tc.fails && (err != nil || got.Model.From != model.DraftRemembered || got.Effort != (model.DraftPick{Value: "low", From: model.DraftRemembered})):
+			t.Errorf("%s: on %+v at %+v, %v", tc.body, got.Model, got.Effort, err)
+		}
+		if now := m.reached(); now != was {
+			t.Errorf("a draft reached an agent: %s, was %s", now, was)
+		}
+		b, _ := os.ReadFile(path)
+		if all, err := filepath.Glob(path + "*"); err != nil || len(all) != 1 || string(b) != tc.body {
+			t.Errorf("there are %v, %v, and the file has %q", all, err, b)
+		}
 	}
 }
 

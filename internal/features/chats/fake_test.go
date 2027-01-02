@@ -799,6 +799,8 @@ func (m *memModes) Picks(agent string) map[string]string {
 	return out
 }
 
+func (m *memModes) ReadPicks(agent string) (map[string]string, error) { return m.Picks(agent), nil }
+
 func (m *memModes) SetPick(agent, id, value string) error { return m.SetMode(agent+"/"+id, value) }
 
 func (m *memModes) Commands(agent string) []model.Command {

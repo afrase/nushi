@@ -359,8 +359,8 @@ func TestWhoMakesTitles(t *testing.T) {
 	}
 }
 
-// Deshi alone can say what a chat can start on before there is one. It doesn't
-// run on Windows, so there it can't either.
+// Deshi alone can say what a chat can start on before there is one, once the
+// agents were listed. It doesn't run on Windows, so there it can't either.
 func TestWhoHasSavedModels(t *testing.T) {
 	t.Setenv("DESHI_HOME", t.TempDir())
 	state := model.SavedNeedsSetup
@@ -374,6 +374,10 @@ func TestWhoHasSavedModels(t *testing.T) {
 		if a.Saved == nil {
 			continue
 		}
+		if s, err := a.Saved.SavedModels(); err != nil || s.State != model.SavedUnsupported || len(s.Models) != 0 {
+			t.Errorf("%s before it is listed: %+v, %v", a.Agent.Name, s, err)
+		}
+		_ = a.Agent.BuiltIn() // what listing it asks; with no connection it isn't ready
 		if s, err := a.Saved.SavedModels(); err != nil || s.State != state || len(s.Models) != 0 {
 			t.Errorf("%s: %+v, %v", a.Agent.Name, s, err)
 		}

@@ -39,8 +39,11 @@ func (s *Service) Draft(d model.ChatDraft) (model.DraftChoices, error) {
 	if err != nil || offered.State == model.SavedUnsupported {
 		return model.DraftChoices{}, err
 	}
+	picks, err := s.remembered.ReadPicks(k.Name)
+	if err != nil {
+		return model.DraftChoices{}, err
+	}
 	out := model.DraftChoices{SavedModels: offered}
-	picks := s.remembered.Picks(k.Name)
 	out.Model = draftModel(offered, d.Model, picks[option])
 	if i := slices.IndexFunc(offered.Models, func(m model.SavedModel) bool { return m.Value == out.Model.Value }); i >= 0 {
 		out.Effort = draftEffort(offered.Models[i].Effort, picks)

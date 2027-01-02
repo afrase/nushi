@@ -10,13 +10,15 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/afrase/nushi/internal/acptest"
+	"github.com/afrase/nushi/internal/features/agents"
 	nushiv1 "github.com/afrase/nushi/internal/gen/nushi/v1"
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/shellenv"
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
-// The daemon says what a chat with Deshi can start on before there is one, and
-// then goes by what the user picked in a chat. Asking leaves no chat, session or
+// Once the agents were listed, the daemon says what a chat with Deshi can start on
+// before there is one, and then goes by what the user picked in a chat. Asking leaves no chat, session or
 // folder and asks no server. Of the other agents it doesn't know.
 func TestDeshiDraft(t *testing.T) {
 	server := deshiHome(t)
@@ -28,6 +30,15 @@ func TestDeshiDraft(t *testing.T) {
 		out, err := d.chats.Draft(model.ChatDraft{Agent: agent, Folder: folder, Model: llm})
 		testcheck.NoErr(t, err)
 		return out
+	}
+	if got := ask("deshi", folder, ""); got.State != model.SavedUnsupported || got.Models != nil {
+		t.Errorf("before the agents were listed: %+v", got)
+	}
+	// What ListAgents asks: the daemon of these tests lists no agents itself.
+	listing := agents.New([]agents.Agent{{Name: "deshi", BuiltIn: d.models.Ready}}, nil, shellenv.Off(nil))
+	listing.UseChats(d.chats)
+	if got := listing.List(t.Context()); len(got) != 1 || !got[0].Ready {
+		t.Fatalf("listed: %+v", got)
 	}
 	for _, in := range []string{"", folder} {
 		got := ask("deshi", in, "")
