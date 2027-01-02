@@ -116,3 +116,6 @@ A coding chat ends when its task does. An assistant that knows the user for mont
 ## Note (2026-12-21): the UI says consolidation
 - **The word**: what the user reads calls the dream **memory consolidation** (a run, a consolidation): **Consolidate now**, **Last consolidation**, the schedule's row **Memory consolidation**, the daemon's refusals and notes, the run's own text to the agent and the docs. "Dream" said nothing of what it does.
 - **What keeps the old name**: the code, the API (`ListDreams`, `UndoDream`), `schedules/dream.md`, `dreams.json`, stored keys and the history's commit messages ("Before dream", "Dream YYYY-MM-DD"). An older home's `name: Dream` line stays in its file; the daemon names the schedule Memory consolidation whatever the line says.
+
+## Amendment (2027-01-02): more room for Today's tasks
+- **Today opens at 480 points instead of 380** so more task titles fit beside their due dates. The column narrows to 320 before hiding, without changing the saved width. The upper limit stays at 560. Regular chats keep their fixed details panel (ADR 0092).

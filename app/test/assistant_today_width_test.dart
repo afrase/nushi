@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/assistant/today_column.dart';
 import 'package:nushi/chats/chat_area.dart';
+import 'package:nushi/chats/chat_panes.dart';
 import 'package:nushi/chats/chat_view.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/files/files_open.dart';
@@ -15,10 +16,8 @@ import 'fake_daemon.dart';
 import 'harness.dart';
 import 'window_fixture.dart' show doubleClickAt;
 
-// Today's column's width: it opens at 380, its left edge drags it between
-// 320 and 560 (and never past where the transcript keeps 484), the width
-// is kept in paneWidths under `today`, a double click puts it back, and it
-// shows only from 864 of room at that width, tucking away for a pane.
+// Only the assistant's Today column is resizable. Its preferred width
+// survives a narrower window or another pane taking some of its room.
 
 const _today = AssistantPlace(AssistantPage.today);
 
@@ -76,17 +75,17 @@ double _room(WidgetTester tester) =>
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('it opens at 380, drags between 320 and 560, and keeps it', (
+  testWidgets('it opens at 480, drags between 320 and 560, and keeps it', (
     tester,
   ) async {
     final d = await _open(tester);
-    expect(_width(tester), todayColumn.initial);
+    expect(_width(tester), 480);
     final room = _room(tester);
     // Wider: the transcript gives the room, the column's left edge moves.
-    await _drag(tester, -100);
-    expect(_width(tester), 480);
-    expect(paneWidths.value[todayColumn.name], 480);
-    expect(tester.getRect(find.byType(ChatView)).width, closeTo(room - 480, 1));
+    await _drag(tester, -40);
+    expect(_width(tester), 520);
+    expect(paneWidths.value[todayColumn.name], 520);
+    expect(tester.getRect(find.byType(ChatView)).width, closeTo(room - 520, 1));
     // Never past its most, nor under its least.
     await _drag(tester, -400);
     expect(_width(tester), todayColumn.cap);
@@ -101,7 +100,7 @@ void main() {
     d.go(_today);
     await tester.pumpAndSettle();
     expect(_width(tester), 410);
-    // A double click on its edge puts it back at 380.
+    // A double click on its edge puts it back at 480.
     await doubleClickAt(tester, _edgeAt(tester));
     expect(_width(tester), todayColumn.initial);
     expect(paneWidths.value.containsKey(todayColumn.name), isFalse);
@@ -119,26 +118,72 @@ void main() {
     await closeView(tester, d);
   }, variant: onMac);
 
-  testWidgets('it shows from 864 of room at 380, and from 804 at 320', (
+  testWidgets('it narrows to 320 before hiding, then recovers its width', (
     tester,
   ) async {
-    var d = await _open(tester);
-    // The window's own margins and the sidebar, around the area.
-    final around = 1700 - _room(tester);
-    const at380 = 380 + ChatView.leastBesideDetails; // 864
-    await closeView(tester, d);
-    d = await _open(tester, width: at380 + around);
-    expect(_room(tester), at380);
-    expect(_width(tester), 380);
-    await closeView(tester, d);
-    d = await _open(tester, width: at380 + around - 1);
+    final d = await _open(tester);
+    final around = 1700 - _room(tester); // sidebar and window margins
+    Future<void> resize(double room) async {
+      tester.view.physicalSize = Size(around + room, 900);
+      await tester.pumpAndSettle();
+      expect(_room(tester), room);
+    }
+
+    for (final room in [964.0, 864.0, 804.0]) {
+      await resize(room);
+      expect(_width(tester), room - ChatView.leastBesideDetails);
+      expect(tester.getSize(find.byType(ChatView)).width, 484);
+      expect(paneWidths.value.containsKey(todayColumn.name), isFalse);
+    }
+    await resize(803);
     expect(find.byType(TodayColumn), findsNothing);
-    expect(find.byType(ChatView), findsOne);
+    expect(tester.getSize(find.byType(ChatView)).width, 803);
+    await resize(1100);
+    expect(_width(tester), 480);
+
+    await _drag(tester, -40);
+    await resize(884);
+    expect(_width(tester), 400);
+    expect(paneWidths.value[todayColumn.name], 520);
+    await resize(1100);
+    expect(_width(tester), 520);
     await closeView(tester, d);
-    // Narrowed to 320, it shows in less room.
-    paneWidths.value = {todayColumn.name: 320};
-    d = await _open(tester, width: at380 + around - 1);
-    expect(_width(tester), 320);
+  }, variant: onMac);
+
+  testWidgets('it yields space as Files is dragged and takes it back', (
+    tester,
+  ) async {
+    final name = ChatPanes.files.name;
+    paneWidths.value = {name: 560};
+    final d = await _open(tester);
+    toggleFiles(d.assistantChat!);
+    await tester.pumpAndSettle();
+    expect(_width(tester), 480);
+    final files = find.byWidgetPredicate(
+      (w) => w is Resizable && w.name == name,
+    );
+    final drag = await tester.startGesture(
+      tester.getTopLeft(files) + const Offset(2, 100),
+    );
+    await drag.moveBy(const Offset(-20, 0)); // past the slop
+    await tester.pump();
+    await drag.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    // Even during the drag the transcript keeps 360 points beside Files.
+    expect(
+      tester.getSize(find.byType(ChatView)).width,
+      ChatView.leastBesideWide,
+    );
+    expect(
+      _width(tester),
+      _room(tester) - tester.getSize(files).width - ChatView.leastBesideWide,
+    );
+    await drag.moveBy(const Offset(120, 0));
+    await tester.pump();
+    expect(_width(tester), 480);
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(paneWidths.value.containsKey(todayColumn.name), isFalse);
     await closeView(tester, d);
   }, variant: onMac);
 

@@ -47,7 +47,7 @@ typedef BesideFit = ({
 });
 
 /// How a chat's room is shared (ADR 0123): left to right, the view, the
-/// details rail ([rail] wide, while [wantRail]) and [panes].
+/// details rail (at least [rail] wide, while [wantRail]) and [panes].
 ///
 /// Each step reads only what the ones before it gave, so nothing it decides
 /// feeds back into itself:

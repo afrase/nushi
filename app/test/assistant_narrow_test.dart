@@ -69,7 +69,7 @@ void main() {
     final d = await _open(tester, sidebar: false);
     expect(find.byType(PlainTabs<AssistantPage>), findsNothing);
     expect(find.text('Find'), findsNothing);
-    // The column still waits for 864 (380 and 484 beside it).
+    // Even at 320 the column needs 484 beside it.
     expect(find.byType(TodayColumn), findsNothing);
     await closeView(tester, d);
   }, variant: onMac);

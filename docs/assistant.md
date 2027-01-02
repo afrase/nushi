@@ -75,7 +75,9 @@ Open **Assistant** below **New chat** or choose **View › Assistant**. Press **
 | **[Schedules](#schedules)** | Check last and next runs. Select a row to edit its task or timing, stop a run or open its file. |
 | **[Memory](#memory-and-undo)** | Read `MEMORY.md`, topic files, the journal and `SOUL.md`. Inspect or undo the last consolidation. |
 
-Drag the cards on **Today** to reorder them. Drag the column edge to resize it or double-click to restore its width. In narrow windows, the column hides and the page tabs become a menu.
+Drag the cards on **Today** to reorder them. Drag the column's left edge to resize it between 320 and 560 points, or double-click the edge to reset it to 480.
+
+When space is tight, the column narrows to 320 points before it hides. It returns to your chosen width when there's room. In narrow windows, the page tabs become a menu.
 
 ## The one chat
 
