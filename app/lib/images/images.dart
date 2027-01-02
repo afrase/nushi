@@ -90,6 +90,9 @@ class Attachments extends ValueNotifier<List<ImageData>> {
         }
       });
 
+  /// Whether something is still being attached, which [ready] waits for.
+  bool get busy => _preparing > 0;
+
   /// Done once nothing is still being attached.
   Future<void> ready() =>
       _preparing == 0 ? Future.value() : (_idle ??= Completer()).future;
