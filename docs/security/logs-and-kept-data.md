@@ -62,23 +62,27 @@
 
 ### Desktop drafts before a chat exists
 
-[`LocalDrafts`](../../app/lib/composer/local_drafts.dart) stores drafts only on this device. The desktop app does not call this API yet.
+[`LocalDrafts`](../../app/lib/composer/local_drafts.dart) stores drafts only on this device. The desktop app restores them automatically after the first frame.
 
-- **Reads:** The store reads each draft and its saved images. On load, `AttachedFile.at` checks each linked file's size without opening or copying its contents.
+- **Reads:** The app reads saved drafts and their images at startup. Each explicit retry scans for drafts again without rereading open drafts. `AttachedFile.at` checks each linked file's size without reading its contents. This can access a mounted network volume.
 - **Writes:** `local-drafts/<id>/draft.json` contains the prompt, file references, image names, folder, worktree request, agent, model and effort in clear text.
+  - The app saves each draft after 500 ms without changes. It tries pending saves and discards when it becomes inactive, hides or quits.
   - The store writes images to `local-drafts/<id>/drafts/<image>` before it atomically renames the complete record to `draft.json`.
   - On macOS and Linux, the store sets mode 0600 on files before renaming them and 0700 on new folders. It leaves existing folder permissions unchanged.
+- **Sends:** Failure warnings in the [app log](#the-apps-log-lines) can reach the daemon. They can include local draft IDs, counts and error codes. They omit draft contents, paths and exception text.
 - **Limits:**
-  - The store has no fields for account credentials and sends nothing to the daemon.
+  - The store has no fields for account credentials. The app sends no draft contents to the daemon.
+  - Restoring or saving a draft creates no chat, agent session, scratch folder, branch or worktree.
   - The store refuses to replace or delete an existing record if its contents differ from the last version it read or wrote.
   - Saving an empty draft or discarding it removes its record. Cleanup targets only recognized image and temporary filenames for that draft. It leaves linked files alone.
-  - The store keeps the names of missing images until the caller explicitly removes them.
+  - The store keeps missing image names until the caller removes them. For open drafts, the app checks for those images again only on relaunch.
   - `load()` lists IDs in `unread` for records it cannot restore, including records with unknown fields. It leaves those records and unrecognized files untouched.
 - **Not covered:**
+  - Failed writes remain pending in memory. If the app quits before a retry succeeds, edits can disappear or a discarded draft can return.
   - The record and images do not form a single transaction. An interrupted save can leave unused images on disk.
   - The store does not serialize simultaneous writers. Another writer can change the record after the check.
   - The store does not encrypt drafts. Anyone with access to these files can read sensitive text, paths and images.
-- **See:** [ADR 0062](../adr/0062-drafts-kept-on-disk.md), [`AttachedFile.at`](../../app/lib/composer/attached_files.dart).
+- **See:** [ADR 0062](../adr/0062-drafts-kept-on-disk.md), [`DesktopDrafts`](../../app/lib/composer/desktop_drafts.dart), [`AttachedFile.at`](../../app/lib/composer/attached_files.dart).
 
 ### The app's log lines
 

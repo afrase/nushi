@@ -52,7 +52,8 @@ Keep each kind of saved state in its own file, including in the daemon. Register
 | Changes and diffs | `changes_place.dart`, `diff_places.dart` |
 | Files | `file_places.dart`, `file_folds.dart` |
 | Pull requests, GitHub and Jira | `pull_tabs_kept.dart`, `github_place.dart`, `jira_place.dart` |
-| Scrolling and drafts | `kept_scrolls.dart`, `drafts.dart` |
+| Scrolling and chat drafts | `kept_scrolls.dart`, `drafts.dart` |
+| Desktop drafts before a chat exists | `desktop_drafts.dart` (restore and autosave), `local_drafts.dart` (storage) |
 
 ### Input
 

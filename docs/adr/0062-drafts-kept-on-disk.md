@@ -31,7 +31,11 @@ A draft can exist before the chat itself. On the desktop, `LocalDrafts(dataDir)`
 
 Each draft has its own `local-drafts/<id>/draft.json` and its own `drafts/` folder for images. The store does not filter drafts by the daemon's chat list. After a downgrade, older versions can clean up images for `drafts.json` without deleting local draft images.
 
-The store uses `Draft.isEmpty` to check the composer. Non-whitespace text, a file or an image counts as content. A missing image still counts until the caller removes its reference. Saving an empty draft removes the saved copy, even if the destination or agent choices remain. The app does not call this API yet. The startup and autosave rules for chat drafts do not apply.
+The store uses `Draft.isEmpty` to check the composer. Non-whitespace text, a file or an image counts as content. A missing image still counts until the caller removes its reference. Clearing the content immediately removes the saved copy but keeps the draft open. Discarding the draft cancels its pending save and closes it.
+
+The desktop app creates one `DesktopDrafts` at startup. It waits until after the first frame to restore drafts so that reading images does not delay that frame. Switching chats or reconnecting to the daemon leaves drafts open. Each draft saves 500 ms after its last change. The app tries all pending saves and discards when it becomes inactive, hides or quits.
+
+If a write fails, the app keeps the latest edits in memory. `retry()` always scans for saved drafts before it retries pending writes. It keeps open drafts and their edits. If a missing image becomes available again, the app reads it on the next launch. A failed write does not prevent the app from quitting. Only saved edits survive a restart.
 
 ## Alternatives considered
 - The daemon keeping drafts: one store for both, but a round trip per pause and a draft per device is what each wants.

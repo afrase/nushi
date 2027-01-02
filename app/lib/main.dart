@@ -17,6 +17,7 @@ import 'package:nushi/assistant/assistant_area.dart';
 import 'package:nushi/chats/chat.dart';
 import 'package:nushi/chats/chat_area.dart';
 import 'package:nushi/chats/chat_looks.dart';
+import 'package:nushi/composer/desktop_drafts.dart';
 import 'package:nushi/composer/drafts.dart';
 import 'package:nushi/composer/drafts_mac.dart';
 import 'package:nushi/composer/type_to_box.dart';
@@ -90,7 +91,11 @@ void main() => runZonedGuarded(() {
   // amendment of 2026-12-16).
   if (startAtLoginOffered) loginItemSync.start();
   runApp(
-    NushiApp(daemon: macDaemon(), commentDrafts: CommentDraftFile(dataDir)),
+    NushiApp(
+      daemon: macDaemon(),
+      commentDrafts: CommentDraftFile(dataDir),
+      localDrafts: DesktopDrafts(dataDir),
+    ),
   );
 }, (e, s) => appLog.error('uncaught error', e, s));
 
@@ -121,12 +126,20 @@ connect.AnyFn<I, O> _withToken<I extends Object, O extends Object>(
 };
 
 class NushiApp extends StatefulWidget {
-  const new({required this.daemon, this.commentDrafts, super.key});
+  const new({
+    required this.daemon,
+    this.commentDrafts,
+    this.localDrafts,
+    super.key,
+  });
 
   final Daemon daemon;
 
   /// Keeps GitHub's and Jira's drafts across a restart (none in tests).
   final CommentDraftFile? commentDrafts;
+
+  /// Keeps local drafts open across navigation and daemon reconnects.
+  final DesktopDrafts? localDrafts;
 
   @override
   State<NushiApp> createState() => _NushiAppState();
@@ -164,6 +177,7 @@ class _NushiAppState extends State<NushiApp> {
     // the app goes to the back or quits.
     final drafts = widget.daemon.drafts;
     final comments = widget.commentDrafts;
+    final locals = widget.localDrafts;
     // What's kept across a launch, written now: going to the back and
     // quitting both save it, so a new kept store is added here once. The
     // drafts' write is what it returns.
@@ -172,6 +186,7 @@ class _NushiAppState extends State<NushiApp> {
       keepFilePlaces(widget.daemon);
       keepFileFolds(widget.daemon);
       comments?.flush();
+      locals?.flush();
       return drafts?.flush();
     }
 
@@ -180,6 +195,14 @@ class _NushiAppState extends State<NushiApp> {
     void saveDrafts() {
       unawaited(saveKept());
       unawaited(saveEdits(widget.daemon));
+    }
+
+    // Once the first frame is out, as it reads every draft's images: a
+    // timer, since the frame is only sent when its callbacks return.
+    if (locals != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => Timer.run(locals.load),
+      );
     }
 
     _lifecycle = AppLifecycleListener(
