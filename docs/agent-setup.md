@@ -156,6 +156,10 @@ New Deshi chats can inspect screenshots and other local images with `view_image`
 
 Opening the page checks each provider once at no charge. Use **Edit** to change a connection. **Check again** and **Delete** are in **⋯**. Changing the scheme, host or port clears the stored key. To replace an OpenAI or Anthropic entry with a gateway, add the gateway first, then delete the old entry.
 
+Deshi compares the reply with the usable list saved for the same connection, address and [credential revision](security/running-agents.md#deshis-connections). Without a matching list, Deshi can save an empty or partial list.
+
+If the provider lists no usable chat models, Deshi keeps the matching list. It also keeps that list if it detects an incomplete reply that would remove models or known details. In either case, Nushi reports a failed check. Choose **⋯ › Check again** to retry. A shorter list can replace the saved list if Deshi sees no sign of missing data.
+
 Nushi finds the API of each model with your first message. The chat says so when a model moves to another API. If replies lack thinking or effort has no effect, choose one under **Edit › API**. When adding a provider, expand **More options** to see **API** and **Models**.
 
 Under **Edit › Models**, **Choose a model** sets the API, context and reply limits of a listed model. The choice appears once the provider has listed its models. Use **Add an id** for an unlisted model. The limits are in tokens and optional. Nushi checks LiteLLM proxy metadata for missing context sizes. Without a size, the chat has no context meter.

@@ -485,6 +485,8 @@ Settings › Model providers pairs each server address with a key. A wrong addre
   - Checks for providers with variables or headers reread it. Page checks can reuse a reading less than a minute old.
 - **Writes:** Both files and the public list cache `catalog-<hash>.json`. Pasted keys go under `deshi` in the Mac login keychain or Linux Secret Service. Deshi writes no key file.
   - The tokens of a ChatGPT sign-in go to the same place. `chatgpt.json` holds the account's email address and IDs and a random ID of this installation, but no token. Without a key store the sign-in stays in memory and ends with the daemon.
+  - Deshi records a credential revision in `connections.json` and `models.json`. It contains no key material. A new revision can cause one extra read from the key store.
+  - If Deshi rejects an [incomplete or empty model list](../agent-setup.md#connect-a-model-provider), it keeps the saved models and remembered refusals for that provider.
 - **Runs:** Mac `/usr/bin/security` stores and removes keys.
   - **Continue with ChatGPT** opens OpenAI's sign-in page in your browser (`open` or `xdg-open`). Until it is done, for up to 5 minutes, Deshi listens on a random port of `127.0.0.1` for the browser to come back.
 - **Sends:** Opening the page requests each provider's models once (`<address>/v1/models` or `<address>/models`) with its key and headers. Add, Save and Check again repeat that provider's request. Only pending checks continue after closing.
@@ -499,10 +501,13 @@ Settings › Model providers pairs each server address with a key. A wrong addre
   - Responses reveal only whether a key exists. Deshi strips it from server messages and omits rejected input because any field could contain a key.
   - No ChatGPT token reaches Nushi's own code, the app or a log. The app gets the email address, over the local socket only. Nushi never reads the sign-in of Codex or of any other program.
   - For a ChatGPT usage limit, Deshi keeps OpenAI's explanation in the session log. It removes access tokens before truncating the message, including in streamed replies. The transcript shows the explanation as plain text and any suggested wait. **Manage usage** opens the fixed ChatGPT usage page, never a URL taken from the error. Nushi makes no request to check the limit.
+  - Deshi compares a reply only with a usable list for the same connection, address and credential revision. Saving different headers or a different key variable name changes the revision. Changing only the variable’s value or signing in to ChatGPT again leaves the revision unchanged.
+  - When a connection uses a stored key, saving it changes the revision unless the key matches the cached copy for that revision.
   - Changing scheme, host or port removes the stored key and headers. Addresses require `http` or `https` without credentials, `?` or `#`. Deshi rejects cross-host redirects.
   - Names allow 64 characters, addresses and variables 2 KiB each, keys 16 KiB. Each connection allows 200 manually entered models with IDs up to 256 bytes. Checks stop after 30 s.
 - **Not covered:** The page warns that plain `http` exposes keys and that programs running as you can read stored keys ([Deshi in the daemon](#deshi-in-the-daemon)).
   - They can also change `connections.json`. Removing a connection leaves the vendor key valid. A ChatGPT sign-in is revoked at OpenAI when you sign out or delete the provider. If OpenAI can't be reached, a sign-out says so, and a deletion only logs it.
+  - Deshi can miss credential changes from older versions or direct edits to the key store or `connections.json`.
 - **See:** `internal/api/connections.go`, `internal/deshi/connections_unix.go`, `internal/deshi/chatgpt_unix.go`, `app/lib/connections/`.
 
 ## Sign-in and stopping
