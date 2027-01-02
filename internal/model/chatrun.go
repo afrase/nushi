@@ -64,11 +64,15 @@ const (
 	PickNeeded                    // no model was asked for, none is remembered, and the agent has no default
 )
 
-// PickError is a model, or with Effort an effort, a new chat was asked to
-// start on and couldn't, so no chat was made. Offered are the values the
-// agent offers, or those an ambiguous name names, as people read them;
-// Model the model the session was on, whose efforts they are; Err why the
-// agent refused. All but Why are the agent's words, which no log gets.
+// PickError explains why a chat couldn't use a model or effort. A failed
+// start leaves no listed chat. Offered lists the available models or, when
+// Effort is true, the effort levels for Model. For an ambiguous name,
+// Offered lists only the matches.
+//
+// Draft starts preserve the agent's raw values in Model and Offered so the
+// caller can retry with an exact value. For example, Ante separates provider
+// and model with \x1f where chat_new shows a slash. Err can give the reason
+// for a refusal. Keep agent-supplied values and errors out of logs.
 type PickError struct {
 	Effort  bool
 	Why     PickWhy

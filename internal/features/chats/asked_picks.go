@@ -82,14 +82,34 @@ func named(values []model.ConfigValue, name string) []model.ConfigValue {
 	return byName
 }
 
+// askedPick pairs a model or effort with its matching rule. Drafts require
+// an exact match on ConfigValue.Value. Other callers use named (ADR 0170).
+type askedPick struct {
+	name  string
+	exact bool
+}
+
+// in returns matching choices. An exact value needs only one match, even
+// when the agent lists it in several groups.
+func (p askedPick) in(values []model.ConfigValue) []model.ConfigValue {
+	if !p.exact {
+		return named(values, p.name)
+	}
+	i := slices.IndexFunc(values, func(v model.ConfigValue) bool { return v.Value == p.name })
+	if i < 0 {
+		return nil
+	}
+	return values[i : i+1]
+}
+
 // initialModel mirrors pickAsked and applyPicks. Leave ambiguous names and
 // stale picks unset so the usual validation can reject or drop them.
 func (c *chat) initialModel(values []model.ConfigValue) string {
 	c.mu.Lock()
 	asked, saved := c.askedModel, c.record.Picks[modelPick]
 	c.mu.Unlock()
-	if asked != "" {
-		if found := named(values, asked); len(found) == 1 {
+	if asked.name != "" {
+		if found := asked.in(values); len(found) == 1 {
 			return found[0].Value
 		}
 	} else if slices.ContainsFunc(values, func(v model.ConfigValue) bool { return v.Value == saved }) {
@@ -106,20 +126,24 @@ func (c *chat) initialModel(values []model.ConfigValue) string {
 func (c *chat) pickAsked(ctx context.Context, o opened, opts StartOptions, picks map[string]string) (map[string]string, error) {
 	picks = maps.Clone(picks)
 	if opts.Model != "" {
-		id, value, err := c.pickNamed(ctx, o, modelCategory, opts.Model)
+		id, value, err := c.pickNamed(ctx, o, modelCategory, askedPick{opts.Model, opts.Draft})
 		if err != nil {
 			return nil, err
 		}
 		picks = withPick(picks, id, value)
+	} else if opts.Draft {
+		if err := c.restoreDraftModel(ctx, o, opts.Effort, picks); err != nil {
+			return nil, err
+		}
 	} else {
 		c.mu.Lock()
 		id := c.optionLocked(modelCategory).ID
 		c.mu.Unlock()
 		if value, ok := picks[id]; ok {
-			if err := c.awaitModel(ctx, o.agent, value); err != nil {
+			if err := c.awaitPick(ctx, o.agent, modelCategory, askedPick{name: value}); err != nil {
 				return nil, err
 			}
-			c.applyPicks(ctx, o.agent, o.sid, map[string]string{id: value})
+			_, _ = c.applyPicks(ctx, o.agent, o.sid, map[string]string{id: value}) // logged there; the picks below fail too
 		}
 	}
 	c.mu.Lock()
@@ -129,7 +153,7 @@ func (c *chat) pickAsked(ctx context.Context, o opened, opts StartOptions, picks
 		return nil, &model.PickError{Why: model.PickNeeded, Offered: offered}
 	}
 	if opts.Effort != "" {
-		id, value, err := c.pickNamed(ctx, o, effortCategory, opts.Effort)
+		id, value, err := c.pickNamed(ctx, o, effortCategory, askedPick{opts.Effort, opts.Draft})
 		if err != nil {
 			return nil, err
 		}
@@ -138,15 +162,13 @@ func (c *chat) pickAsked(ctx context.Context, o opened, opts StartOptions, picks
 	return picks, nil
 }
 
-// pickNamed sets the session's option of category to the value name names,
-// and returns the option's id and that value; a model.PickError when the
-// agent has no such option, offers no such value or several, or doesn't
-// go on it (PickRefused, with the id and the value too). An agent that quits,
-// or a start out of time, is an error of its own: neither is the agent's word
-// on the pick.
-func (c *chat) pickNamed(ctx context.Context, o opened, category, name string) (id, value string, err error) {
+// pickNamed applies a single matching choice and returns its option ID and
+// value. A missing, ambiguous or refused choice yields a *model.PickError.
+// For PickRefused, the caller also gets the ID and value it tried to set.
+// Cancellation and agent exit are separate errors.
+func (c *chat) pickNamed(ctx context.Context, o opened, category string, asked askedPick) (id, value string, err error) {
 	if category == modelCategory {
-		if err := c.awaitModel(ctx, o.agent, name); err != nil {
+		if err := c.awaitPick(ctx, o.agent, modelCategory, asked); err != nil {
 			return "", "", err
 		}
 	}
@@ -154,6 +176,9 @@ func (c *chat) pickNamed(ctx context.Context, o opened, category, name string) (
 	opt, on := c.optionLocked(category), c.optionLocked(modelCategory).Current
 	c.mu.Unlock()
 	refused := func(why model.PickWhy, offered []model.ConfigValue, err error) error {
+		if asked.exact {
+			return c.draftRefused(category, why, err)
+		}
 		e := &model.PickError{Effort: category == effortCategory, Why: why, Model: shownModel(on), Err: err}
 		for _, v := range offered {
 			v.Value = shownModel(v.Value)
@@ -161,7 +186,7 @@ func (c *chat) pickNamed(ctx context.Context, o opened, category, name string) (
 		}
 		return e
 	}
-	found := named(opt.Values, name)
+	found := asked.in(opt.Values)
 	switch {
 	case len(opt.Values) == 0:
 		return "", "", refused(model.PickNoOption, nil, nil)
@@ -189,11 +214,11 @@ func (c *chat) pickNamed(ctx context.Context, o opened, category, name string) (
 	return opt.ID, value, nil
 }
 
-// awaitModel waits until the agent offers a model name names, where its
-// list may come after its session opened (model.HarnessInfo.LateModels).
-// At most lateModels, after which what it offers is all it does. It fails
-// when the agent quits or ctx ends first: the list never got to come.
-func (c *chat) awaitModel(ctx context.Context, agent Agent, name string) error {
+// awaitPick gives agents with late model lists up to lateModels to offer
+// a match in category. A display name alone cannot end the wait for a draft's raw value.
+// After the timeout the caller uses the current list. Cancellation or agent
+// exit ends the wait with an error.
+func (c *chat) awaitPick(ctx context.Context, agent Agent, category string, asked askedPick) error {
 	if !c.kind.LateModels {
 		return nil
 	}
@@ -210,7 +235,7 @@ func (c *chat) awaitModel(ctx context.Context, agent Agent, name string) error {
 	defer late.Stop()
 	for {
 		c.mu.Lock()
-		offered := len(named(c.optionLocked(modelCategory).Values, name)) > 0
+		offered := len(asked.in(c.optionLocked(category).Values)) > 0
 		c.mu.Unlock()
 		if offered {
 			return nil

@@ -122,7 +122,7 @@ func (c *chat) picksNowLocked() model.ChatPicks {
 // it as the chat's pick. worked says a turn ran as it was asked: later says the
 // agent refused for that, so the pick waits.
 func (c *chat) pickFor(ctx context.Context, o opened, category, name string, worked bool) (later bool, err error) {
-	id, value, err := c.pickNamed(ctx, o, category, name)
+	id, value, err := c.pickNamed(ctx, o, category, askedPick{name: name})
 	if p, ok := errors.AsType[*model.PickError](err); ok && p.Why == model.PickRefused &&
 		c.waitsOnRefusal(id, pendingChange{value: value, chatOnly: true}, worked, p.Err) {
 		return true, nil
