@@ -705,6 +705,8 @@ A worktree gives a chat a separate checkout and branch. **New worktree…** crea
 
 Use **Worktree** in the details panel or below an empty chat. **None** selects the main checkout.
 
+If a chat fails to start or move, Nushi tries to remove the new worktree and its branch. It [keeps both](security/git.md#automatic-worktree-cleanup) if it finds work at risk or another chat, Nushi terminal or dev server there.
+
 ### Move a chat
 
 Moving restarts the agent in the new folder. A chat with messages needs an agent that supports moving sessions. OpenCode requires 2.4.5 or later. For oh-my-pi, use the path omp expects, such as `/tmp/x` instead of `/private/tmp/x`. Avoid symlinks.

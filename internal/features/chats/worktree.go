@@ -154,23 +154,27 @@ func made(sess model.ChatRecord) []model.Worktree {
 	return wts
 }
 
-// dropWorktree removes a worktree no chat uses any more, and its branch,
-// if they hold no work, and says whether it did; otherwise they stay.
+// dropWorktree tries to remove c's worktree and branch after a failed
+// start or a move. It returns true if cleanup succeeds.
+// Call it without holding a chat lock. Check folder use last: another chat
+// can start there while Git checks the worktree and branch (ADR 0063).
 //
 //nolint:contextcheck // a worktree's removal shouldn't stop halfway because the app went away
-func (s *Service) dropWorktree(wt *model.Worktree) bool {
+func (s *Service) dropWorktree(c *chat, wt *model.Worktree) bool {
 	if wt == nil || wt.Found {
 		return false // one that was there isn't Nushi's to remove
 	}
 	ctx := context.Background()
-	st, err := s.worktrees.Inspect(ctx, *wt)
-	if err == nil { // none forced: no work of any kind goes
-		err = removalGuard(st, model.BranchUse{}, *wt, WorktreeOptions{RemoveWorktree: true, DeleteBranch: true})
+	st, err := s.checkRemoval(ctx, *wt, WorktreeOptions{RemoveWorktree: true, DeleteBranch: true})
+	if err == nil {
+		err = s.inUse(c, wt.Path)
 	}
 	if err == nil {
-		if err = s.worktrees.Remove(ctx, *wt, false); err == nil {
-			err = s.worktrees.DeleteBranch(ctx, *wt)
-		}
+		// Avoid deleteWorktree here because it stops dev servers.
+		err = s.worktrees.Remove(ctx, *wt, false)
+	}
+	if err == nil && !st.BranchGone {
+		err = s.worktrees.DeleteBranch(ctx, *wt)
 	}
 	if err != nil {
 		slog.Info("worktree left", "worktree", wt.Path, "why", err)
@@ -226,8 +230,8 @@ func removalGuard(st model.WorktreeState, use model.BranchUse, wt model.Worktree
 	return nil
 }
 
-// checkRemoval says what removing a deleted chat's worktree and deleting
-// its branch, as opts ask, would lose, refused by removalGuard.
+// checkRemoval inspects the worktree and checks branch use before deletion.
+// It returns the worktree state and any error from Git or removalGuard.
 func (s *Service) checkRemoval(ctx context.Context, wt model.Worktree, opts WorktreeOptions) (model.WorktreeState, error) {
 	if !opts.RemoveWorktree && !opts.DeleteBranch {
 		return model.WorktreeState{}, nil
