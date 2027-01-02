@@ -25,6 +25,9 @@ type Kind struct {
 	// Ready says, quickly, why the agent can't start now (it isn't
 	// installed, or is too old); nil when it can. nil: it always can.
 	Ready func() error
+	// Saved reads the models it has saved, for a chat that doesn't exist yet
+	// (Draft); nil: it can't say without a session.
+	Saved SavedModelReader
 	// NoSignIn are the ids of sign-in methods the agent may offer that
 	// Nushi doesn't (signInMethods): ones that need what Nushi can't show
 	// or won't handle.

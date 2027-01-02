@@ -275,7 +275,7 @@ func startDaemonKnowing(t *testing.T, dataDir string, history *acptest.History, 
 	served := slices.Clone(known)           // and deshi's connections
 	for _, a := range knownagents.All("") { // no projects folder: Local isn't used
 		if a.Open != nil { // deshi, on a fake model server (deshi_test.go)
-			kinds = append(kinds, chats.Kind{Harness: a.Harness, Open: a.Open(deshiEnv), Ready: a.Agent.BuiltIn, MCP: a.MCP != nil})
+			kinds = append(kinds, chats.Kind{Harness: a.Harness, Open: a.Open(deshiEnv), Ready: a.Agent.BuiltIn, MCP: a.MCP != nil, Saved: a.Saved})
 			models = a.Connections
 			served = append(served, knownagents.Agent{Agent: a.Agent, Skills: a.Skills, Trust: a.Trust, Connections: a.Connections, Completer: a.Completer, MCP: a.MCP})
 			continue

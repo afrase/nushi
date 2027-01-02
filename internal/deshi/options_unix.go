@@ -69,16 +69,22 @@ func options(lib *harness.Harness, log *slog.Logger, now harness.Options) []mode
 		efforts = append(slices.Clone(efforts), now.Effort)
 	}
 	if len(efforts) > 0 {
-		effort := model.ConfigOption{ID: effortOption, Name: "Effort", Category: "thought_level", Type: "select", Current: cmp.Or(now.Effort, noEffort), Note: noteOn(from),
-			Values: []model.ConfigValue{{Value: noEffort, Name: "Server’s default"}}}
-		for _, e := range efforts {
-			if name := effortName(e); name != "" { // a server's list may hold anything
-				effort.Values = append(effort.Values, model.ConfigValue{Value: e, Name: name})
-			}
-		}
-		out = append(out, effort)
+		out = append(out, effortChoice(now.Effort, efforts, from))
 	}
 	return out
+}
+
+// effortChoice is the option of these efforts, which this source named, on now;
+// "" is the server's default.
+func effortChoice(now string, efforts []string, from harness.Source) model.ConfigOption {
+	effort := model.ConfigOption{ID: effortOption, Name: "Effort", Category: "thought_level", Type: "select", Current: cmp.Or(now, noEffort), Note: noteOn(from),
+		Values: []model.ConfigValue{{Value: noEffort, Name: "Server’s default"}}}
+	for _, e := range efforts {
+		if name := effortName(e); name != "" { // a server's list may hold anything
+			effort.Values = append(effort.Values, model.ConfigValue{Value: e, Name: name})
+		}
+	}
+	return effort
 }
 
 // noteOn is what the menu says of efforts that this source named.
