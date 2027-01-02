@@ -80,7 +80,8 @@ Different providers can offer the same model. Check the provider before sending 
 - **Limits:** Only the local socket accepts this call (`macOnly`). The daemon rejects requests over a paired device’s channel.
 - **Limits:** Errors omit paths, file contents and internal error details.
 - **Limits:** The lookup starts no process, changes no settings and creates no scratch folder or worktree.
-- **See:** `internal/features/chats/draft.go`, `internal/api/api.go`.
+- **Limits:** Browsing draft options never triggers a [provider check](#deshis-connections). Only an explicit call to `DraftChoices.refresh` can request one.
+- **See:** `internal/features/chats/draft.go`, `internal/api/api.go`, `app/lib/composer/draft_choices.dart`.
 
 ### Images and links in an agent's Markdown
 
@@ -490,6 +491,7 @@ Settings › Model providers pairs each server address with a key. A wrong addre
 - **Runs:** Mac `/usr/bin/security` stores and removes keys.
   - **Continue with ChatGPT** opens OpenAI's sign-in page in your browser (`open` or `xdg-open`). Until it is done, for up to 5 minutes, Deshi listens on a random port of `127.0.0.1` for the browser to come back.
 - **Sends:** Opening the page requests each provider's models once (`<address>/v1/models` or `<address>/models`) with its key and headers. Add, Save and Check again repeat that provider's request. Only pending checks continue after closing.
+  - `DraftChoices.refresh` sends only a provider name from the [draft options](#model-and-effort-options-before-a-chat-starts) to `TestConnection`. Deshi requests that provider’s models with its configured credentials. The request includes no draft text or folder path.
   - The key goes to the chat destination as `Authorization: Bearer` or `X-Api-Key`. After rejection, Deshi retries once with the other header at the same scheme, host and port. Custom headers replace matching names.
   - Deshi identifies itself to model providers with `X-Title: Deshi` and `User-Agent: deshi`. Requests for [generated chat titles](chats-and-transcripts.md#generated-chat-titles) send `X-Title: Nushi Titles`. Both values are constant, never the chat title. Chat requests include `X-Session-Id` so gateways can group records. Responses and Chat Completions also send `prompt_cache_key` and omit `cache_control` unless the connection opts in.
   - For missing context windows or effort levels, Deshi sends the key to `/v1/model/info` and `/model_group/info` at the same origin.
