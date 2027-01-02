@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/composer/draft_composer.dart';
 import 'package:nushi/composer/local_drafts.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart' show ImageData;
 
@@ -20,9 +21,12 @@ const besideField = Key('beside');
 /// Switches between drafts and another view. A separate field stands in
 /// for sidebar search so tests can check which field has focus.
 class DraftPane {
-  new(this._tester);
+  new(this._tester, {this.daemon});
 
   final WidgetTester _tester;
+
+  /// Reads the model and effort options; without one there are no menus.
+  final Daemon? daemon;
   final _shown = ValueNotifier<LocalDraft?>(null);
 
   Future<void> open(Size size) async {
@@ -37,7 +41,7 @@ class DraftPane {
                 valueListenable: _shown,
                 builder: (context, local, _) => local == null
                     ? const Text('Another view')
-                    : DraftComposer(local),
+                    : DraftComposer(local, daemon: daemon),
               ),
             ),
           ],

@@ -280,6 +280,18 @@ A message of the user's is a bubble of `userBand` at the column's right with `pa
 
 On the phone `SpeakerLine` names the agent once a turn, above its first entry after a message: mark, name at 13 w600 in `textSecondary`, then the time at 12 in `textMuted`. Leave the time out when none was seen. A label (`isColumnLabel`) already heads its turn, so no name follows one. Notices keep their own icon and never carry the name.
 
+### Desktop drafts before a chat starts
+
+Center `DraftComposer` in the main pane. Keep the agent’s mark and name in the first `MenuField` pill inside the box. Show the model and effort together in the next pill. Put **Effort** in the model menu. Leave the folder and worktree below the box.
+
+Keep the message, attachments and selection when the agent changes. Restore that agent’s picks when the user switches back. Keep explicit picks visible even if the latest list omits them. Only the selected agent’s picks go into the [saved draft](adr/0062-drafts-kept-on-disk.md).
+
+When no model is selected, show **Pick a model** if the agent requires one. Otherwise show **Agent default**. If the list omits the selected effort, offer **Clear effort**.
+
+If a local read fails, offer **Try again**. If the editor keeps any earlier results, show “Some models may be out of date.”
+
+**Refresh models** checks one Deshi provider. For one provider, show its name beside the action. For several, list their names in a submenu. Include providers with no saved models. If the check fails, name the provider in a toast and keep the same message in the menu.
+
 ### The phone's message box
 
 `PhoneBox` is the composer's card on the phone, as wide as the transcript's column, its edge `focus` while it has the keyboard. The rest of its look is the Mac's.

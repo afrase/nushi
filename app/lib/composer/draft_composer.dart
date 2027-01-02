@@ -7,10 +7,12 @@ import 'package:nushi/composer/composer_field.dart';
 import 'package:nushi/composer/composer_parts.dart' show enterKey;
 import 'package:nushi/composer/draft.dart';
 import 'package:nushi/composer/draft_cards.dart';
+import 'package:nushi/composer/draft_pickers.dart';
 import 'package:nushi/composer/file_cards.dart' show FileCard;
 import 'package:nushi/composer/local_drafts.dart';
 import 'package:nushi/controls/folder_button.dart' show folderParts;
 import 'package:nushi/controls/widgets.dart';
+import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/images/image_ref.dart' show imageFailedText;
 import 'package:nushi/motion/grow.dart';
@@ -32,9 +34,14 @@ import 'package:nushi/worktrees/worktree.dart' show worktreeIcon;
 /// box isn't mounted yet, it takes focus when it opens.
 class DraftComposer extends StatefulWidget {
   /// Each draft gets its own field and focus node.
-  new(this.local) : super(key: ValueKey(local.id));
+  new(this.local, {this.daemon}) : super(key: ValueKey(local.id));
 
   final LocalDraft local;
+
+  /// Supplies options for [DraftPickers]. Closing either menu returns focus
+  /// to the message box. Without a daemon, the row shows only the agent's
+  /// mark and name.
+  final Daemon? daemon;
 
   @override
   State<DraftComposer> createState() => _DraftComposerState();
@@ -77,6 +84,10 @@ class _DraftComposerState extends State<DraftComposer> {
   }
 
   void _takeFocus() => _focus.requestFocus();
+
+  void _menuClosed() {
+    if (mounted) _takeFocus();
+  }
 
   EditableTextState? _editable() => editableOn(_focus);
 
@@ -165,21 +176,24 @@ class _DraftComposerState extends State<DraftComposer> {
     );
   }
 
-  /// Reserve the row even without an agent so the text stays in place.
+  /// Reserve the row so the text stays in place as options load.
   Widget _agentRow(BuildContext context, String agent) {
     final theme = NushiTheme.of(context);
+    final daemon = widget.daemon;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: PillButton.height),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: agent.isEmpty
-            ? null
-            : _named(
-                AgentMark(agent),
-                agentTitle(agent),
-                theme.ui(theme.t.textSecondary, size: 13),
-              ),
-      ),
+      child: daemon != null
+          ? DraftPickers(daemon: daemon, local: _local, onClose: _menuClosed)
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: agent.isEmpty
+                  ? null
+                  : _named(
+                      AgentMark(agent),
+                      agentTitle(agent),
+                      theme.ui(theme.t.textSecondary, size: 13),
+                    ),
+            ),
     );
   }
 

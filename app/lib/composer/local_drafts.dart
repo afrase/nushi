@@ -38,9 +38,36 @@ final class LocalDraft extends ChangeNotifier {
 
   /// Whether to request a worktree. Saving the draft doesn't create one.
   final ValueNotifier<bool> worktree = ValueNotifier(false);
+
+  /// The selected agent. Use [pickAgent] to switch agents while editing.
   final ValueNotifier<String> agent = ValueNotifier('');
+
+  /// The model the user picked for [agent], or empty for no explicit pick.
   final ValueNotifier<String> model = ValueNotifier('');
+
+  /// The effort the user picked, even if the model no longer lists it.
   final ValueNotifier<String> effort = ValueNotifier('');
+
+  // Only the selected agent's picks go into the saved draft (ADR 0062).
+  final _inactive = <String, ({String model, String effort})>{};
+
+  /// Selects [name] and restores its explicit model and effort choices.
+  ///
+  /// Each agent starts with both choices empty. Switching back restores
+  /// only what the user picked, so suggestions can change independently.
+  void pickAgent(String name) {
+    if (name == agent.value) return;
+    _inactive[agent.value] = (model: model.value, effort: effort.value);
+    final picks = _inactive.remove(name);
+    _switching = true;
+    model.value = picks?.model ?? '';
+    effort.value = picks?.effort ?? '';
+    _switching = false;
+    agent.value = name;
+  }
+
+  bool get switching => _switching;
+  bool _switching = false;
 
   final _missing = ValueNotifier<List<String>>(const []);
 
