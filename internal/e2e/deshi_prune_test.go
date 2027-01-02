@@ -78,6 +78,28 @@ func TestDeshiPruneContext(t *testing.T) {
 	}
 }
 
+// The model gets context warnings only when it can act on them.
+func TestDeshiPruneContextWarning(t *testing.T) {
+	yes := fake.Reply{fake.Text("Yes.")}
+	b := newBakery(t, yes, yes)
+	saysOfOven(t, func(c *deshi.Connection) { c.Limits = map[string]deshi.Limits{"rye-1": {Window: 64_000}} })
+	id := deshiChat(b.app, b.folder)
+	// Fill most of the 48,000 tokens available before automatic compaction.
+	b.say(id, strings.Repeat("rye ", 28_000))
+	const warning = "context-usage"
+	if strings.Contains(b.model(), warning) {
+		t.Fatal("unexpected context warning with pruning off")
+	}
+	b.allowPruning(true)
+	b.say(id, strings.Repeat("oat ", 7_000))
+	if !strings.Contains(b.model(), warning) {
+		t.Fatal("no context warning after enabling pruning in an open chat")
+	}
+	if strings.Contains(transcript(b.get(id).Items), warning) {
+		t.Error("the model's context warning appeared in the transcript")
+	}
+}
+
 // The model can ask for the next batch without waiting for a user message.
 func TestDeshiPruneAgainInOneTurn(t *testing.T) {
 	b := newBakery(t,
