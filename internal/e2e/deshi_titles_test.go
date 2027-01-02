@@ -49,6 +49,9 @@ func TestDeshiTitlesAChat(t *testing.T) {
 			t.Errorf("the title's request names the chat in %s, whose session is %q", name, id)
 		}
 	}
+	if title, turn := requests[i].Header.Get("X-Title"), requests[1-i].Header.Get("X-Title"); title != "Nushi Titles" || turn != "Deshi" {
+		t.Errorf("X-Title is %q for the title and %q for the turn", title, turn)
+	}
 	b.reopen(b.id)
 	if got := b.get(b.id).Chat.Title; got != "Seeded rye" {
 		t.Errorf("after a restart it is titled %q", got)

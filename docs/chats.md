@@ -181,7 +181,7 @@ A chat is titled by its first message until its agent gives a title. For agents 
 - **A name you give always wins**, even if you clear it before the answer comes.
 - Branches keep their names from your message or the agent's title.
 
-It is off by default and never goes back to older chats ([ADR 0182](adr/0182-a-model-can-title-new-chats.md)). The phone shows the titles but can't change these settings. The Usage page doesn't count the requests.
+It is off by default and never goes back to older chats ([ADR 0182](adr/0182-a-model-can-title-new-chats.md)). The phone shows the titles but can't change these settings. The Usage page doesn't count the requests. A gateway can tell them apart by [their `X-Title`](agent-setup.md#gateway-headers).
 
 ### Changes while the agent works
 

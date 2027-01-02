@@ -211,7 +211,7 @@ You can't sign in from the phone. Chats on the plan work there.
 
 Deshi sends the key as `Authorization: Bearer` or `X-Api-Key`, whichever the gateway takes.
 
-Gateways can identify the app by `X-Title: Deshi` and group requests by the chat ID in `X-Session-Id`. To replace or remove either header, edit the provider’s `headers` in `~/.deshi/connections.json` or `$DESHI_HOME/connections.json`. For example, use `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`.
+Gateways can identify the app by `X-Title: Deshi` and group requests by the chat ID in `X-Session-Id`. Requests for [generated chat titles](chats.md#generate-titles) send `X-Title: Nushi Titles` and no chat ID. To replace or remove either header, edit the provider’s `headers` in `~/.deshi/connections.json` or `$DESHI_HOME/connections.json`. For example, use `"headers": {"X-Session-Id": "", "X-Conversation": "${DESHI_SESSION}"}`. Your `X-Title` applies to chats and generated titles alike.
 
 #### System prompt
 
