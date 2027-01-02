@@ -1,6 +1,6 @@
 # deshi facts
 
-What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [3832b2e](https://github.com/afrase/deshi/tree/3832b2e38102b492e1f5e184f84d6658e074fbda) (2027-01-01), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
+What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at [v0.4.4](https://github.com/afrase/deshi/tree/v0.4.4) (2027-01-02), or **seen** in Nushi's tests on the library's fake model server (`deshi/fake`). Nothing was run against a real server. Why it runs as it does: [ADR 0173](../adr/0173-an-agent-in-the-daemons-own-process.md).
 
 ## What it is (read)
 - A Go library and a CLI, MIT, for macOS and Linux. It doesn't build for Windows. New chats have three tools: `bash`, `view_image` and `mcp`. The last reaches the tools of the program around it (`ToolServer`) and of MCP servers. No edit, search, todo or plan tools, no modes, no permission prompts. It starts MCP servers and knows skills (both below).
@@ -32,7 +32,7 @@ What Nushi depends on, **read** from the source of `github.com/afrase/deshi` at 
 - With `Config.Catalog` a public list of models fills in efforts, sizes and the API that nobody else named (seen). `Refresh` fetches it beside the server's list and `RefreshCatalog` alone, if the copy is over a day old, with its etag, and after a failure not for ten minutes. The copy is `catalog-<hash>.json` in Deshi's folder. No turn waits for it. `Config.UseCatalog` is asked each time. Nushi calls `RefreshCatalog` as an agent opens, after a check and as the setting changes, then lists every open chat's options anew.
 - Nushi also calls `RefreshCatalog` in the background when another agent starts a turn. `CatalogEstimator` provides a snapshot for local price lookups. Nushi checks the setting again before using it.
 - A record counts only if the maker and the id are clear. For any other model `Efforts` has what most models of the list take, `FromOthers`. Nushi says that they aren't confirmed (seen).
-- Deshi sends `X-Title: Deshi` to model providers. `X-Session-Id` identifies the chat, not a model listing. A fork and a side chat have IDs of their own (seen). A connection’s `Headers` can replace either header or remove it with an empty value. `${DESHI_SESSION}` in a value stands for the ID.
+- By default, Deshi sends `X-Title: Deshi` to model providers. `X-Session-Id` identifies the chat, not a model listing. A fork and a side chat have IDs of their own (seen). A connection’s `Headers` can replace either header or remove it with an empty value. `${DESHI_SESSION}` in a value stands for the ID.
 - Responses and Chat Completions send `prompt_cache_key` without `cache_control` by default, even with a cache write price (seen). A connection can opt into `cache_control` on these APIs. Messages keeps its own caching rules (read).
 - `Model.Efforts` has the levels that somebody named, and `EffortsFrom` who did: the user (`Said.Efforts`), the server's list, a refusal of another level, or the public list. Nil is unknown and empty means that the model takes none. Nushi shows no effort choice for either (seen). `Options` takes any effort all the same.
 - Over Messages, a model whose list says nothing of thinking is asked for its own (adaptive) thinking, unless the connection's `Extra` for that API has a field `thinking`. Over the other two a model thinks without being asked.
@@ -119,6 +119,7 @@ Read at commit `611895c`.
 - `Fork` copies the log line by line, so events keep their numbers and times, up to a step or to the last finished one. It may be asked while a turn runs. Commands in the background stay with the chat they are of.
 - `Ask` asks the model one question over the chat as it stands, beside a running turn too. It has no tools, and neither the question nor the answer is written to the chat.
 - `Harness.Complete` asks one model for one text with no chat: the instructions, the text and the connection's own settings go out, with no tools (seen). It asks for the lowest effort the model is known to take and at most 1,024 tokens. ChatGPT plans and servers that reject the token limit run without it. It leaves no session, tries no other model, and its error can repeat words of the text (read).
+- `Harness.CompleteWithTitle` lets the caller set the default `X-Title` for one completion. Nushi uses `Nushi Titles` only for chat title generation. The connection’s `Headers` can still replace or remove it (seen).
 
 ## Commands (read, seen)
 - New chats offer an optional `description` for complex `bash` calls. `Call.Description` is the model’s wording, separate from `Call.Command`, both live and in history. Existing chats retain their original tools.

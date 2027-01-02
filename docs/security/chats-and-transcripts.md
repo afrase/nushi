@@ -56,6 +56,7 @@ Off by default. A model the user picks titles their new chats from the first mes
 
 - **Sends:** With `chats.generateTitles` on and a `chats.titleModel` picked, fixed instructions and the first message's typed text go to that provider in one request. It names no chat, folder or project.
   - Reply cards, commands and their output, files, images, Nushi's notes and the link of the chat's issue stay out. Nushi skips a message whose parts it can't tell apart.
+  - `X-Title: Nushi Titles` tells the provider or gateway what the request is for. An `X-Title` in the provider's `headers` replaces it, and an empty one removes it.
 - **Writes:** The answer becomes `GeneratedTitle` in the chat's record. It never enters a Git branch, a prompt or the agent's history. The chat tools show it to agents, as they show other titles.
 - **Limits:** One request per first message, cut at 2,000 characters. Nushi skips a message over 256 KiB. A request ends after a minute, and four run at once.
   - Only the picked connection and model are asked. A failure never falls back to another.

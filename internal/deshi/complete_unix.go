@@ -8,10 +8,9 @@ import (
 	"strings"
 )
 
-// Complete asks a model, named as a chat's model option names it
-// ("connection/model"), for one answer to text, with no chat
-// (chats.Completer). Deshi keeps and logs nothing of either, and asks no other
-// connection. Its error can repeat words of the text.
+// Complete asks the selected connection/model for a chat title without
+// opening a session. Deshi neither stores nor logs the prompt or answer,
+// but an error can repeat words from the prompt.
 func (h *Host) Complete(ctx context.Context, model, instructions, text string) (string, error) {
 	connection, name, ok := strings.Cut(model, "/")
 	if !ok || connection == "" || name == "" {
@@ -21,6 +20,7 @@ func (h *Host) Complete(ctx context.Context, model, instructions, text string) (
 	if err != nil {
 		return "", err
 	}
-	answer, err := lib.Complete(ctx, connection, name, instructions, text)
+	// Let gateways distinguish title requests from ordinary chat turns.
+	answer, err := lib.CompleteWithTitle(ctx, connection, name, instructions, text, "Nushi Titles")
 	return answer.Text, err
 }
